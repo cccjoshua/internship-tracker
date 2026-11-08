@@ -860,7 +860,7 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .facts .chip:not(.v-yes):not(.miss){color:#c7c7cc}}
 .seg .c,[data-stage] .c{opacity:1}
 /* Readable measure for intro copy */
-.view-sub,.page-sub,.sbody>.panel>p.sub,.panel>p.sub,.panel>.sub{max-width:75ch}
+.view-sub,.page-sub,.sbody>.panel>p.sub,.panel>p.sub,.panel>.sub{max-width:60ch} /* 60ch of SF Pro is about 75 characters of prose */
 /* Lines over boxes: the editor and Profile entries are rows inside one panel, not cards inside cards */
 .rs-editw{border:0;padding:0;background:transparent}
 .rs-editw .rs-sec{border:0;border-top:.5px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
@@ -1059,3 +1059,36 @@ dialog.menu{border-radius:var(--r-row)}
   :root:not([data-theme="light"]) .rs-seg button[aria-selected="true"],:root:not([data-theme="light"]) .rs-seg button[aria-pressed="true"]{background:#48484A;box-shadow:none}}
 :root[data-theme="dark"] .segctl a[aria-current],:root[data-theme="dark"] .stagef button[aria-pressed="true"],
 :root[data-theme="dark"] .rs-seg button[aria-selected="true"],:root[data-theme="dark"] .rs-seg button[aria-pressed="true"]{background:#48484A;box-shadow:none}
+
+/* Download links (every .dlpair): blue text links after a download glyph, no grey capsule.
+   Fixes the stacked "sent" label (base.css set .dlp-l to grid) and the 3.8:1 dark-mode contrast on the fill. */
+.dlpair,.dlpair.sm{display:inline-flex;align-items:center;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;font-size:12px;line-height:16px}
+.dlpair .dlp-l{display:inline-flex;align-items:center;gap:4px;padding:0 2px 0 0;background:transparent;border:0;color:var(--muted);white-space:nowrap}
+.dlpair .dlp-l svg{width:13px;height:13px}
+.dlpair button,.dlpair.sm button{all:unset;box-sizing:border-box;cursor:pointer;min-height:24px;display:inline-flex;align-items:center;padding:0 5px;border-radius:6px;font-size:12px;color:var(--link);white-space:nowrap}
+.dlpair button+button{border-left:0}
+.dlpair button:hover{background:var(--sel);color:var(--link)}
+.dlpair button:focus-visible{outline:none;box-shadow:var(--focus)}
+
+/* Documents table: two quiet lines per cell, state then downloads */
+.docs-t td{padding-block:12px}
+.docs-t .dc-st{display:flex;flex-wrap:wrap;align-items:baseline;gap:0;font-size:12px;line-height:16px;color:var(--muted)}
+.docs-t .dc-st>*+*::before{content:"·" / "";margin:0 6px;color:var(--faint)}
+.docs-t .dc-k{color:var(--ink);font-weight:600}
+.docs-t .dc-st .warn-t{color:var(--warn)}
+.docs-t .dc-dl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:2px 0 0 -2px}
+.docs-t .dc-c .dlpair{margin:0}
+.dlpair .dlp-sent{color:var(--muted)}
+
+/* Outline pills carry their own surface, so blue text stays AA on tinted rows (dark: 3.6:1 → 5.7:1) */
+.btn:not(.primary):not(.ghost):not(.plain):not(.tint):not(.icon):not(.on){background:var(--surface)}
+.btn:not(.primary):not(.ghost):not(.plain):not(.tint):not(.icon):not(.on):hover{background:color-mix(in srgb,var(--tint) 12%,var(--surface))}
+
+/* No single-word last lines in helper copy */
+p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
+
+/* Text on blue-tinted fills (tint and "on" buttons) needs a lighter blue in dark mode to stay AA */
+:root{--tint-text:var(--accent-text)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--tint-text:#86C5FF}}
+:root[data-theme="dark"]{--tint-text:#86C5FF}
+.btn.tint,.btn.tint:hover,.btn.on,.btn.on:hover,.rb-acts .btn.on{color:var(--tint-text)}

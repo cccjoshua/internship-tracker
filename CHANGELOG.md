@@ -7,12 +7,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
 ## 0.4.1 · Apple reference styling (Nov 7, 2026)
-- Visual pass against the Apple `DESIGN.md` from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (copy in `docs/reference/apple-DESIGN.md`). Stylesheets only; no markup, script or data changes.
+- Visual pass against the Apple `DESIGN.md` from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (copy in `docs/reference/apple-DESIGN.md`). Mostly stylesheets; the Documents table markup changed too. No logic or data changes.
 - One Action Blue (`#0066CC`, `#2997FF` on dark) for links, buttons and selection; solid 2px focus ring in `#0071E3`.
 - Cards and panels on a 1px hairline instead of drop shadows; radii reduced to 8 / 11 / 18 and the capsule.
 - Weight ladder 400 / 600 (no 500 or 700); headlines at 600 with Apple-tight tracking.
 - Buttons: blue primary pill, outline secondary pill, capsule segmented controls and search field, press = scale(.95).
 - Dark mode: true black canvas with `#272729` panels.
+- Documents table: status chips became one quiet text line (`Submitted Nov 7 · edited since · score 98`); downloads are blue `.docx` / `.pdf` links with the current and sent copies on one line. Every row is the same height. Checked with the Impeccable detector: fixes a dark-mode contrast failure on the old download chips (3.8:1) and an over-long line in the Base resumes note. The same pass fixed dark-mode contrast on tinted buttons (`--tint-text`), capped helper notes at about 75 characters (60ch) and stopped single-word last lines. All seven views now scan clean.
 
 ## 0.4 · Truthful resumes and correct data (Nov 6, 2026)
 - **Resume standard** based on Rice Center for Career Development guidance: one page, a reference layout, bolded posting keywords, Professional Experience under Skills, tailoring that updates the current page instead of rewriting it.

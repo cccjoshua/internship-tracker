@@ -1905,13 +1905,14 @@ function rDocs() {
   const nR = DOCS.list.filter((r) => r.resume).length, nL = DOCS.list.filter((r) => r.letter).length;
   const cell = (r, kind) => {
     const d = r[kind]; if (!d) return `<td class="dc-c"><span class="na-s">—</span></td>`;
-    const tag = kind === 'resume' ? (d.tailored ? '<span class="chip v-yes">Tailored</span>' : '<span class="chip tag">Master</span>') : (d.tailored ? '<span class="chip v-yes">Written with Claude</span>' : '<span class="chip tag">Draft</span>');
-    const subd = d.submittedAt ? `<span class="chip v-yes">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t na-s">edited since</span>' : ''}` : '';
+    /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
+    const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
+    const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
     const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null }) : null;
-    const scs = sc && sc.total !== null ? `<span class="na-s" title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}</div>${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair sm" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l" aria-hidden="true">${IC.dl} sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}">.pdf</button></div>` : ''}</td>`;
-    return `<td class="dc-c"><div class="dc-st">${tag}${scs}<span class="na-s">${d.exported ? 'exported ' + when(d.exportedAt) : d.exportedBefore ? `<span class="warn-t">edited since export</span> · ${when(d.updatedAt)}` : 'not exported · edited ' + when(d.updatedAt)}${d.reviewed ? ' · reviewed' : ''}</span></div>
-      ${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume'))}</td>`;
+    const scs = sc && sc.total !== null ? `<span title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
+    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}</div><div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l dlp-sent">Sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}" title="The exact file you submitted, as Word">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}" title="The exact file you submitted, as PDF">.pdf</button></div>` : ''}</div></td>`;
+    return `<td class="dc-c"><div class="dc-st">${tag}${scs}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
+      <div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume'))}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
   const row = (r) => {

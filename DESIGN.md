@@ -124,5 +124,6 @@ Source: `docs/reference/apple-DESIGN.md` (VoltAgent/awesome-design-md). Applied 
 | Shape | Radii 8 (controls) · 11 (rows, board cards, menus) · 18 (panels, sheets, dialogs) · capsule (all buttons, segmented controls, search, toast) | — |
 | Type | Weights 400 / 600 only; headlines 600, h1 tracking −0.374px | Body 13px, not Apple.com's 17px: this is a dense desktop tool (macOS body size), not a reading page |
 | Buttons | Primary = filled blue pill; every other button = outline "secondary pill"; `.ghost` / `.plain` stay text-only; `.tint` stays a tinted fill; press `scale(.95)` | One filled primary per view |
+| Tables (Documents) | Status as one text line in `--muted` with the key fact in `--ink` 600; facts joined by middots; download links as Action Blue text, not chips | Orange "edited since" — it asks for action |
 | Not adopted | Black global nav bar, full-bleed alternating tiles, 56px hero headlines, product-photo shadow | Marketing-page patterns that would cost density (see §1 "Avoid") |
 
