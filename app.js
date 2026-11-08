@@ -857,6 +857,13 @@ const peekCls = (ref) => UI.peek === ref ? ' peeking' : '';
 /* List rows (DESIGN.md §6): company · role, then at most two facts that change what you do.
    Everything else (resume version, skills, H-1B, kit progress, "add if true") lives in the preview pane. */
 const firstLoc = (s) => { const locs = (s || '').split('; ').filter(Boolean); return locs.length ? locs[0] + (locs.length > 1 ? ` +${locs.length - 1}` : '') : ''; };
+/* U.S. or not, with the same rules as fetcher.is_us (display only; the refresh filter is unchanged). */
+const US_STATE = /,\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b/;
+const NON_US = /\b(Canada|Ontario|Toronto|Vancouver|Montreal|Quebec|UK|United Kingdom|London|England|Ireland|Dublin|Germany|Berlin|Munich|France|Paris|India|Bangalore|Bengaluru|Hyderabad|China|Shanghai|Beijing|Japan|Tokyo|Singapore|Taiwan|Taipei|Israel|Tel Aviv|Mexico|Brazil|Australia|Sydney|Netherlands|Amsterdam|Spain|Poland|Switzerland|Zurich|Korea|Seoul|Hong Kong)\b/;
+const isUSLoc = (x) => US_STATE.test(x) || !NON_US.test(x);
+const locsOf = (l) => (Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location || '').split('; ')).filter(Boolean);
+const usFirst = (l) => { const ls = locsOf(l); return ls.slice().sort((a, b) => isUSLoc(b) - isUSLoc(a)).join('; '); };
+const outsideUS = (l) => { const ls = locsOf(l); return ls.length > 0 && !ls.some(isUSLoc); };
 /* A saved or in-progress application shown among listings (search results). */
 function srow(a) {
   const ref = 'a:' + a.id;
@@ -870,6 +877,29 @@ function srow(a) {
     ${acts(primaryFor(ref), ref, a.company)}
   </article>`;
 }
+/* Decision columns (New listings): fit and work authorization, the two things that decide "apply or skip" for a
+   student who needs CPT now and sponsorship later. Display only: the listing score and filters are unchanged. */
+function fitCol(l) {
+  const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
+  const sk = l.source === 'simplify' && !l.textRead ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
+  const d = Array.isArray(l.degrees) ? l.degrees : [];
+  const deg = !d.length ? ['', 'Degree not stated']
+    : d.includes("Master's") ? ['', "Master's listed"]
+      : d.includes("Bachelor's") ? ['warn', "Bachelor's only"]
+        : ['warn', d.join(', ') + ' only'];
+  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span><span class="lc2${deg[0] ? ' ' + deg[0] : ''}">${esc(deg[1])}</span></span>`;
+}
+function visaCol(l) {
+  const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
+  const say = outsideUS(l) ? ['warn', 'Outside the U.S.', 'U.S. CPT and OPT do not apply; you would need that country’s work permit']
+    : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor or excludes CPT/OPT']
+      : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
+        : ['', 'Sponsorship not stated', 'The posting does not mention sponsorship'];
+  const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
+    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+  const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
+  return `<span class="lc lc-visa"><span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>${rec ? `<span class="lc2" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
+}
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {
   const [ak] = action(l);
@@ -877,18 +907,17 @@ function decisive(l) {
   if (ak === 'blocked') return `<span class="neg" title="${esc(((eligOf(l) || {}).blockers || []).join('; '))}">Not eligible</span>`;
   const n = daysFrom(l.deadline);
   if (n !== null && n <= 7) return dlTag(l.deadline);
-  if ((l.flags || []).includes('No sponsorship')) return '<span class="neg">No sponsorship</span>';
   return '';
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(l.location))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
-      <span class="l1"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
-      <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span>
+      <span class="lc lc-job"><span class="l1"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
+      <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
     ${acts(l.dup ? primaryFor(ref) : primaryFor('l:' + l.id), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;

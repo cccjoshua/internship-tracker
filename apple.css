@@ -1092,3 +1092,29 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--tint-text:#86C5FF}}
 :root[data-theme="dark"]{--tint-text:#86C5FF}
 .btn.tint,.btn.tint:hover,.btn.on,.btn.on:hover,.rb-acts .btn.on{color:var(--tint-text)}
+
+/* New listings: job | fit | work authorization, aligned across rows. Columns when the list is wide enough,
+   two compact lines under the job when it is not (container query, so a docked preview pane also folds it). */
+.lsec{container-type:inline-size}
+.lrow .lmain{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-items:center;text-align:left;justify-items:stretch}
+.lmain .lc{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}
+.lmain .lc1,.lmain .lc2{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px}
+.lmain .lc1{color:var(--ink)}
+.lmain .lc1 b{font-weight:600}
+.lmain .lc2{color:var(--muted)}
+.lmain .lc .dot{color:var(--faint);margin:0 5px}
+.lmain .lc .warn{color:var(--warn)}
+.lmain .lc .neg{color:var(--bad);font-weight:600}
+.lmain .lc .pos{color:var(--good);font-weight:600}
+.lmain .lc-job .l1{font-size:13px}
+@container (min-width: 760px){
+  .lrow .lmain{grid-template-columns:minmax(0,1.8fr) minmax(140px,.75fr) minmax(170px,.9fr);column-gap:24px}
+}
+@container (max-width: 759.98px){
+  .lmain .lc-fit,.lmain .lc-visa{flex-direction:row;flex-wrap:nowrap;gap:0}
+  .lmain .lc-fit .lc1,.lmain .lc-visa .lc1{flex:0 1 auto}
+  .lmain .lc-fit .lc2::before,.lmain .lc-visa .lc2::before{content:"·" / "";margin:0 5px;color:var(--faint)}
+  .lmain .lc-fit .lc2,.lmain .lc-visa .lc2{flex:none}
+  .lmain .lc-fit .lc1,.lmain .lc-visa .lc1:not(.neg):not(.pos):not(.warn){color:var(--muted)}
+  .lmain .lc-fit .lc1 b{font-weight:400}
+}
