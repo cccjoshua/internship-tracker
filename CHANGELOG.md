@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.1 · Apple reference styling (Nov 7, 2026)
+- Visual pass against the Apple `DESIGN.md` from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (copy in `docs/reference/apple-DESIGN.md`). Stylesheets only; no markup, script or data changes.
+- One Action Blue (`#0066CC`, `#2997FF` on dark) for links, buttons and selection; solid 2px focus ring in `#0071E3`.
+- Cards and panels on a 1px hairline instead of drop shadows; radii reduced to 8 / 11 / 18 and the capsule.
+- Weight ladder 400 / 600 (no 500 or 700); headlines at 600 with Apple-tight tracking.
+- Buttons: blue primary pill, outline secondary pill, capsule segmented controls and search field, press = scale(.95).
+- Dark mode: true black canvas with `#272729` panels.
+
 ## 0.4 · Truthful resumes and correct data (Nov 6, 2026)
 - **Resume standard** based on Rice Center for Career Development guidance: one page, a reference layout, bolded posting keywords, Professional Experience under Skills, tailoring that updates the current page instead of rewriting it.
 - **Resume score** (match, impact, clarity, format, truth) with the biggest fixes and links to the exact bullet or Profile fact to change; evidence-weighted skill match.
