@@ -6,6 +6,17 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.7.0 · Strict review: scoring, tailoring, one look per number (Dec 10, 2026)
+Approved by the owner after a full review against his own data (101 listings, 48 analyses, 31 resumes, 3 letters).
+- **Track rules:** optical, photonic, device, component and low/high-voltage engineering roles are no longer "SWE" (Anduril *Optical Engineer* ranked 66 as software). "Reinforcement learning" roles are Data Science.
+- **Undergraduate-only titles hidden:** "Sophomore", "Freshman", "Undergraduate intern", UK "Placement Student/Year" count as Bachelor's only when the listing names no degree level.
+- **Listing priority:** a posting that names none of your skills (or was not read) now scores skills at 0.35, not 0.5, so it no longer ties a 6-of-8 match on freshness. "Apply now" weighs the *share* of skills missing (2 of 7 is still strong; 2 of 3 is not): Apply now went from 5 to 9 of 101.
+- **Candidate Fit reweighted:** skills 45 (was 35), education 10 (15), role 10 (15). Education and role are almost always full after the feed's filters, so they had handed a 1-of-4 skills match a passing 60 (Paccar: now 53).
+- **Partial skills:** a requirement more specific than your skill ("React Native" for React, "Azure Data Factory" for Azure) is weighed like an inferred skill and is never offered as something to claim. Filler words ("Python programming") still count as the skill.
+- **Resume score is stricter** (31 resumes: twelve scored a flat 100; now 77–98, each with fixes): results vs scale (a third of bullets should say what changed), -ing openers and present tense on finished work, Technical Skills listed once each, tools not phrases, at most ~30 items.
+- **Prompts:** tailoring asks for results over scale and a clean skills section; bullet rewrites follow the entry's tense; cover letters avoid machine-sounding wording and em dashes, and open with something specific to the company. The letter checklist flags those phrases by name.
+- **Screens:** listing priority is an outlined circle and Fit keeps the coloured arc, so the two never look alike. Dashboard shows Results (waiting / moved on / rejected / offers) instead of repeating the Insights pipeline chart. Next-step buttons say what they do ("Analyze", "Write resume"). The same company and role listed per city is one row with every place, dismissed together. Insights no longer calls rejections "replies"; the scoring check is folded away.
+
 ## 0.6.2 · Degree tags: unknown is not "other" (Dec 10, 2026)
 - A feed tag that is not a degree level ("Incomplete", meaning unknown) no longer hides a listing, in the refresh and on the page.
 - Verified on the live refresh: 185 listings hidden for degree level (164 Bachelor's only, 15 PhD only, 4 MBA only), all listed in the new dialog. Spot check of three Bachelor's-only postings (Smartsheet, Emerson Collective, iCapital): all three really were undergraduate-only.

@@ -22,12 +22,12 @@ test('#1 empty Profile + empty analysis: no score, not 74', () => {
 test('#1 unknown components get no free points and are not counted as gaps', () => {
   const a = { requiredSkills: ['Python', 'SQL'] };
   const r = C.fit(PROFILE, a, { settings: SET, role: 'Software Engineer Intern' });
-  // skills 1.0 + role 1.0 known; education/experience/location/auth unknown -> excluded, coverage 50% -> no total
+  // skills 1.0 + role 1.0 known; education/experience/location/auth unknown -> excluded, coverage 55% -> no total
   assert.equal(r.total, null);
   const r2 = C.fit(PROFILE, Object.assign({ audience: { degreeLevels: ['Master'] }, location: { workMode: 'onsite', places: ['Austin, TX'] } }, a), { settings: SET, role: 'Software Engineer Intern' });
   // Python is only listed (0.7 credit), SQL is shown at work: skills (2·0.7 + 2·1 + 0.5·2) / (4 + 2) = 0.733 (two skills is thin
-  // evidence), everything else full: (35·0.733 + 15 + 15 + 10) / 75 = 0.88
-  assert.equal(r2.total, 88);
+  // evidence), everything else full: (45·0.733 + 10 + 10 + 10) / 75 = 0.84
+  assert.equal(r2.total, 84);
   assert.equal(r2.verdict, 'ok'); // an F-1 intern on CPT: silence on sponsorship is neither a question nor a score bonus
   assert.equal(r2.parts.find((p) => p.k === 'auth').known, false);
 });
@@ -165,4 +165,56 @@ test('analyzed posting for Bachelor students only is not eligible for a Master s
   const r = C.fit(PROFILE, { requiredSkills: ['Python'], audience: { degreeLevels: ['Bachelor'] } }, { settings: SET, role: 'SWE Intern' });
   assert.equal(r.verdict, 'blocked');
   assert.equal(r.eligibility.find((e) => e.key === 'degree').status, 'fails');
+});
+
+test('#scoring-v3 a requirement more specific than your skill is partial, never claimed', () => {
+  const P = { skills: [{ value: 'React, Azure, Python' }] };
+  const S = C.skillSet(P, { mySkills: [] });
+  assert.equal(C.hasSkill('React Native', S), 'partial');
+  assert.equal(C.hasSkill('Azure Data Factory', S), 'partial');
+  assert.equal(C.hasSkill('Python programming', S), 'direct'); // filler words ask for nothing more
+  assert.equal(C.claimable('React Native', S), false);
+  const r = C.fit(P, { requiredSkills: ['React Native'] }, { settings: { mySkills: [] }, role: 'Software Engineer Intern' });
+  assert.equal(r.skills.inferred[0].from, 'react');
+  assert.deepEqual(C.unsupportedSkills('React Native', P, { mySkills: [] }), ['React Native']);
+});
+
+test('#scoring-v3 hardware disciplines are not SWE; undergraduate-only titles are Bachelor\'s only', () => {
+  assert.equal(C.inferTrack('Optical Engineer Intern'), 'Other');
+  assert.equal(C.inferTrack('Device Engineering Intern'), 'Other');
+  assert.equal(C.inferTrack('Component Engineering Co-op'), 'Other');
+  assert.equal(C.inferTrack('Systems Architecture Engineer Intern - LV Architecture'), 'Other');
+  assert.equal(C.inferTrack('Software Engineer Intern'), 'SWE');
+  assert.equal(C.inferTrack('Optical ML Engineer Intern'), 'DS');
+  assert.ok(C.degreeExcluded({ role: 'CUNY Sophomore Intern - Technology', degrees: [] }, 'Master'));
+  assert.ok(C.degreeExcluded({ role: 'Software Engineering Placement Student Intern', degrees: [] }, 'Master'));
+  assert.ok(!C.degreeExcluded({ role: 'Placement Student Intern', degrees: ["Master's"] }, 'Master'));
+  assert.ok(!C.degreeExcluded({ role: 'Junior Data Analyst Intern', degrees: [] }, 'Master'));
+});
+
+test('#scoring-v3 Apply now weighs the share of skills missing; unread postings rank below matched ones', () => {
+  const st = { topScore: 60, minScore: 40 };
+  assert.equal(C.action({ total: 80, matched: ['a', 'b', 'c', 'd', 'e'], missing: ['f', 'g'] }, st, { top: 70, low: 50 })[0], 'now');
+  assert.equal(C.action({ total: 80, matched: ['a'], missing: ['f', 'g'] }, st, { top: 70, low: 50 })[0], 'tailor');
+  const base = { source: 'simplify', role: 'Software Engineer Intern', posted: '2026-12-09', locations: ['Palo Alto, CA'] };
+  const S = { mySkills: ['Python', 'SQL', 'Java', 'Git', 'pandas', 'NumPy'] };
+  const unread = C.score(Object.assign({ skillsFound: [] }, base), S, '2026-12-10').total;
+  const matched = C.score(Object.assign({ skillsFound: ['Python', 'SQL', 'Java', 'Git', 'pandas', 'NumPy', 'Spark', 'Scala'] }, base), S, '2026-12-10').total;
+  assert.ok(matched > unread, `${matched} > ${unread}`);
+});
+
+test('#scoring-v3 resume score: skills hygiene, results vs scale, tense', () => {
+  const page = (skills, bullets, date) => ({ header: { contact: 'linkedin.com/in/x' }, sections: [
+    { kind: 'skills', title: 'Technical Skills', lines: skills.map((v, i) => ({ label: 'L' + i, value: v })) },
+    { kind: 'entries', key: 'experience', title: 'Professional Experience', entries: [{ id: 'e', title: 'Co', date: date || 'Feb 2025 – Apr 2025', bullets: bullets.map((t, i) => ({ id: 'b' + i, text: t })) }] }] });
+  const L = { pages: 1, size: 10.5, tight: 1, fill: 0.9 };
+  const good = C.resumeScore(page(['Python, SQL, Java', 'PyTorch, pandas'], ['Raised model accuracy from 78% to 80% by tuning a PyTorch TextCNN on 2,000 documents', 'Built three workflow forms for 12 business clients with C# and SQL Server queries']), { layout: L });
+  const bad = C.resumeScore(page(['Python, SQL', 'Python, large language model agent evaluation and benchmarking'], ['Building three workflow forms for 12 business clients with C# and SQL Server queries', 'Develop reporting queries for 7 internal teams using Microsoft SQL Server and C#']), { layout: L });
+  assert.ok(good.total > bad.total, `${good.total} > ${bad.total}`);
+  const txt = bad.fixes.map((f) => f.text).join(' | ');
+  assert.match(txt, /python on one line only/i);
+  assert.match(txt, /Name the tool/);
+  assert.match(txt, /-ing word/);
+  assert.match(txt, /present tense for finished work/);
+  assert.match(txt, /scale, not a result/);
 });

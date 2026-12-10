@@ -65,6 +65,7 @@ NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sp
 INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
 INTERN_NO_SPONSOR_CAP = 70
 RECENCY_HALF_LIFE = 7
+UNKNOWN_SKILLS = 0.35  # listing skills value when the posting names none of the catalog skills (mirrors core.js)
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
 # Skills you can truthfully claim (from Experience_Details.md). The page lets you edit
@@ -945,9 +946,9 @@ def infer_track(title, category=""):
         return "Other"
     if re.search(r"analyst|analytics|insights", t, re.I):
         return "DA"
-    if re.search(r"data scien|machine learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
+    if re.search(r"data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
         return "DS"
-    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer", t, re.I):
+    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
         return "Other"
     if re.search(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer", t, re.I):
         return "SWE"
@@ -1027,7 +1028,18 @@ def settings_of(s):
     }
 
 
+# Titles only undergraduates can hold ("Sophomore Intern", a UK "Placement Student" year). Mirrors core.js UNDERGRAD_ONLY.
+UNDERGRAD_ONLY = re.compile(r"\b(freshm[ae]n|sophomores?|undergrad(?:uate)?s? only|undergraduate (?:students?|interns?|internship)|placement (?:student|year)|industrial placement|year[- ]in[- ]industry|high school)\b", re.I)
+
+
 def degrees_of(l):
+    got = _degrees_listed(l)
+    if not any(d in KNOWN_DEGREES for d in got) and UNDERGRAD_ONLY.search(l.get("role") or ""):
+        return ["Bachelor's"]
+    return got
+
+
+def _degrees_listed(l):
     if isinstance(l.get("degrees"), list):
         return l["degrees"]
     s, out = l.get("degree") or "", []
@@ -1123,7 +1135,7 @@ def components(l, settings=None, today=None):
     mine = set(s["mySkills"])
     matched = [k for k in found if k in mine]
     missing = [k for k in found if k not in mine]
-    skills = (len(matched) + 0.5) / (len(found) + 1) if found else 0.5
+    skills = (len(matched) + 0.5) / (len(found) + 1) if found else UNKNOWN_SKILLS  # mirrors core.js
     sp = sponsor_of(l)
     sponsor = sponsor_evidence(l)
     if sp == "yes" or l.get("friendly"):
@@ -1259,6 +1271,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         # Only real degree levels count: a tag like "Incomplete" (degree unknown) never hides a listing.
         degrees = [d for d in (it.get("degrees") or []) if d in KNOWN_DEGREES]
+        if not degrees and UNDERGRAD_ONLY.search(it.get("title") or ""):
+            degrees = ["Bachelor's"]  # "Sophomore Intern", "Placement Student": undergraduates only
         if degrees and not (flt["degrees"] & set(degrees)):
             degree_hidden.append({"company": it.get("company_name") or "", "role": it.get("title") or "", "url": it.get("url") or "", "degrees": list(degrees),
                                   "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})

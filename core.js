@@ -8,6 +8,7 @@
   'use strict';
 
   const WEIGHT_KEYS = ['fit', 'skills', 'sponsor', 'recency', 'degree', 'location'];
+  const UNKNOWN_SKILLS = 0.35; // listing skills value when the posting names none of the catalog skills (mirrors fetcher)
 
   /* Every catalog skill the fetcher can detect in posting text (keys of fetcher.SKILLS). */
   const SKILL_NAMES = [
@@ -70,8 +71,8 @@
   const isFin = T(/financ|accounting|audit|\btax\b|investment|equity research|credit/i);
   const isDataWord = T(/data|analytics/i);
   const isDA = T(/analyst|analytics|insights/i);
-  const isDS = T(/data scien|machine learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
-  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer/i);
+  const isDS = T(/data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
+  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer/i);
   const isSWE = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer/i);
 
   function inferTrack(title, category) {
@@ -99,7 +100,15 @@
   }
 
   /* Degrees as a list ("Bachelor's", "Master's", "PhD", "MBA"), from the feed or a free-text field like "BS/MS". */
+  /* Titles that only undergraduates can hold ("Sophomore Intern", a UK "Placement Student" year): treated as Bachelor's
+     only when the listing names no degree level, so a Master's student never sees them. Mirrors fetcher.UNDERGRAD_ONLY. */
+  const UNDERGRAD_ONLY = /\b(freshm[ae]n|sophomores?|undergrad(?:uate)?s? only|undergraduate (?:students?|interns?|internship)|placement (?:student|year)|industrial placement|year[- ]in[- ]industry|high school)\b/i;
+  const KNOWN_LEVEL = ['Associate', "Bachelor's", "Master's", 'PhD', 'MBA'];
   function degreesOf(l) {
+    const got = degreesListed(l);
+    return !got.some((x) => KNOWN_LEVEL.indexOf(x) >= 0) && UNDERGRAD_ONLY.test(String(l.role || '')) ? ["Bachelor's"] : got;
+  }
+  function degreesListed(l) {
     if (Array.isArray(l.degrees)) return l.degrees;
     const s = l.degree || '';
     const out = [];
@@ -155,8 +164,10 @@
     const mine = new Set(s.mySkills);
     const matched = found.filter((k) => mine.has(k));
     const missing = found.filter((k) => !mine.has(k));
-    /* Half a skill of prior each way: 3 of 3 = 0.88, 0 of 2 = 0.17; nothing found = 0.5 (unknown, not a gap). */
-    const skills = found.length ? (matched.length + 0.5) / (found.length + 1) : 0.5;
+    /* Half a skill of prior each way: 3 of 3 = 0.88, 0 of 2 = 0.17. Nothing found = 0.35: not a gap, but a listing whose
+       text names none of your skills (or was not read) is weaker evidence than one that names most of them, so it no
+       longer ties with a 6-of-8 match on freshness alone. */
+    const skills = found.length ? (matched.length + 0.5) / (found.length + 1) : UNKNOWN_SKILLS;
 
     const sp = sponsorOf(l);
     let sponsor = sponsorEvidence(l);
@@ -230,7 +241,10 @@
   function action(scored, settings, cut) {
     const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
     if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
-    if ((scored.missing || []).length >= 2 || scored.total < top) return ['tailor', 'Tailor first'];
+    /* Missing skills hold a listing back only when they are a real share of what it asks: 2 of 7 missing is still a
+       strong match, 2 of 3 is not. */
+    const miss = (scored.missing || []).length, asked = miss + (scored.matched || []).length;
+    if ((miss >= 2 && miss / asked > 1 / 3) || scored.total < top) return ['tailor', 'Tailor first'];
     /* Relative mode: "Apply now" needs real skill evidence (two or more skills found in the posting), never
        freshness alone or a single matched word. */
     if (cut && (scored.matched || []).length + (scored.missing || []).length < 2) return ['tailor', 'Tailor first'];
@@ -326,7 +340,9 @@
        3. A synonym is a match; a related skill is partial credit, labelled "inferred", never chained. */
   const FIT_KEYS = ['skills', 'education', 'experience', 'role', 'location', 'auth'];
   const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role fit', location: 'Location', auth: 'Work authorization' };
-  const FIT_WEIGHTS = { skills: 35, education: 15, experience: 10, role: 15, location: 10, auth: 15 };
+  /* Skills decide most of the Fit. Education and role are near-constant for listings that already passed the feed's
+     degree and track filters (almost always 100%), so at 15 + 15 they handed a 1-of-4 skills match a passing score. */
+  const FIT_WEIGHTS = { skills: 45, education: 10, experience: 10, role: 10, location: 10, auth: 15 };
   const MIN_COVERAGE = 0.6, BLOCKED_CAP = 35, IMPLIED_CREDIT = 0.5, SKILL_PRIOR = 0.5, SKILL_PRIOR_W = 2;
   /* An eligible job with a sponsorship risk (an internship that will not sponsor later) stays below the 75 "strong fit" band. */
   const RISK_CAP = 70;
@@ -404,7 +420,7 @@
   const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed only' };
   /* Evidence level of a skill you have: 'work' | 'project' | 'listed' | 'implied' | null. */
   function skillDepth(term, S) {
-    const h = hasSkill(term, S);
+    const h = credited(term, S);
     if (h !== 'direct') return h;
     if (!S.depth) return 'work';
     const k = nk(term);
@@ -413,19 +429,41 @@
     if (k.length >= 4) { const re = wordRe(k); for (const x of S.set) if (x.length >= 4 && (re.test(x) || wordRe(x).test(k))) { const d = S.depth.get(x); if (!best || DEPTH_CREDIT[d] > DEPTH_CREDIT[best]) best = d; } }
     return best || 'listed';
   }
-  /* 'direct' | 'implied' | null */
+  /* Words that make a requirement longer without asking for anything more ("Python programming", "SQL skills"). */
+  const FILLER = new Set(['and', 'or', 'of', 'in', 'for', 'with', 'the', 'a', 'an', 'to', 'skills', 'skill', 'experience', 'knowledge', 'proficiency',
+    'familiarity', 'understanding', 'fundamentals', 'basics', 'concepts', 'principles', 'programming', 'development', 'developing', 'language', 'languages',
+    'tools', 'tooling', 'techniques', 'methods', 'framework', 'frameworks', 'libraries', 'library', 'model', 'models', 'modeling', 'strong', 'solid', 'good',
+    'working', 'hands-on', 'practical', 'applied', 'basic', 'advanced', 'etc', 'related', 'similar', 'such', 'as', 'using', 'use', 'general']);
+  /* 'direct' | 'implied' | 'partial' | null. 'partial': the requirement names one of your skills plus something more
+     specific ("React Native" for React, "Azure Data Factory" for Azure): weighed like an inferred skill, never as having it. */
   function hasSkill(term, S) {
     const k = nk(term);
     if (!k || !S) return null;
     if (S.no && S.no.has(k)) return null;
     if (S.set.has(k)) return 'direct';
+    let part = null;
     if (k.length >= 4) {
       const re = wordRe(k);
-      for (const x of S.set) if (x.length >= 4 && (re.test(x) || wordRe(x).test(k))) return 'direct';
+      for (const x of S.set) {
+        if (x.length < 4) continue;
+        if (re.test(x)) return 'direct'; // your skill is the more specific one ("SQL Server" covers "SQL")
+        if (wordRe(x).test(k)) {
+          const rest = k.replace(wordRe(x, 'g'), ' ').split(/[^a-z0-9+#.-]+/).filter((w) => w && !FILLER.has(w));
+          if (!rest.length) return 'direct';
+          if (!part) part = x;
+        }
+      }
     }
     if (S.implied && S.implied.has(k)) return 'implied';
+    if (part) { if (!S.via) S.via = new Map(); S.via.set(k, part); return 'partial'; }
     return null;
   }
+  /* What you have that suggests an inferred or partial skill (for "inferred from …"). */
+  const inferredFrom = (term, S) => { const k = nk(term); return (S.implied && S.implied.get(k)) || (S.via && S.via.get(k)) || ''; };
+  /* hasSkill, with a partial match counted as inferred: for the Fit's credit, never for claiming it on a page. */
+  const credited = (term, S) => { const h = hasSkill(term, S); return h === 'partial' ? 'implied' : h; };
+  /* Something you can truthfully put on a page: a direct or implied skill, not a partial one. */
+  const claimable = (term, S) => { const h = hasSkill(term, S); return h === 'direct' || h === 'implied'; };
   const ym = (s) => { const m = /^(\d{4})-(\d{2})/.exec(s || ''); return m ? +m[1] * 12 + (+m[2] - 1) : null; };
   const ymText = (s) => { const v = ym(s); return v === null ? '' : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][v % 12] + ' ' + Math.floor(v / 12); };
   const NOW_FUTURE = /authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship/i;
@@ -504,8 +542,8 @@
     const depthOf = new Map();
     const kind = new Map([...req, ...opt].map((x) => {
       const ops = anyOf(x);
-      if (ops.length < 2) { const d = skillDepth(x, S); if (d && d !== 'implied') depthOf.set(x, d); return [x, hasSkill(x, S)]; }
-      const got = ops.map((o) => [o, hasSkill(o, S)]), d = got.filter((g) => g[1] === 'direct'), im = got.filter((g) => g[1] === 'implied');
+      if (ops.length < 2) { const d = skillDepth(x, S); if (d && d !== 'implied') depthOf.set(x, d); return [x, credited(x, S)]; }
+      const got = ops.map((o) => [o, credited(o, S)]), d = got.filter((g) => g[1] === 'direct'), im = got.filter((g) => g[1] === 'implied');
       label.set(x, d.length ? d.map((g) => g[0]).join(' / ') : im.length ? im[0][0] : ops.join(' or '));
       if (d.length) depthOf.set(x, d.map((g) => skillDepth(g[0], S)).sort((a2, b2) => DEPTH_CREDIT[b2] - DEPTH_CREDIT[a2])[0]);
       return [x, d.length ? 'direct' : im.length ? 'implied' : null];
@@ -513,7 +551,7 @@
     const show = (x) => label.get(x) || x;
     const credit = (x) => kind.get(x) === 'direct' ? DEPTH_CREDIT[depthOf.get(x) || 'work'] : kind.get(x) === 'implied' ? IMPLIED_CREDIT : 0;
     const reqHit = req.filter((x) => kind.get(x)), optHit = opt.filter((x) => kind.get(x));
-    const inferred = [...reqHit, ...optHit].filter((x) => kind.get(x) === 'implied').map((x) => ({ term: show(x), from: S.implied.get(nk(show(x))) }));
+    const inferred = [...reqHit, ...optHit].filter((x) => kind.get(x) === 'implied').map((x) => ({ term: show(x), from: inferredFrom(show(x), S) }));
     const denom = 2 * req.length + opt.length, haveSkills = S.set.size > 0;
     /* Few listed skills are weak evidence: one matched requirement is not a 100% skills match. The value is pulled
        toward the middle as if one more required skill were half met (weight 2 at 0.5), which matters for postings
@@ -725,7 +763,8 @@
     const flat = String(value || '').replace(/\(([^()]*)\)/g, ', $1').replace(/[()]/g, ' ');
     return splitTerms(flat).filter((item) => {
       const k = nk(item), raw = String(item).toLowerCase().trim();
-      if (!k || k.length < 2 || hasSkill(item, S)) return false;
+      const h = hasSkill(item, S);
+      if (!k || k.length < 2 || (h && h !== 'partial')) return false;
       if (wordRe(k).test(blob) || wordRe(raw).test(blob)) return false;
       if (CATEGORY_BACKING[k] && CATEGORY_BACKING[k].test(blob)) return false;
       const words = raw.split(/[^a-z0-9+#]+/).filter((w) => w.length >= 3 && !/^(and|the|for|with|of)$/.test(w));
@@ -749,7 +788,7 @@
       const forms = [k, name.toLowerCase(), ...Object.keys(ALIAS).filter((x) => ALIAS[x] === k)];
       if (!forms.some((f) => wordRe(f).test(tl)) || forms.some((f) => wordRe(f).test(sl)) || (CATEGORY_BACKING[k] && CATEGORY_BACKING[k].test(src))) continue;
       if (S && S.no && S.no.has(k)) out.push(`${name} is on your Do-not-claim list`);
-      else if (S && !hasSkill(name, S)) out.push(`${name} is not in your Profile`);
+      else if (S && !claimable(name, S)) out.push(`${name} is not in your Profile`);
       else out.push(`${name} is not in the cited facts (it may belong to another experience)`);
     }
     if (LEAD_VERB.test(t) && !LEAD_FACT.test(src)) out.push(`“${t.trim().split(/\s+/)[0]}” claims more than the cited facts`);
@@ -767,6 +806,11 @@
   const UNBACKED_CAP = 84; // just under "Strong" (85)
   const RS_LABEL = { match: 'Match', impact: 'Impact', clarity: 'Clarity', format: 'Format', truth: 'Truth' };
   const WEAK_START = /^(responsible|duties|tasks?|was|were|is|are|i|my|the|a|an|worked on|helped|assisted|in charge|participated)\b/i;
+  /* A bullet that says what changed (a percentage, "from 78% to 80%", "cut … by 3", accuracy, latency), not only how big
+     the work was (team size, record counts). Recruiters read outcomes as impact; scale alone is context. */
+  const OUTCOME = /\d+(?:\.\d+)?\s?%|\b\d+(?:\.\d+)?\s?[x×]\b|\bfrom\b[^,;]{0,40}\bto\b\s*[~≈]?\d|\b(?:reduc|increas|improv|rais|cut|sav|boost|accelerat|shorten|lower|grew|grow|decreas|eliminat|doubl|halv|sped|speed)\w*\b[^.;]{0,60}\d|\b(?:accuracy|latency|throughput|error rate|recall|precision|f1|runtime|speed-?up|uptime|conversion)\b/i;
+  const GERUND = /^[A-Za-z]+ing\b/;
+  const PRESENT_OPENER = /^(build|develop|design|create|write|lead|manage|implement|analy[sz]e|train|test|maintain|improve|optimi[sz]e|collaborate|use|work|support|conduct|perform|deploy|automate|integrate|research|evaluate|engineer|architect|coordinate|present)s?\b/i;
   const VAGUE = /\b(responsible for|helped( to)?|assisted (with|in)|worked on|various|a variety of|etc\.?|successfully|effectively|utilized|participated in|duties included)\b/i;
   function resumeScore(m, ctx) {
     ctx = ctx || {};
@@ -792,7 +836,7 @@
       (a.keywords || []).filter((k) => (k.kind === 'tool' || k.kind === 'skill') && num(k.importance, 1) >= 2).forEach((k) => add(k.term, 1, false));
       let have = 0, got = 0; const miss = [];
       for (const it of items) {
-        const mine = it.ops.filter((o) => hasSkill(o, S));
+        const mine = it.ops.filter((o) => { const h = hasSkill(o, S); return h && h !== 'partial'; });
         if (!mine.length) continue;
         have += it.w;
         if (it.ops.some(shown)) got += it.w; else miss.push({ term: mine[0], req: it.req, w: it.w });
@@ -804,9 +848,18 @@
     // impact
     if (bullets.length) {
       const withNum = bullets.filter((x) => /\d/.test(x.b.text)), weak = bullets.filter((x) => WEAK_START.test(x.b.text.trim()));
-      const numShare = withNum.length / bullets.length;
-      v.impact = 0.65 * Math.min(1, numShare / 0.5) + 0.35 * (1 - weak.length / bullets.length);
-      notes.impact = `${withNum.length} of ${bullets.length} bullets have a number · ${bullets.length - weak.length} open with an action verb`;
+      const outs = bullets.filter((x) => OUTCOME.test(x.b.text));
+      const numShare = withNum.length / bullets.length, outShare = outs.length / bullets.length;
+      v.impact = 0.45 * Math.min(1, numShare / 0.5) + 0.3 * Math.min(1, outShare * 3) + 0.25 * (1 - weak.length / bullets.length);
+      notes.impact = `${withNum.length} of ${bullets.length} bullets have a number · ${outs.length} show a result · ${bullets.length - weak.length} open with an action verb`;
+      if (outShare < 1 / 3) {
+        /* Entries with no result yet first: one fix per entry, so the list stays short. */
+        const seenE = new Set();
+        for (const x of bullets.filter((y) => /\d/.test(y.b.text) && !OUTCOME.test(y.b.text))) {
+          if (seenE.has(x.e) || seenE.size >= Math.ceil(bullets.length / 3) - outs.length) continue; seenE.add(x.e);
+          fix('impact', 'This number shows scale, not a result. If your Profile has one, say what changed: faster, fewer errors, higher accuracy, time saved', { bullet: x.b.id, text: x.b.text }, 0.8);
+        }
+      }
       if (numShare < 0.5) {
         const cand = bullets.filter((x) => !/\d/.test(x.b.text)).slice(0, Math.max(1, Math.ceil(bullets.length * 0.5) - withNum.length));
         cand.forEach((x) => fix('impact', 'Add a number your Profile has (users, records, time saved, team size, accuracy) or swap in a quantified point', { bullet: x.b.id, text: x.b.text }, 1));
@@ -822,6 +875,8 @@
         if (tx.length < 45) why.push('too short to show what you did and why it mattered');
         if (VAGUE.test(tx)) why.push(`vague wording (“${(VAGUE.exec(tx) || [''])[0]}”)`);
         if (/\.$/.test(tx)) why.push('ends with a period');
+        if (GERUND.test(tx) && !/^(?:engineering|during|bring)\b/i.test(tx)) why.push('opens with an -ing word: use a past-tense verb (Built, Led)');
+        else if (!/present|current|now/i.test(String(x.e.date || '')) && PRESENT_OPENER.test(tx)) why.push('present tense for finished work: use the past tense');
         if (why.length) { bad++; fix('clarity', why.join('; '), { bullet: x.b.id, text: tx }, 0.6); }
       }
       const rep = [];
@@ -844,6 +899,18 @@
     const ents = secs.filter((x) => x.kind === 'entries' && x.key !== 'education').flatMap((x) => (x.entries || []).filter((e) => !e.hidden));
     const off = ents.filter((e) => { const n = (e.bullets || []).filter((b) => !b.hidden && String(b.text || '').trim()).length; return n && (n < 2 || n > 5); });
     checks.push([2, !off.length, off.length ? `${off.length} entr${off.length > 1 ? 'ies' : 'y'} outside 2–5 bullets` : '2–5 bullets per entry', 'Give each job or project 2–5 bullets', off.length ? { entry: off[0].id } : null]);
+    /* Technical Skills: tools and technologies, each once. A phrase ("LLM agent evaluation and benchmarking") reads as a
+       sentence, a repeated item wastes the line, and more than ~30 items reads as a keyword dump. */
+    const skSec = secs.find((x) => x.key === 'skills' || x.kind === 'skills');
+    if (skSec) {
+      const items = [];
+      for (const l of (skSec.lines || []).filter((y) => !y.hidden)) for (const it of splitTerms(String(l.value || '').replace(/\(([^()]*)\)/g, ', $1'))) items.push(it);
+      const cnt = new Map(); for (const it of items) { const k = nk(it); cnt.set(k, (cnt.get(k) || 0) + 1); }
+      const dups = [...cnt].filter(([, n]) => n > 1).map(([k]) => k), long = items.filter((it) => it.split(/\s+/).length > 4);
+      checks.push([1, !dups.length, dups.length ? `Repeated in Skills: ${dups.slice(0, 3).join(', ')}` : 'Each skill listed once', `List ${dups.slice(0, 2).join(', ') || 'each skill'} on one line only`, { goto: 'skills' }]);
+      checks.push([1, !long.length, long.length ? `${long.length} skill${long.length > 1 ? 's are phrases' : ' is a phrase'}: “${long[0].slice(0, 40)}”` : 'Skills are tools, not phrases', 'Name the tool or method in a few words; let a bullet describe what you did with it', { goto: 'skills' }]);
+      checks.push([1, items.length <= 30, `${items.length} skills listed`, 'Over 30 skills reads as a keyword dump: keep the ones this posting asks for and you can discuss', { goto: 'skills' }]);
+    }
     const contact = String((m && m.header && m.header.contact) || '');
     checks.push([1, /linkedin/i.test(contact), 'LinkedIn in the header', 'Add your LinkedIn URL in Profile › Basics', { goto: 'basics' }]);
     const ix = (k) => secs.findIndex((x) => x.key === k || x.kind === k), ex = ix('experience'), sk = ix('skills');
@@ -884,7 +951,7 @@
   function profileCatalogSkills(profile, settings) {
     const S = skillSet(profile || {}, Object.assign({}, settings, { mySkills: [] }));
     if (!S.set.size) return null;
-    return SKILL_NAMES.filter((k) => !!hasSkill(k, S)); // direct or implied (PyTorch implies Deep learning)
+    return SKILL_NAMES.filter((k) => { const h = hasSkill(k, S); return h === 'direct' || h === 'implied'; }); // direct or implied (PyTorch implies Deep learning)
   }
 
   /* ---------- open applications per company ----------
@@ -1000,6 +1067,6 @@
   }
 
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
-    FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
+    FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
+    resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

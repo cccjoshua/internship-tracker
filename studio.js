@@ -778,7 +778,7 @@ function kwPanel(compact) {
   const SOFT = (k) => k.kind === 'soft' || k.kind === 'credential';
   const txt = resumeText(ST.model), all = a.keywords || [];
   const ks = C.keywordScore(txt, all.filter((k) => !SOFT(k))), soft = C.keywordScore(txt, all.filter(SOFT)), Sk = C.skillSet(P.data, I.S.settings);
-  const can = ks.miss.filter((k) => C.hasSkill(k.term, Sk)), cannot = ks.miss.filter((k) => !C.hasSkill(k.term, Sk));
+  const can = ks.miss.filter((k) => C.claimable(k.term, Sk)), cannot = ks.miss.filter((k) => !C.claimable(k.term, Sk));
   const softChips = [...soft.hit.map((k) => `<span class="chip v-yes">${esc(k.term)}</span>`), ...soft.miss.map((k) => `<span class="chip">${esc(k.term)}</span>`)].join('');
   return `${compact ? '' : `<div class="kw-head"><span class="ring sm ${I.band(ks.score)}" style="--p:${ks.score}"><span>${ks.score}</span></span><div><b>Keyword coverage ${ks.score}%</b><div class="sub">${ks.hit.length} of ${ks.hit.length + ks.miss.length} technical keywords from the posting appear in this resume, weighted by importance. Wording only: it does not change your fit, and it is not any employer’s ATS score</div></div></div>`}
     ${can.length ? `<div class="kw-l"><span class="sk-l">In your profile, not on this resume</span>${can.map((k) => `<span class="chip kw-can" title="Importance ${k.importance}">${esc(k.term)}</span>`).join('')}</div>` : ''}
@@ -826,8 +826,8 @@ function factsPanel(J, a, job) {
     ${(() => {
       /* Most important first; yours marked; the first 12 shown, the rest one click away (a wall of 25 pills hid the point). */
       const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1));
-      const chip = (k) => { const have = !!C.hasSkill(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
-      const mine = kw.filter((k) => C.hasSkill(k.term, Sk)).length;
+      const chip = (k) => { const have = !!C.claimable(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
+      const mine = kw.filter((k) => C.claimable(k.term, Sk)).length;
       return kw.length ? `<div class="kw-block"><div class="kw-l"><span class="sk-l">Keywords <span class="hint">${mine} of ${kw.length} in your Profile · most important first</span></span>${kw.slice(0, 12).map(chip).join('')}</div>
         ${kw.length > 12 ? `<details class="kw-more"><summary>${kw.length - 12} more keywords</summary><div class="kw-l">${kw.slice(12).map(chip).join('')}</div></details>` : ''}</div>` : '';
     })()}
@@ -1337,7 +1337,8 @@ function checksBox(items, title) {
   return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">Rice CCD guide · free</span></summary>
     <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? '✓' : '!'}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
-const CLICHE = /i am writing to (express|apply)|passionate|perfect fit|esteemed|to whom it may concern|dream (company|job)/i;
+/* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
+const CLICHE = /i am writing to (express|apply)|passionate|perfect fit|esteemed|to whom it may concern|dream (company|job)|thrilled|excited to apply|leverag(e|ing) my|fast-paced|dynamic (team|environment)|cutting-edge|unique blend|proven track record|hit the ground running|aligns? perfectly|i am confident that|\bdelve|tapestry|team player|detail-oriented|—/i;
 function letterChecks(m, f, company) {
   const paras = (m.paragraphs || []).filter((x) => !x.hidden).map((x) => (typeof x === 'string' ? x : x.text) || '').filter((x) => x.trim()), all = paras.join(' ');
   const words = all.split(/\s+/).filter(Boolean).length;
@@ -1354,7 +1355,7 @@ function letterChecks(m, f, company) {
     { ok: !sents.length || iStart / sents.length <= 0.4, t: `${iStart} of ${sents.length} sentences start with “I”`, tip: 'Vary sentence structure instead of starting each sentence with “I”.' },
     { ok: /interview|discuss|conversation|speak with|talk with|meet/i.test(last), t: /interview|discuss|conversation|speak with|talk with|meet/i.test(last) ? 'Asks for a conversation or interview' : 'Closing doesn’t mention an interview', tip: 'Indicate your desire and availability for an interview.' },
     { ok: words >= 200 && words <= 420, t: `${words} words`, tip: 'About 250–380 words fits one page comfortably.' },
-    { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? 'Contains a stock phrase' : 'No stock phrases', tip: 'Replace phrases like “passionate” or “perfect fit” with specifics.' },
+    { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? `Stock or machine-sounding phrase: “${(CLICHE.exec(all) || [''])[0]}”` : 'No stock phrases', tip: 'Replace it with something specific to this team or a fact from your experience.' },
   ];
 }
 
@@ -1786,7 +1787,7 @@ function dataChecks() {
     const manual = S.settings.skillsSource === 'manual'; // with Profile skills, the scorer and the Profile cannot disagree
     const bad = manual ? (S.settings.mySkills || []).filter((x) => no.has(C.nk(x))) : [];
     if (bad.length) add('err', 'Profile', `Ticked for listing scores but on your Do not claim list: ${bad.join(', ')}`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
-    const unshown = manual ? (S.settings.mySkills || []).filter((x) => !C.hasSkill(x, Sk)) : [];
+    const unshown = manual ? (S.settings.mySkills || []).filter((x) => !C.claimable(x, Sk)) : [];
     if (unshown.length) add('info', 'Profile', `Ticked for listing scores but not in any Profile skill line or job: ${unshown.join(', ')}. Add them to a skill line if true, or untick them`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
   }
   // Listings feed

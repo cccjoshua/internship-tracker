@@ -1306,3 +1306,23 @@ input[type=number]{min-height:28px}
   .docs-t .dc-st{flex-direction:column;align-items:flex-start;gap:2px}
   .docs-t .dc-st>*+*::before{content:none}
 }
+
+/* ---- Dec 2026 review: one look per score, outcomes at a glance, diagnostics folded ---- */
+/* Listing priority is an estimate: an outlined circle with no arc. Fit keeps the coloured arc and its FIT label. */
+.ring.pri{background:none;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.ring.pri>span{background:transparent;color:var(--muted);font-weight:500}
+.ring.pri.b1{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,var(--line-strong))}
+.ring.pri.b1>span{color:var(--ink)}
+.outcomes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 2px}
+.outcomes>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--fill-2) 60%,transparent)}
+.outcomes b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.outcomes span{font-size:12px;color:var(--muted)}
+.outcomes .pos b{color:var(--good, var(--tint))}
+@media (max-width:640px){.outcomes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details.panel>summary{cursor:pointer;list-style:none}
+details.panel>summary::-webkit-details-marker{display:none}
+details.panel>summary h2{display:inline-flex;align-items:baseline;gap:8px;margin:0}
+details.panel>summary h2::before{content:"›";display:inline-block;color:var(--muted);transition:transform .15s}
+details.panel[open]>summary h2::before{transform:rotate(90deg)}
+details.panel[open]>summary{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){details.panel>summary h2::before{transition:none}}

@@ -340,3 +340,15 @@ class AtsReaders(unittest.TestCase):
             self.assertEqual(n["i"], 3)
         finally:
             fetcher.http_get, fetcher.time.sleep = orig, sl
+
+
+class ScoringV3(unittest.TestCase):
+    def test_hardware_disciplines_and_undergrad_titles(self):
+        import fetcher as f
+        self.assertEqual(f.infer_track("Optical Engineer Intern"), "Other")
+        self.assertEqual(f.infer_track("Device Engineering Intern"), "Other")
+        self.assertEqual(f.infer_track("Reinforcement Learning Engineer Intern"), "DS")
+        self.assertEqual(f.infer_track("Software Engineer Intern"), "SWE")
+        self.assertEqual(f.degrees_of({"role": "CUNY Sophomore Intern", "degrees": []}), ["Bachelor's"])
+        self.assertEqual(f.degrees_of({"role": "Placement Student Intern", "degrees": ["Master's"]}), ["Master's"])
+        self.assertEqual(f.components({"source": "simplify", "role": "Software Engineer Intern", "skillsFound": []})["v"]["skills"], f.UNKNOWN_SKILLS)

@@ -444,6 +444,18 @@ function scored() {
     if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict });
     return out;
   });
+  /* The same company and role posted more than once (one per city, or a feed duplicate) is one decision: keep the
+     best-scored copy, list every place on it, and dismiss them together. */
+  const best = new Map();
+  for (const l of list) { const k = norm(l.company) + '|' + normStrict(l.role); const b = best.get(k); if (!b || l.total > b.total) best.set(k, l); }
+  for (const l of list) {
+    const k = norm(l.company) + '|' + normStrict(l.role), b = best.get(k); if (b === l) continue;
+    b.twins = [...(b.twins || []), listingKey(l)];
+    const locs = (x) => (Array.isArray(x.locations) && x.locations.length ? x.locations : x.location ? [x.location] : []);
+    b.locations = [...new Set([...locs(b), ...locs(l)])];
+    l.merged = true;
+  }
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].merged) list.splice(i, 1);
   UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
@@ -513,7 +525,8 @@ const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a 
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
 const ring = (n, kind) => kind === 'fit'
   ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}<i class="rk-fit" aria-hidden="true">FIT</i></span></span>`
-  : `<span class="ring sm ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate before analysis (not your fit)" aria-label="Priority ${n}"><span>${n}</span></span>`;
+  /* Priority is an estimate from the listing alone: a plain outlined circle, so it never looks like a Fit at a glance. */
+  : `<span class="ring sm pri ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate from the listing alone, before analysis (not your fit)" aria-label="Priority ${n}, estimate"><span>${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -544,8 +557,8 @@ const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.ro
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
   const k = kitOf(x);
-  if (!k || !k.analyzed) return ['Prepare', 'overview', 'Analyze the posting, then build the resume'];
-  if (!k.resume) return ['Resume', 'resume', 'Build the resume for this job'];
+  if (!k || !k.analyzed) return ['Analyze', 'overview', 'Analyze the posting, then build the resume'];
+  if (!k.resume) return ['Write resume', 'resume', 'Build the resume for this job'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
 }
 function kitLine(x, always) {
@@ -670,8 +683,12 @@ R.dashboard = () => {
   <div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · deadlines first, then saved, then new</small></h2>${topPanel}</section>
     ${attPanel}
-    <section class="panel a-more"><h2>Pipeline <small>n = ${applied}</small>${rates}</h2><div class="funnel">${funnel}</div>
-      <div class="panel-foot"><a class="btn sm plain" href="#insights">Insights: pace, tracks and what is working →</a></div></section>
+    ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
+      const out = [['waiting', appliedA.filter((a) => a.status === 'applied').length, 'Applied, no reply yet'], ['moved on', appliedA.filter((a) => ['oa', 'interview', 'offer'].some((x) => reached(a, x))).length, 'Reached an assessment, interview or offer'],
+        ['rejected', appliedA.filter((a) => reached(a, 'rejected')).length, 'Rejected after applying'], ['offers', appliedA.filter((a) => reached(a, 'offer')).length, 'Offers']];
+      return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
+      <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="panel-foot"><a class="btn sm plain" href="#insights">Pace, tracks and what is working →</a></div></section>`; })()}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
@@ -696,7 +713,7 @@ R.insights = () => {
     return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
   }).join('');
   return `<div class="ins-page">
-    <section class="panel"><h2>Pipeline <small>${applied} applied · replies ${pct(replied, applied)} (rejections included) · reached an assessment or more ${pct(adv, applied)}</small></h2><div class="funnel">${funnel}</div></section>
+    <section class="panel"><h2>Pipeline <small>${applied} applied · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
     <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
     ${insightsPanel()}
     ${agreementPanel()}
@@ -867,18 +884,19 @@ function agreementPairs() {
 function agreementPanel() {
   if (!agreeFacts || agreeRev !== KIT_REV) loadAgreementFacts();
   const pairs = agreementPairs(), g = C.agreement(pairs);
-  const head = `<h2>Does listing priority find your best fits? <small>every analyzed job · priority without the freshness part, since Fit ignores dates</small></h2>`;
-  if (!g.ci) return `<section class="panel a-agree">${head}<p class="sub">${!agreeFacts ? 'Reading your analyzed jobs…' : `Needs 10 analyzed jobs that also have a listing priority (now ${g.n}). Analyze a few more and this check appears.`}</p></section>`;
+  /* A check on the scoring itself, not a decision for today: folded away so it does not compete with the results above. */
+  const head = `<summary><h2>Scoring check <small>does listing priority agree with Fit? · for tuning your settings</small></h2></summary>`;
+  if (!g.ci) return `<details class="panel a-agree">${head}<p class="sub">${!agreeFacts ? 'Reading your analyzed jobs…' : `Needs 10 analyzed jobs that also have a listing priority (now ${g.n}). Analyze a few more and this check appears.`}</p></details>`;
   const blk = pairs.filter((p) => p.blocked).length;
   const r2 = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2), chance = (g.top.q * g.top.q / g.n).toFixed(1);
   const word = { strong: 'Strong agreement', moderate: 'Moderate agreement', weak: 'Weak agreement', unclear: 'No clear agreement' }[g.strength];
   const use = g.strength === 'strong' ? 'Priority is a good first sort; Fit still decides.'
     : g.strength === 'moderate' ? 'Priority is a reasonable first sort, but check the Fit before you tailor.'
     : 'Treat priority as “worth analyzing”, not “worth applying”: analyze a posting before you spend time on it.';
-  return `<section class="panel a-agree">${head}
+  return `<details class="panel a-agree">${head}
     <p class="ins-sum"><b>${word}</b> · Spearman ρ <b class="mono">${r2(g.rho)}</b> <span class="ci">(95% range ${r2(g.ci[0])} to ${r2(g.ci[1])})</span> · n = <b class="mono">${g.n}</b></p>
     <p>Of the <b class="mono">${g.top.q}</b> jobs priority ranks highest, <b class="mono">${g.top.hit}</b> are also in the top ${g.top.q} by Fit (chance alone: about ${chance}).${blk ? ` <b class="mono">${blk}</b> of all ${g.n} turned out not eligible once the full posting was read (sponsorship, citizenship or degree), which a listing cannot show.` : ''}</p>
-    <p class="hint">${use} Priority sees only the listing (title, skills named, date, place, sponsor signals); Fit reads the whole posting against your Profile, so it is the better number when you have it.</p></section>`;
+    <p class="hint">${use} Priority sees only the listing (title, skills named, date, place, sponsor signals); Fit reads the whole posting against your Profile, so it is the better number when you have it.</p></details>`;
 }
 
 function attentionItems() {
@@ -1877,7 +1895,7 @@ function dismissListings(ids, reason) {
   checkpoint();
   for (const id of ids) {
     const l = L.find((x) => x.id === id); if (!l) continue; const k = listingKey(l);
-    if (!S.dismissed.includes(k)) S.dismissed.push(k);
+    for (const kk of [k, ...(l.twins || [])]) if (!S.dismissed.includes(kk)) S.dismissed.push(kk);
     S.dismissLog.push({ id: uid(), key: k, company: l.company, role: l.role, track: l.t, score: l.total, reason: reason || '', d: iso(TODAY) });
     UI.selected.delete(id); UI.expanded.delete(id); n++; name = l.company;
   }
