@@ -54,6 +54,18 @@ class ServerTest(unittest.TestCase):
         code, res = self.jreq("PUT", "/api/state", {"apps": [], "listings": [1], "fetch": {}})
         self.assertNotIn("listings", server.load_state())  # listings never go into tracker.json
 
+    def test_profile_saves_with_a_hand_named_backup_present(self):
+        # a copy like profile-before-claude-2026-12-08.json once made every Profile save fail
+        ok, _ = server.save_profile({"basics": {"name": "A"}}, None)
+        self.assertTrue(ok)
+        d = os.path.join(server.BACKUPS, "profile")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "profile-before-claude-2026-12-08.json"), "w").write("{}")
+        ok, _ = server.save_profile({"basics": {"name": "B"}}, server.load_profile()["rev"])
+        self.assertTrue(ok)
+        self.assertEqual(server.load_profile()["basics"]["name"], "B")
+        self.assertTrue(os.path.exists(os.path.join(d, "profile-before-claude-2026-12-08.json")))
+
     def test_refuses_foreign_host_names_dns_rebinding(self):
         port = self.httpd.server_address[1]
         for method, path in (("GET", "/api/profile"), ("GET", "/api/state"), ("GET", "/"), ("PUT", "/api/state")):

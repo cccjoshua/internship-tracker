@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.3 · What is working, Profile skills, per-company load (Dec 10, 2026)
+- **What is working** (Dashboard, from 10 applications): reply and assessment rates by resume (tailored or not), how soon you applied after posting, referral or cold, and track, with plain tips. Groups compare on reaching an assessment, not on replies (a rejection is a reply), and only when each has 5+ applications.
+- **Listing skills come from the Profile** by default, the same skills the per-job fit reads (direct or implied: PyTorch → Deep learning, Tableau → Data visualization, SQL Server → Databases, Claude API → LLMs). Ticking by hand is still one click away.
+- **Open applications per company:** a listing shows “N open at Company” when you already have saved or active applications there.
+- **Listing rows:** “No future sponsorship” (amber, workable on CPT) is told apart from “CPT/OPT not accepted”.
+- **Resume and cover letter:** the analysis now also records what the team values beyond skills and what the team or product is; both writers use them, and the job page shows them. Analyze again to fill them for older jobs.
+- **Fix:** a hand-named copy in `data/backups/profile/` (e.g. `profile-before-claude-2026-12-08.json`) made every Profile save fail.
+
 ## 0.4.2 · Work authorization for an F-1 intern (Dec 10, 2026)
 - **Plain "legally authorized to work in the United States" is met** by an F-1 student on CPT/OPT. It no longer reads as "no sponsorship": the analysis prompt says so, `ai.check_sponsorship` corrects the model when the posting has no sponsorship wording, and `core.authStatus` fixes older saved analyses without re-running Claude (with their red flags).
 - **Two separate questions.** *Work authorization for this internship*: blocked only by CPT/OPT not accepted, citizenship or clearance. *Sponsorship after graduation (return offer)*: "no sponsorship now or in the future" is a **risk**, not a blocker, for an internship (still a blocker for a full-time role).

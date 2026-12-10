@@ -342,7 +342,11 @@ function rProfile() {
     <div class="field"><span>Skill lines on the resume</span><div class="pf-skills">${p.skills.map((s, i) => `<div class="pf-sk"><input type="text" data-pf="skills.${i}.label" value="${esc(s.label)}" placeholder="Label" aria-label="Skill line label"><input type="text" data-pf="skills.${i}.value" value="${esc(s.value)}" placeholder="Comma-separated skills" aria-label="Skills">
       <button class="btn icon sm ghost" type="button" data-pfa="mvs:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost danger" type="button" data-pfa="dels:${i}" aria-label="Remove line">${IC.x}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" type="button" data-pfa="adds">+ Skill line</button></div></div>
-    <div class="field"><span>Skills the listing scorer looks for ${I.eff(true)} <span class="hint">${mine.size} of ${C.SKILL_NAMES.length} · same list as Settings</span></span><div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>
+    ${(() => { const fromP = S.skillsSource !== 'manual', ps = C.profileCatalogSkills(p, S) || [];
+      return fromP ? `<div class="field"><span>Skills the listing scorer looks for <span class="hint">${ps.length} of ${C.SKILL_NAMES.length} · read from the skill lines and entries above, the same skills the per-job fit uses</span></span>
+        <div class="ev">${ps.map((k) => `<span class="chip tag">${esc(k)}</span>`).join('') || '<span class="sub">None yet: add skill lines above.</span>'}</div>
+        <span class="hint">Add a skill to a skill line or an entry’s tech to count it. <button type="button" class="linkbtn" data-skillsrc="manual">Tick them by hand instead</button></span></div>`
+      : `<div class="field"><span>Skills the listing scorer looks for ${I.eff(true)} <span class="hint">${mine.size} of ${C.SKILL_NAMES.length} · ticked by hand · <button type="button" class="linkbtn" data-skillsrc="profile">Read them from this Profile</button></span></span><div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>`; })()}
     ${fld('notYet', 'Do not claim', { area: true, type: 'lines', rows: 4, hint: 'one per line · never counted as a match and Claude is told not to use them', cls: 'full' })}
     <div class="dgrid">${fld('certifications', 'Certifications', { area: true, type: 'lines', hint: 'one per line' })}${fld('languages', 'Spoken languages')}</div>
     ${fld('additional', 'Additional lines', { area: true, type: 'lines', hint: 'one per line, e.g. military service', cls: 'full' })}`)}
@@ -808,6 +812,7 @@ function factsPanel(J, a, job) {
     </dl>
     ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
+    ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value <small class="sub">used by the resume and the cover letter</small></summary>${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}<ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <div class="kw-l"><span class="sk-l">Keywords</span>${(a.keywords || []).map((k) => `<span class="chip ${C.hasSkill(k.term, Sk) ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${C.hasSkill(k.term, Sk) ? ' · in your profile' : ''}">${esc(k.term)}</span>`).join('')}</div>
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
       <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
@@ -1691,9 +1696,10 @@ function dataChecks() {
   if (P.data) {
     const n = toConfirm(P.data).length; if (n) add('warn', 'Profile', `${plural(n, 'point')} not confirmed: Claude can’t use them`, '<button class="btn xs" type="button" data-goto="sec:basics">Review them</button>');
     const Sk = C.skillSet(P.data, {}), no = new Set((P.data.notYet || []).flatMap(C.splitTerms).map(C.nk));
-    const bad = (S.settings.mySkills || []).filter((x) => no.has(C.nk(x)));
+    const manual = S.settings.skillsSource === 'manual'; // with Profile skills, the scorer and the Profile cannot disagree
+    const bad = manual ? (S.settings.mySkills || []).filter((x) => no.has(C.nk(x))) : [];
     if (bad.length) add('err', 'Profile', `Ticked for listing scores but on your Do not claim list: ${bad.join(', ')}`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
-    const unshown = (S.settings.mySkills || []).filter((x) => !C.hasSkill(x, Sk));
+    const unshown = manual ? (S.settings.mySkills || []).filter((x) => !C.hasSkill(x, Sk)) : [];
     if (unshown.length) add('info', 'Profile', `Ticked for listing scores but not in any Profile skill line or job: ${unshown.join(', ')}. Add them to a skill line if true, or untick them`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
   }
   // Listings feed
@@ -2084,6 +2090,8 @@ I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel;
+/* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
+I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
   const k = I.kitOf(x); if (!k || !k.fitIn || !P.data) return null;

@@ -231,3 +231,36 @@ test('enrollment requirements are answered from the Profile', () => {
   assert.equal(e('Must return to school after the internship').status, 'meets');      // graduates May 2028, after Summer 2027
   assert.equal(e('Must return to school after the internship', 'Summer 2028').status, 'fails');
 });
+
+test('listing skills can come from the Profile: direct and implied, never the Do not claim list', () => {
+  const P = { skills: [{ value: 'Python, PyTorch, Tableau, Microsoft SQL Server' }], notYet: ['Spark'], experience: [{ id: 'w', tech: 'C#' }] };
+  const ps = C.profileCatalogSkills(P, { mySkills: ['Spark', 'Rust'] });
+  for (const k of ['Python', 'PyTorch', 'Deep learning', 'Tableau', 'Data visualization', 'SQL', 'Databases', 'C#']) assert.ok(ps.includes(k), k);
+  assert.ok(!ps.includes('Spark') && !ps.includes('Rust')); // the ticked list in settings is not read
+  assert.equal(C.profileCatalogSkills({}, {}), null);
+});
+
+test('open applications per company ignore closed ones and legal suffixes', () => {
+  const load = C.companyLoad([{ company: 'Acme, Inc.', status: 'applied' }, { company: 'ACME', status: 'saved' }, { company: 'Acme', status: 'rejected' }, { company: 'Beta', status: 'interview' }]);
+  assert.equal(load('Acme Corporation'), 2);
+  assert.equal(load('beta'), 1);
+  assert.equal(load('Gamma'), 0);
+});
+
+test('outcome insights: rates only from 5 per group, compared on progress not on rejections', () => {
+  const app = (o) => Object.assign({ status: 'applied', history: [{ s: 'applied', d: '2026-10-10' }], posted: '2026-10-08', contacts: [] }, o);
+  const rej = (o) => app(Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'rejected', d: '2026-10-20' }] }, o));
+  const oa = (o) => app(Object.assign({ status: 'oa', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'oa', d: '2026-10-14' }] }, o));
+  const apps = [...Array(5)].map(() => oa({ track: 'DA' })).concat([...Array(5)].map(() => rej({ track: 'SWE' })), [app({ track: 'DE' })]);
+  const r = C.outcomeInsights(apps, { today: '2026-12-10' });
+  assert.equal(r.total.n, 11);
+  assert.equal(r.total.adv, 5);
+  const tr = r.levers.find((x) => x.key === 'track');
+  assert.equal(tr.lead.k, 'DA');                      // DA reaches assessments; SWE's replies are rejections
+  assert.equal(tr.groups.find((g) => g.k === 'DE').repRate, null); // 1 application: no rate
+  assert.equal(r.levers.find((x) => x.key === 'resume').groups.length, 0); // unknown without the document index
+  assert.equal(r.medianReplyDays, 7); // 5 replies after 4 days, 5 after 10
+  assert.equal(r.waitingOld, 1);
+  const rj = C.outcomeInsights([...Array(6)].map(() => rej({ track: 'SWE' })).concat([...Array(6)].map(() => app({ track: 'DS' }))), {});
+  assert.equal(rj.levers.find((x) => x.key === 'track').lead, null); // more rejections is not "working better"
+});

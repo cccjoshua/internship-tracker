@@ -518,7 +518,9 @@ def save_profile(data, base):
         if cur:
             d = os.path.join(BACKUPS, "profile")
             os.makedirs(d, exist_ok=True)
-            names = sorted(n for n in os.listdir(d) if n.endswith(".json"))
+            # Only the automatic copies (profile-YYYY-MM-DD-HHMMSS.json): a hand-named copy such as
+            # profile-before-claude-2026-12-08.json is kept, never parsed or rotated out.
+            names = sorted(n for n in os.listdir(d) if re.fullmatch(r"profile-\d{4}-\d{2}-\d{2}-\d{6}\.json", n))
             stamp = dt.datetime.now()
             last = names[-1] if names else ""
             if not last or stamp - dt.datetime.strptime(last[8:-5], "%Y-%m-%d-%H%M%S") >= BACKUP_EVERY:

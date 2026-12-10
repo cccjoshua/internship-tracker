@@ -1118,3 +1118,11 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
   .lmain .lc-fit .lc1,.lmain .lc-visa .lc1:not(.neg):not(.pos):not(.warn){color:var(--muted)}
   .lmain .lc-fit .lc1 b{font-weight:400}
 }
+
+/* What is working: full width under the weekly chart */
+.dash .a-ins{grid-column:1/-1}
+.ins-sum{margin:0 0 10px;color:var(--ink-2,inherit)}
+.ins-tips{margin:0 0 8px;display:grid;gap:6px;font-size:13px;color:inherit}
+.ins-tips li.info::before{content:"•";color:var(--muted)}
+.ins-t tr.lead td{font-weight:600}
+.ins-t th[scope="row"]{font-weight:600;text-align:left}

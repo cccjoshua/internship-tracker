@@ -362,13 +362,20 @@ function findDup(company, role, url, exceptId) {
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
 const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null };
+/* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
+   to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
+function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
+function scoringSettings() { const ps = profileSkills(); return ps ? Object.assign({}, S.settings, { mySkills: ps }) : S.settings; }
 function scored() {
-  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(S.settings) + '|' + S.apps.length + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const st = scoringSettings();
+  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + S.apps.map((a) => a.status).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
-  const dis = new Set(S.dismissed), today = iso(TODAY);
+  const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role)))).map((l) => {
-    const sc = C.score(l, S.settings, today);
-    return Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup: findDup(l.company, l.role, l.url) });
+    const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
+    if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
+    return Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co });
   });
   UI.cache = { key, list };
   return list;
@@ -450,7 +457,7 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {};
@@ -570,8 +577,37 @@ R.dashboard = () => {
     <section class="panel a-pipe"><h2>Pipeline <small>n = ${applied}</small>${rates}</h2><div class="funnel">${funnel}</div>${showTrack ? '' : `<p class="empty">By-track breakdown appears after 5 replies (now ${replied}).</p>`}</section>
     ${showTrack ? `<section class="panel a-track"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>` : ''}
     <section class="panel chart a-week"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
+    ${insightsPanel()}
   </div></div>`;
 };
+/* ---------- what is working (descriptive, from your own applications) ---------- */
+/* true / false only when the tracker holds a resume for the job; unknown otherwise (many early resumes were made outside it). */
+const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? !!k.resume.tailored : null; };
+function insightTips(I0) {
+  const T = I0.total, tips = [], lev = (k) => I0.levers.find((x) => x.key === k) || { groups: [] }, grp = (k, g) => lev(k).groups.find((x) => x.k === g);
+  if (T.n >= 20 && T.adv === 0) tips.push(['bad', `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills and get referrals for the roles you want most.`]);
+  else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} applications reached an assessment or interview. Fewer, better-targeted applications (tailored resume, a referral) usually beat volume.`]);
+  if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
+  const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
+  if (T.n >= 10 && (!tl || tl.n < 5) && ms) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
+  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often.`]);
+  const e = grp('speed', 'early'), l = grp('speed', 'late');
+  if (e && l && e.n >= 5 && l.n >= 5 && e.repRate !== null && l.repRate !== null && !lev('speed').lead) tips.push(['info', `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply, vs ${Math.round(l.repRate * 100)}% later. Postings fill fast; keep applying early.`]);
+  if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`]);
+  return tips;
+}
+function insightsPanel() {
+  const I0 = C.outcomeInsights(S.apps, { tailoredOf, today: iso(TODAY) }), T = I0.total;
+  if (T.n < 10) return '';
+  const pc = (x) => x === null ? '—' : Math.round(x * 100) + '%';
+  const tips = insightTips(I0);
+  const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pc(g.repRate)}</td><td class="n">${pc(g.advRate)}</td></tr>`).join('')).join('');
+  return `<section class="panel a-ins"><h2>What is working <small>your ${T.n} applications · descriptive, not a prediction · rates show from ${I0.minGroup} per group</small></h2>
+    <p class="ins-sum"><b class="mono">${T.n}</b> applied · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.medianReplyDays && I0.replies >= 5 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days` : ''}</p>
+    ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('')}</ul>` : ''}
+    <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. Groups compare only when each has ${I0.minGroup}+ applications and differ by 10+ points.</p></details></section>`;
+}
 function attentionItems() {
   const items = [];
   for (const a of S.apps) {
@@ -745,7 +781,8 @@ function sponsorRecords(l) {
 function evidence(l) {
   const rec = sponsorRecords(l);
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No H-1B record found for this employer' : '');
-  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : f === 'No sponsorship' ? 'v-no' : 'tag'}">${esc(f)}${f === 'No sponsorship' && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
+  const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
+  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have saved or active applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
   return h || fl ? `<div class="ev"><span>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {
@@ -892,7 +929,9 @@ function fitCol(l) {
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
   const say = outsideUS(l) ? ['warn', 'Outside the U.S.', 'U.S. CPT and OPT do not apply; you would need that country’s work permit']
-    : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor or excludes CPT/OPT']
+    : l.sponsor === 'no' && l.optExcluded ? ['neg', 'CPT/OPT not accepted', 'The posting turns away CPT/OPT candidates']
+      : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
+      : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : ['', 'Sponsorship not stated', 'The posting does not mention sponsorship'];
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
@@ -1047,7 +1086,7 @@ R.settings = () => {
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l]) => `<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
   <section class="panel" id="s-search"><h2>Job search</h2>
-    <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${plural(mine.size, 'skill')} ticked for scoring.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
+    <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
@@ -1560,6 +1599,7 @@ document.addEventListener('click', (e) => {
   const go1 = t.closest('[data-goto]'); if (go1) { UI.expanded.add(go1.dataset.goto); return; }
   const pkx = t.closest('[data-pkclose]'); if (pkx) return closePeek();
   const pk = t.closest('[data-peek]'); if (pk) return UI.peek === pk.dataset.peek ? closePeek(false) : openPeek(pk.dataset.peek);
+  const ssrc = t.closest('[data-skillsrc]'); if (ssrc) { checkpoint(true); S.settings.skillsSource = ssrc.dataset.skillsrc === 'manual' ? 'manual' : 'profile'; UI.scoredRev++; save(); render(); return toast(S.settings.skillsSource === 'manual' ? 'Listing scores use the skills you tick' : 'Listing scores read your Profile skills', true); }
   const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const name = (ref[0] === 'l' ? (scored().find((x) => x.id === ref.slice(2)) || {}) : (S.apps.find((x) => x.id === ref.slice(2)) || {})).company || ''; return menuAt(rm2, name, UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it, (v) => runMenu(ref, v, rm2)); }
   const pkm = t.closest('[data-pkm]'); if (pkm && UI.peek) return runMenu(UI.peek, pkm.dataset.pkm, pkm);
   const ptg = t.closest('[data-picktoggle]'); if (ptg) { pickToggle(ptg.dataset.picktoggle, !UI.selected.has(ptg.dataset.picktoggle), e.shiftKey); return; }

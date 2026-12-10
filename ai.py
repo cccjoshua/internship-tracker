@@ -389,7 +389,7 @@ def _stub_answer(task, system, user):
                 "location": {"workMode": "unknown", "places": [], "relocation": ""}, "pay": "",
                 "sponsorship": {"status": status, "evidence": "", "note": ""}, "requiredSkills": skills[:4], "preferredSkills": skills[4:8],
                 "keywords": [{"term": k, "importance": 3 if i < 4 else 2, "kind": "skill"} for i, k in enumerate(skills[:12])],
-                "responsibilities": [], "redFlags": []}
+                "responsibilities": [], "priorities": [], "about": "", "redFlags": []}
     ids = re.findall(r"- \(([\w.]+)\) (?:\[bullet\] )?(.+)", system[0] if system else "")
     if task == "tailor":
         return {"sectionOrder": ["education", "skills", "experience", "projects"], "summary": "", "education": [], "skills": [],
@@ -648,6 +648,9 @@ ANALYSIS_SCHEMA = _obj({
         "term": S, "importance": {"type": "integer", "enum": [3, 2, 1], "description": "3 required or repeated, 2 preferred, 1 mentioned."},
         "kind": {"type": "string", "enum": ["skill", "tool", "domain", "soft", "credential"]}})},
     "responsibilities": {"type": "array", "items": S, "description": "Up to 6 main responsibilities, short."},
+    "priorities": {"type": "array", "items": S, "description": "Up to 5 things the hiring team says it values or looks for beyond the skill list, in the posting's own terms "
+                   "(e.g. 'end-to-end ownership of a research prototype', 'clear weekly communication of results', 'publications at top venues', 'customer obsession'). Empty if none."},
+    "about": {"type": "string", "description": "One or two sentences on the team, product or mission as the posting describes it, for a cover letter's 'why this team'. Empty if not described."},
     "redFlags": {"type": "array", "items": S, "description": "Anything that could block or disqualify an international MS student, or is unusual. Empty if none."},
 })
 
@@ -928,10 +931,10 @@ Truth (never break these):
 3. Use a posting keyword only where it truthfully describes the candidate. Put unsupported keywords in keywordsSkipped. Never claim anything under "DO NOT CLAIM".
 Selection:
 4. Consider EVERY entry in the profile, not only the ones named in the track's lead-with order. Lead-with sets the order of the entries it names; it is not a whitelist. Include an unnamed entry when it is stronger evidence for this posting than a named one.
-5. Rank entries by: relevance to this posting's responsibilities and keywords, then technical depth, then measurable results, then recency (current graduate work counts as highly relevant). Drop an entry whose only bullets describe taking part ("contributed to discussions", "participated in") rather than building, deciding or delivering something.
+5. Rank entries by: relevance to this posting's responsibilities, keywords and what the team values, then technical depth, then measurable results, then recency (current graduate work counts as highly relevant). Drop an entry whose only bullets describe taking part ("contributed to discussions", "participated in") rather than building, deciding or delivering something.
 6. Page budget: the resume must fit one page at 10.5 pt with normal spacing, about 85-95% full: dense pages are skimmed less, so leave a little air rather than shrinking. Budget about 11-14 bullets: 3-5 for the most relevant experience, 2-3 per project, 2-3 projects. Each entry gets 2-5 bullets. Each bullet ideally 1 line, at most 2 (under ~180 characters).
 Writing:
-7. Bullet formula (Rice CCD guide): strong action verb + what was built or done + result, scale, purpose or impact. Keep every number the profile gives (team size, users, records, accuracy); aim for at least half the bullets to carry one, and when two points about the same work exist, prefer the one with a number. No two bullets in a section may open with the same verb. Never use vague filler: "responsible for", "helped", "assisted", "worked on", "various", "successfully", "utilized", "participated in". Past tense for finished work, present tense for entries ending "Present". Plain US English, no first person, no periods.
+7. Bullet formula (Rice CCD guide): strong action verb + what was built or done + result, scale, purpose or impact. Where a true fact shows something the team values (ownership, experiment design, communicating results), let the bullet show it in the posting's words. Keep every number the profile gives (team size, users, records, accuracy); aim for at least half the bullets to carry one, and when two points about the same work exist, prefer the one with a number. No two bullets in a section may open with the same verb. Never use vague filler: "responsible for", "helped", "assisted", "worked on", "various", "successfully", "utilized", "participated in". Past tense for finished work, present tense for entries ending "Present". Plain US English, no first person, no periods.
 8. If a "CURRENT DRAFT" is given, it is wording the candidate already approved: keep its phrasing for a bullet unless a change makes it more relevant to this posting, and say in "changes" what you changed and why.
 Format:
 9. Sections, in exactly this order: education (always first for a current student), skills, experience, projects. Professional Experience always comes directly after Technical Skills. The app titles them "Education", "Technical Skills", "Professional Experience", "Projects".
@@ -966,6 +969,7 @@ def tailor(meta, profile, track, lead_with="", instructions="", rules_extra=None
     if lead_with:
         job.append(f"Lead-with order for this track: {lead_with}")
     job += [f"Summary: {a.get('summary', '')}", "Responsibilities: " + "; ".join(a.get("responsibilities") or []),
+            "What the team values (beyond skills): " + ("; ".join(a.get("priorities") or []) or "not stated"),
             "Required skills: " + ", ".join(a.get("requiredSkills") or []), "Preferred skills: " + ", ".join(a.get("preferredSkills") or []),
             f"Keywords (* = importance 1-3): {kw}"]
     if c.get("includePosting") and rec.get("text"):
@@ -1099,7 +1103,7 @@ Facts:
 - Every paragraph's "source" lists the profile point ids it relies on. Never claim anything under "DO NOT CLAIM". No visa status.
 Structure (Rice Center for Career Development guidelines):
 - Introduction, 3-4 sentences: the position (and team if known), who the candidate is (degree, school, graduation date) and the two or three qualifications that make the fit.
-- Body, 2-3 paragraphs: each ties one or two concrete experiences, with their real numbers, to a requirement in the posting, and says what the candidate would bring. Complement the resume; do not restate it line by line.
+- Body, 2-3 paragraphs: each ties one or two concrete experiences, with their real numbers, to a responsibility or a stated value of the team in the posting (name it in the posting's terms), and says what the candidate would bring. Cover the posting's most important requirements first. Complement the resume; do not restate it line by line.
 - Closing: reiterate interest, availability for an interview (and start date or location if given), and thanks.
 Style:
 - 250-380 words in total so it fits one page with the resume's header.
@@ -1125,7 +1129,9 @@ def cover(meta, profile, track, resume_text="", recipient="", why="", emphasis="
     kw = ", ".join(k["term"] for k in a.get("keywords") or [] if int(k.get("importance") or 1) >= 2)
     job = ["# TARGET JOB", f"Company: {rec.get('company') or meta.get('company')}", f"Role: {rec.get('role') or meta.get('role')}",
            f"Track: {track} ({TRACK_NAMES.get(track, track)})", f"Location: {', '.join((a.get('location') or {}).get('places') or []) or meta.get('location', '')}",
-           f"Summary: {a.get('summary', '')}", "Responsibilities: " + "; ".join(a.get("responsibilities") or []),
+           f"Summary: {a.get('summary', '')}", f"About the team or product: {a.get('about') or 'not described'}",
+           "Responsibilities: " + "; ".join(a.get("responsibilities") or []),
+           "What the team values (beyond skills): " + ("; ".join(a.get("priorities") or []) or "not stated"),
            "Required skills: " + ", ".join(a.get("requiredSkills") or []), "Preferred skills: " + ", ".join(a.get("preferredSkills") or []), f"Key terms: {kw}"]
     if c.get("includePosting") and rec.get("text"):
         job.append(f"\nPosting excerpt:\n<posting>\n{rec['text'][:EXCERPT_CHARS]}\n</posting>")

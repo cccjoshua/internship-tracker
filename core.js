@@ -305,9 +305,10 @@
   /* A combined claim is a direct claim of each part. */
   const EXPANDS = { 'c/c++': ['c', 'c++'], 'html/css': ['html', 'css'] };
   /* Having the left one suggests the right one: one level only, partial credit, shown as inferred. */
-  const IMPLIES = { git: ['version control', 'version control systems'], tfs: ['version control', 'version control systems'], 't-sql': ['sql'], 'sql server': ['sql'], postgresql: ['sql'], mysql: ['sql'], sqlite: ['sql'],
+  const IMPLIES = { git: ['version control', 'version control systems'], tfs: ['version control', 'version control systems'], 't-sql': ['sql'], 'sql server': ['sql', 'databases'], postgresql: ['sql'], mysql: ['sql'], sqlite: ['sql'],
     pandas: ['python'], numpy: ['python'], 'scikit-learn': ['machine learning'], pytorch: ['deep learning'],
-    tensorflow: ['deep learning'], 'deep learning': ['machine learning'], textcnn: ['deep learning'], 'doc2vec': ['nlp'] };
+    tensorflow: ['deep learning'], 'deep learning': ['machine learning'], textcnn: ['deep learning'], 'doc2vec': ['nlp'],
+    tableau: ['data visualization'], plotly: ['data visualization'], matplotlib: ['data visualization'], 'claude api': ['llms'], 'openai api': ['llms'], 'llm agent evaluation and benchmarking': ['llms'] };
   function nk(s) {
     let k = String(s || '').toLowerCase().replace(/[“”"']/g, '').replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '');
     return ALIAS[k] || k;
@@ -754,7 +755,73 @@
   const RETRY_SECONDS = [5, 15, 60];
   const retryDelay = (n) => RETRY_SECONDS[Math.min(Math.max(0, n), RETRY_SECONDS.length - 1)];
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  /* ---------- listing skills from the Profile ----------
+     The catalog skills (the ones the fetcher can find in posting text) that your Profile shows, so the listing
+     priority and the per-job fit read the same skills. Shown in a job or project, or listed under Skills. */
+  function profileCatalogSkills(profile, settings) {
+    const S = skillSet(profile || {}, Object.assign({}, settings, { mySkills: [] }));
+    if (!S.set.size) return null;
+    return SKILL_NAMES.filter((k) => !!hasSkill(k, S)); // direct or implied (PyTorch implies Deep learning)
+  }
+
+  /* ---------- open applications per company ----------
+     Many employers cap how many roles one candidate can be considered for at a time (often 2-3), and a recruiter sees
+     every application. Counted from saved and active applications; a closed one does not count. */
+  const OPEN_STAGES = ['saved', 'applied', 'oa', 'interview', 'offer'];
+  const coKey = (c) => String(c || '').toLowerCase().replace(/\b(inc|llc|ltd|corp(oration)?|co|company|the|group|holdings|technologies|technology)\b\.?/g, '').replace(/[^a-z0-9]+/g, '');
+  function companyLoad(apps) {
+    const m = new Map();
+    for (const a of apps || []) if (OPEN_STAGES.indexOf(a.status) >= 0) { const k = coKey(a.company); if (k) m.set(k, (m.get(k) || 0) + 1); }
+    return (company) => m.get(coKey(company)) || 0;
+  }
+
+  /* ---------- what is working: reply and progress rates by lever ----------
+     Descriptive, from your own applications. A group needs MIN_GROUP applications before a rate is shown, and two
+     groups are compared only when both have that many: small samples swing by many points on one reply. */
+  const REPLY_STAGES = ['oa', 'interview', 'offer', 'rejected'];
+  const MIN_GROUP = 5;
+  function outcomeInsights(apps, opt) {
+    opt = opt || {};
+    const tailoredOf = opt.tailoredOf || (() => null);
+    const hasS = (a, st) => (a.history || []).some((h) => h.s === st) || a.status === st;
+    const dateOf = (a, st) => { const h = (a.history || []).find((x) => x.s === st); return h ? h.d : st === 'applied' ? (a.applied || '') : ''; };
+    const A = (apps || []).filter((a) => hasS(a, 'applied'));
+    const stat = (xs) => {
+      const n = xs.length, rep = xs.filter((a) => REPLY_STAGES.some((st) => hasS(a, st))).length;
+      const adv = xs.filter((a) => ['oa', 'interview', 'offer'].some((st) => hasS(a, st))).length, iv = xs.filter((a) => hasS(a, 'interview') || hasS(a, 'offer')).length;
+      return { n, rep, adv, iv, repRate: n >= MIN_GROUP ? rep / n : null, advRate: n >= MIN_GROUP ? adv / n : null };
+    };
+    const levers = [];
+    const split = (key, label, fn, names) => {
+      const g = {};
+      for (const a of A) { const k = fn(a); if (k === null || k === undefined) continue; (g[k] = g[k] || []).push(a); }
+      const groups = names.filter(([k]) => g[k]).map(([k, l]) => Object.assign({ k, label: l }, stat(g[k])));
+      const ok = groups.filter((x) => x.n >= MIN_GROUP);
+      let lead = null;
+      if (ok.length >= 2) {
+        /* Compared on progress (assessment or further), not on replies: a rejection is a reply but not a result. */
+        const by = ok.slice().sort((x, y) => y.advRate - x.advRate);
+        const gap = by[0].advRate - by[by.length - 1].advRate;
+        if (gap >= 0.1) lead = { k: by[0].k, label: by[0].label, gap: Math.round(gap * 100) };
+      }
+      levers.push({ key, label, groups, lead, unknown: A.length - groups.reduce((t, x) => t + x.n, 0) });
+    };
+    split('resume', 'Resume', (a) => { const t = tailoredOf(a); return t === true ? 'tailored' : t === false ? 'master' : null; },
+      [['tailored', 'Tailored to the posting'], ['master', 'Not tailored']]);
+    split('speed', 'When you applied', (a) => { const d = daysBetween(a.posted, dateOf(a, 'applied')); return d === null || d < 0 ? null : d <= 7 ? 'early' : 'late'; },
+      [['early', 'Within 7 days of posting'], ['late', '8 or more days after posting']]);
+    split('referral', 'Referral', (a) => (a.contacts || []).length || a.referral ? 'ref' : 'cold', [['ref', 'With a referral or contact'], ['cold', 'Cold application']]);
+    split('track', 'Track', (a) => a.track || null, [['SWE', 'Software Eng.'], ['DE', 'Data Eng.'], ['DA', 'Data Analyst'], ['DS', 'Data Science'], ['BIE', 'BI Engineer']]);
+    const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; return first ? daysBetween(dateOf(a, 'applied'), first) : null; })
+      .filter((x) => x !== null && x >= 0).sort((x, y) => x - y);
+    const median = waits.length ? (waits.length % 2 ? waits[(waits.length - 1) / 2] : Math.round((waits[waits.length / 2 - 1] + waits[waits.length / 2]) / 2)) : null;
+    const waiting = A.filter((a) => a.status === 'applied' && !REPLY_STAGES.some((st) => hasS(a, st)));
+    const today = opt.today || '';
+    return { total: stat(A), levers, medianReplyDays: median, replies: waits.length, waiting: waiting.length,
+      waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
+  }
+
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });
