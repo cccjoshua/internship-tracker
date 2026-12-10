@@ -733,7 +733,10 @@
      are not in the facts, tools the facts do not mention (even ones from another experience), "Led"/"Managed" verbs or
      an "independently" claim the facts do not support. It cannot prove a sentence true: [] means nothing detected. */
   const NUM_RE = /\d[\d,]*(?:\.\d+)?/g;
-  const numsOf = (t) => new Set((String(t || '').match(NUM_RE) || []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, '')));
+  /* "three BPM forms" in a Profile fact backs "3 BPM forms" in a bullet (resumes write counts as digits). Mirrors ai.NUM_WORDS. */
+  const NUM_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const numsOf = (t) => new Set([...(String(t || '').match(NUM_RE) || []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, '')),
+    ...(String(t || '').match(new RegExp('\\b(' + NUM_WORDS.join('|') + ')\\b', 'gi')) || []).map((w) => String(NUM_WORDS.indexOf(w.toLowerCase()) + 2))]);
   /* (number, first 4 letters of the next word): "a 12-week internship" -> "12|week". Mirrors num_pairs in ai.py. */
   const numPairs = (t) => new Set([...String(t || '').matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)/g)].map((m) => [...numsOf(m[1])][0] + '|' + m[2].slice(0, 4).toLowerCase()));
   const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw)\b/i;
@@ -875,6 +878,7 @@
         if (tx.length < 45) why.push('too short to show what you did and why it mattered');
         if (VAGUE.test(tx)) why.push(`vague wording (“${(VAGUE.exec(tx) || [''])[0]}”)`);
         if (/\.$/.test(tx)) why.push('ends with a period');
+        { const w = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=[\s-][a-z])/i.exec(tx); if (w) why.push(`write “${w[1]}” as a digit (${['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(w[1].toLowerCase()) + 2}) so it stands out`); }
         if (GERUND.test(tx) && !/^(?:engineering|during|bring)\b/i.test(tx)) why.push('opens with an -ing word: use a past-tense verb (Built, Led)');
         else if (!/present|current|now/i.test(String(x.e.date || '')) && PRESENT_OPENER.test(tx)) why.push('present tense for finished work: use the past tense');
         if (why.length) { bad++; fix('clarity', why.join('; '), { bullet: x.b.id, text: tx }, 0.6); }
@@ -931,6 +935,33 @@
     let total = all ? Math.round(got / all * 100) : null;
     if (total !== null && unbacked) total = Math.min(total, UNBACKED_CAP);
     return { total, parts, fixes, bullets: bullets.length, unbacked };
+  }
+
+  /* The key number of a bullet, bolded like a strong one-page resume does ("10+ Python-based ETL pipelines", "from 78% to
+     80%"). Mirrors resume_export.metric_span: [start, end] or null. */
+  const METRIC_STOP = new Set(['and', 'or', 'with', 'for', 'to', 'in', 'of', 'on', 'at', 'by', 'from', 'using', 'across', 'into', 'that', 'which', 'the', 'a',
+    'an', 'per', 'each', 'than', 'while', 'within', 'over', 'under', 'via', 'as', 'is', 'are', 'was', 'were', 'out', 'including', 'such', 'every', 'all', 'about', 'around', 'between', 'through', 'after', 'before', 'when', 'so', 'because', 'since', 'until']);
+  const inParens = (t, i) => (t.slice(0, i).match(/\(/g) || []).length > (t.slice(0, i).match(/\)/g) || []).length;
+  function metricSpan(text) {
+    const t = String(text || ''); if (!t) return null;
+    const ft = /\bfrom\s+[~≈]?\$?\d[\d,]*(?:\.\d+)?[%+]?\s+to\s+[~≈]?\$?\d[\d,]*(?:\.\d+)?[%+]?/gi;
+    let m;
+    while ((m = ft.exec(t)) !== null) if (!inParens(t, m.index)) return [m.index, m.index + m[0].length];
+    const re = /(?<![A-Za-z0-9.,])(\$?\d[\d,]*(?:\.\d+)?(?:[–-]\d[\d,]*(?:\.\d+)?)?)([+%])?((?:-[A-Za-z]+)?)((?:\s+[A-Za-z][A-Za-z-]*){0,4})/g;
+    let best = null;
+    while ((m = re.exec(t)) !== null) {
+      if (inParens(t, m.index)) continue;
+      const num = m[1], suf = m[2] || '', hy = m[3] || '', rest = m[4] || '';
+      if (/^(19|20)\d\d(?:[–-](19|20)\d\d)?$/.test(num) && !suf) continue;
+      const words = [];
+      for (const w of rest.trim().split(/\s+/).filter(Boolean)) { if (METRIC_STOP.has(w.toLowerCase())) break; words.push(w); }
+      if (!suf && !hy && !words.length && num[0] !== '$') continue;
+      let end = m.index + num.length + suf.length + hy.length;
+      for (const w of words) end = t.indexOf(w, end) + w.length;
+      const val = parseFloat(num.replace(/[$,]/g, '')) || 0, rank = [suf === '%' ? 3 : suf === '+' || num[0] === '$' ? 2 : 1, val];
+      if (!best || rank[0] > best.rank[0] || (rank[0] === best.rank[0] && rank[1] > best.rank[1])) best = { rank, s: m.index, e: end };
+    }
+    return best ? [best.s, best.e] : null;
   }
 
   /* What a failed save means for the page. status 0 = the request never reached the server.
@@ -1068,5 +1099,5 @@
 
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
+    resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

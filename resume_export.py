@@ -93,21 +93,68 @@ class Spec:
 
 BOLD_PER_LINE = 2  # more than two bold terms in one bullet reads as keyword stuffing and stops guiding the eye
 
+# The key number of a bullet, bolded like a strong one-page resume does ("**10+ Python-based ETL pipelines**",
+# "**from 78% to 80%**", "**2nd place out of 110 clubs**") so a recruiter skimming for seconds sees the evidence first.
+# One per bullet: a "from X to Y" change first, else a percentage, else a "10+" / "$" figure, else the largest count
+# with the words it counts. Numbers in parentheses (parameters, asides) and bare years are left plain.
+# Mirrors core.js metricSpan; tests/test_resume_layout.py keeps them identical.
+METRIC_STOP = {"and", "or", "with", "for", "to", "in", "of", "on", "at", "by", "from", "using", "across", "into", "that", "which", "the", "a",
+               "an", "per", "each", "than", "while", "within", "over", "under", "via", "as", "is", "are", "was", "were", "out", "including", "such", "every", "all", "about", "around", "between", "through", "after", "before", "when", "so", "because", "since", "until"}
+_FROM_TO = re.compile(r"\bfrom\s+[~≈]?\$?\d[\d,]*(?:\.\d+)?[%+]?\s+to\s+[~≈]?\$?\d[\d,]*(?:\.\d+)?[%+]?", re.I)
+_METRIC_NUM = re.compile(r"(?<![A-Za-z0-9.,])(\$?\d[\d,]*(?:\.\d+)?(?:[–-]\d[\d,]*(?:\.\d+)?)?)([+%])?((?:-[A-Za-z]+)?)((?:\s+[A-Za-z][A-Za-z-]*){0,4})")
 
-def bold_segments(text, terms, limit=BOLD_PER_LINE):
+
+def _in_parens(text, i):
+    return text.count("(", 0, i) > text.count(")", 0, i)
+
+
+def metric_span(text):
+    """(start, end) of the bullet's key number phrase, or None."""
+    if not text:
+        return None
+    for m in _FROM_TO.finditer(text):
+        if not _in_parens(text, m.start()):
+            return (m.start(), m.end())
+    best = None
+    for m in _METRIC_NUM.finditer(text):
+        if _in_parens(text, m.start()):
+            continue
+        num, suf, hy, rest = m.group(1), m.group(2) or "", m.group(3), m.group(4)
+        if re.fullmatch(r"(19|20)\d\d(?:[–-](19|20)\d\d)?", num) and not suf:
+            continue
+        words = []
+        for w in rest.split():
+            if w.lower() in METRIC_STOP:
+                break
+            words.append(w)
+        if not suf and not hy and not words and not num.startswith("$"):
+            continue
+        end = m.start() + len(num) + len(suf) + len(hy)
+        for w in words:
+            end = text.index(w, end) + len(w)
+        val = float(re.match(r"\d[\d,]*(?:\.\d+)?", num.lstrip("$")).group().replace(",", ""))
+        rank = (3 if suf == "%" else 2 if suf == "+" or num.startswith("$") else 1, val)
+        if best is None or rank > best[0]:
+            best = (rank, m.start(), end)
+    return (best[1], best[2]) if best else None
+
+
+def bold_segments(text, terms, limit=BOLD_PER_LINE, metric=False):
     """Split text into [(segment, is_bold)]. terms come in priority order (most important first): the first `limit`
-    terms that occur in the text are bolded at their first occurrence (whole words, any case)."""
+    terms that occur in the text are bolded at their first occurrence (whole words, any case). metric: also bold the
+    bullet's key number phrase (it does not count against the keyword limit)."""
     seen, order = set(), []
     for t in terms or []:
         t = clean(t)
         if len(t) >= 2 and t.lower() not in seen:
             seen.add(t.lower())
             order.append(t)
-    if not text or not order:
+    ms = metric_span(text) if metric else None
+    if not text or (not order and not ms):
         return [(text, False)]
-    spans = []
+    spans = [ms] if ms else []
     for t in order:
-        if len(spans) >= limit:
+        if len(spans) - (1 if ms else 0) >= limit:
             break
         m = re.search(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9+#])", text, re.I)
         if m and not any(m.start() < e and s0 < m.end() for s0, e in spans):
@@ -129,6 +176,7 @@ def blocks(model):
     out = []
     terms = model.get("bold") if model.get("boldKeywords", True) is not False and isinstance(model.get("bold"), list) else []
     terms = [str(t) for t in terms if isinstance(t, str)][:80]
+    metric = model.get("boldMetrics", True) is not False
     h = model.get("header") or {}
     if h.get("name"):
         out.append(("name", clean(h["name"])))
@@ -176,7 +224,7 @@ def blocks(model):
                     if sub or subdate:
                         body.append(("sub", sub, subdate))
                 body += [("bullet", clean(x)) for x in e.get("lines") or [] if clean(x)]
-                body += [("bullet", clean(b.get("text")), bold_segments(clean(b.get("text")), terms), str(b.get("id") or ""))
+                body += [("bullet", clean(b.get("text")), bold_segments(clean(b.get("text")), terms, metric=metric), str(b.get("id") or ""))
                          for b in e.get("bullets") or [] if clean(b.get("text")) and not b.get("hidden")]
         if body:
             out.append(("heading", clean(sec.get("title") or "").upper()))

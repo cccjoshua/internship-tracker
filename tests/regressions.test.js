@@ -218,3 +218,10 @@ test('#scoring-v3 resume score: skills hygiene, results vs scale, tense', () => 
   assert.match(txt, /present tense for finished work/);
   assert.match(txt, /scale, not a result/);
 });
+
+test('#sample-style counts as digits: "three" in a fact backs "3", a wrong number is still caught, and the checker asks for digits', () => {
+  assert.deepEqual(C.factCheck('Developed 3 BPM workflow forms in a 7-person team', 'Developed three BPM workflow forms in a 7-person team', null), []);
+  assert.match(C.factCheck('Developed 4 forms', 'Developed three forms', null).join(' '), /Number 4/);
+  const m = { header: { contact: 'linkedin' }, sections: [{ kind: 'entries', key: 'experience', title: 'X', entries: [{ id: 'e', title: 'Co', date: 'Feb 2025 – Apr 2025', bullets: [{ id: 'b', text: 'Developed three BPM workflow forms for external B2B clients using C# and .NET' }] }] }] };
+  assert.match(C.resumeScore(m, {}).fixes.map((f) => f.text).join(' | '), /“three” as a digit \(3\)/);
+});

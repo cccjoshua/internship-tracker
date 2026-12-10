@@ -512,10 +512,12 @@ function applyBold(m, J) {
   m.bold = terms; return true;
 }
 /* Same rule as resume_export.bold_segments: the first two terms (in priority order) found in the text, first occurrence. */
-function boldHtml(text, m, limit = 2) {
-  const terms = m && m.boldKeywords !== false ? (m.bold || []) : [], t = String(text || ''), spans = [];
+function boldHtml(text, m, limit = 2, metric = false) {
+  const terms = m && m.boldKeywords !== false ? (m.bold || []) : [], t = String(text || '');
+  /* The bullet's key number (resume_export.metric_span) is bolded too and does not count against the keyword limit. */
+  const ms = metric && m && m.boldMetrics !== false ? C.metricSpan(t) : null, spans = ms ? [ms] : [];
   for (const term of terms) {
-    if (spans.length >= limit) break;
+    if (spans.length - (ms ? 1 : 0) >= limit) break;
     const r = new RegExp('(?<![A-Za-z0-9])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9+#])', 'i').exec(t);
     if (r && !spans.some(([a, b]) => r.index < b && a < r.index + r[0].length)) spans.push([r.index, r.index + r[0].length]);
   }
@@ -555,6 +557,7 @@ function fromAI(r, p) {
   }
   const m = { v: RESUME_V, font: (ST.model && ST.model.font) || 'serif', size: (ST.model && ST.model.size) || 10.5, header: { name: p.basics.name, contact: contactLine(p.basics) }, sections };
   if (ST.model && ST.model.boldKeywords === false) m.boldKeywords = false;
+  if (ST.model && ST.model.boldMetrics === false) m.boldMetrics = false;
   /* A GPA of 3.0 or higher is shown as its own line (Rice CCD guide), unless Profile › Resume rules › GPA is set to
      Hide: then no GPA or rank line is written on any resume. */
   const hideGpa = p.resumeGpa === 'hide';
@@ -651,7 +654,7 @@ function paper(m, size) {
   if (ST.fit && ST.fit.render) return svgPages(ST.fit);
   const sz = size || m.size || 10.5;
   const ent = (e) => { const r1 = e.loc || e.date, r2 = e.loc ? [e.date, e.subdate].filter(Boolean).join(' – ') : e.subdate;
-    return `<div class="rp-e"><div class="rp-r"><b>${esc(e.title)}</b><i>${esc(r1)}</i></div>${e.subtitle || r2 ? `<div class="rp-r"><i>${esc(e.subtitle)}</i><i>${esc(r2)}</i></div>` : ''}${(e.lines || []).length ? `<ul>${e.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${(e.bullets || []).filter((b) => !b.hidden && b.text).length ? `<ul>${e.bullets.filter((b) => !b.hidden && b.text).map((b) => `<li>${boldHtml(b.text, m)}</li>`).join('')}</ul>` : ''}</div>`; };
+    return `<div class="rp-e"><div class="rp-r"><b>${esc(e.title)}</b><i>${esc(r1)}</i></div>${e.subtitle || r2 ? `<div class="rp-r"><i>${esc(e.subtitle)}</i><i>${esc(r2)}</i></div>` : ''}${(e.lines || []).length ? `<ul>${e.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${(e.bullets || []).filter((b) => !b.hidden && b.text).length ? `<ul>${e.bullets.filter((b) => !b.hidden && b.text).map((b) => `<li>${boldHtml(b.text, m, 2, true)}</li>`).join('')}</ul>` : ''}</div>`; };
   const body = m.sections.filter((s) => !s.hidden).map((s) => {
     const inner = s.kind === 'summary' ? `<div>${boldHtml(s.text, m)}</div>` : s.kind === 'skills' ? (s.lines || []).filter((l) => !l.hidden && l.value).map((l) => `<div><b>${esc(l.label)}:</b> ${esc(l.value)}</div>`).join('')
       : s.kind === 'list' ? (s.items || []).map((x) => `<div>${esc(x)}</div>`).join('') : (s.entries || []).filter((e) => !e.hidden).map(ent).join('');
@@ -1031,7 +1034,7 @@ function rsEditor(m) {
   return `<div class="rs-ed">
     <div class="rs-hd">${t('header.name', m.header.name, 'b', 'Name')}${t('header.contact', m.header.contact, '', 'Contact line')}
       <div class="row"><label class="field inline"><span>Font</span><select data-rs="font"><option value="serif" ${m.font !== 'sans' ? 'selected' : ''}>Times New Roman</option><option value="sans" ${m.font === 'sans' ? 'selected' : ''}>Arial</option></select></label>
-        <label class="field inline"><span>Size</span><select data-rs="size" data-rst="num">${[11, 10.5, 10, 9.5].map((x) => `<option value="${x}" ${+m.size === x ? 'selected' : ''}>${x} pt</option>`).join('')}</select></label><label class="switch" title="Posting keywords that appear in your bullets are set in bold"><input type="checkbox" data-rs="boldKeywords" data-rst="bool" ${m.boldKeywords !== false ? 'checked' : ''}> Bold posting keywords</label><span class="sub">Export shrinks to fit one page, never below 10 pt.</span></div></div>
+        <label class="field inline"><span>Size</span><select data-rs="size" data-rst="num">${[11, 10.5, 10, 9.5].map((x) => `<option value="${x}" ${+m.size === x ? 'selected' : ''}>${x} pt</option>`).join('')}</select></label><label class="switch" title="Posting keywords that appear in your bullets are set in bold"><input type="checkbox" data-rs="boldKeywords" data-rst="bool" ${m.boldKeywords !== false ? 'checked' : ''}> Bold posting keywords</label><label class="switch" title="Each bullet's key number (10+ pipelines, from 78% to 80%) is set in bold so results stand out"><input type="checkbox" data-rs="boldMetrics" data-rst="bool" ${m.boldMetrics !== false ? 'checked' : ''}> Bold key numbers</label><span class="sub">Export shrinks to fit one page, never below 10 pt.</span></div></div>
     ${m.sections.map((s, si) => { const open = ST.sec[s.id] !== false; return `<details class="rs-sec${s.hidden ? ' off' : ''}" data-sid="${s.id}" ${open ? 'open' : ''}><summary><b>${esc(s.title)}</b><span class="cnt">${s.kind === 'entries' ? plural((s.entries || []).length, 'entry', 'entries') : ''}${(() => { const h = (s.entries || []).reduce((n2, e) => n2 + (e.hidden ? 1 : 0) + (e.bullets || []).filter((b) => b.hidden).length, 0); return h ? ` · <span class="warn-t">${h} hidden</span>` : ''; })()}</span></summary>
       <div class="rs-sbody"><div class="row rs-shead">${t(`sections.${si}.title`, s.title, 'b', 'Section title')}<span class="grow"></span><button class="btn sm ghost" type="button" data-rsa="hides:${si}">${s.hidden ? 'Show section' : 'Hide section'}</button><button class="btn sm ghost" type="button" aria-label="Move up" data-rsa="mvs:${si}:-1" ${si ? '' : 'disabled'}>${IC.up}</button><button class="btn sm ghost" type="button" aria-label="Move down" data-rsa="mvs:${si}:1" ${si < m.sections.length - 1 ? '' : 'disabled'}>${IC.down}</button></div>${secBody(s, si)}</div></details>`; }).join('')}</div>`;
 }
@@ -1552,7 +1555,7 @@ async function runTailor(J, track, instructions, revise, fresh) {
     AI.status = r.status;
     /* Bound to J: if you opened another job meanwhile, the result is saved to this job and that editor is not touched. */
     const model = fromAI(r.result, P.data);
-    if (cur) { model.font = cur.font || model.font; model.size = cur.size || model.size; if (cur.boldKeywords === false) model.boldKeywords = false; }
+    if (cur) { model.font = cur.font || model.font; model.size = cur.size || model.size; if (cur.boldKeywords === false) model.boldKeywords = false; if (cur.boldMetrics === false) model.boldMetrics = false; }
     const kws = (st.job && st.job.analysis && st.job.analysis.keywords) || [];
     model.bold = boldTerms(model, kws, r.result.keywordsUsed, (st.job && st.job.analysis && st.job.analysis.requiredSkills) || []);
     const trimmed = await fitOnePage(model, kws);

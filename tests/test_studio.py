@@ -612,3 +612,10 @@ class EditGuard(unittest.TestCase):
         r = self.page(["Engineered a scalable platform", "Spearheaded a ranking engine", "Leveraged LLMs for extraction", "Wrote 5 tasks for an agent benchmark with Python verifiers"])
         self.assertEqual(ai.edit_guard(r, self.BASE)["changed"], 3)
         self.assertIn("3 of 4 bullets differ", r["changes"][0])
+
+
+class DigitsMatchWords(unittest.TestCase):
+    def test_three_backs_3(self):
+        import ai
+        self.assertEqual(ai.claim_issues("Developed 3 BPM workflow forms in a 7-person team", "Developed three BPM workflow forms in a 7-person team"), [])
+        self.assertTrue(any("4" in x for x in ai.claim_issues("Developed 4 forms", "Developed three forms")))
