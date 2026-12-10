@@ -923,6 +923,9 @@ def region_ok(locations, regions):
     return False
 
 
+KNOWN_DEGREES = {"Associate", "Bachelor's", "Master's", "PhD", "MBA"}
+
+
 def filters_of(settings):
     """The gates the refresh applies, from your settings (the page copies Profile → What you are looking for into them)."""
     settings = settings or {}
@@ -1143,7 +1146,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
         if not region_ok(it.get("locations"), flt["regions"]):
             drop("Outside the US" if not flt["regions"] else "Outside your regions")
             continue
-        degrees = it.get("degrees") or []
+        # Only real degree levels count: a tag like "Incomplete" (degree unknown) never hides a listing.
+        degrees = [d for d in (it.get("degrees") or []) if d in KNOWN_DEGREES]
         if degrees and not (flt["degrees"] & set(degrees)):
             degree_hidden.append({"company": it.get("company_name") or "", "role": it.get("title") or "", "url": it.get("url") or "", "degrees": list(degrees),
                                   "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})

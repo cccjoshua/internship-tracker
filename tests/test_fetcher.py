@@ -220,9 +220,9 @@ class Refresh(unittest.TestCase):
         self.assertNotIn("listings", user)  # your data is never changed
 
     def test_degree_gate_keeps_what_it_hid_for_a_spot_check(self):
-        feed = [feed_item(1), feed_item(2, degrees=["Bachelor's"], title="SWE Intern"), feed_item(3, degrees=["PhD"])]
+        feed = [feed_item(1), feed_item(2, degrees=["Bachelor's"], title="SWE Intern"), feed_item(3, degrees=["PhD"]), feed_item(4, degrees=["Incomplete"])]
         res = self.run_refresh(feed, user={"settings": {"degreeLevels": ["Master's"]}})
-        self.assertEqual([l["company"] for l in res["listings"]], ["Company 1"])
+        self.assertEqual(sorted(l["company"] for l in res["listings"]), ["Company 1", "Company 4"])  # "Incomplete" = unknown: kept
         self.assertEqual(sorted(x["company"] for x in res["degreeHidden"]), ["Company 2", "Company 3"])
         self.assertEqual(res["fetch"]["excluded"]["Bachelor's only"], 1)
         self.assertEqual(res["fetch"]["excluded"]["PhD/MBA only"], 1)

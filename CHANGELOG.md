@@ -6,6 +6,10 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.6.2 · Degree tags: unknown is not "other" (Dec 10, 2026)
+- A feed tag that is not a degree level ("Incomplete", meaning unknown) no longer hides a listing, in the refresh and on the page.
+- Verified on the live refresh: 185 listings hidden for degree level (164 Bachelor's only, 15 PhD only, 4 MBA only), all listed in the new dialog. Spot check of three Bachelor's-only postings (Smartsheet, Emerson Collective, iCapital): all three really were undergraduate-only.
+
 ## 0.6.1 · Job page clean-up (Dec 10, 2026)
 - **No more "SWE" by default:** a job with no track was treated as Software Engineering on its job page, inflating role fit (the Amazon data-center role read Fit 37; with the right track it is 19). It is now "Other". A track guessed for a job added from Chrome follows the current rules until you pick one in Edit.
 - **One score, once:** the Candidate fit panel no longer repeats the ring under the verdict; it explains how the score is made up.

@@ -156,6 +156,7 @@ test('a listing only for other degree levels is excluded; one that names none, o
   assert.equal(C.degreeExcluded({ degrees: [] }, 'Master'), false);
   assert.equal(C.degreeExcluded({ degree: 'BS' }, 'Master'), true);
   assert.equal(C.degreeExcluded({ degrees: ["Bachelor's"] }, ''), false); // degree not set in Profile: nothing hidden
+  assert.equal(C.degreeExcluded({ degrees: ['Incomplete'] }, 'Master'), false); // unknown tag: shown
 });
 
 test('analyzed posting for Bachelor students only is not eligible for a Master student who holds a Bachelor', () => {

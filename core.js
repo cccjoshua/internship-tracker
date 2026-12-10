@@ -120,7 +120,8 @@
   /* A listing that names its degree levels and not yours (e.g. Bachelor's only for a Master's student) is not open to you.
      A listing that names none stays. degree: 'Bachelor' | 'Master' | 'PhD' | 'MBA' from your Profile. */
   const DEG_NAME = { Bachelor: "Bachelor's", Master: "Master's", PhD: 'PhD', MBA: 'MBA' };
-  const degreeExcluded = (l, degree) => { const d = DEG_NAME[degree]; if (!d) return false; const ds = degreesOf(l); return ds.length > 0 && ds.indexOf(d) < 0; };
+  const KNOWN_DEG = ['Associate', "Bachelor's", "Master's", 'PhD', 'MBA']; // "Incomplete" (degree unknown) never hides a listing
+  const degreeExcluded = (l, degree) => { const d = DEG_NAME[degree]; if (!d) return false; const ds = degreesOf(l).filter((x) => KNOWN_DEG.indexOf(x) >= 0); return ds.length > 0 && ds.indexOf(d) < 0; };
   /* Simplify's feed lists internships only; a clipped or hand-added listing counts as one when its title says so. */
   const listingIsInternship = (l) => l.source === 'simplify' || /\bintern(ship)?s?\b|\bco-?op\b/i.test(String(l.role || ''));
   const locationsOf = (l) => Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location ? [l.location] : []);
