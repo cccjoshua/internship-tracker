@@ -141,7 +141,10 @@ async function readWithClaude(auto) {
     const wm = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' }[f.workMode]; if (wm && !$('#workMode').value) $('#workMode').value = wm;
     // the description: cut from the page text between the first and last words Claude copied
     const desc = cutDescription(j.pageText, f.descriptionStart, f.descriptionEnd);
-    if (desc && !S.edited.has('description') && (!val('description') || (j.from || {}).description === 'largest text block' || desc.length < val('description').length * 0.9)) { $('#description').value = desc; S.job.from.description = 'claude'; changed.push('description'); }
+    /* Never trade a description that has the qualifications for one that lost them. */
+    const QUAL = /qualifications?|requirements?|what you.ll need|who you are|minimum|preferred/i;
+    const keepsQual = desc && (!QUAL.test(val('description')) || QUAL.test(desc));
+    if (desc && keepsQual && !S.edited.has('description') && (!val('description') || (j.from || {}).description === 'largest text block')) { $('#description').value = desc; S.job.from.description = 'claude'; changed.push('description'); }
     S.job.signals = S.job.signals || {};
     if (f.term && !S.job.signals.term) S.job.signals.term = f.term;
     if (/full[- ]?time/i.test(f.employmentType || '') && !/intern|co-?op/i.test(val('role'))) S.job.signals.notIntern = true;

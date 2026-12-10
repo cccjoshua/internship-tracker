@@ -954,6 +954,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self._clip("POST", self._path()) or self._studio("POST", self._path()):
             return
+        if self._path() == "/api/facts":
+            # Jobs added from Chrome or by hand: the same raw facts a feed listing carries (skills found in the saved
+            # posting text, degree levels, H-1B record, sponsorship wording), so the page can give them a priority.
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            b = self._body(64 * 1024)
+            out = {}
+            for it in (b.get("items") or [])[:300]:
+                key = str((it or {}).get("key") or "")
+                rec = ai.load_job(key) if key else None
+                if rec and len(rec.get("text") or "") >= 200:
+                    out[key] = clips.facts(str(it.get("company") or rec.get("company") or ""), rec.get("text"), rec.get("analysis"))
+            return self._json(200, {"facts": out})
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():

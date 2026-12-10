@@ -106,6 +106,22 @@ class ClipTest(unittest.TestCase):
         finally:
             ai.ensure_text = orig
 
+    def test_clips_and_saved_jobs_carry_the_facts_a_feed_listing_has(self):
+        body = {"company": "Acme", "role": "Data Engineer Intern", "url": "https://boards.greenhouse.io/acme/jobs/7",
+                "description": "Currently pursuing a Master's degree in CS. Build ETL pipelines in Python and SQL with Airflow. "
+                "You will own data quality checks for the analytics warehouse, work with product teams on event tracking, document data contracts, "
+                "and present results to the team every week. Must be authorized to work in the U.S. now and in the future without sponsorship."}
+        code, r, _ = self.j("POST", "/api/clip", body, EXT)
+        self.assertEqual(code, 200)
+        f = self.j("GET", "/api/clips")[1]["pending"][0]["facts"]
+        self.assertTrue({"Python", "SQL", "Airflow", "ETL"} <= set(f["skillsFound"]))
+        self.assertEqual((f["degrees"], f["noSponsor"], f["textRead"]), (["Master's"], True, True))
+        # the page asks for facts of jobs it already has (same key as the clip); jobs with no saved text get none
+        key = self.j("GET", "/api/clips")[1]["pending"][0]["key"]
+        got = self.j("POST", "/api/facts", {"items": [{"key": key, "company": "Acme"}, {"key": "nope", "company": "X"}]})[1]["facts"]
+        self.assertEqual(list(got), [key])
+        self.assertEqual(self.j("POST", "/api/facts", {"items": []}, {"Origin": "https://evil.example"})[0], 403)
+
     def test_check_finds_jobs_already_in_the_tracker(self):
         server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Analyst Intern", "status": "applied", "url": "https://jobs.lever.co/acme/123",
                                                   "history": [{"s": "saved", "d": "2026-10-20"}, {"s": "applied", "d": "2026-10-22"}]}]})

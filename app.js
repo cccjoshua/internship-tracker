@@ -272,6 +272,32 @@ if (bc) bc.onmessage = async (e) => {
   if (e.data.lrev > F.lrev) applyFeed(await Store.latestFeed());
 };
 window.addEventListener('storage', (e) => { if (e.key !== KEY || !e.newValue || Store.mode === 'file') return; try { applyExternal(JSON.parse(e.newValue), 'Updated from another tab'); } catch (_) { /* ignore */ } });
+/* Jobs added from Chrome or by hand get a listing priority from the same raw facts and the same formula as feed
+   listings (skills found in the posting, degree, H-1B record, sponsorship wording, freshness, location). */
+function factScore(a, f) {
+  const l = Object.assign({ company: a.company, role: a.role, track: a.track || '', location: a.location, posted: a.posted, source: 'extension' }, f);
+  return C.score(l, scoringSettings(), iso(TODAY));
+}
+function applyFacts(a, f) {
+  const sc = factScore(a, f);
+  a.score = sc.total; a.facts = Object.assign({}, f, { matched: sc.matched, missing: sc.missing, flags: sc.flags });
+  if (f.noSponsor && a.sponsor === 'unknown') a.sponsor = 'no'; else if (f.friendly && a.sponsor === 'unknown') a.sponsor = 'yes';
+}
+/* Once per visit: open jobs with no priority yet (added from Chrome or by hand before this existed) whose posting
+   text the tracker has saved. */
+let factsDone = false;
+async function backfillFacts() {
+  if (factsDone || Store.mode !== 'file' || !S) return; factsDone = true;
+  const todo = S.apps.filter((a) => typeof a.score !== 'number' && !CLOSED.includes(a.status));
+  if (!todo.length) return;
+  try {
+    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo.map((a) => ({ key: listingKey(a), company: a.company })) }) });
+    if (!r.ok) return;
+    const got = (await r.json()).facts || {}; let n = 0;
+    for (const a of todo) { const f = got[listingKey(a)]; if (f) { applyFacts(a, f); n++; } }
+    if (n) { save(); render(); }
+  } catch (_) { /* offline: next visit */ }
+}
 /* Jobs sent from the Chrome extension wait on the server until this page adds them (one step, with Undo). */
 let clipping = false;
 async function ingestClips() {
@@ -290,6 +316,7 @@ async function ingestClips() {
         sponsor: c.sponsor || 'unknown', source: c.source || '', notes: [c.source ? `Added from ${c.source} with the Chrome extension.` : 'Added with the Chrome extension.', c.pay ? `Pay: ${c.pay}.` : '', c.workMode ? `Work mode: ${c.workMode}.` : '', c.notes].filter(Boolean).join(' '),
         history: [{ s: 'saved', d }] });
       if (c.status === 'applied') setStatus(a, 'applied');
+      if (c.facts) applyFacts(a, c.facts);
       S.apps.push(a); added.push(a);
     }
     if (added.length) {
@@ -369,8 +396,10 @@ function scoringSettings() { const ps = profileSkills(); return ps ? Object.assi
 function scored() {
   const st = scoringSettings();
   const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
-  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
+  /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
+  for (const a of S.apps) if (a.facts && !CLOSED.includes(a.status)) { const t = factScore(a, a.facts).total; if (t !== a.score) a.score = t; }
   const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
   /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
   UI.degreeHidden = 0;
@@ -1077,7 +1106,8 @@ function renderPeek() {
   const secondary = a ? (a.status === 'saved' ? `<button class="btn sm" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn sm" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn sm" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
   const steps = [['Analyze', k.analyzed ? 'done' : ''], ['Resume', k.resume === 'ai' || k.resumeExported ? 'done' : k.resume ? 'part' : ''], ['Cover letter', k.letter === 'ai' || k.letterExported ? 'done' : k.letter ? 'part' : ''], ['Applied', a && reached(a, 'applied') ? 'done' : '']];
-  const parts = l ? `<div class="pk-parts">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}${l.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${l.pen}</span></div>` : ''}</div>` : '';
+  const partsOf = (x) => `<div class="pk-parts">${x.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}</div>`;
+  const parts = l ? partsOf(l) : '';
   const an = k.analyzed ? peekAnalysis(key) : null, A = an && an.job && an.job.analysis;
   const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and a fit score.</p>`
     : !A ? `<p class="sub">${an && an.loading ? 'Loading…' : 'Analysis not available.'}</p>`
@@ -1091,7 +1121,7 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
     <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '✓' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
-    <section class="pk-sec"><h3>${l ? `Listing priority ${l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : `<p class="sub">Added by hand, so there is no listing score.</p>`}</section>
+    <section class="pk-sec"><h3>${l ? `Listing priority ${l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous · <span class="kbd">Esc</span> close</p>`;
@@ -1917,6 +1947,7 @@ window.IAT = {
   if (!S.settings.onboarded && !S.apps.length) showOnboarding(1);
   notifyCheck();
   ingestClips();
+  backfillFacts();
   window.__iat = { get S() { return S; }, get F() { return F; }, Store }; // for debugging in the console
 })();
 })();

@@ -121,6 +121,50 @@ def find(state, url, company, role):
     return None
 
 
+_EMP = {}
+
+
+def employer_counts(company):
+    """USCIS approvals and recent DOL tech filings for an employer, from the cached indexes (no download here)."""
+    try:
+        if "h1b" not in _EMP:
+            if not os.path.exists(os.path.join(fetcher.CACHE, "h1b_index.json")):
+                return None, None
+            _EMP["h1b"], _EMP["lca"] = fetcher.H1B(lambda m: None), fetcher.LCA()
+        return _EMP["h1b"].lookup(company), _EMP["lca"].lookup_both(company)[0]
+    except Exception:
+        return None, None
+
+
+ENROLL = re.compile(r"(currently\s+(enrolled|pursuing)|pursuing\s+an?\s|enrolled\s+in\s+an?\s|working\s+toward)[^.]{0,120}", re.I)
+
+
+def degrees_in(text):
+    """Degree levels a posting names in its enrollment sentence ("currently pursuing a BS or MS..."); [] when it names none."""
+    out = set()
+    for m in ENROLL.finditer(text or ""):
+        t = m.group(0)
+        if re.search(r"bachelor|undergrad|\bB\.?S\.?\b|\bB\.?A\.?\b", t, re.I):
+            out.add("Bachelor's")
+        if re.search(r"master|\bM\.?S\.?\b|graduate degree|graduate program", t, re.I):
+            out.add("Master's")
+        if re.search(r"ph\.?\s?d|doctor", t, re.I):
+            out.add("PhD")
+    return sorted(out)
+
+
+def facts(company, text, analysis=None):
+    """The raw facts a feed listing carries, for a job added from Chrome, so the page scores it the same way."""
+    text = text or ""
+    sig = fetcher.sponsorship_signals(text)
+    h1b, lca = employer_counts(company)
+    lv = ((analysis or {}).get("audience") or {}).get("degreeLevels") or []
+    deg = [{"Bachelor": "Bachelor's", "Master": "Master's"}.get(x, x) for x in lv] or degrees_in(text)
+    return {"skillsFound": sorted(k for k, r in fetcher.SKILL_RE.items() if r.search(text)) if len(text) >= 200 else [],
+            "degrees": deg, "h1b": h1b, "lca": lca, "noSponsor": sig["noSponsor"], "optExcluded": sig["optExcluded"],
+            "friendly": sig["friendly"], "textRead": len(text) >= 200}
+
+
 def sponsor_of(text):
     sig = fetcher.sponsorship_signals(text or "")
     return "no" if sig["noSponsor"] else "yes" if sig["friendly"] else "unknown"
@@ -150,6 +194,7 @@ def add(body, state):
     c["key"] = listing_key(c["url"], c["company"], c["role"])
     c["at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
     c["hasText"] = len(desc.strip()) >= 200
+    c["facts"] = facts(c["company"], desc)
     with LOCK:
         d = _read()
         d["pending"].append(c)

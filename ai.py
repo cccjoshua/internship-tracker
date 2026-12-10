@@ -641,7 +641,7 @@ EXTRACT_SCHEMA = _obj({
     "employmentType": {"type": "string", "description": "Internship, Co-op, Full-time, Part-time... as stated. Empty if not stated."},
     "term": {"type": "string", "description": "e.g. 'Summer 2027' if stated. Empty otherwise."},
     "descriptionStart": {"type": "string", "description": "The first 8-15 words of the job description itself, copied exactly from the page text (skip site menus and banners). Empty if no description."},
-    "descriptionEnd": {"type": "string", "description": "The last 8-15 words of the job description (before footers, 'similar jobs', apply buttons), copied exactly. Empty if no description."},
+    "descriptionEnd": {"type": "string", "description": "The last 8-15 words of the whole posting, copied exactly: include qualifications, requirements, preferred qualifications, pay and benefits sections; stop only at the site's own footer, 'similar jobs' or apply buttons. Empty if no description."},
 })
 EXTRACT_SYSTEM = """You read the text of a web page that shows a job posting and fill in the form a job seeker uses to track applications.
 Rules:

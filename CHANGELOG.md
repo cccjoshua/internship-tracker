@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.7 · Jobs from Chrome are scored like feed listings (Dec 10, 2026)
+- A job added from Chrome (or by hand, once its posting text is saved) gets the same raw facts as a feed listing: skills found in the posting, degree levels, H-1B record, sponsorship wording. The page scores it with the same formula and settings, shows the ring, the score breakdown, skills and flags in Quick view, and keeps the score current when settings, Profile skills or the track change. Existing jobs are filled in once on load (`/api/facts`).
+- Clipper: Claude keeps the qualifications and benefits when it trims a description; a trimmed description that lost the qualifications is never used.
+- Data-center infrastructure / facilities roles are no longer read as Software Engineering.
+
 ## 0.4.6 · Claude reads pages, degree filter, row menus (Dec 10, 2026)
 - **Clipper 1.3:** when its rules are unsure (company = site name, role = a banner heading, description = best guess), Claude reads the page text and fills the form (`/api/clip/extract`, Haiku, ≈ $0.002); structured data and your edits are never overwritten. Better rules too: the job-like heading wins over "New notifications", and label/value pairs (Location, Position, Salary, Job ID...) are read. The right-click menu opens the toolbar popup instead of a new window.
 - **Degree filter:** listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only) are left out of New listings and of the refresh; an analyzed posting for Bachelor's students only is "Not eligible".
