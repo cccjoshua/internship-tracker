@@ -868,7 +868,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result, row = ai.tailor(job_meta(b), profile, track, lead, str(b.get("instructions") or ""), profile.get("resumeRules") or [],
                                         str(profile.get("resumeActivities") or "auto"), str(b.get("baseline") or "")[:9000], bool(b.get("revise")),
                                         bool(b.get("update")))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path == "/api/ai/rewrite":
                 result, row = ai.rewrite(job_meta(b), str(b.get("bullet") or ""), [str(x) for x in b.get("sources") or []][:8],
                                          [str(x) for x in b.get("keywords") or []], str(b.get("instruction") or ""), str(b.get("context") or ""),
@@ -880,7 +881,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise ai.AIError("Fill in your Profile first: it is the only source of facts for the letter.", 409)
                 g = lambda k: str(b.get(k) or "")
                 result, row = ai.cover(job_meta(b), profile, g("track") or "SWE", g("resumeText"), g("recipient"), g("why"), g("emphasis"), g("availability"), g("instructions"))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path == "/api/base":
                 track = str(b.get("track") or "")
                 if track not in ai.TRACK_BRIEF or not isinstance(b.get("resume"), dict):
@@ -900,7 +902,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result, row = ai.base_tailor(profile, track, lead, str(b.get("instructions") or ""), profile.get("resumeRules") or [],
                                              str(profile.get("resumeActivities") or "auto"), str(b.get("baseline") or "")[:9000], bool(b.get("revise")),
                                         bool(b.get("update")))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path in ("/api/resume", "/api/letter"):
                 if not isinstance(b.get("resume"), dict):
                     raise ai.AIError("Expected a document object.")

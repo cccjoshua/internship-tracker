@@ -6,6 +6,10 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.7.2 · One click, always the current posting (Dec 11, 2026)
+- **Tailor and Cover letter refresh the posting themselves:** a posting read more than 12 hours ago is read again first (free, no AI); if it was never analyzed or its text changed, it is analyzed again (one cheap call) before anything is written. No separate Analyze click, and never a resume aimed at an old version of the posting. A page that cannot be read again keeps the stored text, and the toast says so.
+- The toast reports what happened: "posting re-read, unchanged", "the posting changed: re-read and re-analyzed", or "posting analyzed first".
+
 ## 0.7.1 · Numbers that stand out (Dec 10, 2026)
 Modelled on a strong one-page data resume the owner shared: every count in digits and each bullet's key figure in bold.
 - **Bold key numbers:** each bullet's key figure is set in bold in the export and the preview ("**10+ Python-based ETL pipelines**", "**from 78% to 80%**", "**220-task agent benchmark**"): a from–to change first, then a percentage, then a "10+" or "$" figure, then the largest count with what it counts. Numbers in parentheses and bare years stay plain. It does not count against the two-keyword limit, and has its own switch next to "Bold posting keywords". Python and core.js are kept identical by a test.

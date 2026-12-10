@@ -149,8 +149,11 @@ class StudioTest(unittest.TestCase):
     def test_tailor_sends_only_confirmed_facts_and_flags_unsourced_bullets(self):
         self.req("POST", "/api/ai/key", {"key": KEY})
         self.req("PUT", "/api/profile", {"profile": PROFILE, "baseRev": 0})
-        self.assertEqual(self.j("POST", "/api/ai/tailor", self.job(track="DA"))[0], 409)  # analyze first
-        self.j("POST", "/api/ai/analyze", self.job())
+        # No separate Analyze click: tailoring analyzes a posting that was never analyzed, then writes.
+        code, r = self.j("POST", "/api/ai/tailor", self.job(track="DA"))
+        self.assertEqual(code, 200)
+        self.assertTrue(r["result"]["posting"]["analyzed"])
+        self.assertIsNotNone(r["job"]["analysis"])
         code, r = self.j("POST", "/api/ai/tailor", self.job(track="DA"))
         self.assertEqual(code, 200)
         body = self.calls[-1]
@@ -322,8 +325,9 @@ class StudioTest(unittest.TestCase):
         self.req("POST", "/api/ai/key", {"key": KEY})
         prof = dict(PROFILE, coverLetter={"samples": ["MY OLD LETTER STYLE SAMPLE"], "availability": "May 2027"})
         self.req("PUT", "/api/profile", {"profile": prof, "baseRev": 0})
-        self.assertEqual(self.j("POST", "/api/ai/cover", self.job())[0], 409)  # analyze first
-        self.j("POST", "/api/ai/analyze", self.job())
+        code, r = self.j("POST", "/api/ai/cover", self.job())  # analyzes first, by itself
+        self.assertEqual(code, 200)
+        self.assertTrue(r["result"]["posting"]["analyzed"])
         code, r = self.j("POST", "/api/ai/cover", self.job(track="DA", why="I use Acme every day", resumeText="RESUME TEXT HERE"))
         self.assertEqual(code, 200)
         body = self.calls[-1]
@@ -337,7 +341,7 @@ class StudioTest(unittest.TestCase):
         self.assertIn("May 2027", user)  # default availability from the profile
         self.assertEqual(body["model"], "claude-sonnet-5-5")
         self.assertEqual([p["unverified"] for p in r["result"]["paragraphs"]], [False, False, True, False])
-        self.assertEqual(self.j("GET", "/api/ai/status")[1]["usage"]["byTask"]["cover"]["calls"], 1)
+        self.assertEqual(self.j("GET", "/api/ai/status")[1]["usage"]["byTask"]["cover"]["calls"], 2)  # the first letter above, then this one
 
     def test_letter_versions_and_export(self):
         letter = {"kind": "letter", "header": {"name": "Test Person", "contact": "Houston, TX"}, "date": "October 29, 2026", "recipient": ["Hiring Manager", "Acme"],
@@ -631,3 +635,65 @@ class CountsAsDigits(unittest.TestCase):
         self.assertEqual(r["experience"][0]["subtitle"], "Project Lead, 4-Person Team")
         self.assertEqual(r["projects"][0]["bullets"][0]["text"], "Led a 4-person team classifying 2,000+ judgments into 4 compensation ranges")
         self.assertEqual(r["projects"][0]["bullets"][1]["text"], "Built one tool")
+
+
+class FreshPosting(unittest.TestCase):
+    """Every resume or letter targets the posting as it is now: old text is read again (free), and a new or changed
+    posting is analyzed before writing, without a separate Analyze click."""
+    def setUp(self):
+        import ai
+        self.ai = ai
+        self.tmp = tempfile.mkdtemp()
+        ai.configure(self.tmp)
+        self.calls = []
+        self._fetch, self._run = ai.fetcher.posting_text, ai.run
+        ai.run = lambda task, *a, **k: (self.calls.append(task) or ({"summary": "x", "keywords": [], "requiredSkills": ["Python"], "preferredSkills": []}, {"model": "m", "cost": 0.002}))
+
+    def tearDown(self):
+        self.ai.fetcher.posting_text, self.ai.run = self._fetch, self._run
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def job(self, text, at, analyzed=True):
+        rec = {"key": "k1", "url": "https://jobs.example.com/1", "text": text, "textSource": "fetched", "textAt": at}
+        if analyzed:
+            rec.update(analysis={"summary": "old"}, analysisTextHash=self.ai.text_hash(text))
+        self.ai.save_job("k1", rec)
+
+    def test_recent_and_analyzed_is_left_alone(self):
+        self.job("Python and SQL required. " * 30, self.ai.now())
+        self.ai.fetcher.posting_text = lambda url: self.fail("should not fetch")
+        rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertEqual((info["reread"], info["analyzed"]), (False, False))
+        self.assertEqual(self.calls, [])
+
+    def test_old_and_changed_is_reread_and_reanalyzed(self):
+        self.job("Python and SQL required. " * 30, "2026-11-01T09:00:00+08:00")
+        self.ai.fetcher.posting_text = lambda url: ("About the role: We are looking for a Data Engineering Intern. Responsibilities: build pipelines in Python, SQL and Spark. Qualifications: pursuing a degree in Computer Science. " * 6)
+        rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertTrue(info["reread"] and info["changed"] and info["analyzed"])
+        self.assertEqual(self.calls, ["analyze"])
+        self.assertEqual(self.ai.analysis_state(rec), "current")
+
+    def test_old_and_unchanged_is_not_reanalyzed(self):
+        text = ("About the role: We are looking for a Software Engineering Intern. Responsibilities: build services in Python and SQL. Qualifications: pursuing a degree in Computer Science. " * 6)
+        self.job(self.ai.clean_posting(text)[0], "2026-11-01T09:00:00+08:00")  # stored text is always the cleaned text
+        self.ai.fetcher.posting_text = lambda url: text
+        rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertTrue(info["reread"])
+        self.assertFalse(info["changed"] or info["analyzed"])
+        self.assertEqual(self.calls, [])
+
+    def test_never_analyzed_is_analyzed_first(self):
+        self.job("Python and SQL required. " * 30, self.ai.now(), analyzed=False)
+        rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertTrue(info["analyzed"])
+        self.assertEqual(self.calls, ["analyze"])
+
+    def test_unreadable_page_keeps_stored_text_with_a_note(self):
+        self.job("Python and SQL required. " * 30, "2026-11-01T09:00:00+08:00")
+        def boom(url):
+            raise RuntimeError("HTTP 403")
+        self.ai.fetcher.posting_text = boom
+        rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertIn("Could not read the posting again", info["note"])
+        self.assertFalse(info["analyzed"])

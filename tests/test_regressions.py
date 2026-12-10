@@ -115,10 +115,14 @@ def test_new_posting_text_marks_the_analysis_stale(self):
     self.j("POST", "/api/ai/analyze", self.job())
     code, r = self.j("POST", "/api/job/text", self.job(text="A completely different posting about Rust and embedded firmware. " * 10))
     self.assertEqual(r["job"]["analysisState"], "stale")
-    self.assertEqual(self.j("POST", "/api/ai/tailor", self.job(track="DA"))[0], 409)   # never tailors to an old analysis
-    self.assertEqual(self.j("POST", "/api/ai/cover", self.job(track="DA"))[0], 409)
-    code, r = self.j("POST", "/api/ai/analyze", self.job())
+    # Never tailors to an old analysis: tailoring re-analyzes the changed posting first, by itself.
+    code, r = self.j("POST", "/api/ai/tailor", self.job(track="DA"))
+    self.assertEqual(code, 200)
+    self.assertTrue(r["result"]["posting"]["analyzed"])
     self.assertEqual(r["job"]["analysisState"], "current")
+    code, r = self.j("POST", "/api/ai/cover", self.job(track="DA"))
+    self.assertEqual(code, 200)
+    self.assertFalse(r["result"]["posting"]["analyzed"])  # already current: no second analysis
 
 
 @_studio_test

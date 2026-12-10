@@ -1136,8 +1136,10 @@ function studioPanel(J, st) {
   const doc = st.resume, a = st.job && st.job.analysis;
   const profChars = P.data ? JSON.stringify(P.data).length * 0.55 : 12000;
   const eT = est('tailor', profChars / 3.6 + 2200 + (AI.status && AI.status.config.includePosting ? 1600 : 0), 2600);
-  const busy = ST.busy === 'tailor', canTailor = ready('tailor') && a && !ST.busy;
-  const why = !ready('tailor') ? notReadyTip('tailor') : !a ? 'Analyze the posting first (step 1)' : '';
+  /* Tailoring reads the posting again when it is old and analyzes it when it is new or changed (server: fresh_posting), so
+     it needs no separate Analyze click; only a missing Claude setup for analysis blocks it. */
+  const busy = ST.busy === 'tailor', canTailor = ready('tailor') && (a || ready('analyze')) && !ST.busy;
+  const why = !ready('tailor') ? notReadyTip('tailor') : !a && !ready('analyze') ? 'Analyze the posting first (step 1)' : '';
   if (!ST.model) {
     return `<section class="panel rs-start" id="studio"><h2>Build the resume for this job</h2>
       ${!P.data || !P.data.basics.name ? '<div class="notice warn"><span>Your Profile is empty, and it is the only source of facts. <a href="#profile">Fill it in first →</a></span></div>' : ''}
@@ -1447,7 +1449,7 @@ function ltRwPanel(p) {
 function letterPanel(J, st) {
   const a = st.job && st.job.analysis, doc = st.letter;
   const id = esc(encodeURIComponent(J.id));
-  if (!a) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1 →</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
+  if (!a && !ready('analyze')) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1 →</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
   if (!LT.model) return `<section class="panel rs-start"><h2>Write the cover letter <small>optional</small></h2><p class="sub">One page, same header and font as your resume. Many internship applications don’t ask for one; skip this step if this one doesn’t.</p>
     ${ST.model ? '' : `<div class="notice"><span>Tip: build the resume first. The letter then reuses its strongest points, so both tell the same story. <a href="#job/${id}/resume">Go to the resume →</a></span></div>`}${letterForm(J)}</section>${stepNav(J, 'resume', [['apply', false, 'Skip to Apply']])}`;
   const n = LT.notes;
@@ -1470,13 +1472,15 @@ async function writeLetter() {
     if (LT.model) await letterVersion('Before rewriting', 'you', J, LT.model);
     const r = await api('POST', 'api/ai/cover', Object.assign(meta(J), { track: J.track, recipient: fm.to, why: fm.why, emphasis: fm.emph.join('; '), availability: fm.avail, instructions: fm.ins, resumeText: ST.model && ST.key === J.key ? resumeText(ST.model) : '' }));
     AI.status = r.status; const x = r.result;
+    { const st2 = JOBS.get(J.key); if (r.job && st2) { st2.job = r.job; if (J.app && r.job.analysis) syncApp(J.app, r.job.analysis); } }
+    if (x.posting && (x.posting.analyzed || x.posting.changed)) I.loadKit();
     const letter = Object.assign(blankLetter(J), { font: (ST.model && ST.model.font) || 'serif', recipient: x.recipientLines, re: x.reLine, salutation: x.salutation, closing: x.closing || 'Sincerely,',
       paragraphs: (x.paragraphs || []).map((p) => ({ id: sid(), text: p.text, src: p.source, unverified: p.unverified, issues: p.issues || [], generic: !!p.generic })) });
     const model = (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : '');
     const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost };
     await letterVersion(`Claude · ${model}`, 'ai', J, letter, notes);
     if ((JOB && JOB.key === J.key)) { LT.model = letter; LT.notes = notes; LT.showForm = false; letterFit(); }
-    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`} · ${usedText(r.usage)}`);
+    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)} · ${usedText(r.usage)}`);
   } catch (e) { I.toast(e.message); } finally { LT.busy = false; I.render(); }
 }
 async function letterAction(k, el) {
@@ -1537,6 +1541,12 @@ function syncApp(app, a) {
   if (!app.deadline && a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '')) { app.deadline = a.timing.deadline; ch = true; }
   if (ch) I.save();
 }
+/* What the server did to the posting before writing (fresh_posting), for the toast: " · posting changed, re-analyzed". */
+function postingNote(p) {
+  if (!p) return '';
+  if (p.note) return ' · ' + p.note;
+  return p.changed ? ' · the posting changed: re-read and re-analyzed' : p.analyzed ? ' · posting analyzed first' : p.reread ? ' · posting re-read, unchanged' : '';
+}
 /* One Claude call that writes or revises the resume for job J. revise: apply one request to the current draft and keep the rest. */
 /* Once a page exists (this job's draft, or a Claude-tailored base for the track), tailoring UPDATES that page: Claude keeps
    its sections, entries and wording and changes only what this posting needs. fresh: rebuild from the Profile instead. */
@@ -1554,6 +1564,10 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const r = await api('POST', 'api/ai/tailor', Object.assign(meta(J), { track, instructions, baseline, revise: !!revise, update }));
     AI.status = r.status;
     /* Bound to J: if you opened another job meanwhile, the result is saved to this job and that editor is not touched. */
+    /* The server read the posting again if it was old and re-analyzed it if it changed: use that record from here on. */
+    if (r.job && st) { st.job = r.job; if (J.app && r.job.analysis) syncApp(J.app, r.job.analysis); }
+    const pst = postingNote(r.result.posting);
+    if (r.result.posting && (r.result.posting.analyzed || r.result.posting.changed)) I.loadKit();
     const model = fromAI(r.result, P.data);
     if (cur) { model.font = cur.font || model.font; model.size = cur.size || model.size; if (cur.boldKeywords === false) model.boldKeywords = false; if (cur.boldMetrics === false) model.boldMetrics = false; }
     const kws = (st.job && st.job.analysis && st.job.analysis.keywords) || [];
@@ -1565,7 +1579,7 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
+    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
   } catch (e) { I.toast(e.message); }
   finally { ST.busy = ''; ST.busyKey = null; I.render(); }
 }
