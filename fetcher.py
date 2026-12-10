@@ -56,14 +56,14 @@ H1B_LABEL = "FY2023"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) internship-tracker/1.0 (personal use)"
 TERM = "Summer 2027"
 # Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
-DEFAULT_WEIGHTS = {"fit": 30, "skills": 25, "sponsor": 20, "recency": 15, "degree": 5, "location": 5}
+DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
 DEFAULT_PLACES = ["TX", "Remote"]
 NO_SPONSOR_PENALTY = 20
 NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sponsor (core.js DEFAULTS.noSponsorCap)
 INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
 INTERN_NO_SPONSOR_CAP = 70
-RECENCY_HALF_LIFE = 5
+RECENCY_HALF_LIFE = 7
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
 # Skills you can truthfully claim (from Experience_Details.md). The page lets you edit
@@ -958,7 +958,7 @@ def components(l, settings=None, today=None):
     mine = set(s["mySkills"])
     matched = [k for k in found if k in mine]
     missing = [k for k in found if k not in mine]
-    skills = (len(matched) + 1) / (len(found) + 2) if found else 0.5
+    skills = (len(matched) + 0.5) / (len(found) + 1) if found else 0.5
     sp = sponsor_of(l)
     sponsor = sponsor_evidence(l)
     if sp == "yes" or l.get("friendly"):

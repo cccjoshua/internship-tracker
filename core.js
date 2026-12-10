@@ -19,7 +19,9 @@
 
   const DEFAULTS = {
     targets: ['SWE', 'DE', 'DA', 'DS', 'BIE'],
-    weights: { fit: 30, skills: 25, sponsor: 20, recency: 15, degree: 5, location: 5 },
+    /* Scoring v2 (Dec 2026): role fit and degree were near-constant after the feed's own filters (every listing is a
+       target track at your degree), so they no longer take 35% of the points; skills and freshness decide more. */
+    weights: { fit: 20, skills: 35, sponsor: 10, recency: 25, degree: 0, location: 10 },
     places: ['TX', 'Remote'],
     /* Skills you can truthfully claim (from Experience_Details.md). Editable in Settings. */
     mySkills: ['Python', 'SQL', 'pandas', 'NumPy', 'scikit-learn', 'PyTorch', 'Machine learning', 'Deep learning', 'NLP',
@@ -32,7 +34,11 @@
        screening question and the return offer, so it is held below topScore (never "Apply now") but not buried. */
     internNoSponsorPenalty: 8,
     internNoSponsorCap: 70,
-    recencyHalfLife: 5,
+    recencyHalfLife: 7,
+    /* Listing labels are relative: "Apply now" for the top share of today's eligible listings, "Low priority" for the
+       bottom share. topScore / minScore are the absolute bands for an analyzed job's Fit. */
+    topShare: 15,
+    lowShare: 25,
     topScore: 75,
     minScore: 55,
     followUpDays: 14,
@@ -142,7 +148,8 @@
     const mine = new Set(s.mySkills);
     const matched = found.filter((k) => mine.has(k));
     const missing = found.filter((k) => !mine.has(k));
-    const skills = found.length ? (matched.length + 1) / (found.length + 2) : 0.5;
+    /* Half a skill of prior each way: 3 of 3 = 0.88, 0 of 2 = 0.17; nothing found = 0.5 (unknown, not a gap). */
+    const skills = found.length ? (matched.length + 0.5) / (found.length + 1) : 0.5;
 
     const sp = sponsorOf(l);
     let sponsor = sponsorEvidence(l);
@@ -194,11 +201,24 @@
     };
   }
 
-  /* Recommended next step: Apply now / Tailor first / Low priority. */
-  function action(scored, settings) {
-    const top = num((settings || {}).topScore, DEFAULTS.topScore), min = num((settings || {}).minScore, DEFAULTS.minScore);
+  /* Cut-offs from today's listings: "Apply now" for the top topShare %, "Low priority" for the bottom lowShare %.
+     Relative, because the inputs are coarse and absolute scores bunch together. Fewer than 10 listings: none. */
+  function cutoffs(totals, settings) {
+    const t = (totals || []).filter((x) => typeof x === 'number').sort((a, b) => a - b);
+    if (t.length < 10) return null;
+    const q = (f) => t[Math.min(t.length - 1, Math.max(0, Math.floor(f * t.length)))];
+    const top = q(1 - Math.max(1, Math.min(50, num((settings || {}).topShare, DEFAULTS.topShare))) / 100);
+    const low = q(Math.max(0, Math.min(50, num((settings || {}).lowShare, DEFAULTS.lowShare))) / 100);
+    return { top: Math.max(top, low + 1), low };
+  }
+  /* Recommended next step: Apply now / Tailor first / Low priority. With cut-offs, relative to today's listings;
+     without (terminal, tests, under 10 listings), the absolute topScore / minScore. */
+  function action(scored, settings, cut) {
+    const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
     if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
     if ((scored.missing || []).length >= 2 || scored.total < top) return ['tailor', 'Tailor first'];
+    /* Relative mode: a listing whose skills could not be read is never "Apply now" on freshness alone. */
+    if (cut && !(scored.matched || []).length && !(scored.missing || []).length) return ['tailor', 'Tailor first'];
     return ['now', 'Apply now'];
   }
 
@@ -825,7 +845,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

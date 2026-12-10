@@ -1137,3 +1137,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .menu button .mc{margin-left:8px;color:var(--faint)}
 .menu button.quiet{color:var(--muted)}
 .menu button:hover .mh,.menu button:focus-visible .mh,.menu button:hover .mc,.menu button:focus-visible .mc{color:inherit;opacity:.75}
+
+/* A Fit ring (analyzed: your Profile against the posting) is solid-edged and labelled; a listing priority is not */
+.ring.fit{position:relative}
+.ring.fit::after{content:"FIT";position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font:600 8px/1 var(--f-ui);letter-spacing:.04em;color:var(--muted);background:var(--surface);padding:0 2px;border-radius:3px}

@@ -264,3 +264,17 @@ test('outcome insights: rates only from 5 per group, compared on progress not on
   const rj = C.outcomeInsights([...Array(6)].map(() => rej({ track: 'SWE' })).concat([...Array(6)].map(() => app({ track: 'DS' }))), {});
   assert.equal(rj.levers.find((x) => x.key === 'track').lead, null); // more rejections is not "working better"
 });
+
+test('scoring v2: listing labels are relative to today (top / bottom share), Fit bands stay absolute', () => {
+  const totals = Array.from({ length: 20 }, (_, i) => 50 + i); // 50..69
+  const cut = C.cutoffs(totals, { topShare: 15, lowShare: 25 });
+  assert.deepEqual(cut, { top: 67, low: 55 });
+  assert.equal(C.action({ total: 68, matched: ['Python'], missing: [] }, {}, cut)[0], 'now');
+  assert.equal(C.action({ total: 68, matched: [], missing: [] }, {}, cut)[0], 'tailor'); // skills unknown: never "Apply now" on freshness alone
+  assert.equal(C.action({ total: 60, missing: [] }, {}, cut)[0], 'tailor');
+  assert.equal(C.action({ total: 54, missing: [] }, {}, cut)[0], 'low');
+  assert.equal(C.action({ total: 68, missing: [], hardBlock: true }, {}, cut)[0], 'low');
+  assert.equal(C.cutoffs([60, 61, 62], {}), null); // too few listings: absolute bands
+  assert.equal(C.DEFAULTS.weights.degree, 0);
+  assert.equal(C.DEFAULTS.recencyHalfLife, 7);
+});

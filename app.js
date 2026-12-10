@@ -107,6 +107,13 @@ function migrate(d) {
     resumes: Object.assign({}, DEFAULTS.resumes, ds.resumes || {}),
   });
   if (!Array.isArray(settings.mySkills)) settings.mySkills = DEFAULTS.mySkills.slice();
+  /* Scoring v2: weights and half-life still at the old defaults move to the new ones; weights you changed stay. */
+  if (!ds.scoringV2) {
+    const OLD = { fit: 30, skills: 25, sponsor: 20, recency: 15, degree: 5, location: 5 };
+    if (C.WEIGHT_KEYS.every((k) => +settings.weights[k] === OLD[k])) settings.weights = clone(DEFAULTS.weights);
+    if (+settings.recencyHalfLife === 5) settings.recencyHalfLife = DEFAULTS.recencyHalfLife;
+    settings.scoringV2 = true;
+  }
   const legacy = Array.isArray(d.listings) ? d.listings : [];
   const s = {
     v: SCHEMA, apps: Array.isArray(d.apps) ? d.apps : [],
@@ -396,7 +403,7 @@ function scoringSettings() { const ps = profileSkills(); return ps ? Object.assi
 function scored() {
   const st = scoringSettings();
   const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
-  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const key = UI.scoredRev + '|' + KIT_REV + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
   /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
   for (const a of S.apps) if (a.facts && !CLOSED.includes(a.status)) { const t = factScore(a, a.facts).total; if (t !== a.score) a.score = t; }
@@ -408,8 +415,13 @@ function scored() {
     const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
-    return Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co });
+    const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, priority: sc.total, kind: 'priority' });
+    /* Analyzed: the Fit from your Profile replaces the rough listing priority in rings, groups and order. */
+    const v = HOOKS.verdictOf ? HOOKS.verdictOf(out) : null;
+    if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict });
+    return out;
   });
+  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
@@ -417,7 +429,12 @@ const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor 
 /* Listing priority label (Apply now / Tailor first / Low priority). An analyzed posting that fails an eligibility check
    (studio.js computes it from your Profile) is "Not eligible", whatever its priority score. */
 const eligOf = (x) => (HOOKS.verdictOf ? HOOKS.verdictOf(x) : null);
-const action = (l) => { const v = eligOf(l); return v && v.verdict === 'blocked' ? ['blocked', 'Not eligible'] : C.action(l, S.settings); };
+/* Fit (analyzed) is judged on its absolute bands; listing priority relative to today's listings (top / bottom share). */
+const action = (l) => {
+  const v = eligOf(l); if (v && v.verdict === 'blocked') return ['blocked', 'Not eligible'];
+  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Low priority'] : ['tailor', 'Tailor first'];
+  return C.action(l, S.settings, UI.cut);
+};
 /* Search: every word must appear somewhere in the item (any order), case and punctuation ignored, so
    "dallas tx", "python", "c++" and "data engineer" all work. */
 const sNorm = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
@@ -434,7 +451,7 @@ const quietDays = (a) => -daysFrom(maxDate(lastDate(a), a.followedUp));
 const snoozed = (a) => a.snoozeUntil && daysFrom(a.snoozeUntil) > 0;
 function staleApps() { const sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= sd); }
 function followUps() { const fu = +S.settings.followUpDays || 14, sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= fu && quietDays(a) < sd); }
-const band = (s) => s >= (+S.settings.topScore || 75) ? 'b1' : s >= (+S.settings.minScore || 55) ? 'b2' : 'b3';
+const band = (s, kind) => { const c = kind === 'fit' || !UI.cut ? { top: +S.settings.topScore || 75, low: +S.settings.minScore || 55 } : UI.cut; return s >= c.top ? 'b1' : s >= c.low ? 'b2' : 'b3'; };
 const resumeFor = (l) => (S.settings.resumes || DEFAULTS.resumes)[l.t || l.track] || 'SWE';
 const appliedOn = (d) => S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && h.d === d)).length;
 function weekStart() { const s = new Date(TODAY); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
@@ -471,7 +488,11 @@ const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v =
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
-const ring = (n) => `<span class="ring sm ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100 (what to look at first; not your fit)"><span>${n}</span></span>`;
+const ring = (n, kind) => kind === 'fit'
+  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}</span></span>`
+  : `<span class="ring sm ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate before analysis (not your fit)" aria-label="Priority ${n}"><span>${n}</span></span>`;
+/* The score an application shows: its Fit once analyzed, else the listing priority it got. */
+const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
 /* ---------- views ---------- */
 const VIEWS = {
@@ -493,8 +514,8 @@ const R = {};
 const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
-let KIT = {};
-async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) KIT = await r.json(); } catch (_) { /* offline: rows just show no progress */ } }
+let KIT = {}, KIT_REV = 0;
+async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } } catch (_) { /* offline: rows just show no progress */ } }
 const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.role })] || null;
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
@@ -509,7 +530,7 @@ function kitLine(x, always) {
   const st = [['Analyzed', k.analyzed], [k.resume === 'ai' ? 'Tailored resume' : k.resume ? 'Master resume' : 'Resume', !!k.resume], ['Letter', !!k.letter]];
   return `<span class="kit" title="Application kit: ${st.map(([l, on]) => `${l} ${on ? 'done' : 'not yet'}`).join(', ')}">${st.map(([l, on]) => `<i class="${on ? 'on' : ''}">${l}</i>`).join('')}</span>`;
 }
-const savedBadge = (a) => typeof a.score === 'number' ? `<span class="ring sm ${band(a.score)}" style="--p:${a.score}" title="Listing priority ${a.score} when saved"><span>${a.score}</span></span>` : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
+const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 1 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
@@ -553,11 +574,11 @@ R.dashboard = () => {
   const todo = items.length ? `<ul class="todo">${shown.map((i) => `<li class="${urg(i)}"><span class="kind">${i.kind}</span><button class="what" type="button" data-peek="a:${i.a.id}" aria-controls="peek"><b>${esc(i.a.company)}</b><span>${esc(i.text)} · ${esc(i.a.role)}</span></button>${attActs(i)}</li>`).join('')}</ul>
     ${items.length > 5 ? `<div class="panel-foot"><button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button></div>` : ''}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
   const topS = +S.settings.topScore || 75;
-  const best = visibleListings().filter((l) => !l.dup && l.total >= topS);
+  const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
   const qli = (x) => x.kind === 'app'
     ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)} · ${x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`}</span></button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${x.l.isNew ? '<span class="new-t">New</span> · ' : ''}${esc(x.l.role)}${x.l.deadline ? ' · ' + dlTag(x.l.deadline) : ''}</span></button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
+    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${x.l.isNew ? '<span class="new-t">New</span> · ' : ''}${esc(x.l.role)}${x.l.deadline ? ' · ' + dlTag(x.l.deadline) : ''}</span></button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
   /* Exactly one filled button on the dashboard: the first thing in today's queue. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x, i) => i ? qli(x) : qli(x).replace(/class="btn sm( tint)?"/, 'class="btn sm primary"')).join('')}</ul>
@@ -750,7 +771,7 @@ const STAGE_SECS = { open: ['todo', 'active'], todo: ['todo'], active: ['active'
 function sortVal(a, key) {
   switch (key) {
     case 'status': return ORDER[a.status]; case 'action': return nextAction(a).r * 10 - a.priority; case 'sponsor': return ({ yes: 0, no: 1, unknown: 2 })[a.sponsor];
-    case 'score': return typeof a.score === 'number' ? -a.score : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
+    case 'score': return appScore(a) ? -appScore(a).n : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
     case 'closed': return lastDate(a) || ''; case 'resume': return (a.resume || resumeFor(a)).toLowerCase(); default: return String(a[key] || '').toLowerCase();
   }
 }
@@ -772,7 +793,7 @@ function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}">${coCell(a)}
-      <td class="sc-c">${typeof a.score === 'number' ? ring(a.score) : '<span class="na-s">—</span>'}</td>
+      <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
       <td class="dt">${n === null ? '<span class="na-s">not listed</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
@@ -885,10 +906,10 @@ R.inbox = () => {
   const rest = L;
   const fOn = filtersOn();
   const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
-    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && l.total >= minS), true],
-    ['top', 'Top priority', `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && l.total >= topS), true],
-    ['more', 'Worth a look', `priority ${minS}–${topS - 1}`, rest.filter((l) => !gone(l) && !l.isNew && l.total >= minS && l.total < topS), false],
-    ['low', 'Lower priority', `below ${minS}`, rest.filter((l) => !gone(l) && l.total < minS), false],
+    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
+    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now'), true],
+    ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
+    ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
   const vis = [];
   const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
@@ -986,7 +1007,7 @@ function lrow(l) {
   const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
-    ${ring(l.total)}
+    ${ring(l.total, l.kind)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
       <span class="lc lc-job"><span class="l1"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
@@ -1154,8 +1175,10 @@ R.settings = () => {
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
     <div class="grid2">
-      ${numField('p-top', 'Apply-now threshold', 'topScore', 1, 100, '“Apply now” and Top priority start here.')}
-      ${numField('p-min', 'Lower-match cutoff', 'minScore', 0, 99, 'Listings below this go to the collapsed “Lower priority” group and are labelled Low priority. Nothing is hidden.')}
+      ${numField('p-tshare', '“Apply now”: top share of listings (%)', 'topShare', 1, 50, 'Relative to today’s eligible listings, because listing priorities bunch together. With fewer than 10 listings the Fit bands below are used.')}
+      ${numField('p-lshare', '“Low priority”: bottom share (%)', 'lowShare', 0, 50, 'These go to the collapsed “Lower priority” group. Nothing is hidden.')}
+      ${numField('p-top', 'Strong fit from (analyzed jobs)', 'topScore', 1, 100, 'An analyzed job’s Fit at or above this, with nothing to confirm, is “Apply now”.')}
+      ${numField('p-min', 'Weak fit below (analyzed jobs)', 'minScore', 0, 99, 'An analyzed job’s Fit below this is “Low priority”.')}
       ${numField('p-pen', 'No-sponsorship penalty (points)', 'noSponsorPenalty', 0, 100, 'Subtracted when a posting says it will not sponsor.')}
       ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'The recency points halve every this many days.')}
     </div>
@@ -1211,7 +1234,7 @@ function previewList() {
   return `<ol class="prev">${L.map((l, i) => {
     const was = UI.baseline.get(l.id); const d = was === undefined ? null : was - i;
     const mv = d === null ? '<span class="mv up">new</span>' : d > 0 ? `<span class="mv up">↑${d}</span>` : d < 0 ? `<span class="mv down">↓${-d}</span>` : '<span class="mv same">–</span>';
-    return `<li><span class="rk">${i + 1}</span>${ring(l.total)}<span><b>${esc(l.company)}</b> <span class="sub" style="display:inline">${esc(l.role)}</span></span>${mv}</li>`;
+    return `<li><span class="rk">${i + 1}</span>${ring(l.total, l.kind)}<span><b>${esc(l.company)}</b> <span class="sub" style="display:inline">${esc(l.role)}</span></span>${mv}</li>`;
   }).join('')}</ol>`;
 }
 function calibration() {
@@ -1744,7 +1767,7 @@ document.addEventListener('click', (e) => {
     if (k === 'load-samples') { checkpoint(); const n = addSamples(); save(); render(); return toast(n ? `Added ${n} example items` : 'Example data is already loaded', !!n); }
     if (k === 'undismiss') { checkpoint(); S.dismissed = []; UI.scoredRev++; save(); render(); return toast('Dismissed listings are shown again', true); }
     if (k === 'skills-reset') { checkpoint(true); S.settings.mySkills = DEFAULTS.mySkills.slice(); save(); render(); return toast('Skills reset to the starting list', true); }
-    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
+    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
     if (k === 'clear-all') {
       if (act.dataset.armed) { checkpoint(true); S.apps = []; S.manualListings = []; S.dismissed = []; S.dismissLog = []; UI.scoredRev++; save(true); render(); return toast('All applications cleared. A backup was saved first.', true); }
       act.dataset.armed = '1'; act.textContent = 'Click again to clear all'; setTimeout(() => { if (act.isConnected) { delete act.dataset.armed; act.textContent = 'Clear all data'; } }, 3000); return;

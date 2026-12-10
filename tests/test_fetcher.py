@@ -128,9 +128,10 @@ class Scoring(unittest.TestCase):
         self.assertEqual(x["v"]["sponsor"], 0)
         self.assertLessEqual(x["total"], fetcher.NO_SPONSOR_CAP)
         self.assertEqual(fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
-        old = fetcher.score_parts(self.listing(posted="2026-10-23"), {}, self.TODAY)["v"]["recency"]
+        old = fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 5}, self.TODAY)["v"]["recency"]
         self.assertAlmostEqual(old, 0.5)
         self.assertAlmostEqual(fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 10}, self.TODAY)["v"]["recency"], 0.5 ** 0.5)
+        self.assertEqual(fetcher.RECENCY_HALF_LIFE, 7)  # scoring v2 default
 
     def test_degree_rules(self):
         d = lambda **kw: fetcher.components(self.listing(**kw), {}, self.TODAY)["v"]["degree"]
