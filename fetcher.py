@@ -1006,7 +1006,7 @@ def components(l, settings=None, today=None):
     """Component values in [0, 1]. Same rules as components() in core.js."""
     s = settings_of(settings)
     today = today or now_local().date()
-    track = l.get("track") or infer_track(l.get("role"), l.get("category", ""))
+    track = infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"]  # as core.js trackOf
     fit = 0.4 if track == "Quant" else 0.1 if track == "Other" else (1.0 if track in s["targets"] else 0.4)
     if SENIOR.search(l.get("role") or ""):
         fit *= 0.5

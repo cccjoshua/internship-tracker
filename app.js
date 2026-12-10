@@ -292,8 +292,21 @@ function applyFacts(a, f) {
 }
 /* Once per visit: open jobs with no priority yet (added from Chrome or by hand before this existed) whose posting
    text the tracker has saved. */
+/* Sponsorship on an application follows its analysis (corrected reading) unless you set it yourself. */
+function syncSponsorFromKit() {
+  let n = 0;
+  for (const a of S.apps) {
+    const k = kitOf(a); if (!k || !k.fitIn || !k.fitIn.sponsorship) continue;
+    const sp = C.authStatus(k.fitIn.sponsorship);
+    const want = ['sponsors', 'cpt_opt_ok'].includes(sp) ? 'yes' : ['no_sponsorship', 'citizens_only', 'clearance_required'].includes(sp) ? 'no' : 'unknown';
+    if (a.sponsorFrom === 'analysis' && a.sponsor !== want) { a.sponsor = want; n++; }
+    else if (!a.sponsorFrom && a.sponsor === 'no' && sp === 'auth_required') { a.sponsor = 'unknown'; a.sponsorFrom = 'analysis'; n++; } // the old misreading
+  }
+  return n;
+}
 let factsDone = false;
 async function backfillFacts() {
+  if (S && Store.mode === 'file' && syncSponsorFromKit()) { save(); render(); }
   if (factsDone || Store.mode !== 'file' || !S) return; factsDone = true;
   const todo = S.apps.filter((a) => typeof a.score !== 'number' && !CLOSED.includes(a.status));
   if (!todo.length) return;
@@ -489,7 +502,7 @@ const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a 
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
 const ring = (n, kind) => kind === 'fit'
-  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}</span></span>`
+  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}<i class="rk-fit" aria-hidden="true">FIT</i></span></span>`
   : `<span class="ring sm ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate before analysis (not your fit)" aria-label="Priority ${n}"><span>${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
@@ -1009,7 +1022,7 @@ function lrow(l) {
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
-      <span class="lc lc-job"><span class="l1"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
+      <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
     ${acts(l.dup ? primaryFor(ref) : primaryFor('l:' + l.id), l.dup ? ref : 'l:' + l.id, l.company)}

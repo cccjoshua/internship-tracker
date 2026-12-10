@@ -1139,5 +1139,25 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .menu button:hover .mh,.menu button:focus-visible .mh,.menu button:hover .mc,.menu button:focus-visible .mc{color:inherit;opacity:.75}
 
 /* A Fit ring (analyzed: your Profile against the posting) is solid-edged and labelled; a listing priority is not */
-.ring.fit{position:relative}
-.ring.fit::after{content:"FIT";position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font:600 8px/1 var(--f-ui);letter-spacing:.04em;color:var(--muted);background:var(--surface);padding:0 2px;border-radius:3px}
+/* "FIT" sits inside the ring under the number, so it never spills into the next row */
+.ring.fit>span{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring.fit .rk-fit{font:600 7px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);font-style:normal;margin-top:1px}
+
+/* Listing rows: company + role stay inside their column (they used to run under the next column when long).
+   Up to two lines, then an ellipsis; the full title is in the tooltip. */
+.lrow .lmain>.lc{min-width:0;overflow:hidden}
+.lmain .lc-job .l1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:18px}
+.lmain .lc-job .l1 b{white-space:normal;margin-right:6px}
+.lmain .lc-job .l1 .role{display:inline;white-space:normal;overflow:visible}
+.lmain .lc-job .l2{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Narrow windows (or the preview panel open): the tables drop their least-needed columns instead of pushing the
+   action buttons off-screen behind a horizontal scroll. To apply: Saved and Resume; In progress: Resume and Sponsors visa. */
+@media (max-width:1100px){
+  .t-todo th:nth-child(4),.t-todo td:nth-child(4),.t-todo th:nth-child(5),.t-todo td:nth-child(5),
+  .t-active th:nth-child(5),.t-active td:nth-child(5),.t-active th:nth-child(6),.t-active td:nth-child(6){display:none}
+  table.t-todo,table.t-active{min-width:0}
+}
+/* Empty board columns: wide enough for "Interviewing 0" without the count spilling past the edge */
+.board .col.is-empty{min-width:128px}
+.board .col h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

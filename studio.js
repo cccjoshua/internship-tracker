@@ -1447,8 +1447,13 @@ async function analyze(pasted, refetch) {
 /* Fill empty application fields from the analysis (never overwrite what you entered). */
 function syncApp(app, a) {
   let ch = false;
-  const sp = (a.sponsorship || {}).status;
-  if (app.sponsor === 'unknown' && sp && sp !== 'not_stated') { app.sponsor = sp === 'sponsors' || sp === 'cpt_opt_ok' ? 'yes' : 'no'; ch = true; }
+  /* The analysis's reading (corrected for "legally authorized to work in the U.S.", which CPT/OPT meets). A value the
+     analysis set is kept in step with it; a value you chose yourself is never overwritten. */
+  const sp = C.authStatus(a.sponsorship || {});
+  const want = ['sponsors', 'cpt_opt_ok'].includes(sp) ? 'yes' : ['no_sponsorship', 'citizens_only', 'clearance_required'].includes(sp) ? 'no' : 'unknown';
+  if ((app.sponsor === 'unknown' || app.sponsorFrom === 'analysis') && app.sponsor !== want && (want !== 'unknown' || app.sponsorFrom === 'analysis')) { app.sponsor = want; app.sponsorFrom = 'analysis'; ch = true; }
+  // Set to "no" by the old misreading of the plain authorization sentence (before the analysis value was tracked).
+  if (app.sponsor === 'no' && !app.sponsorFrom && sp === 'auth_required') { app.sponsor = 'unknown'; app.sponsorFrom = 'analysis'; ch = true; }
   if (!app.deadline && a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '')) { app.deadline = a.timing.deadline; ch = true; }
   if (ch) I.save();
 }

@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.5.3 · Display fixes (Dec 10, 2026)
+- **Listing rows:** a long role no longer runs under the next column; company and role wrap to two lines, then an ellipsis, with the full title in the tooltip.
+- **FIT ring:** the label sits inside the ring instead of spilling below it.
+- **Narrow windows (≤ 1100 px):** the Applications tables drop Saved / Resume / Sponsors visa instead of pushing the action buttons off-screen; empty board columns fit their header.
+- **Tracks:** feed listings follow the current classification rules (a stored track no longer lags until the next refresh).
+- **Sponsorship on applications** follows the analysis's corrected reading unless you set it yourself; the old "Sponsorship: no" from the misread authorization sentence is cleared (Samsung Research America).
+
 ## 0.5.2 · Apply now needs skill evidence (Dec 10, 2026)
 - After the new readers (visible listings with posting text: 75 of 108 → 100 of 106; without skills: 43 → 18), single-skill matches (Renesas lab roles, 1/1) reached "Apply now". "Apply now" now needs two or more skills found in the posting.
 - Failure-analysis, reliability/stress-lab and test-integration roles are classified as Other, not Software Engineering.

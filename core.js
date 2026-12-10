@@ -115,7 +115,8 @@
     return vals.length ? Math.max(...vals) : 0.3;
   };
   const sponsorOf = (l) => (l.noSponsor || l.sponsor === 'no') ? 'no' : (l.friendly || l.sponsor === 'yes') ? 'yes' : 'unknown';
-  const trackOf = (l) => l.track || inferTrack(l.role, l.category);
+  /* Feed listings follow the current rules (a stored track may predate them); a listing you added keeps its track. */
+  const trackOf = (l) => (l.source === 'simplify' || !l.track) ? inferTrack(l.role, l.category) : l.track;
   /* A listing that names its degree levels and not yours (e.g. Bachelor's only for a Master's student) is not open to you.
      A listing that names none stays. degree: 'Bachelor' | 'Master' | 'PhD' | 'MBA' from your Profile. */
   const DEG_NAME = { Bachelor: "Bachelor's", Master: "Master's", PhD: 'PhD', MBA: 'MBA' };
