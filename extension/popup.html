@@ -19,6 +19,8 @@
     <span>It starts when your Mac logs in. Check that <a id="openTracker2" href="#">the tracker</a> opens, then try again.</span>
   </div>
   <p class="hint" id="pageNote" hidden></p>
+  <div class="notice" id="embed" hidden><b>This page embeds a job board.</b><span id="embedTxt"></span><button class="btn sm" type="button" id="readEmbed">Read the embedded posting</button></div>
+  <div class="signals" id="signals" hidden></div>
 
   <form id="f" novalidate>
     <div class="row2">
@@ -35,7 +37,11 @@
       <label class="field"><span>Posted <i class="from" data-from="posted"></i></span><input id="posted" type="date"></label>
       <label class="field"><span>Deadline <i class="from" data-from="deadline"></i></span><input id="deadline" type="date"></label>
     </div>
-    <label class="field"><span>Pay <i class="from" data-from="pay"></i></span><input id="pay" autocomplete="off" placeholder="optional"></label>
+    <div class="row2">
+      <label class="field"><span>Pay <i class="from" data-from="pay"></i></span><input id="pay" autocomplete="off" placeholder="optional"></label>
+      <label class="field"><span>Job ID <i class="from" data-from="jobId"></i></span><input id="jobId" autocomplete="off" placeholder="optional"></label>
+    </div>
+    <label class="field"><span>Link <i class="from" data-from="url"></i></span><input id="url" type="url" autocomplete="off" placeholder="https://… the posting’s address"></label>
 
     <fieldset class="seg" aria-label="Status">
       <label><input type="radio" name="status" value="saved" checked><span>Save for later</span></label>

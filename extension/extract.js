@@ -3,15 +3,20 @@
    Order of trust: 1) schema.org JobPosting data that most job sites publish (LinkedIn, Greenhouse, Lever, Ashby,
    SmartRecruiters, Workday, Indeed, StepStone, Welcome to the Jungle, many Japanese boards); 2) rules for sites that
    render the job in the page (LinkedIn's logged-in view, Handshake, Workday, Indeed, Glassdoor); 3) general
-   heuristics (title patterns, headings, the largest text block). Text you select on the page wins for the description. */
+   heuristics (title patterns, headings, the largest text block, including open shadow roots). Text you select on the page
+   wins for the description. Also returns signals for the popup (work authorization, term, degree, job ID) and the
+   address of a job board embedded in an iframe (Greenhouse, Lever, Workday, iCIMS...), which the popup can read too. */
 export function extractJob() {
   const T = (el) => (el ? (el.innerText || el.textContent || '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : '');
   const one = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const q = (sel, root = document) => { for (const s of sel.split('||')) { try { const e = root.querySelector(s.trim()); if (e && one(T(e))) return e; } catch (_) { /* bad selector */ } } return null; };
   const meta = (n) => { const e = document.querySelector(`meta[property="${n}"],meta[name="${n}"]`); return e ? one(e.content) : ''; };
   const host = location.hostname.replace(/^www\./, '');
-  const out = { company: '', role: '', location: '', url: location.href, posted: '', deadline: '', pay: '', workMode: '', description: '', source: '', from: {} };
+  const out = { company: '', role: '', location: '', url: location.href, posted: '', deadline: '', pay: '', workMode: '', description: '', source: '', from: {},
+    jobId: '', employmentType: '', embeds: [], signals: {} };
   const set = (k, v, how) => { v = typeof v === 'string' ? (k === 'description' ? v.trim() : one(v)) : v; if (v && !out[k]) { out[k] = v; out.from[k] = how; } };
+  /* innerText drops text hidden by "Show more" clamps; for a description, keep the longer of the visible and full text. */
+  const fullText = (el) => { if (!el) return ''; const vis = T(el), all = htmlText(el.innerHTML); return all.length > vis.length * 1.15 ? all : vis; };
   const htmlText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<(br|\/p|\/li|\/h\d|\/div)>/gi, '\n$&'); return T(d) || one(d.textContent); };
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const toDate = (s) => {
@@ -47,6 +52,20 @@ export function extractJob() {
     if (sal && (sal.minValue || sal.value)) { const cur = jp.baseSalary.currency || sal.currency || ''; const u = (sal.unitText || '').toLowerCase(); set('pay', `${cur} ${sal.minValue || sal.value}${sal.maxValue ? '–' + sal.maxValue : ''}${u ? ' per ' + u : ''}`.trim(), 'page data'); }
     if (jp.validThrough) { const d = toDate(jp.validThrough), days = d ? (new Date(d) - new Date()) / 864e5 : -1; if (days >= 0 && days <= 120) { out.deadline = d; out.from.deadline = 'listing expiry'; } }
     if (jp.url && /^https?:/.test(jp.url)) out.canonical = jp.url;
+    const idv = [].concat(jp.identifier || [])[0]; if (idv) out.jobId = one(typeof idv === 'object' ? String(idv.value || idv.name || '') : String(idv)).slice(0, 40);
+    out.employmentType = [].concat(jp.employmentType || []).join(', ');
+  }
+
+  /* 1b) schema.org microdata (itemtype=".../JobPosting"), used by some older career sites */
+  const md = document.querySelector('[itemtype*="schema.org/JobPosting" i]');
+  if (md) {
+    const ip = (n) => { const e = md.querySelector(`[itemprop="${n}"]`); return e ? (e.getAttribute('content') || e.getAttribute('datetime') || T(e)) : ''; };
+    set('role', ip('title'), 'page data');
+    const org = md.querySelector('[itemprop="hiringOrganization"]'); if (org) set('company', (org.querySelector('[itemprop="name"]') && T(org.querySelector('[itemprop="name"]'))) || org.getAttribute('content') || T(org), 'page data');
+    const jl = md.querySelector('[itemprop="jobLocation"]'); if (jl) set('location', T(jl).split('\n').map(one).filter(Boolean).slice(0, 3).join(', '), 'page data');
+    set('posted', toDate(ip('datePosted')), 'page data');
+    const de = md.querySelector('[itemprop="description"]'); if (de) set('description', fullText(de), 'page data');
+    if (!out.employmentType) out.employmentType = ip('employmentType');
   }
 
   /* 2) sites that render the job in the page */
@@ -70,6 +89,13 @@ export function extractJob() {
       location: '[data-testid="inlineHeader-companyLocation"] || [data-testid="job-location"]', description: '#jobDescriptionText' }],
     [/glassdoor\.[a-z.]+$/, 'Glassdoor', { role: '[data-test="job-title"] || h1', company: '[data-test="employer-name"]', location: '[data-test="location"]', description: '[class*="JobDetails_jobDescription"] || [class*="jobDescription"]' }],
     [/wellfound\.com$/, 'Wellfound', { role: 'h1', description: '[class*="description"]' }],
+    [/jobs\.sap\.com$|successfactors\.(com|eu)$|\.jobs2web\.com$/, 'SuccessFactors', { role: '[data-careersite-propertyid="title"] || h1', company: '[data-careersite-propertyid="customfield5"]',
+      location: '[data-careersite-propertyid="city"] || [data-careersite-propertyid="location"] || .jobGeoLocation', posted: '[data-careersite-propertyid="date"]', description: '[data-careersite-propertyid="description"] || .jobdescription' }],
+    [/jobvite\.com$/, 'Jobvite', { role: '.jv-header || h2.jv-header || h1', location: '.jv-job-detail-meta', description: '.jv-job-detail-description' }],
+    [/icims\.com$/, 'iCIMS', { role: '.iCIMS_Header || h1', location: '.iCIMS_JobHeaderData || [class*="header-location"]', description: '.iCIMS_JobContent || .iCIMS_InfoMsg_Job' }],
+    [/workable\.com$/, 'Workable', { role: 'h1', description: '[data-ui="job-description"] || section' }],
+    [/simplify\.jobs$/, 'Simplify', { role: 'h1', description: 'main' }],
+    [/builtin\.com$|builtin[a-z]+\.com$/, 'Built In', { role: 'h1', description: '.job-description || [class*="job-description"]' }],
     [/smartrecruiters\.com$/, 'SmartRecruiters', { role: 'h1.job-title || h1', location: '.job-detail-location || [itemprop="jobLocation"]', description: '.job-sections || [itemprop="description"]' }],
   ];
   const site = SITES.find(([re]) => re.test(host));
@@ -80,7 +106,7 @@ export function extractJob() {
     if (r.company) set('company', T(q(r.company)).replace(/^at\s+/i, ''), 'page');
     if (r.location) set('location', T(q(r.location)).split('\n')[0].split(' · ')[0], 'page');
     if (r.posted && !out.posted) { const t = T(q(r.posted)); set('posted', agoDate(t) || toDate((t.match(/posted\s+(?:on\s+)?(.+)/i) || [])[1]), 'page'); }
-    if (r.description) set('description', T(q(r.description)), 'page');
+    if (r.description) set('description', fullText(q(r.description)), 'page');
   }
   if (/linkedin\.com$/.test(host)) { const id = new URLSearchParams(location.search).get('currentJobId') || (location.pathname.match(/\/jobs\/view\/(?:[^/]*?-)?(\d{6,})/) || [])[1]; if (id) out.url = `https://www.linkedin.com/jobs/view/${id}/`; }
   if (/lever\.co$/.test(host) && !out.company) set('company', (location.pathname.split('/')[1] || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 'address');
@@ -98,10 +124,21 @@ export function extractJob() {
   set('company', meta('og:site_name').replace(/\b(careers?|jobs?)\b.*$/i, ''), 'site name');
   set('location', T(q('[class*="job-location"] || [class*="jobLocation"] || [data-testid*="location"] || [class*="location"]')).split('\n')[0], 'page');
   if (!out.description) {
+    /* Also look inside open shadow roots: some career sites render the posting in web components. */
+    const roots = [document], seen = new Set();
+    const findRoots = (root, depth) => { if (depth > 4) return; root.querySelectorAll('*').forEach((e) => { if (e.shadowRoot && !seen.has(e.shadowRoot)) { seen.add(e.shadowRoot); roots.push(e.shadowRoot); findRoots(e.shadowRoot, depth + 1); } }); };
+    try { findRoots(document, 0); } catch (_) { /* closed or odd DOM */ }
     let best = null, bestLen = 0;
-    document.querySelectorAll('[class*="description"],[id*="description"],[class*="Description"],article,main,[role="main"],section').forEach((e) => { const n = T(e).length; if (n > bestLen && n < 60000) { best = e; bestLen = n; } });
-    if (bestLen > 300) set('description', T(best), 'largest text block');
+    for (const r of roots) r.querySelectorAll('[class*="description"],[id*="description"],[class*="Description"],[class*="job-details"],[class*="jobDetails"],article,main,[role="main"],section').forEach((e) => { const n = T(e).length; if (n > bestLen && n < 60000) { best = e; bestLen = n; } });
+    if (bestLen > 300) set('description', fullText(best), 'largest text block');
   }
+  /* A job board embedded in an iframe (company career pages often embed Greenhouse, Lever, Workday or iCIMS). */
+  const EMBED = /greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|icims\.com|smartrecruiters\.com|jobvite\.com|workable\.com|successfactors|taleo\.net|oraclecloud\.com|eightfold\.ai|bamboohr\.com|recruitee\.com|teamtailor\.com|personio\.(de|com)/i;
+  document.querySelectorAll('iframe[src]').forEach((f) => { try { const u = new URL(f.src, location.href); const r = f.getBoundingClientRect(); if (/^https?:$/.test(u.protocol) && u.origin !== location.origin && EMBED.test(u.hostname) && r.width * r.height > 20000) out.embeds.push(u.href); } catch (_) { /* bad src */ } });
+  /* Greenhouse embed (?gh_jid=123 with the board loaded by script): its public job page. */
+  const ghj = new URLSearchParams(location.search).get('gh_jid'), ghs = document.querySelector('script[src*="greenhouse.io/embed/job_board/js"]');
+  if (ghj && ghs) { const b = new URL(ghs.src).searchParams.get('for'); if (b) out.embeds.push(`https://job-boards.greenhouse.io/${encodeURIComponent(b)}/jobs/${encodeURIComponent(ghj)}`); }
+  out.embeds = [...new Set(out.embeds)].slice(0, 3);
   const sel = one(String(window.getSelection ? window.getSelection() : '')).length > 200 ? String(window.getSelection()).trim() : '';
   if (sel) { out.description = sel; out.from.description = 'your selection'; }
 
@@ -114,8 +151,34 @@ export function extractJob() {
   if (!out.pay) { const U = '(?:\\/|per)\\s?(?:hour|hr|month|year|week|時間|月)', A = '(?:US\\$|CA\\$|\\$|€|£|¥)\\s?\\d[\\d,.]*\\s?[kK]?';
     const m = text.match(new RegExp(`(${A}(?:\\s?${U})?(?:\\s?(?:-|–|to)\\s?${A})?\\s?${U})`, 'i')); if (m) set('pay', m[1], 'posting text'); }
   if (!out.workMode) { const h = (out.location + ' ' + text.slice(0, 1500)).toLowerCase(); set('workMode', /\bhybrid\b/.test(h) ? 'Hybrid' : /\bremote\b/.test(h) ? 'Remote' : /\bon-?site\b|in-office/.test(h) ? 'On-site' : '', 'posting text'); }
+  /* Job ID / requisition number */
+  if (!out.jobId) {
+    const m = (text.slice(0, 4000) + ' ' + T(q('main') || document.body).slice(0, 4000)).match(/\b(?:job\s*(?:id|number|no\.?)|req(?:uisition)?\.?\s*(?:id|number|#|no\.?)?|requisition|posting\s*id)\s*[:#]?\s*([A-Z]{0,4}[-_]?\d{3,}[-_A-Z0-9]*)/i)
+      || location.href.match(/[_/-](JR|R|REQ)[-_]?(\d{4,})/i);
+    if (m) out.jobId = (m[2] ? m[1] + m[2] : m[1]).toUpperCase().slice(0, 40);
+  }
+  /* Signals for the popup: what matters before saving, checked sentence by sentence. Mirrors the tracker's rules:
+     a plain "authorized to work in the U.S." is met by CPT/OPT; only explicit wording is flagged. */
+  const sents = text.split(/(?<=[.!?;])\s+|\n+/);
+  const has = (re, not) => sents.some((x) => re.test(x) && !(not && not.test(x)));
+  const OPTX = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b/i;
+  const NOSP = /(not|unable to|cannot|can't|won't|will not|does not|do not)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|\bno\s+(visa\s+)?sponsorship|now\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+)?sponsorship/i;
+  const auth = /(must be|required to be)\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?required|only\s+(u\.?s\.?|united states)\s+citizens/i.test(text) ? ['no', 'U.S. citizens only']
+    : /(secret|top secret|ts\/sci|security)\s+clearance\s+(is\s+)?required|(active|current|obtain)\s+(\w+\s+){0,3}(security|secret)\s+clearance/i.test(text) ? ['no', 'Security clearance required']
+      : has(OPTX) ? ['no', 'CPT/OPT not accepted']
+        : has(NOSP) ? ['warn', 'No future sponsorship · workable on CPT, return-offer risk']
+          : has(/\b(CPT|OPT|F-1)\b|international students|(will|can)\s+sponsor|sponsorship\s+(is\s+)?available/i, /\b(not|no|never|unable|cannot)\b/i) ? ['yes', 'CPT/OPT or sponsorship mentioned']
+            : /authori[sz]ed\s+to\s+work\s+in\s+the\s+(united states|u\.?s)/i.test(text) ? ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'] : ['', 'Not stated'];
+  out.signals.auth = auth;
+  const tm = (out.role + ' ' + text.slice(0, 3000)).match(/\b(Summer|Fall|Autumn|Winter|Spring)\s*(?:of\s+)?(20\d\d)\b/i);
+  if (tm) out.signals.term = tm[1][0].toUpperCase() + tm[1].slice(1).toLowerCase() + ' ' + tm[2];
+  const deg = [/\b(bachelor'?s?|b\.?s\.?|undergraduate)\b/i.test(text) && "Bachelor's", /\b(master'?s?|m\.?s\.?|graduate student)\b/i.test(text) && "Master's", /\bph\.?\s?d\b|doctoral/i.test(text) && 'PhD'].filter(Boolean);
+  if (deg.length) out.signals.degree = deg.join(' / ');
+  const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
+  if (out.role && !intern && /FULL_TIME|full[- ]time/i.test(out.employmentType + ' ' + out.role)) out.signals.notIntern = true;
   out.role = out.role.replace(/\s*\((?:m|f|w|d|x)\/(?:m|f|w|d|x)(?:\/(?:m|f|w|d|x))?\)\s*$/i, '').slice(0, 200);
   out.company = out.company.replace(/\s*[|·•].*$/, '').slice(0, 120);
   out.description = out.description.slice(0, 60000);
+  out.canonicalUrl = out.canonical || '';
   return out;
 }

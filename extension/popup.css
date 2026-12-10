@@ -62,3 +62,10 @@ input:invalid.touched{border-color:var(--bad)}
 .addr{display:flex;gap:6px;margin-top:6px}
 kbd{font:11px ui-monospace,monospace;border:1px solid var(--line-strong);border-radius:3px;padding:0 4px}
 @media (prefers-reduced-motion:no-preference){.done .ok{animation:pop .2s ease-out}@keyframes pop{from{transform:scale(.6)}}}
+
+/* Signals: what matters before saving (work authorization, term, degree) */
+.signals{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sig{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:12px;line-height:18px;background:rgba(127,127,127,.12)}
+.sig.yes{background:rgba(52,199,89,.16);color:#1d7a35}.sig.warn{background:rgba(255,159,10,.18);color:#9a5b00}.sig.no{background:rgba(255,59,48,.14);color:#b3261e}
+@media (prefers-color-scheme:dark){.sig.yes{color:#5fd27f}.sig.warn{color:#ffb340}.sig.no{color:#ff6b61}}
+#embed{display:grid;gap:6px}

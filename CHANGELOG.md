@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.4 · Clipper 1.1 (Dec 10, 2026)
+- **Signals before saving:** work authorization as an F-1 intern sees it (same rules as the tracker), term, degree levels, and a "looks full-time" warning.
+- **More fields:** job ID (JSON-LD identifier, "Job ID / Req ID" text or the Workday address) and an editable link; job ID, term and an embedded board's link go into the notes.
+- **Reads more pages:** schema.org microdata; SuccessFactors, Jobvite, iCIMS, Workable, Simplify and Built In; the full description behind "Show more"; web components (open shadow roots); job boards embedded in an iframe, after a one-time, per-site permission (optional host permission, never granted up front).
+- **Clearer when a page cannot be read** (Chrome pages, the PDF viewer, local files, the Web Store), with the link field as the way to still save it.
+
 ## 0.4.3 · What is working, Profile skills, per-company load (Dec 10, 2026)
 - **What is working** (Dashboard, from 10 applications): reply and assessment rates by resume (tailored or not), how soon you applied after posting, referral or cold, and track, with plain tips. Groups compare on reaching an assessment, not on replies (a rejection is a reply), and only when each has 5+ applications.
 - **Listing skills come from the Profile** by default, the same skills the per-job fit reads (direct or implied: PyTorch → Deep learning, Tableau → Data visualization, SQL Server → Databases, Claude API → LLMs). Ticking by hand is still one click away.
