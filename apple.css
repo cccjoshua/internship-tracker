@@ -1204,3 +1204,97 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .auto-n{max-width:340px;margin-top:6px}
 .load-fail{position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 16px;background:#fff4e5;color:#1d1d1f;border-bottom:1px solid #e0c9a6;font-size:14px} /* fixed colors: shown even when the theme script did not load */
 .load-fail button{font:inherit;padding:4px 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+/* Application-form answers: question above answer at every width (a long question in a side column squeezed the answer to one word a line) */
+.qa{display:block}
+.qa dt{margin:12px 0 3px;font-size:12px}
+.qa dt:first-child{margin-top:0}
+.qa dd{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+.qa dd > span{flex:1;min-width:0;overflow-wrap:anywhere}
+.qa dd .btn{flex:none}
+/* Resume toolbar: one main action, the rest under More */
+.rs-more{position:relative}
+.rs-more > summary{list-style:none;cursor:pointer}
+.rs-more > summary::-webkit-details-marker{display:none}
+.rs-more > summary::after{content:" ▾";font-size:10px}
+.rs-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:240px;padding:10px;background:var(--surface,#fff);border:.5px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.rs-menu .btn{justify-content:flex-start;width:100%}
+.rs-menu select{max-width:none;width:100%}
+@media (max-width:760px){.rs-menu{right:auto;left:0}}
+/* Dashboard: housekeeping under Needs attention */
+.att-h{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:none}
+.a-att .att-h:first-child{margin-top:0}
+.todo-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.todo-l li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--fill-3);font-size:13px;line-height:1.4}
+.todo-l li.warn{box-shadow:inset 3px 0 0 var(--warn,#C93400)}
+.todo-l li.info{box-shadow:inset 3px 0 0 var(--tint)}
+.todo-l li > span{min-width:0}
+.todo-l li .btn{flex:none}
+@media (max-width:560px){.todo-l li{flex-direction:column;align-items:flex-start}}
+.tmatch .what > .q-meta{display:block;white-space:normal;overflow:visible;font-size:12.5px;color:var(--muted);margin-top:1px}
+.q-warn{color:var(--warn);font-weight:500}
+/* New listings: analyze tools and the quiet H-1B line */
+.lsec-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-top:.5px solid var(--line);background:var(--fill-3);font-size:12.5px}
+.lc-visa .lc1.quiet{color:var(--muted);font-weight:400}
+.lacts .s-main{display:inline-flex;gap:6px;align-items:center}
+@media (max-width:760px){.an-btn{display:none}}
+.dl-menu .rs-menu{min-width:190px}
+.dl-menu > summary svg{width:12px;height:12px;vertical-align:-1px;margin-right:2px}
+.dl-h{font-size:12px;font-weight:600;color:var(--muted);padding:4px 6px 0}
+.dl-h:not(:first-child){border-top:.5px solid var(--line);margin-top:4px;padding-top:8px}
+.el-q{margin-top:2px}
+.el-q > summary{font-size:12px;color:var(--tint);cursor:pointer;list-style:none;display:inline-block;padding:2px 0}
+.el-q > summary::-webkit-details-marker{display:none}
+.el-q > summary::after{content:" ›"}
+.el-q[open] > summary::after{content:" ⌄"}
+/* Touch targets: at least 24px everywhere (WCAG 2.5.8), 40px+ where the pointer is a finger */
+.stagef button{min-height:28px}
+td.co > button{padding:3px 0;min-height:24px}
+.linkbtn,details > summary{min-height:24px}
+@media (pointer:coarse){
+  .more-btn,.btn.icon.sm.more-btn{width:40px;height:40px;min-height:40px}
+  .stagef button{min-height:40px;padding-inline:14px}
+  .btn.sm{min-height:36px}
+  .linkbtn{padding-block:8px}
+  details > summary{padding-block:8px}
+  input[type=number]{min-height:40px}
+}
+/* Smallest text 12px (confidence ranges, menu labels) */
+.ins-t .ci{font-size:12px}
+.lsec-tools{font-size:13px}
+.q-meta{font-size:13px}
+/* Applications list: no deadline is a quiet dash, not the words "not listed" on every row */
+.no-dl{color:var(--faint)}
+.strip .sv{min-height:24px;display:inline-flex;align-items:center;padding:0 4px}
+input[type=number]{min-height:28px}
+.chart text{font-size:12px}
+.crumb{display:inline-block;padding-block:3px}
+/* Resume editor: source chips and small icon buttons reach 24px; larger under a finger */
+.rb-acts .src{min-height:24px;display:inline-flex;align-items:center}
+@media (pointer:coarse){
+  .rb-acts .src{min-height:36px;padding-inline:8px}
+  .btn.icon,.btn.icon.sm{width:36px;height:36px;min-height:36px}
+  .stsel{min-height:36px}
+  .tsec-h{min-height:40px}
+}
+.rb-acts .src,button.src{font-size:12px}
+/* Documents on a phone: each job is a card (company, then application, resume and letter), not an 800px-wide table */
+@media (max-width:760px){
+  .docs-t,.docs-t tbody,.docs-t tr,.docs-t td{display:block;width:auto}
+  .docs-t thead,.docs-t colgroup{display:none}
+  .docs-t{min-width:0!important}
+  .dgrp .tablewrap{overflow:visible}
+  .docs-t tr{padding:12px 14px;border-top:.5px solid var(--line)}
+  .docs-t tr:first-child{border-top:0}
+  .docs-t td{padding:3px 0;border:0}
+  .docs-t td[data-label]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start}
+  .docs-t td[data-label]::before{content:attr(data-label);font-size:12px;color:var(--muted);padding-top:2px}
+  .docs-t td.acts-c{padding-top:8px}
+  .docs-t .dl-menu .rs-menu{left:0;right:auto}
+}
+@media (max-width:760px){
+  .docs-t td[data-label] > *{grid-column:2}
+  .docs-t td[data-label]::before{grid-column:1;grid-row:1 / span 4}
+}
+@media (max-width:760px){.dgrp .tablewrap{max-height:none;height:auto}}
+@media (max-width:760px){.docs-t td[data-label]::before{grid-row:1 / span 2}.docs-t td[data-label]{row-gap:4px}}
+.why summary{max-width:100%;overflow-wrap:anywhere}

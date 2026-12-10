@@ -413,7 +413,7 @@ function profileAction(a, el) {
   else if (k === 'adds2') { p.coverLetter.samples.push(''); P.focus = `[data-pf="coverLetter.samples.${p.coverLetter.samples.length - 1}"]`; }
   else if (k === 'dels2') { if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Click again to remove'; return; } p.coverLetter.samples.splice(+r[0], 1); }
   else if (k === 'mvs') mv(p.skills, +r[0], +r[1]);
-  else if (k === 'md') { const t = profileMarkdown(p); navigator.clipboard.writeText(t).then(() => I.toast('Profile copied as Markdown'), () => I.toast('Copy failed')); return; }
+  else if (k === 'md') { const t = profileMarkdown(p); I.copyText(t).then(() => I.toast('Profile copied as Markdown'), () => I.toast('Copy failed')); return; }
   else if (k === 'json') { download('profile.json', JSON.stringify(p, null, 2), 'application/json'); return; }
   else if (k === 'pick') { $('#pfFile').value = ''; $('#pfFile').click(); return; }
   else return;
@@ -913,7 +913,10 @@ function fitRing(f) {
 const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], risk: ['warn', '!', 'Risk'], na: ['na', '–', 'Not required'] };
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
-  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${e.evidence ? `<q>${esc(e.evidence)}</q>` : ''}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
+  /* The posting's words: shown where a check fails or needs you; folded away where it is met, and never repeated. */
+  const seenEv = new Set();
+  const ev = (e) => { if (!e.evidence || seenEv.has(e.evidence)) return ''; seenEv.add(e.evidence); return e.status === 'meets' ? `<details class="el-q"><summary>Posting says</summary><q>${esc(e.evidence)}</q></details>` : `<q>${esc(e.evidence)}</q>`; };
+  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${ev(e)}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
 }
 function staleBanner(job) {
   if (!job || job.analysisState !== 'stale') return '';
@@ -975,11 +978,24 @@ function verdict(J, a, f) {
     ${fitRing(f)}
     <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
       <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} →</button>` : ''}</li>`).join('')}</ul></div>
-    <div class="vd-next">${blocked
+    <div class="vd-next">${afterApply(J, id) || (blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway →</a>`
       : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
         : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a><span class="sub">a weak fit: your time may go further on a stronger one</span>`
-        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`}</div></section>`;
+        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`)}</div></section>`;
+}
+/* Once you have applied, the next step is about the application (follow up, a referral, the interview), not about
+   writing more documents for it. Closed applications get no call to action. */
+function afterApply(J, id) {
+  const a = J.app; if (!a || a.status === 'saved') return '';
+  const on = ((a.history || []).find((h) => h.s === 'applied') || {}).d || a.applied || '';
+  if (I.CLOSED.includes(a.status)) return `<span class="sub">${esc(I.LABEL[a.status] || a.status)}${on ? ` · applied ${esc(I.fmt(on))}` : ''}</span>`;
+  const fu = +I.S.settings.followUpDays || 14, d = on ? I.parse(on) : null;
+  const follow = d ? (() => { const x = new Date(d); x.setDate(x.getDate() + fu); return I.iso(x); })() : '';
+  const what = a.status === 'applied'
+    ? `Applied ${esc(I.fmt(on))}${follow ? ` · follow up ${I.daysFrom(follow) <= 0 ? '<b>now</b>' : 'on ' + esc(I.fmt(follow))}` : ''}${(a.contacts || []).length ? '' : ' · no contact logged yet: a referral is the strongest lever left'}`
+    : `${esc(I.LABEL[a.status] || a.status)}${a.nextText ? ` · next: ${esc(a.nextText)}${a.nextDate ? ' (' + esc(I.fmt(a.nextDate)) + ')' : ''}` : ''}`;
+  return `<button class="btn primary" type="button" data-open="${esc(a.id)}">${a.status === 'applied' ? 'Log a follow-up or contact' : 'Update the next step'}</button><a class="linkbtn" href="#job/${id}/apply">Your application kit →</a><span class="sub">${what}</span>`;
 }
 function pasteBox() {
   return ST.paste ? `<section class="panel"><h2>Paste the job description <small>use this when the posting page cannot be read, or to analyze a newer version</small></h2>
@@ -1143,8 +1159,16 @@ function studioPanel(J, st) {
   return `<section class="panel rs v3" id="studio">
     <header class="rs-head">
       <div class="rs-status"><div class="row">${origin}<span id="rsState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${readiness(doc, J)}</div>
-      <div class="rs-actions">${versionsSel(doc)}<button class="btn sm ghost" type="button" data-jb="version">Save version</button><button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your master resume (this draft is kept as a version)">Reset to master</button>
-        ${isTailored() || !a ? `<button class="btn sm${isTailored() ? '' : ' primary'}" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'} title="${esc(why || costLabel('tailor', eT).replace(/<[^>]+>/g, ''))}">${busy ? `Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : isTailored() ? 'Update for this posting' : 'Tailor with Claude'}</button>` : ''}</div>
+      ${(() => {
+        /* One main action; the rest under More. Once the job is applied, the version you sent is frozen, so updating
+           this page is a deliberate choice (a new draft), not the main button. */
+        const sent = !!submittedOf(doc);
+        const tb = (cls, label) => `<button class="btn sm${cls}" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'} title="${esc(why || costLabel('tailor', eT).replace(/<[^>]+>/g, ''))}">${busy ? `Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : label}</button>`;
+        const main = !sent && (isTailored() || !a) ? tb(isTailored() ? '' : ' primary', isTailored() ? 'Update for this posting' : 'Tailor with Claude') : '';
+        return `<div class="rs-actions">${main}<details class="rs-more"><summary class="btn sm ghost">More</summary><div class="rs-menu" role="group" aria-label="More resume actions">
+          ${sent && (isTailored() || !a) ? tb(' ghost', 'Update for this posting (new draft)') : ''}${versionsSel(doc)}<button class="btn sm ghost" type="button" data-jb="version">Save version</button>
+          <button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your master resume (this draft is kept as a version)">Reset to master</button></div></details></div>`;
+      })()}
     </header>
     ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your master resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
       <div class="tn-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>` : ''}
@@ -1228,7 +1252,7 @@ function applyPanel(J, st, appliedOn) {
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">✓</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'} · ${pages(ST.fit)}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   const exp = experienceAnswers(J);
@@ -1459,7 +1483,7 @@ async function letterAction(k, el) {
   if (a === 'blank') { LT.model = blankLetter(J); LT.notes = null; await letterVersion('Template', 'base'); letterFit(); I.render(); return; }
   if (a === 'version') { await letterVersion('Saved by you', 'you'); I.render(); return I.toast('Version saved'); }
   if (a === 'review') return markReviewed('letter');
-  if (a === 'copy') return navigator.clipboard.writeText(letterText(m)).then(() => I.toast('Letter text copied'), () => I.toast('Copy failed'));
+  if (a === 'copy') return I.copyText(letterText(m)).then(() => I.toast('Letter text copied'), () => I.toast('Copy failed'));
   if (a === 'docx' || a === 'pdf') return exportDoc(letterExport(m), a, (P.data.coverLetterFileName || (P.data.resumeFileName || 'Resume_[Company]').replace(/Resume/, 'Cover_Letter')), null, 'letter');
   if (a === 'rw') { LT.rw = LT.rw && LT.rw.id === r[0] ? null : { id: r[0], mode: 'specific', options: null }; return rerenderKeepFocus(); }
   if (a === 'rwm') { LT.rw.mode = r[0]; LT.rw.custom = ($('#ltRwCustom') || {}).value || ''; return rerenderKeepFocus(); }
@@ -1724,7 +1748,7 @@ async function jobAction(k) {
   if (k === 'fit1') { const A = st.job && st.job.analysis; const h = await fitOnePage(ST.model, A && A.keywords); ST.trimmed = h; scheduleSave(); I.render(); return I.toast(h.length ? `Hid ${h.length} item${h.length > 1 ? 's' : ''} so it fits one page at ${COMFORT_PT} pt` : ST.fit && ST.fit.pages > 1 ? 'Still over one page: shorten some bullets by hand' : ST.fit && ST.fit.size < COMFORT_PT ? 'Nothing left to hide safely: shorten a bullet by hand' : 'Already fits one page'); }
   if (k === 'trim-ok') { ST.trimmed = null; return I.render(); }
   if (k === 'docx' || k === 'pdf') return exportAs(k);
-  if (k === 'copy') { const t = resumeText(ST.model); return navigator.clipboard.writeText(t).then(() => I.toast('Resume text copied'), () => I.toast('Copy failed')); }
+  if (k === 'copy') { const t = resumeText(ST.model); return I.copyText(t).then(() => I.toast('Resume text copied'), () => I.toast('Copy failed')); }
   return st;
 }
 
@@ -1949,7 +1973,7 @@ document.addEventListener('click', async (e) => {
   const vd = t.closest('[data-vdiff]'); if (vd) { e.preventDefault(); const v = ((JOBS.get(JOB.key) || {}).resume.versions || []).find((x) => x.id === vd.dataset.vdiff); if (v) I.dlg.innerHTML = diffDialog(v); return; }
   const vr = t.closest('[data-vrestore]'); if (vr) { e.preventDefault(); const sel = $('#rsVer'); I.dlg.close(); if (sel) { sel.value = vr.dataset.vrestore; sel.dispatchEvent(new Event('change', { bubbles: true })); } return; }
   const gt = t.closest('[data-goto]'); if (gt) { e.preventDefault(); if (gt.hasAttribute('data-close') && I.dlg && I.dlg.open) I.dlg.close(); return goTo(gt.dataset.goto); }
-  const jc = t.closest('[data-jcopy]'); if (jc) { e.preventDefault(); return navigator.clipboard.writeText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; setTimeout(() => { jc.textContent = 'Copy'; }, 1400); }, () => I.toast('Copy failed')); }
+  const jc = t.closest('[data-jcopy]'); if (jc) { e.preventDefault(); return I.copyText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; setTimeout(() => { jc.textContent = 'Copy'; }, 1400); }, () => I.toast('Copy failed')); }
   const rsa = t.closest('[data-rsa]'); if (rsa) { e.preventDefault(); return rsAction(rsa.dataset.rsa, rsa); }
   const lt = t.closest('[data-lt]'); if (lt) { e.preventDefault(); return letterAction(lt.dataset.lt, lt); }
   const sum = t.closest('.pf-entry > summary'); if (sum) { const d = sum.parentElement; P.open = Object.assign({}, P.open, { [d.dataset.eid]: !d.open }); return; }
@@ -1982,24 +2006,26 @@ function rDocs() {
   if (!DOCS.list) { loadDocs(); return '<div class="panel"><p class="empty">Loading…</p></div>'; }
   const q = DOCS.q.toLowerCase().trim();
   /* Needs you: changed after you sent it, or never exported while the job is still open. */
-  const needs = (r) => ['resume', 'letter'].some((k) => r[k] && (r[k].editedSinceSubmit || (!r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved')));
+  /* Needs you: changed after you sent it, never exported while the job is still open, or a draft that states something
+     your Profile no longer backs. */
+  const needs = (r) => ['resume', 'letter'].some((k) => r[k] && (r[k].editedSinceSubmit || (!r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved'))) || !!(r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
   const rows = DOCS.list.filter((r) => (DOCS.kind === 'all' || (DOCS.kind === 'needs' ? needs(r) : r[DOCS.kind])) && (!q || (r.company + ' ' + r.role).toLowerCase().includes(q)));
   const nR = DOCS.list.filter((r) => r.resume).length, nL = DOCS.list.filter((r) => r.letter).length;
   const cell = (r, kind) => {
-    const d = r[kind]; if (!d) return `<td class="dc-c"><span class="na-s">—</span></td>`;
+    const d = r[kind]; if (!d) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><span class="na-s">—</span></td>`;
     /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
     const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
     const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
     const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
     const scs = sc && sc.total !== null ? `<span title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l dlp-sent">Sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}" title="The exact file you submitted, as Word">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}" title="The exact file you submitted, as PDF">.pdf</button></div>` : ''}</div></td>`;
-    return `<td class="dc-c"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
-      <div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume'))}</div></td>`;
+    if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
+    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
+      <div class="dc-dl">${dlMenu(kind, r, false)}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
   const row = (r) => {
     const id = I.jobIdForKey(r.key), app = I.appForKey(r.key);
-    return `<tr><td class="co"><b>${esc(r.company)}</b><span class="sub2">${esc(r.role)}</span></td><td>${app ? I.stChip(app.status) : '<span class="na-s">Not saved</span>'}</td>${cell(r, 'resume')}${cell(r, 'letter')}
+    return `<tr><td class="co"><b>${esc(r.company)}</b><span class="sub2">${esc(r.role)}</span></td><td class="dc-app" data-label="Application">${app ? I.stChip(app.status) : '<span class="na-s">Not saved</span>'}</td>${cell(r, 'resume')}${cell(r, 'letter')}
       <td class="acts-c">${id ? `<a class="btn sm" href="#job/${esc(encodeURIComponent(id))}/resume">Open</a>` : '<span class="na-s" title="The listing is no longer in your feed">Listing gone</span>'}</td></tr>`;
   };
   const groups = {}; rows.forEach((r) => { const t = trackOf(r); (groups[t] = groups[t] || []).push(r); });
@@ -2021,7 +2047,7 @@ function rDocs() {
   };
   const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Base resumes <small>the starting point for every job resume in a track</small></h2>
     <ul class="dbase-l">${targets.map(tbRow).join('')}</ul>
-    <p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></section>` : '';
+    <details class="why tb-why"><summary>How base resumes work</summary><p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></details></section>` : '';
   const nN = DOCS.list.filter(needs).length;
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
   return `${base}<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
@@ -2122,21 +2148,29 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-tb
 document.addEventListener('input', (e) => { if (e.target.id === 'tbIns') TB.rev = e.target.value; });
 document.addEventListener('submit', (e) => { if (e.target.id === 'tbForm') { e.preventDefault(); tbSend(); } });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'tbIns' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); tbSend(); } });
+/* Documents rows: one Download menu per cell instead of up to four links (the version you sent first, when there is one). */
+const dlMenu = (kind, r, sent) => {
+  const what = kind === 'letter' ? 'cover letter' : 'resume', k = esc(r.key);
+  const item = (ref, label, hint) => `<button class="btn sm ghost" type="button" data-dl="${ref}" title="${esc(hint)}">${label}</button>`;
+  return `<details class="rs-more dl-menu"><summary class="btn sm ghost" aria-label="Download the ${what} for ${esc(r.company)}">${IC.dl} Download</summary><div class="rs-menu" role="group" aria-label="Download ${what}">
+    ${sent ? `<span class="dl-h">The version you sent</span>${item(`${kind}sent:docx:${k}`, 'Word (.docx)', 'The exact file you submitted')}${item(`${kind}sent:pdf:${k}`, 'PDF', 'The exact file you submitted')}<span class="dl-h">Current version</span>` : ''}
+    ${item(`${kind}:docx:${k}`, 'Word (.docx)', 'For most application forms')}${item(`${kind}:pdf:${k}`, 'PDF', 'For email and portals that prefer it')}</div></details>`;
+};
 const dlPair = (ref, label) => `<div class="dlpair" role="group" aria-label="Download ${esc(label)}"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-dl="${esc(ref.replace('%', 'docx'))}" title="Word document, for most application forms">.docx</button><button type="button" data-dl="${esc(ref.replace('%', 'pdf'))}" title="PDF, for email and portals that prefer it">.pdf</button></div>`;
 async function docDownload(kind, fmt, key) {
-  let model, label;
+  let model, label, suffix = '';
   if (kind === 'base') {
     model = masterFor(key); const keep = ST.fit; await fitOnePage(model, []); ST.fit = keep; label = key;
   } else if (kind.endsWith('sent')) {
     kind = kind.slice(0, -4); const r = (DOCS.list || []).find((x) => x.key === key); if (!r || !r[kind] || !r[kind].submittedModel) return;
-    model = kind === 'letter' ? letterExport(r[kind].submittedModel) : r[kind].submittedModel; label = r.company + '_submitted';
+    model = kind === 'letter' ? letterExport(r[kind].submittedModel) : r[kind].submittedModel; label = r.company; suffix = '_submitted'; // as on the job page
   } else {
     const r = (DOCS.list || []).find((x) => x.key === key); if (!r || !r[kind]) return;
     model = kind === 'letter' ? letterExport(r[kind].current) : r[kind].current; label = r.company;
     if (kind === 'resume') { model = I.clone(model); normResume(model); }
   }
   const tpl = kind === 'letter' ? (P.data.coverLetterFileName || (P.data.resumeFileName || 'Resume_[Company]').replace(/Resume/, 'Cover_Letter')) : P.data.resumeFileName;
-  const name = (tpl || 'Resume_[Company]').replace('[Company]', label.replace(/[^A-Za-z0-9]+/g, '')) || 'Document';
+  const name = ((tpl || 'Resume_[Company]').replace('[Company]', label.replace(/[^A-Za-z0-9]+/g, '')) || 'Document') + suffix;
   try {
     const res = await fetch('api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resume: model, format: fmt, filename: name }) });
     if (!res.ok) { let m = 'Export failed'; try { m = (await res.json()).error; } catch (_) { /* ignore */ } throw new Error(m); }
@@ -2200,6 +2234,48 @@ I.HOOKS.afterRender.push((v) => {
   if (v !== 'profile') rProfile.scrolled = false;
   applyGoto();
 });
+/* ---------- analyze listings from New listings (one or a few, one call each) ---------- */
+I.HOOKS.aiReady = () => aiReady();
+I.HOOKS.analyzeListings = async (ls) => {
+  let n = 0, cost = 0; const failed = []; let stop = '';
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i];
+    I.toast(`Analyzing ${ls.length > 1 ? `${i + 1} of ${ls.length}: ` : ''}${l.company}…`);
+    try {
+      const r = await api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } failed.push(l.company); }
+  }
+  await I.loadKit();
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · could not read ${failed.join(', ')} (open it to paste the text)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+};
+
+/* ---------- housekeeping for the dashboard ----------
+   Documents and base resumes that state something the Profile does not back now. Read from the server at most every
+   two minutes (the Documents page keeps its own fresh copy). */
+const TODO = { list: null, loading: false, at: 0 };
+I.HOOKS.todo = () => {
+  if (!P.data || !P.server) return [];
+  if (!TODO.loading && (!TODO.list || Date.now() - TODO.at > 120000)) {
+    TODO.loading = true;
+    api('GET', 'api/studio/docs').then((l) => { TODO.list = l || []; }).catch(() => { TODO.list = TODO.list || []; })
+      .finally(() => { TODO.loading = false; TODO.at = Date.now(); if (I.route() === 'dashboard') I.render(); });
+  }
+  const out = [], L = TODO.list || [];
+  const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
+  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
+  const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
+  const names = (rs) => rs.slice(0, 3).map((r) => r.company).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
+  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
+  if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
+  if (sent.length) out.push({ tone: 'info', text: `${plural(sent.length, 'sent resume')} (${names(sent)}) state facts you have since changed. Be ready to explain them in an interview.`, href: '#docs', label: 'See which' });
+  return out;
+};
+
+/* Menus built on <details> (resume More): close when you click elsewhere or press Escape. */
+document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rs-more[open]')) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.rs-more[open]')) { d.open = false; d.querySelector('summary').focus(); } });
+
 /* ---------- optional: analyze the top new listings automatically ----------
    Off unless you turn it on (it spends API money). Once per day and page visit, the highest-ranked listings that are not
    analyzed yet, whose text the tracker could read and that have no hard block, are analyzed one at a time, up to your

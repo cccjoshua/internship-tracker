@@ -523,7 +523,7 @@ const VIEWS = {
   board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
   table: ['Applications', () => 'Select a company to edit; select a column to sort'],
   insights: ['Insights', () => 'How your search is going: pipeline, pace and what is working. Descriptive, from your own applications.'],
-  inbox: ['New listings', () => 'Ranked by priority: freshness, role fit, skills and sponsorship signals. Select one to see why.'],
+  inbox: ['New listings', () => 'Ranked by priority: freshness, role fit, skills and sponsorship signals. A ring marked FIT is the Fit from the full posting. Select one to see why.'],
   settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
@@ -535,7 +535,7 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
@@ -600,9 +600,12 @@ R.dashboard = () => {
   const topS = +S.settings.topScore || 75;
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
+  /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
+  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-warn">Fit unknown: the posting gives too few details</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-warn">Weak fit ${v.total}</span>` : ''; };
+  const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
   const qli = (x) => x.kind === 'app'
-    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)} · ${x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`}</span></button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${x.l.isNew ? '<span class="new-t">New</span> · ' : ''}${esc(x.l.role)}${x.l.deadline ? ' · ' + dlTag(x.l.deadline) : ''}</span></button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
+    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
+    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
   /* Exactly one filled button on the dashboard: the first thing in today's queue. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x, i) => i ? qli(x) : qli(x).replace(/class="btn sm( tint)?"/, 'class="btn sm primary"')).join('')}</ul>
@@ -638,7 +641,21 @@ R.dashboard = () => {
   </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved →</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   const showTrack = replied >= 5;
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
-  const attPanel = items.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>next 7 days · follow up after ${S.settings.followUpDays} quiet days</small></h2>${todo}</section>`
+  /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
+  const tidy = [...(HOOKS.todo ? HOOKS.todo() : [])];
+  const staleKeys = Object.keys(KIT).filter((k) => KIT[k].stale);
+  if (staleKeys.length) {
+    /* One link per job, named by company and the start of the role ("Qualcomm · Deep Learning…") so repeats are told apart. */
+    const who = staleKeys.map((k) => { const a = S.apps.find((x) => listingKey(x) === k), l = !a && scored().find((x) => listingKey(x) === k), id = a ? a.id : l ? (l.dup ? l.dup.id : l.id) : null, x = a || l;
+      if (!id) return ''; const same = staleKeys.filter((k2) => { const y = S.apps.find((z) => listingKey(z) === k2) || scored().find((z) => listingKey(z) === k2); return y && y.company === x.company; }).length;
+      const role = String(x.role || '').replace(/^(FY\d+\s*)?Intern(ship)?\s*[-–]\s*/i, '');
+      return `<a href="${jobHref(id, 'analyze')}">${esc(x.company)}${same > 1 ? ' · ' + esc(role.length > 22 ? role.slice(0, 21) + '…' : role) : ''}</a>`; }).filter(Boolean);
+    tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}). Re-analyze each, about $0.002.` });
+  }
+  const quietN = cleanupLists().quiet.length;
+  if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${QUIET_DAYS}+ days. Closing the ones you have given up on keeps your reply rates honest.`, action: 'cleanup', label: 'Clean up' });
+  const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : ''}</li>`).join('')}</ul>` : '';
+  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
     : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
   if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
@@ -995,7 +1012,7 @@ function rowFor(k, a) {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}">${coCell(a)}
       <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
-      <td class="dt">${n === null ? '<span class="na-s">not listed</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
+      <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
@@ -1060,7 +1077,8 @@ function fetchSummary() {
 function fetchSummaryDone(f) {
   const at = new Date(f.at), hrs = +S.settings.fetchHours || 2, next = new Date(at.getTime() + hrs * 3600e3);
   const t = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `Refreshed ${t(at)}${at.toDateString() !== new Date().toDateString() ? ' ' + fmt(iso(at)) : ''}${f.new ? ` · ${f.new} new` : ''}${f.removed ? ` · ${f.removed} closed or expired removed` : ''} · next about ${t(next)}${f.error ? ` · <span class="due hot">last refresh failed: ${esc(f.error)}</span>` : ''}`;
+  /* Short on the page; the details (removed listings, the next refresh) in the tooltip. */
+  return `<span title="${esc(`Refreshed ${t(at)}${f.removed ? ` · ${f.removed} closed or expired removed` : ''} · next refresh about ${t(next)}`)}">Updated ${t(at)}${at.toDateString() !== new Date().toDateString() ? ' ' + fmt(iso(at)) : ''}</span>${f.new ? ` · ${f.new} new` : ''}${f.error ? ` · <span class="due hot">last refresh failed: ${esc(f.error)}</span>` : ''}`;
 }
 let refreshing = false;
 /* Open applications matching the listing filters. Saved jobs leave New listings, so without this a filter such as
@@ -1075,6 +1093,7 @@ function appsMatchingFilters() {
     .sort((x, y) => FLOW.indexOf(x.status) - FLOW.indexOf(y.status) || (x.company || '').localeCompare(y.company || ''));
 }
 R.inbox = () => {
+  UI.abarShown = false;
   const t = (S.ui.q || '').toLowerCase().trim();
   let L = scored();
   const hidden = S.settings.hideNoSponsor ? L.filter((l) => l.sponsor === 'no').length : 0;
@@ -1119,7 +1138,7 @@ R.inbox = () => {
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
     return `<section class="lsec" aria-label="${esc(title)}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>
-      ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
+      ${isOpen && ['new', 'top'].includes(k) ? analyzeBar(items) : ''}${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}</div>`;
   UI.visibleIds = vis.map((l) => l.id);
   const n = UI.selected.size;
@@ -1136,6 +1155,18 @@ R.inbox = () => {
    and a "More" menu with everything else. Clicking the row opens the preview panel (no hover-only buttons). */
 const jobHref = (id, step) => `#job/${esc(encodeURIComponent(id))}${step && step !== 'overview' ? '/' + step : ''}`;
 const moreBtn = (ref, name) => `<button class="btn sm ghost icon more-btn" type="button" data-rowmenu="${esc(ref)}" aria-haspopup="menu" aria-label="More actions for ${esc(name)}" title="More actions"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg></button>`;
+/* Copy to the clipboard. The async Clipboard API can be refused (no permission, an embedded browser, a page without
+   focus); then a hidden textarea and the older copy command do it. Resolves on success, rejects if both fail. */
+function copyText(text) {
+  const legacy = () => new Promise((ok, no) => {
+    const t = document.createElement('textarea'); t.value = String(text); t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    const back = document.activeElement; document.body.appendChild(t); t.select();
+    let done = false; try { done = document.execCommand('copy'); } catch (_) { done = false; }
+    t.remove(); if (back && back.focus) back.focus({ preventScroll: true });
+    if (done) ok(); else no(new Error('copy refused'));
+  });
+  return navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(String(text)).catch(legacy) : legacy();
+}
 const acts = (primary, ref, name) => `<span class="lacts"><span class="s-main">${primary}</span>${moreBtn(ref, name)}</span>`;
 /* The one main action for a row or the preview panel. */
 function primaryFor(ref, cls = 'btn sm') {
@@ -1192,11 +1223,11 @@ function visaCol(l) {
       : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
       : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
-        : ['', 'Sponsorship not stated', 'The posting does not mention sponsorship'];
+        : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
-  return `<span class="lc lc-visa"><span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>${rec ? `<span class="lc2" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
+  return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
 }
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {
@@ -1206,6 +1237,15 @@ function decisive(l) {
   const n = daysFrom(l.deadline);
   if (n !== null && n <= 7) return dlTag(l.deadline);
   return '';
+}
+/* Listing priority sees only the listing and agrees only loosely with Fit (Insights), so the top of a group is worth
+   reading in full. One click analyzes the unanalyzed ones (about $0.002 each through the API). */
+const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== false && !l.permit && !(kitOf(l) || {}).analyzed;
+function analyzeBar(items) {
+  if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
+  const todo = items.filter(canAnalyze).slice(0, 8); if (!todo.length) return '';
+  const first = !UI.abarShown; UI.abarShown = true;
+  return `<div class="lsec-tools">${first ? '<span class="sub">Priority reads only the listing. Fit reads the full posting against your Profile.</span>' : '<span></span>'}<button class="btn sm" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? 'it' : 'these ' + todo.length}`} · about $${(todo.length * 0.002).toFixed(3)}</button></div>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
@@ -1217,7 +1257,7 @@ function lrow(l) {
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts(l.dup ? primaryFor(ref) : primaryFor('l:' + l.id), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and compute the Fit (about $0.002)" ${UI.analyzing ? 'disabled' : ''}>Analyze</button>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -1230,6 +1270,7 @@ function menuFor(ref) {
     return [
       { value: 'save', label: 'Save to Applications' },
       { value: 'applied', label: 'Mark as applied today' },
+      ...(canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? [{ value: 'analyze', label: 'Analyze the posting', hint: 'about $0.002' }] : []),
       { value: 'peek', label: 'Quick view', sep: true },
       { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' },
       ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
@@ -1258,7 +1299,8 @@ function runMenu(ref, v, anchor) {
   if (v === 'posting') { if (url) window.open(url, '_blank', 'noopener'); return; }
   if (v === 'applied') return trackListings([id], 'applied');
   if (v === 'save') return trackListings([id], 'saved');
-  if (v === 'copy') { if (url) navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
+  if (v === 'analyze') return runAnalyze([id]);
+  if (v === 'copy') { if (url) copyText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
   if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r), { align: 'right' });
   if (!a) return;
   if (v === 'applied-app') { checkpoint(); setStatus(a, 'applied'); a.snoozeUntil = ''; save(); render(); const n = appliedOn(iso(TODAY)), g = +S.settings.dailyGoal || 3; return toast(`${a.company} marked Applied · ${n}/${g} today`, true); }
@@ -1350,7 +1392,7 @@ function renderPeek() {
     <section class="pk-sec"><h3>${l ? `Listing priority ${l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
-    <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous · <span class="kbd">Esc</span> close</p>`;
+    <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;
 }
 
@@ -1579,6 +1621,7 @@ function showHelp() {
     <dt>${k('N')}</dt><dd>New application</dd><dt>${k('/')}</dt><dd>Search (same as ${MOD} K)</dd><dt>${k(MOD, 'F')}</dt><dd>Filter the current list</dd>
     <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
     <dt>${k('J')} ${k('K')}</dt><dd>Next / previous job while the preview panel is open</dd>
+    <dt>${k('S')} ${k('X')}</dt><dd>In New listings with a preview open: save it, or mark it not interested, and open the next one</dd>
     <dt>${k('Shift', '←', '→')}</dt><dd>Move the focused card to the previous or next stage</dd>
     <dt>${k('Enter')}</dt><dd>Open the focused card</dd><dt>${k(MOD, 'Z')}</dt><dd>Undo (up to 30 steps)</dd>
     <dt>${k('Esc')}</dt><dd>Close a dialog, the edit panel or the preview; leave Select mode</dd><dt>${k('?')}</dt><dd>Show this list</dd></dl>
@@ -1813,6 +1856,13 @@ function trackListings(ids, status) {
   toast(added.length > 1 ? `${added.length} listings saved to Applications${over}` : status === 'applied' ? `${added[0]} added to Applications as Applied today · ${appliedOn(iso(TODAY))}/${+S.settings.dailyGoal || 3} today` : `${added[0]} saved to Applications › Saved${over}`, true, ['#board', 'Show']);
   notifyCheck();
 }
+async function runAnalyze(ids) {
+  if (UI.analyzing || !HOOKS.analyzeListings) return;
+  const L = scored(), ls = ids.map((id) => L.find((x) => x.id === id)).filter(Boolean);
+  if (!ls.length) return;
+  UI.analyzing = true; render();
+  try { await HOOKS.analyzeListings(ls); } finally { UI.analyzing = false; render(); }
+}
 function dismissListings(ids, reason) {
   const L = scored(); let n = 0, name = '';
   checkpoint();
@@ -1926,6 +1976,7 @@ document.addEventListener('click', (e) => {
   const sf = t.closest('[data-stage]'); if (sf) { S.ui.stage = sf.dataset.stage; save(); render(); const b = $(`[data-stage="${sf.dataset.stage}"]`); if (b) b.focus(); return; }
   const ts = t.closest('[data-tsec]'); if (ts) { const k = ts.dataset.tsec; S.ui.tsec = Object.assign({}, S.ui.tsec, { [k]: ts.getAttribute('aria-expanded') !== 'true' }); save(); render(); const b = $(`[data-tsec="${k}"]`); if (b) b.focus(); return; }
   const tr = t.closest('[data-trackl]'); if (tr) return trackListings([tr.dataset.trackl], 'saved');
+  const am = t.closest('[data-analyze-many]'); if (am) return runAnalyze(am.dataset.analyzeMany.split(','));
   const dl = t.closest('[data-dismissl]'); if (dl) { const lid = dl.dataset.dismissl; return menuAt(dl, 'Why not interested?', dismissItems(), (r) => { dismissListings([lid], r); location.hash = '#inbox'; }); }
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }
   const gl = t.closest('[data-goal]'); if (gl) { UI.editGoal = gl.dataset.goal; render(); const i = $('#g-' + gl.dataset.goal); if (i) { i.focus(); i.select(); } return; }
@@ -1936,7 +1987,7 @@ document.addEventListener('click', (e) => {
     if (k === 'show-saved') { S.ui.stage = 'todo'; S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); return go('table'); }
     if (k === 'pick-import') { $('#fileImport').value = ''; return $('#fileImport').click(); }
     if (k === 'pick-restore') { $('#fileRestore').value = ''; return $('#fileRestore').click(); }
-    if (k === 'copy-data') { const j = JSON.stringify(userData(), null, 2); const io = $('#io'); io.value = j; io.select(); try { navigator.clipboard.writeText(j).then(() => toast('Copied to clipboard'), () => toast('The data is in the box. Copy it and keep it somewhere safe.')); } catch (_) { toast('The data is in the box. Copy it and keep it somewhere safe.'); } return; }
+    if (k === 'copy-data') { const j = JSON.stringify(userData(), null, 2); const io = $('#io'); io.value = j; io.select(); try { copyText(j).then(() => toast('Copied to clipboard'), () => toast('The data is in the box. Copy it and keep it somewhere safe.')); } catch (_) { toast('The data is in the box. Copy it and keep it somewhere safe.'); } return; }
     if (k === 'add') return openDrawer(null);
     if (k === 'palette') return showPalette();
     if (k === 'help') return showHelp();
@@ -1984,7 +2035,7 @@ document.addEventListener('click', (e) => {
     if (k === 'cleanup') return showCleanup();
     if (k === 'export') return doExport();
     if (k === 'export-csv') return csvExport();
-    if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
+    if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { copyText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
     if (k === 'notify-test') { try { new Notification('Internship Tracker', { body: 'Notifications are working.', icon: $('link[rel=icon]').href }); } catch (_) { toast('The browser did not show the notification.'); } return; }
     if (k === 'import') { try { importText($('#io').value); } catch (err) { toast('Could not read that. Check it is valid JSON or CSV.'); } return; }
     if (k === 'restore') { try { const d = JSON.parse($('#io').value); if (!d || !Array.isArray(d.apps)) throw new Error('no apps'); restoreFrom(d, 'Restored from export'); } catch (err) { toast('Restore needs a JSON export from this tracker.'); } return; }
@@ -2097,6 +2148,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && UI.select && !inText) { e.preventDefault(); UI.select = false; UI.selected.clear(); return render(); }
   if (e.target.closest('input,textarea,select')) return;
   if ((UI.peek || docked()) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'j' || e.key === 'k')) { e.preventDefault(); return peekStep(e.key === 'j' ? 1 : -1); }
+  /* Triage in the preview: S saves, X marks not interested; either way the next listing opens. */
+  if (UI.peek && UI.peek.startsWith('l:') && route() === 'inbox' && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'x')) {
+    e.preventDefault(); const id = UI.peek.slice(2);
+    const refs = $$('[data-peek]').map((b) => b.dataset.peek).filter((r, i, arr) => arr.indexOf(r) === i), i = refs.indexOf(UI.peek), next = refs[i + 1] || refs[i - 1];
+    if (e.key === 's') trackListings([id], 'saved'); else dismissListings([id], '');
+    if (next && next !== UI.peek) { openPeek(next); const row = $(`.lrow[data-ref="${CSS.escape(next)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } else closePeek();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const c = e.target.closest('.card');
@@ -2150,7 +2209,7 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 /* ---------- internals for studio.js ---------- */
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
-  R, VIEWS, HOOKS, UI, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
+  R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
   trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
