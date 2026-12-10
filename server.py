@@ -214,6 +214,8 @@ def with_profile_filters(user):
         # Only the degree you are pursuing: an internship for Bachelor's students only is not open to a Master's
         # student, even one who holds a Bachelor's. Listings that name no degree stay.
         settings["degreeLevels"] = [deg.get(pref["degreePursuing"], pref["degreePursuing"])]
+    if pref.get("workCountries"):
+        settings["workCountries"] = pref["workCountries"]  # jobs abroad you can already work in need no permit
     return dict(user or {}, settings=settings)
 
 

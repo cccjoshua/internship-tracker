@@ -417,7 +417,11 @@ const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: fal
 /* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
    to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
 function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
-function scoringSettings() { const ps = profileSkills(); return ps ? Object.assign({}, S.settings, { mySkills: ps }) : S.settings; }
+/* Listing scores read the Profile: skills you can claim, and countries outside the U.S. where you can already work. */
+function scoringSettings() {
+  const ps = profileSkills(), wc = HOOKS.workCountries ? HOOKS.workCountries() : '';
+  return ps || wc ? Object.assign({}, S.settings, ps ? { mySkills: ps } : {}, wc ? { workCountries: wc } : {}) : S.settings;
+}
 function scored() {
   const st = scoringSettings();
   const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
@@ -531,7 +535,7 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
@@ -1151,7 +1155,8 @@ const NON_US = /\b(Canada|Ontario|Toronto|Vancouver|Montreal|Quebec|UK|United Ki
 const isUSLoc = (x) => US_STATE.test(x) || !NON_US.test(x);
 const locsOf = (l) => (Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location || '').split('; ')).filter(Boolean);
 const usFirst = (l) => { const ls = locsOf(l); return ls.slice().sort((a, b) => isUSLoc(b) - isUSLoc(a)).join('; '); };
-const outsideUS = (l) => { const ls = locsOf(l); return ls.length > 0 && !ls.some(isUSLoc); };
+/* Every place is in another country (C.foreignOnly, the rule the priority and Fit use): the countries, else null. */
+const outsideUS = (l) => l.abroad !== undefined ? l.abroad : C.foreignOnly(locsOf(l));
 /* A saved or in-progress application shown among listings (search results). */
 function srow(a) {
   const ref = 'a:' + a.id;
@@ -1180,7 +1185,9 @@ function fitCol(l) {
 }
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
-  const say = outsideUS(l) ? ['warn', 'Outside the U.S.', 'U.S. CPT and OPT do not apply; you would need that country’s work permit']
+  const ab = outsideUS(l), where = ab ? ab.join(' / ') : '';
+  const say = ab ? (l.permit === false ? ['pos', `Can work in ${where}`, 'Profile lists this country as one where you can already work']
+      : ['warn', `Needs a ${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
     : l.sponsor === 'no' && l.optExcluded ? ['neg', 'CPT/OPT not accepted', 'The posting turns away CPT/OPT candidates']
       : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
       : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']

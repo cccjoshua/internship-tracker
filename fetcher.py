@@ -867,7 +867,9 @@ def posting_text(url):
     return text
 
 
-JOB_WORDS = re.compile(r"\b(responsibilit|qualification|requirement|experience|you will|you'll|we are looking|what you|about the (role|team|job)|intern(ship)?|skills|degree|pursuing)", re.I)
+# Words a job description uses and a careers site's menus and sign-up boxes do not ("intern", "skills" and
+# "experience" appear on both, so they do not count).
+JOB_WORDS = re.compile(r"\b(responsibilit\w*|qualifications?|requirements?|you will|you'll|what you('ll)? (do|bring|need|will)|about the (role|team|job|position)|minimum|preferred|pursuing|degree in|we are looking for|ideal candidate|job description|key duties|duties|nice to have|bonus points|must have|in this role|the role|internship program)\b", re.I)
 
 
 def posting_junk(text, code_only=False):
@@ -885,7 +887,7 @@ def posting_junk(text, code_only=False):
     prose = sum(1 for w in words if re.fullmatch(r"[A-Za-z][A-Za-z'’\-]*[.,;:!?)]?", w)) / max(1, len(words))
     if code > 0.06 or prose < 0.55:
         return "the page sent its site code, not the job description"
-    if not code_only and len(JOB_WORDS.findall(t)) < 2:
+    if not code_only and not JOB_WORDS.search(t):
         return "no job description found on the page"
     return ""
 
@@ -1007,6 +1009,7 @@ def settings_of(s):
         "noSponsorPenalty": max(0.0, _num(s.get("noSponsorPenalty"), NO_SPONSOR_PENALTY)),
         "internNoSponsorPenalty": max(0.0, _num(s.get("internNoSponsorPenalty"), INTERN_NO_SPONSOR_PENALTY)),
         "recencyHalfLife": max(0.5, _num(s.get("recencyHalfLife"), RECENCY_HALF_LIFE)),
+        "workCountries": work_countries_of(s.get("workCountries")),
     }
 
 
@@ -1038,6 +1041,55 @@ def sponsor_of(l):
     if l.get("friendly") or l.get("sponsor") == "yes":
         return "yes"
     return "unknown"
+
+
+# Country of a job location (mirrors COUNTRIES / countryOf / foreignOnly in core.js, checked by tests/test_parity.py).
+COUNTRIES = [
+    ("United Kingdom", re.compile(r"\b(united kingdom|u\.?k\.?|england|scotland|wales|london|manchester|cambridge, uk|darlington)\b", re.I)),
+    ("Canada", re.compile(r"\bcanada\b|toronto|vancouver|montr[eé]al|waterloo|markham|ottawa|calgary|winnipeg", re.I)),
+    ("Ireland", re.compile(r"\bireland\b", re.I)), ("Germany", re.compile(r"\bgermany\b|berlin|munich|m[üu]nchen|frankfurt|hamburg", re.I)),
+    ("France", re.compile(r"\bfrance\b|\bparis\b", re.I)), ("Netherlands", re.compile(r"netherlands|amsterdam|eindhoven|veldhoven", re.I)),
+    ("Switzerland", re.compile(r"switzerland|z[üu]rich|geneva|lausanne", re.I)), ("Spain", re.compile(r"\bspain\b|madrid|barcelona", re.I)),
+    ("Poland", re.compile(r"\bpoland\b|warsaw|krak[oó]w", re.I)), ("Sweden", re.compile(r"\bsweden\b|stockholm", re.I)),
+    ("Denmark", re.compile(r"denmark|copenhagen", re.I)), ("Italy", re.compile(r"\bitaly\b|\bmilan\b|\brome\b", re.I)),
+    ("Japan", re.compile(r"\bjapan\b|tokyo|osaka|kyoto|yokohama", re.I)), ("Taiwan", re.compile(r"taiwan|taipei|hsinchu|taichung|kaohsiung|tainan", re.I)),
+    ("China", re.compile(r"\bchina\b|shanghai|beijing|shenzhen|hangzhou", re.I)), ("Hong Kong", re.compile(r"hong kong", re.I)),
+    ("India", re.compile(r"\bindia\b|bangalore|bengaluru|hyderabad|pune|chennai|mumbai", re.I)), ("Singapore", re.compile(r"singapore", re.I)),
+    ("South Korea", re.compile(r"\bkorea\b|seoul", re.I)), ("Israel", re.compile(r"israel|tel aviv|haifa", re.I)),
+    ("Mexico", re.compile(r"\bmexico\b|guadalajara|monterrey", re.I)), ("Brazil", re.compile(r"brazil|s[aã]o paulo", re.I)),
+    ("Australia", re.compile(r"australia|sydney|melbourne", re.I)),
+]
+CA_PROVINCE = re.compile(r",\s*(ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\b")
+US_STATE_CODE = re.compile(r",\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY])\b")
+US_WORDS = re.compile(r"united states|\bu\.?s\.?a?\b|new mexico|remote\b(?!.*\b(uk|canada|india|europe|emea|apac)\b)", re.I)
+
+
+def country_of(place):
+    x = str(place or "")
+    if CA_PROVINCE.search(x):
+        return "Canada"
+    if US_STATE_CODE.search(x) or re.search(r"new mexico", x, re.I):
+        return "United States"
+    for c, r in COUNTRIES:
+        if r.search(x):
+            return c
+    return "United States" if US_WORDS.search(x) else None
+
+
+def foreign_only(places):
+    """All of a job's places are outside the U.S. (each naming its country): the countries, else None."""
+    ps = [p for p in (places or []) if p]
+    if not ps:
+        return None
+    cs = [country_of(p) for p in ps]
+    if any(not c or c == "United States" for c in cs):
+        return None
+    return list(dict.fromkeys(cs))
+
+
+def work_countries_of(v):
+    items = v if isinstance(v, list) else re.split(r"[,;]", str(v or ""))
+    return [str(x).strip().lower() for x in items if str(x).strip()]
 
 
 def listing_is_internship(l):
@@ -1078,10 +1130,15 @@ def components(l, settings=None, today=None):
     locs = [str(x).lower() for x in locs]
     hit = any(p in x or (p == "tx" and "texas" in x) for x in locs for p in places)
     location = 1.0 if hit else 0.5
+    # Outside the U.S.: CPT/OPT do not apply, so it needs a local work permit unless your Profile lists the country.
+    abroad = foreign_only(l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else []))
+    permit = bool(abroad) and not any(c.lower() in s["workCountries"] for c in abroad)
+    if abroad:
+        sponsor = min(sponsor, 0.15) if permit else 1.0
     return {
-        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor, "hard": hard,
-        "friendly": (not no_sponsor) and (sp == "yes" or bool(l.get("friendly"))),
-        "penalty": s["noSponsorPenalty"] if hard else s["internNoSponsorPenalty"] if no_sponsor else 0,
+        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor, "hard": hard, "abroad": abroad, "permit": permit,
+        "friendly": (not no_sponsor) and not abroad and (sp == "yes" or bool(l.get("friendly"))),
+        "penalty": s["noSponsorPenalty"] if hard else s["internNoSponsorPenalty"] if (no_sponsor or permit) else 0,
         "v": {"fit": fit, "skills": skills, "sponsor": sponsor, "recency": recency, "degree": degree, "location": location},
     }
 
@@ -1100,7 +1157,7 @@ def score_parts(l, settings=None, today=None):
     total = 0.0
     for p in parts:
         total += p["pts"]
-    c["total"] = max(0, min(NO_SPONSOR_CAP if c["hard"] else INTERN_NO_SPONSOR_CAP if c["noSponsor"] else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
+    c["total"] = max(0, min(NO_SPONSOR_CAP if c["hard"] else INTERN_NO_SPONSOR_CAP if (c["noSponsor"] or c["permit"]) else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
     c["parts"] = parts
     return c
 

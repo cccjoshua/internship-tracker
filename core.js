@@ -139,7 +139,8 @@
       mySkills: Array.isArray(s.mySkills) ? s.mySkills : DEFAULTS.mySkills,
       noSponsorPenalty: Math.max(0, num(s.noSponsorPenalty, DEFAULTS.noSponsorPenalty)),
       internNoSponsorPenalty: Math.max(0, num(s.internNoSponsorPenalty, DEFAULTS.internNoSponsorPenalty)),
-      recencyHalfLife: Math.max(0.5, num(s.recencyHalfLife, DEFAULTS.recencyHalfLife))
+      recencyHalfLife: Math.max(0.5, num(s.recencyHalfLife, DEFAULTS.recencyHalfLife)),
+      workCountries: workCountriesOf({ workCountries: s.workCountries })
     };
   }
 
@@ -179,9 +180,15 @@
     const hit = locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
     const location = hit ? 1.0 : 0.5;
 
+    /* Outside the U.S. (every place names another country): CPT/OPT do not apply, so it needs a local work permit
+       unless Profile lists that country. Weighed like an internship that will not sponsor later. */
+    const abroad = foreignOnly(locationsOf(l));
+    const permit = !!abroad && !abroad.some((c) => s.workCountries.indexOf(c.toLowerCase()) >= 0);
+    if (abroad) sponsor = permit ? Math.min(sponsor, 0.15) : 1.0;
+
     return {
-      track, matched, missing, noSponsor, hard, friendly: !noSponsor && (sp === 'yes' || !!l.friendly),
-      penalty: hard ? s.noSponsorPenalty : noSponsor ? s.internNoSponsorPenalty : 0,
+      track, matched, missing, noSponsor, hard, friendly: !noSponsor && !abroad && (sp === 'yes' || !!l.friendly), abroad, permit,
+      penalty: hard ? s.noSponsorPenalty : noSponsor || permit ? s.internNoSponsorPenalty : 0,
       v: { fit, skills, sponsor, recency, degree, location }
     };
   }
@@ -200,9 +207,10 @@
     const flags = [];
     if (c.friendly) flags.push('CPT/OPT friendly');
     if (c.noSponsor) flags.push(c.hard ? (l.optExcluded ? 'CPT/OPT not accepted' : 'No sponsorship') : 'No future sponsorship');
+    if (c.permit) flags.push(`Needs a ${c.abroad.join(' / ')} work permit`);
     if (l.source === 'simplify' && !l.textRead) flags.push('Text not read');
     return {
-      total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track,
+      total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor || c.permit ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track, abroad: c.abroad, permit: c.permit,
       matched: c.matched, missing: c.missing, sponsor: c.noSponsor ? 'no' : c.friendly ? 'yes' : 'unknown', hardBlock: c.hard, flags
     };
   }
@@ -688,6 +696,8 @@
      an "independently" claim the facts do not support. It cannot prove a sentence true: [] means nothing detected. */
   const NUM_RE = /\d[\d,]*(?:\.\d+)?/g;
   const numsOf = (t) => new Set((String(t || '').match(NUM_RE) || []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, '')));
+  /* (number, first 4 letters of the next word): "a 12-week internship" -> "12|week". Mirrors num_pairs in ai.py. */
+  const numPairs = (t) => new Set([...String(t || '').matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)/g)].map((m) => [...numsOf(m[1])][0] + '|' + m[2].slice(0, 4).toLowerCase()));
   const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw)\b/i;
   const LEAD_FACT = /\b(lead|led|leader|leading|manag|own(ed|er)?|direct|head|architect|supervis|oversaw|mentor|coordinat)/i;
   const SOLO = /\b(independently|single-?handedly|solely|on my own|by myself|sole (developer|engineer|author|owner))\b/i;
@@ -722,10 +732,12 @@
       return !(words.length && words.every(seen));
     });
   }
-  function factCheck(text, sourceText, S) {
+  /* postingText (letters only): a number the posting itself states with the same word ("12-week") is about the job. */
+  function factCheck(text, sourceText, S, postingText) {
     const out = [], t = String(text || ''), src = String(sourceText || '');
     if (!src.trim()) return t.trim() ? ['No Profile fact is cited'] : [];
     const have = numsOf(src);
+    if (postingText) { const pp = numPairs(postingText); for (const k of numPairs(t)) if (pp.has(k)) have.add(k.split('|')[0]); }
     const extra = [...numsOf(t)].filter((n) => !have.has(n));
     const years = extra.filter((n) => /^(19|20)\d\d$/.test(n)), nums = extra.filter((n) => !/^(19|20)\d\d$/.test(n));
     if (nums.length) out.push(`${nums.length > 1 ? 'Numbers' : 'Number'} ${nums.slice(0, 3).join(', ')} not in the cited facts`);

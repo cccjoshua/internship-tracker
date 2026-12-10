@@ -391,3 +391,22 @@ test('a resume that states something Profile does not back is never scored Stron
   assert.equal(bad.unbacked, 1);
   assert.equal(ok.unbacked, 0);
 });
+
+test('listing priority: a job abroad needs a work permit unless Profile lists that country', () => {
+  const l = { company: 'Acme', role: 'Data Analyst Intern', source: 'simplify', locations: ['London, UK'], posted: '2026-12-09', skillsFound: ['Python', 'SQL'], friendly: true };
+  const us = C.score(Object.assign({}, l, { locations: ['Austin, TX'] }), {}, '2026-12-10');
+  const uk = C.score(l, {}, '2026-12-10');
+  assert.ok(uk.permit && uk.flags.includes('Needs a United Kingdom work permit'), JSON.stringify(uk.flags));
+  assert.ok(!uk.flags.includes('CPT/OPT friendly'));                 // U.S. work-authorization wording does not apply abroad
+  assert.ok(uk.total <= 70 && uk.total < us.total, `${uk.total} vs ${us.total}`);
+  const ok = C.score(l, { workCountries: 'Taiwan, United Kingdom' }, '2026-12-10');
+  assert.equal(ok.permit, false); assert.ok(!ok.flags.some((f) => /permit/.test(f)));
+  assert.equal(C.score(Object.assign({}, l, { locations: ['London, UK', 'New York, NY'] }), {}, '2026-12-10').permit, false); // a U.S. option
+});
+
+test('a letter may repeat a number the posting states with the same word; other numbers still need the Profile', () => {
+  const S = C.skillSet({ skills: [{ value: 'Python' }] }, {}), posting = 'This 12-week internship starts in June.';
+  assert.deepEqual(C.factCheck('I would contribute to your 12-week research plan', 'Rice MCS student', S, posting), []);
+  assert.match(C.factCheck('I built 12 dashboards', 'Rice MCS student', S, posting).join(' '), /12/);
+  assert.match(C.factCheck('I would contribute to your 12-week research plan', 'Rice MCS student', S).join(' '), /12/); // resumes: no posting
+});

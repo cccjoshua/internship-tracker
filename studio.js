@@ -632,8 +632,9 @@ const SENT = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((
 function paraIssues(p) {
   if (!P.data || !p || !p.text) return [];
   const src = sourceText(p.src, true), S = C.skillSet(P.data, I.S.settings), out = [];
+  const posting = ((JOB && JOBS.get(JOB.key)) || {}).job ? JOBS.get(JOB.key).job.text || '' : '';
   for (const sent of SENT(p.text)) {
-    const iss = src ? C.factCheck(sent, src, S) : (/\d/.test(sent) || C.SKILL_NAMES.some((n) => n.length > 2 && new RegExp('(^|[^a-z0-9+#])' + n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9+#])').test(sent.toLowerCase())) ? ['States a fact with no Profile source'] : []);
+    const iss = src ? C.factCheck(sent, src, S, posting) : (/\d/.test(sent) || C.SKILL_NAMES.some((n) => n.length > 2 && new RegExp('(^|[^a-z0-9+#])' + n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9+#])').test(sent.toLowerCase())) ? ['States a fact with no Profile source'] : []);
     for (const x of iss) if (!out.includes(x)) out.push(x);
   }
   return out;
@@ -2165,6 +2166,7 @@ I.HOOKS.dataCheck = dataCheckPanel;
 /* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
+I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
 I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {

@@ -17,7 +17,8 @@ class PostingJunk(unittest.TestCase):
     def test_site_code_is_not_a_posting(self):
         self.assertIn("site code", fetcher.posting_junk(THEME))
         self.assertEqual(fetcher.posting_junk(POSTING), "")
-        nav = "Skip to Main Content Careers Home Browse Jobs Login Menu Toggle. " * 8 + "Data Intern in Chicago."
+        nav = ("Skip to Main Content Careers Home Browse Jobs Login Menu Toggle. Join our Talent Network and we will match your "
+               "skills and experience to roles as they become available. ") * 3 + "AI/ML Intern in Lisle, Illinois."
         self.assertIn("no job description", fetcher.posting_junk(nav))
         # saved text is often short after cleaning: only site code is refused there
         self.assertEqual(fetcher.posting_junk("You will write SQL.", code_only=True), "")
@@ -86,6 +87,11 @@ class TruthChecks(unittest.TestCase):
         self.assertEqual(it["issues"], [])
         it = self.check("I can start in January 2026.", "", ai.standing_facts(PROFILE))   # a year the Profile does not give
         self.assertTrue(it["issues"])
+
+    def test_letters_may_repeat_the_postings_own_numbers(self):
+        posting = "This 12-week internship is on the Galaxy team."
+        self.assertEqual(ai.check_sources([{"text": "I would contribute to your 12-week research plan.", "source": "rice"}], self.valid, "", posting)[0]["issues"], [])
+        self.assertTrue(ai.check_sources([{"text": "I built 12 dashboards.", "source": "rice"}], self.valid, "", posting)[0]["issues"])
 
 
 class StaleDraft(unittest.TestCase):

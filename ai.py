@@ -881,14 +881,24 @@ def _nums(t):
     return {n.replace(",", "").rstrip("0").rstrip(".") if "." in n else n.replace(",", "") for n in _NUM.findall(t or "")}
 
 
-def claim_issues(text, source_text):
+_NUM_WORD = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)")
+
+
+def num_pairs(text):
+    """(number, first 4 letters of the word after it): "a 12-week internship" -> ("12", "week"). Mirrors numPairs in core.js."""
+    return {(next(iter(_nums(n)), n), w[:4].lower()) for n, w in _NUM_WORD.findall(text or "")}
+
+
+def claim_issues(text, source_text, posting_pairs=None):
     """What a sentence states that its cited facts do not: numbers, years and tools. Mirrors core.factCheck's main
-    checks. An empty list means nothing was detected, not that the sentence is verified."""
+    checks. An empty list means nothing was detected, not that the sentence is verified. posting_pairs: in a letter,
+    a number the posting itself states with the same word ("12-week") is a fact about the job, not about you."""
     text, src = text or "", source_text or ""
     if not src.strip():
         return ["No Profile fact is cited"] if _NUM.search(text) or any(r.search(text) for r in fetcher.SKILL_RE.values() if r.pattern != r"\bR\b(?![&\-/'])") else []
     out = []
-    extra = sorted(_nums(text) - _nums(src))
+    about_job = {n for n, w in num_pairs(text) if (n, w) in (posting_pairs or set())}
+    extra = sorted(_nums(text) - _nums(src) - about_job)
     years = [n for n in extra if re.fullmatch(r"(19|20)\d\d", n)]
     nums = [n for n in extra if n not in years]
     if nums:
@@ -955,7 +965,7 @@ def validate_cover(r):
     return out
 
 
-def check_sources(items, valid, standing=""):
+def check_sources(items, valid, standing="", posting=""):
     """Mark each bullet/paragraph: cited ids must exist, and each sentence's numbers, years and tools must appear in
     the cited facts. Sets 'unverified' (needs your review) and 'issues' (what was detected). `standing` holds facts any
     sentence may state (availability, graduation date)."""
@@ -964,8 +974,9 @@ def check_sources(items, valid, standing=""):
         bad = [i for i in ids if i not in valid]
         src = "\n".join([valid[i] for i in ids if i in valid] + ([standing] if standing else []))
         issues = [f"Cites unknown fact {i}" for i in bad]
+        pairs = num_pairs(posting) if posting else None
         for sent in _sentences(it.get("text")):
-            issues += [x for x in claim_issues(sent, src) if x not in issues]
+            issues += [x for x in claim_issues(sent, src, pairs) if x not in issues]
         it["issues"] = issues[:6]
         it["unverified"] = bool(issues) or not ids
     return items
@@ -1221,7 +1232,7 @@ def cover(meta, profile, track, resume_text="", recipient="", why="", emphasis="
                       f"{rec.get('company', '')} · cover letter", cache_at=0)
     result = validate_cover(result)
     valid = profile_points(profile)
-    check_sources(result["paragraphs"], valid, standing_facts(profile))
+    check_sources(result["paragraphs"], valid, standing_facts(profile), rec.get("text") or "")
     for p_ in result["paragraphs"]:
         # A paragraph with no source is fine when it states nothing checkable (greeting, thanks, availability).
         if not (p_.get("source") or "").strip() and not p_["issues"]:
