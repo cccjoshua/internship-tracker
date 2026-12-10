@@ -755,14 +755,23 @@ document.addEventListener('click', (e) => {
 });
 /* ---------- what is working (descriptive, from your own applications) ---------- */
 /* true / false only when the tracker holds a resume for the job; unknown otherwise (many early resumes were made outside it). */
-const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? !!k.resume.tailored : null; };
+/* The studio index stores the resume kind as text: 'ai' (tailored by Claude for this posting) or 'base' (master). */
+const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? k.resume === 'ai' : null; };
 function insightTips(I0) {
   const T = I0.total, tips = [], lev = (k) => I0.levers.find((x) => x.key === k) || { groups: [] }, grp = (k, g) => lev(k).groups.find((x) => x.k === g);
-  if (T.n >= 20 && T.adv === 0) tips.push(['bad', `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills and get referrals for the roles you want most.`]);
-  else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} applications reached an assessment or interview. Fewer, better-targeted applications (tailored resume, a referral) usually beat volume.`]);
+  /* What the advice can point at depends on what you already do: tailoring you do every time is not the gap. */
+  const tl0 = grp('resume', 'tailored'), ms0 = grp('resume', 'master'), tN = tl0 ? tl0.n : 0, rN = tN + (ms0 ? ms0.n : 0);
+  const mostlyTailored = rN >= 5 && tN / rN >= 0.8;
+  const applied = S.apps.filter((a) => (a.history || []).some((h) => h.s === 'applied')).map((a) => eligOf(a)).filter((v) => v && v.total !== null);
+  const weak = applied.filter((v) => v.verdict === 'blocked' || v.total < 60).length;
+  const levers = [!grp('referral', 'ref') ? 'referrals (none logged yet)' : '', applied.length >= 5 && weak ? `aiming at stronger fits (${weak} of your ${applied.length} analyzed applications have Fit under 60 or fail a requirement)` : '', 'applying in the first days after posting'].filter(Boolean);
+  if (T.n >= 20 && T.adv === 0) tips.push(['bad', mostlyTailored
+    ? `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}, though ${tN} of ${rN} resumes in the tracker were tailored to the posting, so tailoring alone is not the gap. Levers left: ${levers.join('; ')}.`
+    : `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills, and work on ${levers.join('; ')}.`]);
+  else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} applications reached an assessment or interview. Fewer, better-targeted applications usually beat volume: ${levers.join('; ')}.`]);
   if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
   const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
-  if (T.n >= 10 && (!tl || tl.n < 5) && ms) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
+  if (T.n >= 10 && (!tl || tl.n < 5) && ms && ms.n >= 5) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
   const pTxt = (p) => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
   for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often (${pTxt(L.lead.p)}, unlikely to be chance).`]);
   /* Differences in reply rate are reported with their test: "not distinguishable yet" is a finding, not silence. */
@@ -2062,6 +2071,7 @@ document.addEventListener('change', (e) => {
 let qT; $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.ui.q = e.target.value; save(); render(); }, 150); });
 let gPrefix = 0;
 document.addEventListener('keydown', (e) => {
+  if (!(e.target instanceof Element)) return; // events sent to the document itself carry no element to act on
   if (dlg.open || $('#menu').open || (window.IATPalette && window.IATPalette.isOpen)) return; // native dialogs handle Esc and focus
   const open = !$('#drawer').hidden;
   if (open) {

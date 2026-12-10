@@ -145,8 +145,10 @@ test('a one-of requirement counts once and is met by any option', () => {
   assert.equal(sk.note, '1/2 required · 0/1 preferred');
   assert.deepEqual(r.skills.reqHit, ['Java / Python']);
   assert.deepEqual(r.skills.optMiss, ['Ruby or Perl']);
-  // A full-credit group is worth one required skill, not four
-  assert.equal(C.fit(P, { requiredSkills: ['Java | Python | C++'] }, ctx).parts.find((p) => p.k === 'skills').v, 1);
+  // A full-credit group is worth one required skill, not four (and one skill is thin evidence: (2 + 0.5·2) / (2 + 2))
+  const one = C.fit(P, { requiredSkills: ['Java | Python | C++'] }, ctx).parts.find((p) => p.k === 'skills').v;
+  assert.equal(one, 0.75);
+  assert.equal(one, C.fit(P, { requiredSkills: ['Python'] }, ctx).parts.find((p) => p.k === 'skills').v);
 });
 
 test('without concrete skills, work habits are not scored as missing skills', () => {
@@ -156,7 +158,7 @@ test('without concrete skills, work habits are not scored as missing skills', ()
   assert.equal(sk.known, false);
   assert.equal(sk.note, 'The posting lists no concrete skills');
   const b = Object.assign({}, a, { keywords: [...a.keywords, { term: 'Python', importance: 2, kind: 'tool' }] });
-  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1/1 required · 1 listed only (not shown in a job or project)');
+  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1/1 required · 1 listed only (not shown in a job or project) · few skills listed, so this counts for less');
 });
 
 test('one-of options inside a label, and Git suggests version control', () => {
@@ -178,9 +180,12 @@ test('skills shown at work count more than skills only listed', () => {
   const shown = Object.assign({}, listed, { experience: [{ id: 'w', tech: 'SQL', points: [{ id: 'w.1', text: 'Wrote Python scripts', confirm: false }] }] });
   const proj = Object.assign({}, listed, { projects: [{ id: 'p', tech: 'Python, SQL', points: [] }] });
   const v = (P) => C.fit(P, a, { settings: {} }).parts.find((p) => p.k === 'skills').v;
-  assert.equal(v(shown), 1);
-  assert.equal(v(proj), 0.9);
-  assert.equal(v(listed), 0.7);
+  // credit per required skill: work 1, project 0.9, listed 0.7; two required skills (weight 4) plus the prior (0.5 at weight 2)
+  const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, `${x} vs ${y}`);
+  close(v(shown), (4 + 1) / 6);
+  close(v(proj), (3.6 + 1) / 6);
+  close(v(listed), (2.8 + 1) / 6);
+  assert.ok(v(shown) > v(proj) && v(proj) > v(listed));
   const S = C.skillSet(shown, {});
   assert.equal(C.skillDepth('python', S), 'work');
   assert.equal(C.fit(listed, a, { settings: {} }).skills.evidence[0].depth, 'listed');
@@ -320,4 +325,69 @@ test('priorityNoTime drops only the freshness part and rescales to 0–100', () 
 test('automatic analysis is off by default (it spends API money)', () => {
   assert.equal(C.DEFAULTS.autoAnalyze, false);
   assert.equal(C.DEFAULTS.autoAnalyzePerDay, 5);
+});
+
+
+/* ---------- Dec 2026 audit fixes ---------- */
+test('coursework and class-based languages count as evidence for CS fundamentals', () => {
+  const P = { skills: [{ value: 'Java, Python' }], education: [{ id: 'u', degree: 'MS Computer Science', coursework: 'Probabilistic Algorithms and Data Structures; Machine Learning', points: [] }] };
+  const S = C.skillSet(P, {});
+  assert.equal(C.hasSkill('Data structures', S), 'direct');
+  assert.equal(C.hasSkill('Algorithms', S), 'direct');
+  assert.equal(C.skillDepth('Machine learning', S), 'course');
+  assert.equal(C.hasSkill('Object-oriented programming', S), 'implied');      // Java
+  assert.equal(C.hasSkill('Operating systems', S), null);                     // never invented
+  const f = C.fit(P, { requiredSkills: ['Data structures', 'Algorithms', 'Object-oriented programming'] }, { settings: {}, role: 'Software Engineer Intern' });
+  assert.deepEqual(f.skills.reqMiss, []);
+});
+
+test('few listed skills pull the skills value toward the middle; many barely move it', () => {
+  const P = { skills: [{ value: 'Python' }], experience: [{ id: 'w', tech: 'Python', points: [] }] };
+  const one = C.fit(P, { requiredSkills: ['Python'] }, { settings: {} }).parts.find((p) => p.k === 'skills').v;
+  const many = C.fit({ skills: [{ value: 'A1, A2, A3, A4, A5, A6, A7, A8, A9, A10' }], experience: [{ id: 'w', tech: 'A1, A2, A3, A4, A5, A6, A7, A8, A9, A10', points: [] }] },
+    { requiredSkills: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10'] }, { settings: {} }).parts.find((p) => p.k === 'skills').v;
+  assert.equal(one, 0.75);
+  assert.ok(many > 0.95, String(many));
+});
+
+test('jobs outside the U.S.: CPT/OPT do not apply; a right to work there comes only from Profile', () => {
+  assert.equal(C.countryOf('London, UK'), 'United Kingdom');
+  assert.equal(C.countryOf('Markham, ON'), 'Canada');
+  assert.equal(C.countryOf('Paris, TX'), 'United States');
+  assert.equal(C.countryOf('Dublin, OH'), 'United States');
+  assert.equal(C.countryOf('Remote in USA'), 'United States');
+  assert.deepEqual(C.foreignOnly(['London, UK', 'Austin, TX']), null);       // a U.S. option exists
+  const P = { skills: [{ value: 'Python, SQL' }], preferences: { degreePursuing: 'Master', cptOpt: true, needsSponsorship: true } };
+  const a = { requiredSkills: ['Python', 'SQL'], audience: { degreeLevels: ['Master'] }, location: { workMode: 'onsite', places: ['Darlington, UK'] } };
+  const uk = C.fit(P, a, { settings: {}, role: 'Data Analyst Intern' });
+  assert.equal(uk.verdict, 'check');
+  assert.ok(uk.total <= 70);
+  const e = uk.eligibility.find((x) => x.key === 'workpermit');
+  assert.equal(e.status, 'risk'); assert.match(e.detail, /CPT\/OPT cover U\.S\. jobs only/);
+  assert.ok(!uk.eligibility.some((x) => x.key === 'cptopt'));                // the U.S. questions are not asked
+  const tw = C.fit(Object.assign({}, P, { preferences: Object.assign({}, P.preferences, { workCountries: 'Taiwan' }) }),
+    Object.assign({}, a, { location: { workMode: 'onsite', places: ['Hsinchu, Taiwan'] } }), { settings: {}, role: 'Data Analyst Intern' });
+  assert.equal(tw.eligibility.find((x) => x.key === 'workpermit').status, 'meets');
+});
+
+test('Technical Skills items must be backed by something in Profile', () => {
+  const P = { skills: [{ value: 'Python, PyTorch, SQL Server' }], projects: [{ id: 'p', tech: 'TextCNN', points: [{ id: 'p.1', text: 'Took part in code reviews and evaluated models' }] }] };
+  assert.deepEqual(C.unsupportedSkills('Python, SQL (joins, window functions), code review, model evaluation, deep learning, CNNs', P, {}), ['joins', 'window functions']);
+  assert.deepEqual(C.unsupportedSkills('Kubernetes, debugging', P, {}), ['Kubernetes', 'debugging']);
+  assert.deepEqual(C.unsupportedSkills('Object-oriented programming', { skills: [{ value: 'Java' }] }, {}), []);
+});
+
+test('a category word is backed when the cited facts name a tool of that kind', () => {
+  const S = C.skillSet({ skills: [{ value: 'PyTorch, TextCNN, Python' }] }, {});
+  assert.deepEqual(C.factCheck('Trained a deep learning text classifier', 'Trained a PyTorch TextCNN on Doc2Vec embeddings', S), []);
+  assert.match(C.factCheck('Built Kubernetes services', 'Trained a PyTorch TextCNN', S).join(' '), /Kubernetes/);
+});
+
+test('a resume that states something Profile does not back is never scored Strong', () => {
+  const m = { sections: [{ kind: 'entries', key: 'experience', entries: [{ id: 'e', title: 'Acme', bullets: [
+    { id: 'b1', text: 'Built 12 ETL pipelines in Python that cut report time by 40 percent' }, { id: 'b2', text: 'Designed a SQL data model for 3 teams across 2 offices' }] }] }] };
+  const ok = C.resumeScore(m, {}), bad = C.resumeScore(m, { flagged: ['b1'] }), sk = C.resumeScore(m, { unbackedSkills: 1 });
+  assert.ok(bad.total <= 84 && sk.total <= 84, `${bad.total} ${sk.total}`);
+  assert.equal(bad.unbacked, 1);
+  assert.equal(ok.unbacked, 0);
 });

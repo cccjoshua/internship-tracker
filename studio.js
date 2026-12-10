@@ -62,7 +62,7 @@ function blankProfile() {
     v: 1, basics: { name: '', email: '', phone: '', location: '', linkedin: '', github: '', website: '' },
     preferences: { headline: '', jobTypes: ['Internship'], terms: 'Summer 2027', regions: ['United States'], workMode: 'any', industries: '', companySize: '', compensation: '',
       /* Facts about you start unknown (null / ''), never pre-filled: the fit score treats unknown as "to confirm". */
-      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, stemOpt: null, authStatement: '' },
+      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, stemOpt: null, workCountries: '', authStatement: '' },
     education: [], experience: [], projects: [], leadership: [], skills: [], notYet: [], certifications: [], languages: '', additional: [],
     resumeRules: [], tracks: Object.fromEntries(TRACKS.map((t) => [t, { leadWith: '' }])), openQuestions: [], resumeFileName: 'Resume_[Company]', resumeActivities: 'auto', resumeGpa: 'show',
     coverLetter: { samples: [], availability: '', signoff: 'Sincerely,', signature: '', rules: [] }, coverLetterFileName: '',
@@ -332,7 +332,8 @@ function rProfile() {
       ${tri('preferences.cptOpt', 'Will you work this internship on CPT or OPT?', pr.cptOpt)}
       ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}
       ${tri('preferences.stemOpt', 'Is your degree STEM-designated (STEM OPT, up to 3 years)?', pr.stemOpt)}
-      <p class="hint full">An F-1 student on CPT or OPT is legally authorized to work in the U.S.: a posting that only asks for work authorization is met. Only CPT/OPT not accepted, citizenship or clearance block an internship; “no sponsorship now or in the future” is a return-offer risk.</p></fieldset>
+      ${fld('preferences.workCountries', 'Countries outside the U.S. where you can already work', { cls: 'full', ph: 'e.g. Taiwan (citizenship or a work permit you hold); leave empty if none' })}
+      <p class="hint full">An F-1 student on CPT or OPT is legally authorized to work in the U.S.: a posting that only asks for work authorization is met. CPT and OPT cover U.S. work only, so a job in another country not listed above is marked “needs a work permit”. Only CPT/OPT not accepted, citizenship or clearance block an internship; “no sponsorship now or in the future” is a return-offer risk.</p></fieldset>
     ${fld('preferences.authStatement', 'How I answer authorization questions', { area: true, cls: 'full', ph: 'For application forms; never printed on the resume' })}`)}
 
   ${['education', 'experience', 'projects', 'leadership'].map((k) => sec(k, ENTRY[k].title, plural(p[k].length, 'entry', 'entries'), `<div class="pf-entries">${p[k].map((e, i) => entryCard(k, e, i, p[k].length)).join('') || '<p class="empty">Nothing yet.</p>'}</div>
@@ -582,7 +583,9 @@ function draftText(m) {
       out.push('### ' + [e.title, e.loc, e.date].filter(Boolean).join(' | '));
       if (e.subtitle || e.subdate) out.push('_' + [e.subtitle, e.subdate].filter(Boolean).join(' | ') + '_');
       for (const l of e.lines || []) out.push(l);
-      for (const b of e.bullets || []) if (!b.hidden && b.text) out.push(`- ${b.src ? '(' + b.src + ') ' : ''}${b.text}`);
+      /* A bullet the current Profile no longer backs (a fact edited or removed since it was written) is marked, so an
+         update never carries an old claim forward. */
+      for (const b of e.bullets || []) if (!b.hidden && b.text) { const iss = factIssues(b); out.push(`- ${b.src ? '(' + b.src + ') ' : ''}${b.text}${iss.length ? ` [NOT BACKED by the current Profile: ${iss.join('; ')}]` : ''}`); }
     }
   }
   return out.join('\n');
@@ -597,16 +600,22 @@ function resumeText(m) {
   return out.filter(Boolean).join('\n');
 }
 function pointText(id) {
-  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text;
+  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) { if (e.id === id && !e.hidden) return entryFacts(e); for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text; }
   return null;
 }
-/* The cited points plus their entry's own facts (tech, team, context), for the truth check. */
-function sourceText(src) {
+/* What a citation can back, for the truth check (mirrors profile_points in ai.py): a cited point plus its entry's own
+   facts (title, dates, team, tech), or a cited entry id (e.g. "rice") with those facts. Letters may also state the
+   availability and graduation date from Profile without citing an entry. */
+const ENTRY_FACTS = ['title', 'name', 'org', 'degree', 'location', 'start', 'end', 'team', 'context', 'tech', 'coursework'];
+const entryFacts = (e) => ENTRY_FACTS.map((k) => e[k]).filter(Boolean).join(' | ');
+function sourceText(src, standing) {
   const ids = String(src || '').split(',').map((x) => x.trim()).filter(Boolean), out = [];
-  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k] || []) for (const x of e.points || []) {
-    if (ids.indexOf(x.id) < 0 || x.confirm) continue;
-    out.push(x.text, e.tech || '', e.team || '', e.context || '');
+  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k] || []) {
+    if (e.hidden) continue;
+    if (ids.indexOf(e.id) >= 0) out.push(entryFacts(e));
+    for (const x of e.points || []) if (ids.indexOf(x.id) >= 0 && !x.confirm) out.push(x.text, entryFacts(e));
   }
+  if (standing) { const pr = P.data.preferences || {}, cl = P.data.coverLetter || {}; out.push(pr.availability, cl.availability, pr.graduation); }
   return out.filter(Boolean).join('\n');
 }
 /* Issues the token-free check finds in a bullet whose sources exist: numbers, tools or "Led" verbs that the cited facts do not support. */
@@ -622,7 +631,7 @@ const needsCheck = (b) => (!!b.unverified && (b.gen === undefined || b.gen === b
 const SENT = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((x) => x.trim()).filter(Boolean);
 function paraIssues(p) {
   if (!P.data || !p || !p.text) return [];
-  const src = sourceText(p.src), S = C.skillSet(P.data, I.S.settings), out = [];
+  const src = sourceText(p.src, true), S = C.skillSet(P.data, I.S.settings), out = [];
   for (const sent of SENT(p.text)) {
     const iss = src ? C.factCheck(sent, src, S) : (/\d/.test(sent) || C.SKILL_NAMES.some((n) => n.length > 2 && new RegExp('(^|[^a-z0-9+#])' + n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9+#])').test(sent.toLowerCase())) ? ['States a fact with no Profile source'] : []);
     for (const x of iss) if (!out.includes(x)) out.push(x);
@@ -929,15 +938,17 @@ function verdict(J, a, f) {
   const dl = (a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '') && a.timing.deadline) || J.deadline;
   const days = dl ? I.daysFrom(dl) : null;
   const part = (k) => f.parts.find((p) => p.k === k) || { v: null, note: '' };
-  const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'] };
+  const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'], workpermit: ['fld:preferences.workCountries', 'Countries you can work in'] };
   const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown' || e.status === 'risk').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, e.status === 'risk' ? null : ELIG_GOTO[e.key]]);
   const sk = part('skills'), miss = (f.skills && f.skills.reqMiss) || [];
-  items.push([sk.v === null ? 'warn' : sk.v >= 0.8 ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && sk.v < 0.8 ? ['sec:skills', 'Add to Profile if you have them'] : null]);
+  /* Judged on what is missing, not on the value alone: a posting that lists one skill you have is fine, it is just thin evidence. */
+  const optMiss = (f.skills && f.skills.optMiss) || [], skOk = sk.v !== null && (sk.v >= 0.8 || (!miss.length && optMiss.length <= 1));
+  items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
     : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
-    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? `Fit ${f.total} · eligible, with a sponsorship risk to weigh`
+    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Fit ${f.total} · outside the U.S.: needs a local work permit` : `Fit ${f.total} · eligible, with a sponsorship risk to weigh`)
       : f.total >= 75 ? 'Strong fit · worth applying' : f.total >= 55 ? 'Reasonable fit · tailor the resume to close gaps' : 'Weak fit · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
   const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your master resume']
@@ -1053,7 +1064,7 @@ function rsScore(m, J) {
   if (!m) return null;
   const st = JOBS.get((J || JOB || {}).key) || {}, a = st.job && st.job.analysis;
   const flagged = []; for (const s of m.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) flagged.push(b.id);
-  return C.resumeScore(m, { analysis: a || null, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, layout: m === ST.model && ST.fit ? ST.fit : null, flagged });
+  return C.resumeScore(m, { analysis: a || null, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, layout: m === ST.model && ST.fit ? ST.fit : null, flagged, unbackedSkills: skillIssues(m).length });
 }
 const RS_BAND = (t) => t === null ? '' : t >= 85 ? 'Strong' : t >= 70 ? 'Good, a few fixes' : t >= 55 ? 'Needs work' : 'Weak';
 function fixRef(f) {
@@ -1076,15 +1087,30 @@ function scorePanel() {
     ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${r.fixes.length} fix${r.fixes.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${fixRef(f)}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
 }
 
+/* Technical Skills items that nothing in your Profile backs (Claude may add a fair-sounding skill: it is still a claim). */
+function skillIssues(model) {
+  if (!P.data || !model) return [];
+  const out = [];
+  for (const sc of model.sections || []) if (sc.kind === 'skills' && !sc.hidden) for (const l of sc.lines || []) if (!l.hidden) for (const x of C.unsupportedSkills(l.value, P.data, I.S.settings)) out.push({ l, x });
+  return out;
+}
+/* Claims on a page that the Profile does not back as it is now (a fact edited or removed after the page was written). */
+const staleIds = (m) => (m && m.sections ? m.sections.flatMap((s) => (s.entries || []).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).map((b) => b.id))) : []);
+const staleCount = (m) => (m && m.sections ? m.sections.reduce((c, s) => c + (s.entries || []).reduce((n, e) => n + (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).length, 0), 0) + skillIssues(m).length : 0);
+const staleTag = (m, sent) => { const n = P.data ? staleCount(m) : 0; return n ? `<span class="warn-t" title="${sent ? 'The version you sent states' : 'This page states'} ${n === 1 ? 'something' : n + ' things'} your Profile does not back now (a fact was edited or removed). ${sent ? 'Be ready to explain it in an interview, and fix the current version before reusing it.' : 'Open it to see what to fix.'}">${plural(n, 'claim')} not in your Profile now</span>` : ''; };
+/* Everything to check before sending: bullets whose facts do not back them, and unbacked skills. */
+const checkCount = (model) => (model ? model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0) + skillIssues(model).length : 0);
 /* Bullets to check, each with what is wrong and buttons to the bullet and to the Profile fact behind it. */
 function checkList() {
-  const items = [];
+  const items = [], sk = skillIssues(ST.model);
   for (const s of ST.model.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) items.push({ b, e, s });
-  if (!items.length) return '';
-  return `<div class="notice warn fix"><div class="fix-b"><b>${plural(items.length, 'bullet needs', 'bullets need')} checking before you send this</b><span class="sub">Each states something (a number, a tool, a “led”) that its Profile facts don’t show. If the bullet is wrong, edit it. If it is true, add the missing fact to your Profile so it is backed up.</span>
+  if (!items.length && !sk.length) return '';
+  const n = items.length + sk.length;
+  return `<div class="notice warn fix"><div class="fix-b"><b>${plural(n, 'item needs', 'items need')} checking before you send this</b><span class="sub">Each states something (a number, a tool, a “led”) that its Profile facts don’t show. If the bullet is wrong, edit it. If it is true, add the missing fact to your Profile so it is backed up.</span>
     <ul class="fixlist">${items.map(({ b, e }) => { const iss = factIssues(b), src = String(b.src || '').split(',').map((x) => x.trim()).find((x) => findPoint(x)), pe = profileEntryOf(e);
       return `<li><span class="fix-w"><b>${esc((e.title || '').split(',')[0])}</b><span class="fix-t">${esc(b.text)}</span><span class="sub warn-t">${esc(iss.length ? iss.join(' · ') : !b.src ? 'No Profile fact is cited' : src ? 'Claude could not fully match this to its source when writing it. Compare it with the source fact; if it is true, press “It’s true”' : 'Its cited fact is unconfirmed or no longer in your Profile')}</span></span>
-        <span class="fix-a">${!iss.length && src && b.unverified ? `<button class="btn sm" type="button" data-rsa="okb:${esc(b.id)}">It’s true</button>` : ''}<button class="btn sm${!iss.length && src ? ' ghost' : ''}" type="button" data-goto="bul:${esc(b.id)}">Edit bullet</button>${src ? `<button class="btn sm ghost" type="button" data-goto="pt:${esc(src)}">Source fact</button>` : ''}${pe ? `<button class="btn sm ghost" type="button" data-goto="fact:${esc(pe.id)}">+ Fact in ${esc(entryName(secOfEntry(pe), pe))}</button>` : ''}</span></li>`; }).join('')}</ul></div></div>`;
+        <span class="fix-a">${!iss.length && src && b.unverified ? `<button class="btn sm" type="button" data-rsa="okb:${esc(b.id)}">It’s true</button>` : ''}<button class="btn sm${!iss.length && src ? ' ghost' : ''}" type="button" data-goto="bul:${esc(b.id)}">Edit bullet</button>${src ? `<button class="btn sm ghost" type="button" data-goto="pt:${esc(src)}">Source fact</button>` : ''}${pe ? `<button class="btn sm ghost" type="button" data-goto="fact:${esc(pe.id)}">+ Fact in ${esc(entryName(secOfEntry(pe), pe))}</button>` : ''}</span></li>`; }).join('')}${sk.map(({ l, x }) => `<li><span class="fix-w"><b>Technical Skills</b><span class="fix-t">${esc(l.label)}: … ${esc(x)} …</span><span class="sub warn-t">Nothing in your Profile backs “${esc(x)}”. If you have it, add it to Profile › Skills or to the entry where you used it; if not, take it off this line.</span></span>
+        <span class="fix-a"><button class="btn sm" type="button" data-goto="rskills">Edit skills</button><button class="btn sm ghost" type="button" data-goto="sec:skills">Profile › Skills</button></span></li>`).join('')}</ul></div></div>`;
 }
 function studioPanel(J, st) {
   const doc = st.resume, a = st.job && st.job.analysis;
@@ -1105,7 +1131,7 @@ function studioPanel(J, st) {
           <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
       </div></section>${stepNav(J, 'overview', [])}`;
   }
-  const n = ST.notes, unv = ST.model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0);
+  const n = ST.notes, unv = checkCount(ST.model);
   const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : `<span class="chip tag">Master resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
   /* Edit on the left, the page on the right (always in view). The left side does one thing at a time:
      Edit the page, Review it (score, checks, Claude's notes), or Ask Claude. Narrow screens add a Page tab. */
@@ -1125,7 +1151,7 @@ function studioPanel(J, st) {
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>
         <div class="rs-pane" id="rsp-edit" role="tabpanel" aria-labelledby="rst-edit" ${pane === 'edit' ? '' : 'hidden'}>
-          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'bullet') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review →</button>` : ''}
+          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'item') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review →</button>` : ''}
           <div class="rs-editw" id="rsEditW">${rsEditor(ST.model)}</div>
         </div>
         <div class="rs-pane" id="rsp-review" role="tabpanel" aria-labelledby="rst-review" ${pane === 'review' ? '' : 'hidden'}>
@@ -1186,14 +1212,14 @@ const ymLong = (ym) => { const m = /^(\d{4})-(\d{2})/.exec(ym || ''); return m ?
 function applyPanel(J, st, appliedOn) {
   const p = P.data || normProfile(null), pr = p.preferences, b = p.basics, a = st.job && st.job.analysis, id = esc(encodeURIComponent(J.id));
   const rs = ST.model ? rsScore(ST.model, J) : null, rIssues = rs && rs.total !== null && rs.total < 80 ? rs.fixes.length : 0;
-  const unv = ST.model ? ST.model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((x) => needsCheck(x) && !x.hidden).length, 0), 0) : 0;
+  const unv = checkCount(ST.model);
   const ks = a && ST.model ? C.keywordScore(resumeText(ST.model), a.keywords || []).score : null;
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
   const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? '!' : '✓') : '○'}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
     <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make} →</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
-  const rWarn = [unv ? `${plural(unv, 'bullet needs', 'bullets need')} checking <button type="button" class="linkbtn" data-goto="bul:${esc(firstUnv)}">Show me →</button>` : '',
+  const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me →</button>` : '',
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them →</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it →</a>` : ''].filter(Boolean);
   const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
@@ -1507,10 +1533,10 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track };
     if (revise) notes.request = instructions.trim();
     await saveVersion(`Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' + (instructions ? ': ' + instructions.slice(0, 32) : '') : fresh && cur ? ' · rebuilt from Profile' : instructions ? ' · ' + instructions.slice(0, 40) : ''}`, 'ai', J, model, notes);
-    const unv = model.sections.reduce((n, s) => n + (s.entries || []).reduce((m, e) => m + e.bullets.filter((b) => needsCheck(b)).length, 0), 0);
+    const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} bullet${unv > 1 ? 's' : ''} to check` : ''}`);
+    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
   } catch (e) { I.toast(e.message); }
   finally { ST.busy = ''; ST.busyKey = null; I.render(); }
 }
@@ -1963,10 +1989,10 @@ function rDocs() {
     /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
     const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
     const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
-    const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null }) : null;
+    const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
     const scs = sc && sc.total !== null ? `<span title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}</div><div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l dlp-sent">Sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}" title="The exact file you submitted, as Word">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}" title="The exact file you submitted, as PDF">.pdf</button></div>` : ''}</div></td>`;
-    return `<td class="dc-c"><div class="dc-st">${tag}${scs}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
+    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l dlp-sent">Sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}" title="The exact file you submitted, as Word">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}" title="The exact file you submitted, as PDF">.pdf</button></div>` : ''}</div></td>`;
+    return `<td class="dc-c"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
       <div class="dc-dl">${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume'))}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
@@ -1986,7 +2012,7 @@ function rDocs() {
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;
-    const st = on ? `<span class="chip v-yes">Tailored by Claude</span><span class="sub">${esc(when(d.updatedAt))}${d.notes && d.notes.model ? ' · ' + esc(d.notes.model) : ''}</span>` : `<span class="sub">${esc(lead(t))}</span>`;
+    const st = on ? `<span class="chip v-yes">Tailored by Claude</span><span class="sub">${esc(when(d.updatedAt))}${d.notes && d.notes.model ? ' · ' + esc(d.notes.model) : ''}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
         : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${t}</button>`;
@@ -2184,7 +2210,10 @@ function autoLog() {
 }
 function autoCandidates() {
   const done = new Set(autoLog().keys);
-  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed)
+  /* Jobs outside the U.S. need a local work permit (CPT/OPT do not apply): skipped unless Profile lists that country. */
+  const mine = String((P.data && P.data.preferences && P.data.preferences.workCountries) || '').toLowerCase();
+  const reachable = (l) => { const f = C.foreignOnly(l.locations && l.locations.length ? l.locations : [l.location]); return !f || f.some((c) => mine.includes(c.toLowerCase())); };
+  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed && reachable(l))
     .sort((a, b) => b.total - a.total);
 }
 async function autoAnalyze() {

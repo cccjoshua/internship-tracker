@@ -543,8 +543,9 @@ def ensure_text(meta, pasted=None, refetch=False):
             raise AIError(f"The posting looks closed ({e}). Paste the job description if you still have it.", 422)
         except Exception as e:
             raise AIError(f"Could not read the posting page ({str(e)[:80]}). Paste the job description instead.", 422)
-        if len(raw) < 300:
-            raise AIError("The posting page has almost no readable text (it is probably rendered by script). Paste the job description instead.", 422)
+        junk = fetcher.posting_junk(raw)
+        if len(raw) < 300 or junk:
+            raise AIError(f"The posting page could not be read ({junk or 'almost no readable text'}). Paste the job description instead.", 422)
         rec["text"], rec["rawChars"] = clean_posting(raw)
         rec["textSource"], rec["textAt"] = "fetched", now()
     for k in ("newText", "changedAt", "closedAt", "changeSummary"):
@@ -719,6 +720,8 @@ Rules:
 
 def analyze(meta, pasted=None, refetch=False):
     rec = ensure_text(meta, pasted, refetch)
+    if rec.get("textSource") != "pasted" and fetcher.posting_junk(rec.get("text"), code_only=True):
+        raise AIError("The saved posting text is the site's code, not the job description, so an analysis would find nothing. Paste the job description (or try Re-read).", 422)
     head = f"Company: {meta.get('company') or rec.get('company', '')}\nRole: {meta.get('role') or rec.get('role', '')}\nListed location: {meta.get('location', '')}\n"
     user = f"{head}\nPosting text (boilerplate trimmed):\n<posting>\n{rec['text']}\n</posting>"
     result, row = run("analyze", [ANALYZE_SYSTEM], user, ANALYSIS_SCHEMA, f"{rec.get('company', '')} · {rec.get('role', '')}", cache_system=False)
@@ -760,17 +763,46 @@ AUTH_FLAG = re.compile(r"authori[sz]|sponsor|visa|f-?1|international|cpt|opt\b|c
 TRACK_NAMES = {"SWE": "Software Engineer", "DE": "Data Engineer", "DA": "Data Analyst", "DS": "Data Scientist / ML", "BIE": "Business Intelligence Engineer"}
 
 
+ENTRY_FACTS = ("title", "name", "org", "degree", "location", "start", "end", "team", "context", "tech", "coursework")
+
+
+def _entry_facts(e):
+    return " | ".join(str(e.get(k)) for k in ENTRY_FACTS if e.get(k))
+
+
 def profile_points(profile):
-    """id -> text for every confirmed point (the only facts Claude may use)."""
+    """id -> what a citation of that id can back: a confirmed point plus its entry's own facts (title, dates, team, tech),
+    and an entry id (e.g. 'rice') -> that entry's facts. The only facts Claude may use; mirrors sourceText in studio.js."""
     out = {}
     for sec in ("experience", "projects", "leadership", "education"):
         for e in profile.get(sec) or []:
             if e.get("hidden"):
                 continue
+            head = _entry_facts(e)
+            if e.get("id"):
+                out[e["id"]] = head
             for p in e.get("points") or []:
                 if p.get("id") and p.get("text") and not p.get("confirm"):
-                    out[p["id"]] = p["text"]
+                    out[p["id"]] = p["text"] + "\n" + head
     return out
+
+
+def standing_facts(profile):
+    """Facts a sentence may state without citing an entry: availability and graduation date (Profile › preferences)."""
+    pref = (profile or {}).get("preferences") or {}
+    cl = (profile or {}).get("coverLetter") or {}
+    return " ".join(str(x) for x in (pref.get("availability"), cl.get("availability"), pref.get("graduation")) if x)
+
+
+# Category words a bullet may use when the cited facts name a tool of that kind ("deep learning" for a PyTorch TextCNN).
+# Mirrors CATEGORY_BACKING in core.js.
+CATEGORY_BACKING = {
+    "Deep learning": re.compile(r"pytorch|tensorflow|keras|textcnn|\bcnn\b|lstm|neural|transformer", re.I),
+    "Machine learning": re.compile(r"scikit-learn|sklearn|pytorch|tensorflow|\bsvm\b|regression|classif|clustering|textcnn|deep learning|random forest", re.I),
+    "NLP": re.compile(r"jieba|doc2vec|nltk|tokeniz|text classif|language model|\bllm|word2vec|bert", re.I),
+    "LLMs": re.compile(r"claude|\bgpt|\bllm|openai|language model|codex", re.I),
+    "Python": re.compile(r"pandas|numpy|scipy|matplotlib|plotly|pytorch|scikit-learn|tkinter|pytest|jupyter|nltk|networkx", re.I),  # Python libraries
+}
 
 
 GPA_RE = re.compile(r"\bGPA\b|\bclass rank\b|\bRank \d+\s*/\s*\d+", re.I)
@@ -866,7 +898,7 @@ def claim_issues(text, source_text):
     for name, r in fetcher.SKILL_RE.items():
         if name in ("R",):
             continue
-        if r.search(text) and not r.search(src):
+        if r.search(text) and not r.search(src) and not (name in CATEGORY_BACKING and CATEGORY_BACKING[name].search(src)):
             out.append(f"{name} is not in the cited facts")
     return out
 
@@ -923,13 +955,14 @@ def validate_cover(r):
     return out
 
 
-def check_sources(items, valid):
+def check_sources(items, valid, standing=""):
     """Mark each bullet/paragraph: cited ids must exist, and each sentence's numbers, years and tools must appear in
-    the cited facts. Sets 'unverified' (needs your review) and 'issues' (what was detected)."""
+    the cited facts. Sets 'unverified' (needs your review) and 'issues' (what was detected). `standing` holds facts any
+    sentence may state (availability, graduation date)."""
     for it in items:
         ids = [x.strip() for x in (it.get("source") or "").split(",") if x.strip()]
         bad = [i for i in ids if i not in valid]
-        src = "\n".join(valid[i] for i in ids if i in valid)
+        src = "\n".join([valid[i] for i in ids if i in valid] + ([standing] if standing else []))
         issues = [f"Cites unknown fact {i}" for i in bad]
         for sent in _sentences(it.get("text")):
             issues += [x for x in claim_issues(sent, src) if x not in issues]
@@ -1060,7 +1093,9 @@ UPDATE_NOTE = ("\nUPDATE THE CURRENT DRAFT for this target. The draft is the pag
                "Return the same sections, entries and order, and keep each bullet's wording and source ids unless a change makes it clearly "
                "more relevant to this target (a posting keyword that is true, a stronger profile point swapped in for a weaker one, skills reordered). "
                "Keep every section, entry and bullet you do not need to change exactly as it is. List every edit in \"changes\"; "
-               "if nothing needed to change, say so.")
+               "if nothing needed to change, say so. A draft bullet marked [NOT BACKED by the current Profile: ...] states something the "
+               "profile no longer supports (the fact was edited or removed): rewrite it from its cited facts as they are now, or drop it, "
+               "and say so in \"changes\".")
 
 
 def _write_resume(job, profile, instructions, rules_extra, activities, baseline, revise, target, update=False):
@@ -1080,6 +1115,8 @@ def _write_resume(job, profile, instructions, rules_extra, activities, baseline,
         job.append(f"\nCandidate's instructions for this version: {instructions.strip()[:1500]}")
     if baseline:
         head = "CURRENT DRAFT (the approved page; bullets show their source ids in parentheses)" if (update or revise) else "CURRENT DRAFT (approved wording; improve it for this posting, do not copy it blindly)"
+        if "[NOT BACKED" in baseline:
+            head += "; bullets marked [NOT BACKED ...] state facts the profile no longer supports: never keep those claims"
         job.append(f"\n{head}:\n<draft>\n{baseline.strip()[:8000]}\n</draft>")
     rules = TAILOR_RULES + "\n14. " + ACTIVITIES_RULE.get(activities, ACTIVITIES_RULE["auto"]) + \
         ("" if shows_gpa(profile) else "\n15. The candidate keeps GPA and class rank off the resume: never write a GPA or rank line, even if one appears in the draft.") + ("\nCandidate's standing resume rules:\n" + "\n".join(f"- {r}" for r in rules_extra if r) if rules_extra else "")
@@ -1184,7 +1221,7 @@ def cover(meta, profile, track, resume_text="", recipient="", why="", emphasis="
                       f"{rec.get('company', '')} · cover letter", cache_at=0)
     result = validate_cover(result)
     valid = profile_points(profile)
-    check_sources(result["paragraphs"], valid)
+    check_sources(result["paragraphs"], valid, standing_facts(profile))
     for p_ in result["paragraphs"]:
         # A paragraph with no source is fine when it states nothing checkable (greeting, thanks, availability).
         if not (p_.get("source") or "").strip() and not p_["issues"]:

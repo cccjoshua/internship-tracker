@@ -67,7 +67,7 @@ class StudioTest(unittest.TestCase):
             return {"content": [{"type": "text", "text": json.dumps(out)}], "stop_reason": "end_turn",
                     "usage": {"input_tokens": 1000, "output_tokens": 500, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}
         ai.call_api = fake
-        fetcher.posting_text = lambda url: "We build data tools. " * 40 + "We are an equal opportunity employer without regard to race, color or religion. CPT and OPT students welcome."
+        fetcher.posting_text = lambda url: "You will build data tools. Qualifications: experience with SQL. " * 20 + "We are an equal opportunity employer without regard to race, color or religion. CPT and OPT students welcome."
         self.httpd = server.Server(("127.0.0.1", 0), server.Handler)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -460,7 +460,7 @@ print(json.dumps({{"is_error": False, "structured_output": out, "usage": usage, 
             out = ANALYSIS if "audience" in props else TAILORED
             return {"content": [{"type": "text", "text": json.dumps(out)}], "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 5}}
         ai.call_api = fake_api
-        fetcher.posting_text = lambda url: "We build data tools with SQL and Python for analysts. " * 30
+        fetcher.posting_text = lambda url: "You will build data tools with SQL and Python for analysts. Requirements: experience with SQL. " * 15
         self.meta = {"key": "https://jobs.example.com/9", "company": "Acme", "role": "Data Intern", "url": "https://jobs.example.com/9"}
         ai.analyze(self.meta)  # analysis on the API (default provider)
 
@@ -516,7 +516,7 @@ print(json.dumps({{"is_error": False, "structured_output": out, "usage": usage, 
         self.assertEqual(e.exception.code, 429)
 
     def test_daily_change_check_flags_changed_and_closed_postings(self):
-        ai.check_changes(fetch=lambda url: "We build data tools with SQL and Python for analysts. " * 30)
+        ai.check_changes(fetch=lambda url: "You will build data tools with SQL and Python for analysts. Requirements: experience with SQL. " * 15)
         rec = ai.load_job(self.meta["key"])
         self.assertNotIn("changedAt", rec)
         self.assertEqual(rec["checkedAt"], __import__("datetime").date.today().isoformat())

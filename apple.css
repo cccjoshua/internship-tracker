@@ -1202,3 +1202,5 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .a-agree .ci{color:var(--muted);font-size:12px}
 .a-agree p{margin:6px 0}
 .auto-n{max-width:340px;margin-top:6px}
+.load-fail{position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 16px;background:#fff4e5;color:#1d1d1f;border-bottom:1px solid #e0c9a6;font-size:14px} /* fixed colors: shown even when the theme script did not load */
+.load-fail button{font:inherit;padding:4px 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}

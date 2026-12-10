@@ -807,6 +807,22 @@ def posting_text(url):
         if re.match(r"^(job-boards|boards)(\.eu)?\.greenhouse\.io$", host) and len(parts) >= 3 and parts[1] == "jobs":
             b = _api(f"https://boards-api.greenhouse.io/v1/boards/{parts[0]}/jobs/{parts[2]}")
             return strip_html(html.unescape(json.loads(b).get("content", "")))
+        if host.endswith(".eightfold.ai"):  # <tenant>.eightfold.ai/careers/job/<id> or /careers?pid=<id>
+            q = urllib.parse.parse_qs(u.query)
+            pid = (q.get("pid") or [""])[0] or (parts[2] if len(parts) >= 3 and parts[:2] == ["careers", "job"] else "")
+            if pid.isdigit():
+                tenant = host.split(".")[0]
+                for api in (f"https://{u.netloc}/api/apply/v2/jobs/{pid}?domain={tenant}.com&hl=en",
+                            f"https://{u.netloc}/api/pcsx/position_details?position_id={pid}&domain={tenant}.com&hl=en"):
+                    try:
+                        j = json.loads(_api(api, {"Accept": "application/json"}))
+                    except Exception:
+                        continue
+                    d = j.get("data") if isinstance(j.get("data"), dict) else j
+                    desc = d.get("job_description") or d.get("jobDescription") or ""
+                    if desc:
+                        loc = d.get("location") or ", ".join(d.get("locations") or [])
+                        return " ".join(x for x in [d.get("name") or d.get("posting_name") or "", loc if isinstance(loc, str) else "", strip_html(html.unescape(desc))] if x)
         if host == "jobs.ashbyhq.com" and len(parts) >= 2:  # jobs.ashbyhq.com/<org>/<job id>[/application]
             job = next((j for j in _ashby_board(parts[0]) if str(j.get("id")) == parts[1]), None)
             if job is None:
@@ -851,6 +867,29 @@ def posting_text(url):
     return text
 
 
+JOB_WORDS = re.compile(r"\b(responsibilit|qualification|requirement|experience|you will|you'll|we are looking|what you|about the (role|team|job)|intern(ship)?|skills|degree|pursuing)", re.I)
+
+
+def posting_junk(text, code_only=False):
+    """Why a fetched page is not a job description, or "" when it reads like one. Some career sites (Eightfold, Phenom)
+    send their theme settings or style sheets as the page, and that must never pass for the posting.
+    code_only: only that test (for text already saved, which may be short after cleaning)."""
+    t = (text or "").strip()
+    if not t:
+        return "no text"
+    if len(t) < 200 and not code_only:
+        return "almost no readable text"
+    sample = t[:6000]
+    code = sum(sample.count(c) for c in '{}";:') / len(sample)
+    words = sample.split()
+    prose = sum(1 for w in words if re.fullmatch(r"[A-Za-z][A-Za-z'’\-]*[.,;:!?)]?", w)) / max(1, len(words))
+    if code > 0.06 or prose < 0.55:
+        return "the page sent its site code, not the job description"
+    if not code_only and len(JOB_WORDS.findall(t)) < 2:
+        return "no job description found on the page"
+    return ""
+
+
 def analyze_text(url):
     today = now_local().date().isoformat()
     try:
@@ -859,8 +898,9 @@ def analyze_text(url):
         return {"read": False, "closed": True, "why": str(e), "at": today}
     except Exception as e:
         return {"read": False, "error": str(e)[:120], "at": today}
-    if len(text) < 200:
-        return {"read": False, "error": "Posting text not readable", "at": today}
+    junk = posting_junk(text)
+    if junk:
+        return {"read": False, "error": "Posting text not readable: " + junk, "at": today}
     return {
         "read": True,
         "citizen": bool(CITIZEN.search(text)),
