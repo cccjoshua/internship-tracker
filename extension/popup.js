@@ -2,7 +2,7 @@ import { extractJob } from './extract.js';
 
 const $ = (s) => document.querySelector(s);
 const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
-  'posting text': 'from posting text', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
+  'posting text': 'from posting text', 'job card': 'from the job card', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
 const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false };
 
 const store = {
@@ -82,6 +82,16 @@ async function connect() {
 }
 
 async function readPage() {
+  /* Opened from the right-click menu with what the job card showed: fill that in instead of reading a tab. */
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('prefill')) {
+    let c = {}; try { c = JSON.parse(qs.get('prefill')) || {}; } catch (_) { /* bad data */ }
+    const from = {}; for (const k of ['company', 'role', 'location', 'posted']) if (c[k]) from[k] = 'job card';
+    S.job = Object.assign({ from, signals: {} }, c, { from }); S.url = c.url || '';
+    fill(S.job);
+    $('#pageNote').textContent = `From a link${qs.get('from') ? ' on ' + qs.get('from') : ''}: the job card did not show ${[!c.company && 'the company', !c.role && 'the role'].filter(Boolean).join(' or ')}. Fill it in; the tracker reads the posting from the link when Claude analyzes it.`;
+    $('#pageNote').hidden = false; return;
+  }
   let tab = null;
   try {
     const pick = +new URLSearchParams(location.search).get('tab'); // opened as a page (tests, or "pop out"): read that tab

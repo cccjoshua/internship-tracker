@@ -13,9 +13,12 @@ class ExtensionTest(unittest.TestCase):
     def test_manifest_is_mv3_least_privilege_and_complete(self):
         m = json.load(open(os.path.join(EXT, "manifest.json")))
         self.assertEqual(m["manifest_version"], 3)
-        self.assertEqual(sorted(m["permissions"]), ["activeTab", "scripting", "storage"])  # no "tabs", no access to every site
+        self.assertEqual(sorted(m["permissions"]), ["activeTab", "contextMenus", "scripting", "storage"])  # no "tabs", no access to every site
         self.assertTrue(all(h.startswith(("http://127.0.0.1", "http://localhost")) for h in m["host_permissions"]))
-        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js"]
+        # sites beyond the tracker are only optional: asked per site, for an embedded job board
+        self.assertEqual(m.get("optional_host_permissions"), ["https://*/*"])
+        self.assertEqual(m["background"], {"service_worker": "background.js"})
+        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js", "background.js"]
         for f in files:
             self.assertTrue(os.path.exists(os.path.join(EXT, f)), f)
 
@@ -29,8 +32,9 @@ class ExtensionTest(unittest.TestCase):
         probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, env=env)
         if probe.returncode:
             self.skipTest("Playwright not installed for Node")
-        r = subprocess.run(["node", os.path.join(ROOT, "tests", "ext", "extract.test.js")], capture_output=True, text=True, env=env, timeout=120)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for t in ("extract.test.js", "card.test.js"):
+            r = subprocess.run(["node", os.path.join(ROOT, "tests", "ext", t)], capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

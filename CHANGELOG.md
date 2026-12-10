@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.5 · Clipper 1.2: right-click a job link (Dec 10, 2026)
+- **Right-click any job link → Add this job to Internship Tracker:** reads the job card around the link (LinkedIn, Indeed, Glassdoor, Handshake, Simplify, company job lists), saves it without opening it, and confirms with a note in the page. LinkedIn and Indeed links become their stable job addresses.
+- The tracker then reads the posting from the link in the background and analyzes it if that option is on. A card without company or role opens the form instead.
+- **Right-click the page → Add this page…** opens the form in its own window.
+
 ## 0.4.4 · Clipper 1.1 (Dec 10, 2026)
 - **Signals before saving:** work authorization as an F-1 intern sees it (same rules as the tracker), term, degree levels, and a "looks full-time" warning.
 - **More fields:** job ID (JSON-LD identifier, "Job ID / Req ID" text or the Workday address) and an editable link; job ID, term and an embedded board's link go into the notes.

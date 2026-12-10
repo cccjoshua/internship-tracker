@@ -670,10 +670,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     print("clip text not stored:", e)
                 if b.get("analyze") and ai.status().get("configured"):
                     threading.Thread(target=self._analyze_clip, args=(meta,), daemon=True).start()
+            elif b.get("fetchText") and c["url"]:
+                # Added from a link (right-click menu): read the posting from its address in the background, then
+                # analyze it if asked. A page behind a sign-in (LinkedIn) may not be readable; the job is saved anyway.
+                meta = {"key": c["key"], "company": c["company"], "role": c["role"], "url": c["url"]}
+                threading.Thread(target=self._fetch_clip, args=(meta, bool(b.get("analyze")) and bool(ai.status().get("configured"))), daemon=True).start()
             host = self.headers.get("Host") or "127.0.0.1:8765"
             return self._json(200, {"ok": True, "clip": {k: c[k] for k in ("id", "company", "role", "track", "status", "sponsor", "url")}, "open": f"http://{host}/#job/{c['id']}"}) or True
         except ai.AIError as e:
             return self._json(e.code, {"error": str(e)}) or True
+
+    @staticmethod
+    def _fetch_clip(meta, analyze):
+        try:
+            ai.ensure_text(meta)
+            if analyze:
+                ai.analyze(meta)
+        except Exception as e:
+            print("clip text from link not read:", e)
 
     @staticmethod
     def _analyze_clip(meta):

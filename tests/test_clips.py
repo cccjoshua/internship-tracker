@@ -90,6 +90,22 @@ class ClipTest(unittest.TestCase):
         self.assertEqual(self.j("POST", "/api/clips/ack", {"added": [c["id"]]})[1]["removed"], 1)
         self.assertEqual(self.j("GET", "/api/clips")[1]["pending"], [])
 
+    def test_a_link_only_clip_reads_the_posting_in_the_background(self):
+        # right-click menu: no description, so the server reads the posting from its link (then analyzes when asked)
+        import threading as th
+        seen, done = [], th.Event()
+        orig = ai.ensure_text
+        def fake(meta, pasted=None, refetch=False):
+            seen.append((meta["url"], pasted)); done.set(); return {}
+        ai.ensure_text = fake
+        try:
+            code, r, _ = self.j("POST", "/api/clip", {"company": "Gamma", "role": "Data Analyst Intern", "url": "https://boards.greenhouse.io/gamma/jobs/42", "fetchText": True, "analyze": False}, EXT)
+            self.assertEqual(code, 200)
+            self.assertTrue(done.wait(5))
+            self.assertEqual(seen, [("https://boards.greenhouse.io/gamma/jobs/42", None)])
+        finally:
+            ai.ensure_text = orig
+
     def test_check_finds_jobs_already_in_the_tracker(self):
         server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Analyst Intern", "status": "applied", "url": "https://jobs.lever.co/acme/123",
                                                   "history": [{"s": "saved", "d": "2026-10-20"}, {"s": "applied", "d": "2026-10-22"}]}]})
