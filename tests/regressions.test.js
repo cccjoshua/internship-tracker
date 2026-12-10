@@ -148,3 +148,18 @@ test('F-1 intern: CPT/OPT not accepted, or citizenship required, still blocks', 
   const cit = C.fit(PROFILE, Object.assign({ sponsorship: { status: 'citizens_only', evidence: 'Must be a U.S. citizen.' } }, base), { settings: SET, role: 'SWE Intern' });
   assert.equal(cit.verdict, 'blocked');
 });
+
+test('a listing only for other degree levels is excluded; one that names none, or yours, stays', () => {
+  assert.equal(C.degreeExcluded({ degrees: ["Bachelor's"] }, 'Master'), true);
+  assert.equal(C.degreeExcluded({ degrees: ['PhD'] }, 'Master'), true);
+  assert.equal(C.degreeExcluded({ degrees: ["Bachelor's", "Master's"] }, 'Master'), false);
+  assert.equal(C.degreeExcluded({ degrees: [] }, 'Master'), false);
+  assert.equal(C.degreeExcluded({ degree: 'BS' }, 'Master'), true);
+  assert.equal(C.degreeExcluded({ degrees: ["Bachelor's"] }, ''), false); // degree not set in Profile: nothing hidden
+});
+
+test('analyzed posting for Bachelor students only is not eligible for a Master student who holds a Bachelor', () => {
+  const r = C.fit(PROFILE, { requiredSkills: ['Python'], audience: { degreeLevels: ['Bachelor'] } }, { settings: SET, role: 'SWE Intern' });
+  assert.equal(r.verdict, 'blocked');
+  assert.equal(r.eligibility.find((e) => e.key === 'degree').status, 'fails');
+});

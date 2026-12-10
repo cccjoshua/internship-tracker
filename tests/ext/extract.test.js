@@ -50,6 +50,12 @@ const CASES = [
   ['https://www.example-co.com/careers/?gh_jid=4455667', `<html><head><title>Careers at Example Co</title><script src="https://boards.greenhouse.io/embed/job_board/js?for=exampleco"></script></head><body><h1>Join us</h1>
     <iframe src="https://job-boards.greenhouse.io/embed/job_app?for=exampleco&token=4455667" style="width:800px;height:900px"></iframe></body></html>`,
     { embed0: 'https://job-boards.greenhouse.io/embed/job_app?for=exampleco&token=4455667', embedHas: 'https://job-boards.greenhouse.io/exampleco/jobs/4455667' }],
+  // an aggregator page (GoingGlobal / Interstride): a notifications heading in the banner, label/value pairs, company not labelled
+  ['https://student.goingglobal.com/jobs/detail/211533939', `<html><head><title>Jobs | GoingGlobal</title><meta property="og:site_name" content="Interstride"></head><body>
+    <header><h1>New Notifications</h1></header><main><h1 style="font-size:32px">Data Center Infrastructure Engineer Intern, Summer 2027 - East</h1>
+    <div><span>Position</span><span>Internship</span></div><div><span>Experience</span><span>Entry-level</span></div><div><span>Location</span><span>Herndon, VA</span></div>
+    <div><img alt="logo"><h3>Amazon.com Inc</h3></div><h2>Job Description</h2><div class="job-description">${'<p>At Amazon, our engineers work on scalable systems and data center infrastructure.</p>'.repeat(8)}</div></main></body></html>`,
+    { role: 'Data Center Infrastructure Engineer Intern, Summer 2027 - East', location: 'Herndon, VA', employmentType: 'Internship', sigTerm: 'Summer 2027' }],
 ];
 
 (async () => {

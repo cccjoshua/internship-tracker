@@ -2092,6 +2092,8 @@ I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel;
 /* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
+/* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
+I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
   const k = I.kitOf(x); if (!k || !k.fitIn || !P.data) return null;

@@ -1126,3 +1126,14 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .ins-tips li.info::before{content:"•";color:var(--muted)}
 .ins-t tr.lead td{font-weight:600}
 .ins-t th[scope="row"]{font-weight:600;text-align:left}
+
+/* Row menus: company + role header, grouped items, right-aligned hints, submenu chevrons */
+.menu .mt{display:grid;gap:1px;padding:6px 10px 6px;max-width:300px}
+.menu .mt b{color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu .mt span{color:var(--faint);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu .mdiv{height:0;border-top:.5px solid var(--line);margin:5px 8px}
+.menu button .ml{flex:1 1 auto;white-space:nowrap}
+.menu button .mh{margin-left:16px;font-size:12px;color:var(--faint);white-space:nowrap}
+.menu button .mc{margin-left:8px;color:var(--faint)}
+.menu button.quiet{color:var(--muted)}
+.menu button:hover .mh,.menu button:focus-visible .mh,.menu button:hover .mc,.menu button:focus-visible .mc{color:inherit;opacity:.75}

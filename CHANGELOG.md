@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.6 · Claude reads pages, degree filter, row menus (Dec 10, 2026)
+- **Clipper 1.3:** when its rules are unsure (company = site name, role = a banner heading, description = best guess), Claude reads the page text and fills the form (`/api/clip/extract`, Haiku, ≈ $0.002); structured data and your edits are never overwritten. Better rules too: the job-like heading wins over "New notifications", and label/value pairs (Location, Position, Salary, Job ID...) are read. The right-click menu opens the toolbar popup instead of a new window.
+- **Degree filter:** listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only) are left out of New listings and of the refresh; an analyzed posting for Bachelor's students only is "Not eligible".
+- **Row menus:** company and role in the header; grouped as decide (Save / Mark applied, or Move to stage / Log follow-up / Reopen), look (Quick view, Job page, Original posting, Copy link), edit, and leave (Not interested, Unsave, Not applying, Close as…) with submenus; opens aligned to the ⋯ button.
+
 ## 0.4.5 · Clipper 1.2: right-click a job link (Dec 10, 2026)
 - **Right-click any job link → Add this job to Internship Tracker:** reads the job card around the link (LinkedIn, Indeed, Glassdoor, Handshake, Simplify, company job lists), saves it without opening it, and confirms with a note in the page. LinkedIn and Indeed links become their stable job addresses.
 - The tracker then reads the posting from the link in the background and analyzes it if that option is on. A card without company or role opens the form instead.

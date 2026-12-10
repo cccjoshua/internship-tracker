@@ -108,6 +108,10 @@
   };
   const sponsorOf = (l) => (l.noSponsor || l.sponsor === 'no') ? 'no' : (l.friendly || l.sponsor === 'yes') ? 'yes' : 'unknown';
   const trackOf = (l) => l.track || inferTrack(l.role, l.category);
+  /* A listing that names its degree levels and not yours (e.g. Bachelor's only for a Master's student) is not open to you.
+     A listing that names none stays. degree: 'Bachelor' | 'Master' | 'PhD' | 'MBA' from your Profile. */
+  const DEG_NAME = { Bachelor: "Bachelor's", Master: "Master's", PhD: 'PhD', MBA: 'MBA' };
+  const degreeExcluded = (l, degree) => { const d = DEG_NAME[degree]; if (!d) return false; const ds = degreesOf(l); return ds.length > 0 && ds.indexOf(d) < 0; };
   /* Simplify's feed lists internships only; a clipped or hand-added listing counts as one when its title says so. */
   const listingIsInternship = (l) => l.source === 'simplify' || /\bintern(ship)?s?\b|\bco-?op\b/i.test(String(l.role || ''));
   const locationsOf = (l) => Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location ? [l.location] : []);
@@ -456,7 +460,7 @@
     if (!levels.length) { v.education = null; notes.education = 'Degree not stated'; eligibility.push(elig('degree', 'Degree level', 'na', 'The posting does not state a degree level')); }
     else if (!pursuing) { v.education = null; notes.education = `${levels.join(' / ')} · add your degree in Profile`; eligibility.push(elig('degree', 'Degree level', 'unknown', `Asks for ${levels.join(' / ')}; your Profile does not say which degree you are pursuing`, au.evidence)); }
     else if (levels.indexOf(pursuing) >= 0) { v.education = 1; notes.education = `${levels.join(' / ')} accepted`; eligibility.push(elig('degree', 'Degree level', 'meets', `${pursuing}'s is accepted`, au.evidence)); }
-    else if (levels.some((l) => held.indexOf(l) >= 0)) { v.education = 0.55; notes.education = `Asks for ${levels.join(' / ')} students; you are in a ${pursuing}'s`; eligibility.push(elig('degree', 'Degree level', 'unknown', `Asks for ${levels.join(' / ')} students; you hold one and are pursuing a ${pursuing}'s. Ask the recruiter.`, au.evidence)); }
+    else if (levels.some((l) => held.indexOf(l) >= 0)) { v.education = 0; notes.education = `Only ${levels.join(' / ')} students; you are in a ${pursuing}'s`; eligibility.push(elig('degree', 'Degree level', 'fails', `Only for ${levels.join(' / ')} students; you are pursuing a ${pursuing}'s`, au.evidence)); }
     else { v.education = 0; notes.education = `Only ${levels.join(' / ')}`; eligibility.push(elig('degree', 'Degree level', 'fails', `Only ${levels.join(' / ')} students`, au.evidence)); }
     const g = ym(pref.graduation), lo = ym(au.gradFrom), hi = ym(au.gradTo);
     const win = au.gradText || [ymText(au.gradFrom), ymText(au.gradTo)].filter(Boolean).join(' – ');
@@ -821,7 +825,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

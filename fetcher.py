@@ -1088,7 +1088,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         degrees = it.get("degrees") or []
         if degrees and not (flt["degrees"] & set(degrees)):
-            drop("PhD/MBA only" if flt["degrees"] == {"Bachelor's", "Master's"} else "Degree level not yours")
+            drop("Bachelor's only" if set(degrees) <= {"Bachelor's", "Associate"} else "PhD/MBA only" if set(degrees) <= {"PhD", "MBA"} else "Degree level not yours")
             continue
         if it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I):
             drop("Citizenship or clearance required")

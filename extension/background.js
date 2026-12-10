@@ -8,7 +8,7 @@ const MENU_LINK = 'iat-add-link', MENU_PAGE = 'iat-add-page';
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: MENU_LINK, title: 'Add this job to Internship Tracker', contexts: ['link'] });
-    chrome.contextMenus.create({ id: MENU_PAGE, title: 'Add this page to Internship Tracker…', contexts: ['page', 'selection'] });
+    chrome.contextMenus.create({ id: MENU_PAGE, title: 'Add this page to Internship Tracker', contexts: ['page', 'selection'] });
   });
 });
 
@@ -21,13 +21,16 @@ async function api(base, path, body) {
   return Object.assign({ status: r.status }, j);
 }
 
-function openForm(params) {
-  const q = new URLSearchParams(params).toString();
-  chrome.windows.create({ url: chrome.runtime.getURL('popup.html?' + q), type: 'popup', width: 440, height: 760 });
+/* Opens the extension's own popup under its toolbar icon (no new window). What the job card showed waits in session
+   storage for the popup to pick up. If Chrome refuses (older than 127), a note asks for one click on the icon. */
+async function openPopup(prefill, tab) {
+  if (prefill) await chrome.storage.session.set({ prefill: Object.assign({ at: Date.now() }, prefill) });
+  try { await chrome.action.openPopup(); return; } catch (_) { /* not allowed here */ }
+  if (tab && tab.id) chrome.scripting.executeScript({ target: { tabId: tab.id }, func: toast, args: ['dup', 'One more click', 'Click the Internship Tracker icon in the toolbar (or press Alt+Shift+J) to finish adding this job.', ''] }).catch(() => {});
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === MENU_PAGE) { if (tab && tab.id) openForm({ tab: tab.id }); return; }
+  if (info.menuItemId === MENU_PAGE) { await openPopup(null, tab); return; }
   if (info.menuItemId !== MENU_LINK || !info.linkUrl) return;
   const base = String(await getSync('base', DEF_BASE)).replace(/\/+$/, '');
   let card = { url: info.linkUrl, role: (info.selectionText || '').trim() };
@@ -37,7 +40,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       if (res && res.result) card = Object.assign(card, res.result);
     } catch (_) { /* page blocked: the form asks */ }
   }
-  if (!card.company || !card.role) { openForm({ prefill: JSON.stringify(card), from: tab && tab.url ? new URL(tab.url).hostname : '' }); return; }
+  if (!card.company || !card.role) { await openPopup(Object.assign({}, card, { from: tab && tab.url ? new URL(tab.url).hostname : '' }), tab); return; }
   const note = (kind, title, sub, open) => tab && tab.id && chrome.scripting.executeScript({ target: { tabId: tab.id }, func: toast, args: [kind, title, sub, open || ''] }).catch(() => {});
   try {
     const analyze = await getSync('analyze', true);
@@ -85,6 +88,7 @@ function readCard(linkUrl) {
   }
   out.company = out.company.replace(/\s*[·•|].*$/, '').slice(0, 120);
   out.location = out.location.replace(/\s*\(.*?\)\s*$/, '').slice(0, 120);
+  out.cardText = T(card).slice(0, 2000);
   out.source = /linkedin\.com$/.test(host) ? 'LinkedIn' : /indeed\./.test(host) ? 'Indeed' : /glassdoor\./.test(host) ? 'Glassdoor' : /joinhandshake\.com$/.test(host) ? 'Handshake' : /simplify\.jobs$/.test(host) ? 'Simplify' : host;
   return out;
 }

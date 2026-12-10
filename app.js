@@ -368,10 +368,14 @@ function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS
 function scoringSettings() { const ps = profileSkills(); return ps ? Object.assign({}, S.settings, { mySkills: ps }) : S.settings; }
 function scored() {
   const st = scoringSettings();
-  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + S.apps.map((a) => a.status).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
+  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
   const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
-  const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role)))).map((l) => {
+  /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
+  UI.degreeHidden = 0;
+  const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
+    .filter((l) => { const x = C.degreeExcluded(l, deg); if (x) UI.degreeHidden++; return !x; }).map((l) => {
     const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
@@ -457,7 +461,7 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {};
@@ -840,7 +844,7 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
+    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''}${UI.degreeHidden ? ` · <span title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out">${UI.degreeHidden} for other degree levels hidden</span>` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button>
       ${exN ? `<details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details>` : ''}</p>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''} <span aria-hidden="true">▾</span></button>`}</div>`;
@@ -962,17 +966,33 @@ function lrow(l) {
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
+/* Row menus (macOS style): the decision first, then ways to look at the job, then edits, then the way out.
+   Groups are split by a divider; short hints only where the label alone is ambiguous. */
 function menuFor(ref) {
   const [k, id] = ref.split(':');
-  if (k === 'l') return [{ value: 'peek', label: 'Quick view' }, { value: 'job', label: 'Open job page', hint: 'analyze · resume · letter' }, { value: 'posting', label: 'Open the posting ↗' },
-    { value: 'applied', label: 'I already applied', hint: 'adds it as Applied today' }, { value: 'dismiss', label: 'Not interested…', sep: true }];
+  if (k === 'l') {
+    const l = scored().find((x) => x.id === id) || {};
+    return [
+      { value: 'save', label: 'Save to Applications' },
+      { value: 'applied', label: 'Mark as applied today' },
+      { value: 'peek', label: 'Quick view', sep: true },
+      { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' },
+      ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
+      { value: 'dismiss', label: 'Not interested', more: true, sep: true, quiet: true }];
+  }
   const a = S.apps.find((x) => x.id === id); if (!a) return [];
-  const it = [{ value: 'peek', label: 'Quick view' }, { value: 'job', label: 'Open job page', hint: 'analyze · resume · letter' }, ...(safeUrl(a.url) ? [{ value: 'posting', label: 'Open the posting ↗' }] : [])];
-  if (a.status === 'saved') it.push({ value: 'applied-app', label: 'Mark as applied today' });
-  it.push({ value: 'edit', label: 'Edit details…', hint: 'dates, notes, contacts' });
+  const closed = CLOSED.includes(a.status), url = safeUrl(a.url);
+  const it = [];
+  if (a.status === 'saved') { const [nl] = nextStep(a); it.push({ value: 'next', label: nl }, { value: 'applied-app', label: 'Mark as applied today' }); }
+  else if (!closed) { it.push({ value: 'stage', label: 'Move to stage', more: true }); it.push({ value: 'followup', label: 'Log a follow-up today', hint: (a.followLog || []).length ? `${a.followLog.length} so far` : '' }); }
+  else it.push({ value: 'reopen', label: 'Reopen', hint: 'back to ' + (reached(a, 'applied') ? 'Applied' : 'Saved') });
+  it.push({ value: 'peek', label: 'Quick view', sep: true }, { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' });
+  if (url) it.push({ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' });
+  it.push({ value: 'edit', label: 'Edit details…', hint: 'dates, notes, contacts', sep: true });
   const fromListing = a.listingId || scored().some((l) => l.dup && l.dup.id === a.id);
-  if (a.status === 'saved' && fromListing) it.push({ value: 'unsave', label: 'Unsave', hint: 'back to New listings', sep: true });
-  if (a.status === 'saved') it.push({ value: 'skip', label: 'Not applying', hint: 'moves to Closed', sep: !fromListing });
+  if (a.status === 'saved' && fromListing) it.push({ value: 'unsave', label: 'Unsave', hint: 'back to New listings', sep: true, quiet: true });
+  if (a.status === 'saved') it.push({ value: 'skip', label: 'Not applying', hint: 'moves to Closed', sep: !fromListing, quiet: true });
+  else if (!closed) it.push({ value: 'close', label: 'Close', more: true, sep: true, quiet: true });
   return it;
 }
 function runMenu(ref, v, anchor) {
@@ -982,10 +1002,17 @@ function runMenu(ref, v, anchor) {
   if (v === 'job') { location.hash = jobHref(a ? a.id : id).slice(1); return; }
   if (v === 'posting') { if (url) window.open(url, '_blank', 'noopener'); return; }
   if (v === 'applied') return trackListings([id], 'applied');
-  if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r));
+  if (v === 'save') return trackListings([id], 'saved');
+  if (v === 'copy') { if (url) navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
+  if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r), { align: 'right' });
   if (!a) return;
   if (v === 'applied-app') { checkpoint(); setStatus(a, 'applied'); a.snoozeUntil = ''; save(); render(); const n = appliedOn(iso(TODAY)), g = +S.settings.dailyGoal || 3; return toast(`${a.company} marked Applied · ${n}/${g} today`, true); }
   if (v === 'edit') return openDrawer(a.id);
+  if (v === 'next') { const [, step] = nextStep(a); location.hash = jobHref(a.id, step).slice(1); return; }
+  if (v === 'followup') { checkpoint(); logFollowUp(a, iso(TODAY)); save(); render(); return toast(`${a.company}: follow-up logged`, true); }
+  if (v === 'stage') return menuAt(anchor, 'Move to', FLOW.filter((s2) => s2 !== a.status && s2 !== 'saved').map((s2) => ({ value: s2, label: LABEL[s2] })), (s2) => { checkpoint(); moveTo(a, s2); save(); render(); toast(`${a.company} → ${LABEL[s2]}`, true); }, { align: 'right' });
+  if (v === 'close') return menuAt(anchor, 'Close as', CLOSE_REASONS.filter(([c]) => c !== 'missed').map(([c, l, h]) => ({ value: c, label: l, hint: h })), (c) => { checkpoint(); setStatus(a, c); save(); render(); toast(`${a.company} closed · ${LABEL[c]}`, true); }, { align: 'right' });
+  if (v === 'reopen') { checkpoint(); setStatus(a, reached(a, 'applied') ? 'applied' : 'saved'); save(); render(); return toast(`${a.company} reopened`, true); }
   if (v === 'unsave') return unsave(a);
   if (v === 'skip') { checkpoint(); setStatus(a, 'withdrawn'); a.notes = ((a.notes || '') + ` Decided not to apply on ${fmt(iso(TODAY))}.`).trim(); save(); render(); return toast(`${a.company}: not applying · moved to Closed`, true); }
 }
@@ -1257,7 +1284,8 @@ $('#toast').addEventListener('focusin', () => clearTimeout(toast.t)); $('#toast'
 let menuPick = null;
 function showMenu(x, y, title, items, onPick) {
   const m = $('#menu');
-  m.innerHTML = `${title ? `<div class="mt">${esc(title)}</div>` : ''}${items.map((it, i) => `<button type="button" data-mi="${i}" class="${it.sep ? 'sep' : ''}">${esc(it.label)}${it.hint ? `<span class="sub" style="margin-left:auto;font-size:12px">${esc(it.hint)}</span>` : ''}</button>`).join('')}`;
+  const head = title && typeof title === 'object' ? `<div class="mt"><b>${esc(title.title)}</b>${title.sub ? `<span>${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
+  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
   menuPick = (i) => { m.close(); onPick(items[i].value); };
   m.style.left = '0px'; m.style.top = '0px';
   m.showModal();
@@ -1266,7 +1294,10 @@ function showMenu(x, y, title, items, onPick) {
   m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
   const first = m.querySelector('button'); if (first) first.focus();
 }
-function menuAt(el, title, items, onPick) { const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, title, items, onPick); }
+function menuAt(el, title, items, onPick, opt) {
+  const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, title, items, onPick);
+  if (opt && opt.align === 'right') { const m = $('#menu'), w = m.getBoundingClientRect().width; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; }
+}
 $('#menu').addEventListener('click', (e) => { const b = e.target.closest('[data-mi]'); if (b) return menuPick(+b.dataset.mi); if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#menu').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
@@ -1600,7 +1631,7 @@ document.addEventListener('click', (e) => {
   const pkx = t.closest('[data-pkclose]'); if (pkx) return closePeek();
   const pk = t.closest('[data-peek]'); if (pk) return UI.peek === pk.dataset.peek ? closePeek(false) : openPeek(pk.dataset.peek);
   const ssrc = t.closest('[data-skillsrc]'); if (ssrc) { checkpoint(true); S.settings.skillsSource = ssrc.dataset.skillsrc === 'manual' ? 'manual' : 'profile'; UI.scoredRev++; save(); render(); return toast(S.settings.skillsSource === 'manual' ? 'Listing scores use the skills you tick' : 'Listing scores read your Profile skills', true); }
-  const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const name = (ref[0] === 'l' ? (scored().find((x) => x.id === ref.slice(2)) || {}) : (S.apps.find((x) => x.id === ref.slice(2)) || {})).company || ''; return menuAt(rm2, name, UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it, (v) => runMenu(ref, v, rm2)); }
+  const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const x = (ref[0] === 'l' ? (scored().find((y) => y.id === ref.slice(2)) || {}) : (S.apps.find((y) => y.id === ref.slice(2)) || {})); let items = UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it; if (items[0] && items[0].sep) items = [Object.assign({}, items[0], { sep: false }), ...items.slice(1)]; return menuAt(rm2, { title: x.company || '', sub: x.role || '' }, items, (v) => runMenu(ref, v, rm2), { align: 'right' }); }
   const pkm = t.closest('[data-pkm]'); if (pkm && UI.peek) return runMenu(UI.peek, pkm.dataset.pkm, pkm);
   const ptg = t.closest('[data-picktoggle]'); if (ptg) { pickToggle(ptg.dataset.picktoggle, !UI.selected.has(ptg.dataset.picktoggle), e.shiftKey); return; }
   /* The logo goes to the Dashboard. Already there: back to the top instead (a same-hash link would do nothing).

@@ -2,8 +2,8 @@ import { extractJob } from './extract.js';
 
 const $ = (s) => document.querySelector(s);
 const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
-  'posting text': 'from posting text', 'job card': 'from the job card', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
-const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false };
+  'posting text': 'from posting text', 'job card': 'from the job card', 'claude': 'read by Claude', 'page label': 'from page', 'weak heading': 'best guess', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
+const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false, edited: new Set(), autoRead: true };
 
 const store = {
   get: (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } }),
@@ -25,11 +25,8 @@ function fill(job) {
   $('#url').value = S.url || job.url || '';
   signals(job);
   if (['Remote', 'Hybrid', 'On-site'].includes(job.workMode)) $('#workMode').value = job.workMode;
-  document.querySelectorAll('[data-from]').forEach((i) => {
-    const k = i.dataset.from, how = job.from && job.from[k];
-    i.textContent = how ? FROM[how] || how : (['company', 'role'].includes(k) ? 'not found · type it' : '');
-    i.classList.toggle('miss', !how && ['company', 'role'].includes(k) || how === 'listing expiry' || how === 'largest text block');
-  });
+  job.from = job.from || {};
+  relabel();
   $('#descBox').open = !job.description; // nothing found: show the box so it can be pasted
   descSummary();
 }
@@ -83,13 +80,13 @@ async function connect() {
 
 async function readPage() {
   /* Opened from the right-click menu with what the job card showed: fill that in instead of reading a tab. */
-  const qs = new URLSearchParams(location.search);
-  if (qs.get('prefill')) {
-    let c = {}; try { c = JSON.parse(qs.get('prefill')) || {}; } catch (_) { /* bad data */ }
-    const from = {}; for (const k of ['company', 'role', 'location', 'posted']) if (c[k]) from[k] = 'job card';
-    S.job = Object.assign({ from, signals: {} }, c, { from }); S.url = c.url || '';
+  let pre = null;
+  try { pre = (await chrome.storage.session.get('prefill')).prefill || null; if (pre) await chrome.storage.session.remove('prefill'); } catch (_) { /* no session storage */ }
+  if (pre && Date.now() - (pre.at || 0) < 10 * 60e3) {
+    const from = {}; for (const k of ['company', 'role', 'location', 'posted']) if (pre[k]) from[k] = 'job card';
+    S.job = Object.assign({ signals: {} }, pre, { from, pageText: pre.cardText || '' }); S.url = pre.url || ''; S.fromLink = true;
     fill(S.job);
-    $('#pageNote').textContent = `From a link${qs.get('from') ? ' on ' + qs.get('from') : ''}: the job card did not show ${[!c.company && 'the company', !c.role && 'the role'].filter(Boolean).join(' or ')}. Fill it in; the tracker reads the posting from the link when Claude analyzes it.`;
+    $('#pageNote').textContent = `From a job link${pre.from ? ' on ' + pre.from : ''}. The tracker reads the full posting from the link after you save.`;
     $('#pageNote').hidden = false; return;
   }
   let tab = null;
@@ -119,6 +116,57 @@ async function readPage() {
   if (!S.job.company || !S.job.role) { $('#pageNote').textContent = `Some details were not found on this ${S.job.source || 'page'}. Fill in the highlighted fields.`; $('#pageNote').hidden = false; }
 }
 
+/* ---------- Claude reads the page when the rules are unsure ----------
+   Fields from structured page data stay; Claude fills what is missing or was only guessed (a site name as company,
+   a banner heading as role, the largest text block as description). Nothing you typed is replaced. */
+const LOW = new Set(['title', 'weak heading', 'site name', 'address', 'largest text block', 'listing expiry', 'job card']);
+const shaky = (k) => !val(k) || LOW.has((S.job.from || {})[k]);
+function needsClaude() {
+  const j = S.job || {};
+  if (!S.claude || !j.pageText || j.pageText.length < 200) return false;
+  return ['company', 'role'].some((k) => shaky(k) && !S.edited.has(k)) || !val('description') || (j.from || {}).description === 'largest text block';
+}
+async function readWithClaude(auto) {
+  const j = S.job || {}, st = $('#aiState');
+  if (!j.pageText) { st.textContent = 'Nothing on this page for Claude to read.'; st.hidden = false; return; }
+  st.className = 'ai-state busy'; st.textContent = 'Claude is reading the page…'; st.hidden = false; $('#readAi').disabled = true;
+  try {
+    const r = await api('/api/clip/extract', { url: S.url || j.url || '', text: j.pageText });
+    const f = r.fields || {};
+    if (f.isJobPosting === false && auto) { st.className = 'ai-state'; st.textContent = 'Claude: this page does not look like a single job posting. Open the posting itself.'; return; }
+    const changed = [];
+    const put = (k, v) => { v = (v || '').trim(); if (!v || S.edited.has(k) || !shaky(k)) return; if (val(k) !== v) { $('#' + k).value = v; changed.push(k); } S.job.from[k] = 'claude'; };
+    for (const k of ['company', 'role', 'location', 'pay', 'jobId']) put(k, f[k]);
+    for (const k of ['posted', 'deadline']) if (/^\d{4}-\d{2}-\d{2}$/.test(f[k] || '')) put(k, f[k]);
+    const wm = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' }[f.workMode]; if (wm && !$('#workMode').value) $('#workMode').value = wm;
+    // the description: cut from the page text between the first and last words Claude copied
+    const desc = cutDescription(j.pageText, f.descriptionStart, f.descriptionEnd);
+    if (desc && !S.edited.has('description') && (!val('description') || (j.from || {}).description === 'largest text block' || desc.length < val('description').length * 0.9)) { $('#description').value = desc; S.job.from.description = 'claude'; changed.push('description'); }
+    S.job.signals = S.job.signals || {};
+    if (f.term && !S.job.signals.term) S.job.signals.term = f.term;
+    if (/full[- ]?time/i.test(f.employmentType || '') && !/intern|co-?op/i.test(val('role'))) S.job.signals.notIntern = true;
+    signals(S.job); relabel(); descSummary();
+    st.className = 'ai-state ok'; st.textContent = changed.length ? `Claude filled ${changed.length} field${changed.length > 1 ? 's' : ''} · check them${r.cost ? ` · $${r.cost.toFixed(3)}` : ''}` : 'Claude found nothing to change.';
+    await checkDup();
+  } catch (e) { st.className = 'ai-state err'; st.textContent = 'Claude could not read the page: ' + e.message; }
+  finally { $('#readAi').disabled = false; }
+}
+function cutDescription(text, a, b) {
+  const norm = (x) => (x || '').replace(/\s+/g, ' ').trim();
+  const t = norm(text), A = norm(a), B = norm(b);
+  if (!A) return '';
+  const i = t.indexOf(A); if (i < 0) return '';
+  const k = B ? t.indexOf(B, i) : -1;
+  const out = k > i ? t.slice(i, k + B.length) : t.slice(i, i + 12000);
+  return out.length >= 200 ? out : '';
+}
+function relabel() {
+  document.querySelectorAll('[data-from]').forEach((i) => {
+    const k = i.dataset.from, how = S.job.from && S.job.from[k];
+    i.textContent = how ? FROM[how] || how : (['company', 'role'].includes(k) && !val(k) ? 'not found · type it' : '');
+    i.classList.toggle('miss', (!how && ['company', 'role'].includes(k) && !val(k)) || LOW.has(how));
+  });
+}
 /* A career page that embeds a job board (Greenhouse, Lever, Workday, iCIMS...) in an iframe on another site:
    Chrome only lets the extension read that frame after you allow its site, once (optional host permission). */
 function showEmbed() {
@@ -145,6 +193,7 @@ async function readEmbed() {
     merged.embeds = [];
     S.job = merged; S.embedUrl = frame.url; S.url = merged.url;
     fill(S.job); $('#embed').hidden = true; showErr(''); await checkDup();
+    if (S.autoRead && needsClaude()) readWithClaude(true);
   } catch (err) { showErr('Chrome blocked reading the embedded posting: ' + err.message); }
 }
 async function submit(e) {
@@ -180,9 +229,12 @@ async function submit(e) {
   $('#base').value = S.base;
   try { chrome.commands.getAll((cs) => { const c = (cs || []).find((x) => x.name === '_execute_action'); if (c && c.shortcut) $('#kbd').textContent = c.shortcut; }); } catch (_) { /* ignore */ }
   const pref = await store.get('analyze', true); S.anPref = pref;
+  S.autoRead = await store.get('autoRead', true); $('#autoRead').checked = S.autoRead;
   await Promise.all([connect(), readPage()]);
   $('#analyze').checked = pref && !$('#analyze').disabled;
+  $('#readAi').hidden = !S.claude || !(S.job && S.job.pageText);
   await checkDup();
+  if (S.autoRead && needsClaude()) readWithClaude(true);
   (val('company') && val('role') ? $('#save') : (val('company') ? $('#role') : $('#company'))).focus();
 })();
 
@@ -193,6 +245,9 @@ $('#track').addEventListener('change', () => { S.trackTouched = true; });
 for (const id of ['company', 'role']) $('#' + id).addEventListener('change', checkDup);
 $('#url').addEventListener('change', () => { S.url = val('url'); checkDup(); });
 $('#readEmbed').addEventListener('click', readEmbed);
+$('#readAi').addEventListener('click', () => readWithClaude(false));
+$('#autoRead').addEventListener('change', () => { S.autoRead = $('#autoRead').checked; store.set('autoRead', S.autoRead); });
+for (const id of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'jobId', 'description']) $('#' + id).addEventListener('input', () => S.edited.add(id));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('#f').requestSubmit(); } });
 const openTracker = (e) => { e.preventDefault(); chrome.tabs.create({ url: S.base + '/#inbox' }); window.close(); };
 $('#openTracker').addEventListener('click', openTracker); $('#openTracker2').addEventListener('click', openTracker);

@@ -211,8 +211,9 @@ def with_profile_filters(user):
         settings["regions"] = list(pref["regions"])
     deg = {"Bachelor": "Bachelor's", "Master": "Master's", "PhD": "PhD", "MBA": "MBA"}
     if pref.get("degreePursuing") and not settings.get("degreeLevels"):
-        levels = {deg.get(pref["degreePursuing"], pref["degreePursuing"])} | {deg.get(d, d) for d in pref.get("degreesHeld") or []}
-        settings["degreeLevels"] = sorted(levels | {"Bachelor's", "Master's"} if "Master's" in levels else levels)
+        # Only the degree you are pursuing: an internship for Bachelor's students only is not open to a Master's
+        # student, even one who holds a Bachelor's. Listings that name no degree stay.
+        settings["degreeLevels"] = [deg.get(pref["degreePursuing"], pref["degreePursuing"])]
     return dict(user or {}, settings=settings)
 
 
@@ -624,7 +625,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _clip(self, method, path):
         """Returns True when handled."""
-        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip")}
+        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
         if (method, path) not in ext | page:
             return False
@@ -648,6 +649,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 n = clips.ack(b.get("added") or [], saved) + clips.ack(b.get("skipped") or [])
                 n += clips.ack(b.get("ids") or [], saved)  # older pages
                 return self._json(200, {"removed": n}) or True
+            if path == "/api/clip/extract":
+                # The extension sends the page's readable text when its own rules are unsure; Claude fills the form.
+                if not ai.status().get("configured"):
+                    return self._json(412, {"error": "Claude is not set up in the tracker."}) or True
+                fields, row = ai.extract_page(str(b.get("url") or "")[:2000], str(b.get("text") or "")[:20000])
+                return self._json(200, {"fields": fields, "cost": row.get("cost", 0)}) or True
             state = load_state() or {}
             if path == "/api/clip/check":
                 url = clips.canonical_url(b.get("url") or "")

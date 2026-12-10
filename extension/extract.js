@@ -120,7 +120,31 @@ export function extractJob() {
     if (jobish(a) && !jobish(b)) { set('role', a, 'title'); set('company', b.replace(/\b(careers?|jobs?)\b.*$/i, ''), 'title'); }
     else if (jobish(b) && !jobish(a)) { set('role', b, 'title'); set('company', a, 'title'); }
   }
-  set('role', T(q('main h1 || article h1 || h1')), 'heading');
+  /* Label / value pairs that job pages show ("Location  Herndon, VA", "Employer: Acme"). */
+  const LABELS = { company: /^(company|employer|organi[sz]ation|hiring company|company name)$/i, location: /^(location|locations|job location|city|office|work location)$/i,
+    posted: /^(posted|date posted|posted on|posting date|published)$/i, deadline: /^(deadline|application deadline|apply by|closing date|expires|expiration date)$/i,
+    pay: /^(salary|pay|compensation|wage|hourly rate|pay rate|salary range)$/i, jobId: /^(job id|job number|req(uisition)? (id|number)|requisition|reference( number)?)$/i,
+    employmentType: /^(position|job type|employment type|type)$/i };
+  const isNoise = (e) => !!e.closest('nav,header,footer,aside,[role="dialog"],[role="navigation"],[role="banner"],[aria-modal="true"],[class*="notification" i],[class*="cookie" i],[class*="modal" i]');
+  document.querySelectorAll('dt,th,label,strong,b,span,div,p,li').forEach((e) => {
+    if (e.children.length > 1 || isNoise(e)) return;
+    const lab = one(T(e)).replace(/[:：]\s*$/, ''); if (!lab || lab.length > 30) return;
+    const k = Object.keys(LABELS).find((x) => LABELS[x].test(lab)); if (!k || out[k]) return;
+    let v = e.tagName === 'DT' ? T(e.nextElementSibling) : e.tagName === 'TH' ? T(e.nextElementSibling) : T(e.nextElementSibling);
+    if (!v && e.parentElement) v = one(T(e.parentElement).replace(T(e), '')).replace(/^[:：]\s*/, '');
+    v = one(v).split('\n')[0]; if (!v || v.length > 120 || LABELS[k].test(v)) return;
+    if (k === 'posted' || k === 'deadline') { const d = toDate(v) || agoDate(v); if (d) set(k, d, 'page label'); }
+    else if (k === 'employmentType') { if (!out.employmentType) out.employmentType = v; }
+    else if (k === 'jobId') { if (!out.jobId) out.jobId = v.slice(0, 40); }
+    else set(k, v, 'page label');
+  });
+  /* The job title: the heading that reads like a job, not "New notifications" or a site banner. Bigger and earlier wins. */
+  const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|designer|manager|associate|specialist|consultant|working student|インターン|エンジニア|實習|实习/i;
+  const heads = [...document.querySelectorAll('h1,h2,[class*="job-title" i],[class*="jobTitle"],[data-testid*="title" i]')].filter((e) => !isNoise(e)).map((e, i) => {
+    const t = one(T(e)); let fs = 0; try { fs = parseFloat(getComputedStyle(e).fontSize) || 0; } catch (_) { /* no layout */ }
+    return { t, sc: (JOBISH.test(t) ? 100 : 0) + fs - i * 2 + (e.tagName === 'H1' ? 10 : 0) - (t.length > 140 ? 100 : 0) };
+  }).filter((x) => x.t && x.t.length >= 4).sort((a, b) => b.sc - a.sc);
+  if (heads[0]) set('role', heads[0].t, JOBISH.test(heads[0].t) ? 'heading' : 'weak heading');
   set('company', meta('og:site_name').replace(/\b(careers?|jobs?)\b.*$/i, ''), 'site name');
   set('location', T(q('[class*="job-location"] || [class*="jobLocation"] || [data-testid*="location"] || [class*="location"]')).split('\n')[0], 'page');
   if (!out.description) {
@@ -180,5 +204,14 @@ export function extractJob() {
   out.company = out.company.replace(/\s*[|·•].*$/, '').slice(0, 120);
   out.description = out.description.slice(0, 60000);
   out.canonicalUrl = out.canonical || '';
+  /* The page's readable text without navigation, banners and pop-ups, for Claude to read when the rules are unsure. */
+  try {
+    const main = document.querySelector('main,[role="main"],article') || document.body;
+    const c = main.cloneNode(true);
+    c.querySelectorAll('nav,header,footer,aside,script,style,noscript,svg,iframe,form,[role="dialog"],[role="navigation"],[aria-modal="true"],[class*="cookie" i],[class*="notification" i]').forEach((e) => e.remove());
+    let pt = htmlText(c.innerHTML);
+    if (pt.length < 400) pt = T(document.body);
+    out.pageText = (`Page title: ${document.title}\n` + pt).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').slice(0, 16000);
+  } catch (_) { out.pageText = (document.title + '\n' + T(document.body)).slice(0, 16000); }
   return out;
 }

@@ -21,6 +21,7 @@
   <p class="hint" id="pageNote" hidden></p>
   <div class="notice" id="embed" hidden><b>This page embeds a job board.</b><span id="embedTxt"></span><button class="btn sm" type="button" id="readEmbed">Read the embedded posting</button></div>
   <div class="signals" id="signals" hidden></div>
+  <div class="ai-row"><p class="ai-state" id="aiState" role="status" hidden></p><button class="btn sm ghost" type="button" id="readAi" hidden title="Claude reads this page and fills in what is missing or only guessed (about $0.002)">Read with Claude</button></div>
 
   <form id="f" novalidate>
     <div class="row2">
@@ -75,6 +76,7 @@
   <details><summary>Tracker address</summary>
     <div class="addr"><input id="base" aria-label="Tracker address"><button class="btn sm" type="button" id="saveBase">Save</button></div>
     <p class="hint">Default http://127.0.0.1:8765. Shortcut: <kbd id="kbd">Alt+Shift+J</kbd></p>
+    <label class="check"><input type="checkbox" id="autoRead" checked> <span>Let Claude read the page when the details are unclear <span class="hint">(≈ $0.002 a page; pages with structured job data are read for free)</span></span></label>
   </details>
 </footer>
 <script type="module" src="popup.js"></script>
