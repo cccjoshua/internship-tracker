@@ -143,7 +143,8 @@ function migrate(d) {
   if (ds.onboarded === undefined && (s.apps.length || legacy.length)) s.settings.onboarded = true;
   return s;
 }
-function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {} }; }
+function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {},
+  degreeHidden: (Array.isArray(d.degreeHidden) ? d.degreeHidden : []).filter((x) => x && x.company).map((x) => Object.assign({}, x, { url: safeUrl(x.url) })) }; }
 const userData = () => ({ v: SCHEMA, apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, settings: S.settings, ui: Object.assign({}, S.ui, { q: '' }) });
 const listingKey = (l) => urlKey(l.url) || ('k:' + norm(l.company) + '|' + norm(l.role));
 
@@ -416,15 +417,16 @@ function scoringSettings() { const ps = profileSkills(); return ps ? Object.assi
 function scored() {
   const st = scoringSettings();
   const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
-  const key = UI.scoredRev + '|' + KIT_REV + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const key = UI.scoredRev + '|' + KIT_REV + '|' + (S.settings.degreeAllow || []).length + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
   /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
   for (const a of S.apps) if (a.facts && !CLOSED.includes(a.status)) { const t = factScore(a, a.facts).total; if (t !== a.score) a.score = t; }
   const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
   /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
-  UI.degreeHidden = 0;
+  UI.degreeHidden = 0; UI.degreeHiddenList = [];
+  const allow = new Set(S.settings.degreeAllow || []);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
-    .filter((l) => { const x = C.degreeExcluded(l, deg); if (x) UI.degreeHidden++; return !x; }).map((l) => {
+    .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l) => {
     const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
@@ -512,6 +514,7 @@ const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
   table: ['Applications', () => 'Select a company to edit; select a column to sort'],
+  insights: ['Insights', () => 'How your search is going: pipeline, pace and what is working. Descriptive, from your own applications.'],
   inbox: ['New listings', () => 'Ranked by priority: freshness, role fit, skills and sponsorship signals. Select one to see why.'],
   settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
 };
@@ -629,7 +632,7 @@ R.dashboard = () => {
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
   const attPanel = items.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>next 7 days · follow up after ${S.settings.followUpDays} quiet days</small></h2>${todo}</section>`
     : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
-  if (!A.length) return `<div class="dashwrap">${strip}<div class="dash">
+  if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
     <section class="panel a-att"><h2>Get started</h2><ol class="start-l">
       <li><b>Check your Profile.</b> It is the only source of facts for scores, eligibility and resumes. <a href="#profile">Open Profile →</a></li>
@@ -638,15 +641,113 @@ R.dashboard = () => {
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
   ${strip}
-  <div class="dash">
+  <div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · deadlines first, then saved, then new</small></h2>${topPanel}</section>
     ${attPanel}
-    <section class="panel a-pipe"><h2>Pipeline <small>n = ${applied}</small>${rates}</h2><div class="funnel">${funnel}</div>${showTrack ? '' : `<p class="empty">By-track breakdown appears after 5 replies (now ${replied}).</p>`}</section>
-    ${showTrack ? `<section class="panel a-track"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>` : ''}
-    <section class="panel chart a-week"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
-    ${insightsPanel()}
+    <section class="panel a-more"><h2>Pipeline <small>n = ${applied}</small>${rates}</h2><div class="funnel">${funnel}</div>
+      <div class="panel-foot"><a class="btn sm plain" href="#insights">Insights: pace, tracks and what is working →</a></div></section>
   </div></div>`;
 };
+/* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
+R.insights = () => {
+  const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
+  if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application.</p></div>`;
+  const replied = appliedA.filter((a) => ['oa', 'interview', 'offer', 'rejected'].some((s) => reached(a, s))).length;
+  const fst = [['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
+  const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
+  const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
+  const adv = appliedA.filter((a) => ['oa', 'interview', 'offer'].some((s) => reached(a, s))).length;
+  const pct = (n, d) => d ? Math.round(n / d * 100) + '%' : '—';
+  const start = weekStart(); start.setDate(start.getDate() - 49);
+  const wk = Array.from({ length: 8 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0 }; });
+  for (const a of A) { const h = a.history.find((x) => x.s === 'applied'); const d = parse(h ? h.d : a.applied); if (!d) continue; const i = Math.floor((d - start) / (7 * 864e5)); if (i >= 0 && i < 8) wk[i].c++; }
+  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0) };
+  const segs = [['saved', 'Saved'], ['active', 'In progress'], ['closed', 'Closed']];
+  const tcol = { saved: 'var(--line-strong)', active: 'var(--tint)', closed: 'var(--fill-2)' };
+  const tmax = Math.max(1, ...TRACKS.map((t) => A.filter((a) => a.track === t).length));
+  const trows = TRACKS.map((t) => {
+    const at = A.filter((a) => a.track === t); const c = { saved: at.filter((a) => a.status === 'saved').length, active: at.filter((a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status)).length, closed: at.filter((a) => CLOSED.includes(a.status)).length };
+    return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
+  }).join('');
+  return `<div class="ins-page">
+    <section class="panel"><h2>Pipeline <small>${applied} applied · replies ${pct(replied, applied)} (rejections included) · reached an assessment or more ${pct(adv, applied)}</small></h2><div class="funnel">${funnel}</div></section>
+    <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
+    ${insightsPanel()}
+    <section class="panel"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>
+  </div>`;
+};
+
+/* ---------- listings left out for degree level: a spot check ----------
+   The degree tags come from the feed (Simplify) and can be wrong ("Bachelor's" on a posting that says "Bachelor's or
+   higher"), so every hidden listing can be opened, shown in New listings, or saved anyway. */
+function degreeHiddenAll() {
+  const seen = new Set(), out = [];
+  for (const l of [...(UI.degreeHiddenList || []), ...(F.degreeHidden || [])]) {
+    const k = listingKey(l); if (seen.has(k) || findDup(l.company, l.role, l.url)) continue; seen.add(k);
+    out.push(Object.assign({ inFeed: (UI.degreeHiddenList || []).includes(l) }, l));
+  }
+  return out.sort((a, b) => (b.posted || '').localeCompare(a.posted || ''));
+}
+function showDegreeHidden() {
+  const L = degreeHiddenAll(), deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
+  const row = (l, i) => `<li class="dh-row"><div class="dh-main"><b>${esc(l.company)}</b> <span>${esc(l.role)}</span>
+      <div class="sub">${(C.degreesOf(l) || []).map((d) => `<span class="chip tag">${esc(d)}</span>`).join(' ')}${[l.location || (l.locations || [])[0] || '', l.posted ? ago(l.posted) : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}</div></div>
+    <div class="dh-acts">${l.url ? `<a class="btn sm ghost" href="${esc(l.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ''}${l.inFeed ? `<button class="btn sm" type="button" data-dh-show="${i}">Show in listings</button>` : `<button class="btn sm" type="button" data-dh-save="${i}">Save anyway</button>`}</div></li>`;
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Hidden for degree level <small class="sub">${L.length}</small></h2>
+    <p class="sub">These name only degree levels other than ${deg ? `the ${esc(deg)}'s you are pursuing` : 'yours'} (for example Bachelor's only), so they are left out of New listings. The tags come from the job feed and can be wrong: open a few postings, and if one also accepts ${deg ? esc(deg) + "'s" : 'your degree'} students, show or save it.</p>
+    ${L.length ? `<ul class="dh-list">${L.map(row).join('')}</ul>` : '<p class="empty">Nothing is hidden right now.</p>'}
+    <div class="mfoot"><button class="btn primary" type="button" data-close>Done</button></div></div>`, 'tbd');
+  UI.dhList = L;
+  const first = $('#dlg [data-close]'); if (first) first.focus();
+}
+document.addEventListener('click', (e) => {
+  const sh = e.target.closest('#dlg [data-dh-show]'), sv = e.target.closest('#dlg [data-dh-save]');
+  if (!sh && !sv) return;
+  const l = (UI.dhList || [])[+(sh || sv).dataset[sh ? 'dhShow' : 'dhSave']]; if (!l) return;
+  checkpoint(true);
+  if (sh) { S.settings.degreeAllow = [...new Set([...(S.settings.degreeAllow || []), listingKey(l)])]; UI.scoredRev++; save(); $('#dlg').close(); render(); return toast(`${l.company} is back in New listings`, true); }
+  const a = blankApp({ company: l.company, role: l.role, track: inferTrack(l.role), location: l.location || '', url: safeUrl(l.url), posted: l.posted || '', source: 'simplify',
+    notes: `Saved although the feed lists it for ${(C.degreesOf(l) || []).join(' / ')} students; check that the posting accepts your degree.`, history: [{ s: 'saved', d: iso(TODAY) }] });
+  S.apps.push(a); UI.scoredRev++; save(); $('#dlg').close(); render(); toast(`${l.company} saved to Applications`, true);
+});
+/* ---------- data cleanup: keep the counts honest ----------
+   1) Applied with no reply for 30+ days (and not snoozed): close as "No response" in one step, with Undo.
+   2) Open applications without any score: no posting text was saved, so they cannot be scored; link to their job page. */
+const QUIET_DAYS = 30;
+function cleanupLists() {
+  const REPLY = ['oa', 'interview', 'offer', 'rejected'];
+  /* Counted from the day you applied (a follow-up is your move, not a reply), as on the Insights page. */
+  const since = (a) => { const h = a.history.find((x) => x.s === 'applied'); const d = h ? h.d : a.applied; return d ? -daysFrom(d) : 0; };
+  const quiet = S.apps.filter((a) => a.status === 'applied' && !REPLY.some((r) => reached(a, r)) && since(a) >= QUIET_DAYS).sort((a, b) => since(b) - since(a));
+  const unscored = S.apps.filter((a) => !CLOSED.includes(a.status) && !appScore(a));
+  return { quiet, unscored, since };
+}
+function showCleanup() {
+  const { quiet, unscored, since } = cleanupLists();
+  const q = quiet.map((a) => `<li class="dh-row"><label class="dh-main cl-pick"><input type="checkbox" data-cl="${esc(a.id)}" ${snoozed(a) ? '' : 'checked'}> <span><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><span class="sub"> · applied ${since(a)} days ago${(a.followLog || []).length ? ` · followed up ${esc(fmt(a.followedUp))}` : ''}${snoozed(a) ? ` · you chose to keep it until ${esc(fmt(a.snoozeUntil))}` : ''}</span></span></label></li>`).join('');
+  const u = unscored.map((a) => `<li class="dh-row"><div class="dh-main"><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><div class="sub">${esc(LABEL[a.status])}${a.source === 'notion' ? ' · imported from Notion' : ''}</div></div>
+      <div class="dh-acts"><a class="btn sm" href="${jobHref(a.id)}" data-close-dlg>Add the description →</a></div></li>`).join('');
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Clean up your data</h2>
+    <p class="sub">Rates on the Insights page count every open application. Long-quiet ones and ones with no posting saved make them less reliable. Nothing changes until you press a button, and Undo works.</p>
+    <section><h3>No reply for ${QUIET_DAYS}+ days <small class="sub">${quiet.length}</small></h3>
+      ${quiet.length ? `<p class="sub">Close them as “No response”. Most employers that have not answered in a month will not. They stay in Closed and still count in your rates; reopen one any time from its ⋯ menu.</p>
+      <ul class="dh-list">${q}</ul><div class="row"><button class="btn sm" type="button" data-cl-all>Select all</button><button class="btn sm" type="button" data-cl-none>Select none</button><button class="btn primary sm" type="button" data-cl-close>Close selected as No response</button></div>` : '<p class="empty">None.</p>'}</section>
+    <section><h3>Open, with no score <small class="sub">${unscored.length}</small></h3>
+      ${unscored.length ? `<p class="sub">No posting text is saved for these, so neither a priority nor a Fit can be computed. Open each and paste the description (or analyze it if the link still works).</p><ul class="dh-list">${u}</ul>` : '<p class="empty">None: every open application has a score.</p>'}</section>
+    <div class="mfoot"><button class="btn" type="button" data-close>Done</button></div></div>`, 'tbd');
+  const f = $('#dlg [data-close]'); if (f) f.focus();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target; if (!t.closest || !t.closest('#dlg')) return;
+  if (t.closest('[data-close-dlg]')) { $('#dlg').close(); return; }
+  if (t.closest('[data-cl-all]') || t.closest('[data-cl-none]')) { const on = !!t.closest('[data-cl-all]'); $$('#dlg [data-cl]').forEach((c) => { c.checked = on; }); return; }
+  if (t.closest('[data-cl-close]')) {
+    const ids = $$('#dlg [data-cl]').filter((c) => c.checked).map((c) => c.dataset.cl); if (!ids.length) return toast('Nothing selected');
+    checkpoint(); let n = 0;
+    for (const a of S.apps) if (ids.includes(a.id) && a.status === 'applied') { setStatus(a, 'ghosted'); n++; }
+    save(); $('#dlg').close(); render(); toast(`${plural(n, 'application')} closed as No response`, true);
+  }
+});
 /* ---------- what is working (descriptive, from your own applications) ---------- */
 /* true / false only when the tracker holds a resume for the job; unknown otherwise (many early resumes were made outside it). */
 const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? !!k.resume.tailored : null; };
@@ -660,7 +761,7 @@ function insightTips(I0) {
   for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often.`]);
   const e = grp('speed', 'early'), l = grp('speed', 'late');
   if (e && l && e.n >= 5 && l.n >= 5 && e.repRate !== null && l.repRate !== null && !lev('speed').lead) tips.push(['info', `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply, vs ${Math.round(l.repRate * 100)}% later. Postings fill fast; keep applying early.`]);
-  if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`]);
+  if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`, 'cleanup']);
   return tips;
 }
 function insightsPanel() {
@@ -671,7 +772,7 @@ function insightsPanel() {
   const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pc(g.repRate)}</td><td class="n">${pc(g.advRate)}</td></tr>`).join('')).join('');
   return `<section class="panel a-ins"><h2>What is working <small>your ${T.n} applications · descriptive, not a prediction · rates show from ${I0.minGroup} per group</small></h2>
     <p class="ins-sum"><b class="mono">${T.n}</b> applied · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.medianReplyDays && I0.replies >= 5 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days` : ''}</p>
-    ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t, act]) => `<li class="${c}">${esc(t)}${act === 'cleanup' ? ' <button type="button" class="linkbtn" data-action="cleanup">Clean up →</button>' : ''}</li>`).join('')}</ul>` : ''}
     <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. Groups compare only when each has ${I0.minGroup}+ applications and differ by 10+ points.</p></details></section>`;
 }
@@ -907,7 +1008,7 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''}${UI.degreeHidden ? ` · <span title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out">${UI.degreeHidden} for other degree levels hidden</span>` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
+    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''}${degreeHiddenAll().length ? ` · <button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button>` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button>
       ${exN ? `<details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details>` : ''}</p>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''} <span aria-hidden="true">▾</span></button>`}</div>`;
@@ -987,11 +1088,12 @@ function fitCol(l) {
   const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
   const sk = l.source === 'simplify' && !l.textRead ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
   const d = Array.isArray(l.degrees) ? l.degrees : [];
-  const deg = !d.length ? ['', 'Degree not stated']
-    : d.includes("Master's") ? ['', "Master's listed"]
-      : d.includes("Bachelor's") ? ['warn', "Bachelor's only"]
-        : ['warn', d.join(', ') + ' only'];
-  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span><span class="lc2${deg[0] ? ' ' + deg[0] : ''}">${esc(deg[1])}</span></span>`;
+  /* Second line: what decides it. A degree warning when there is one (listings for other degrees are hidden, so
+     "Master's listed" said nothing); otherwise the skills you lack, or the ones you have. */
+  const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
+  const miss = l.missing || [], has = l.matched || [];
+  const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
+  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
@@ -1305,7 +1407,7 @@ function render() {
   else if (lastHash !== null) window.scrollTo(0, 0);
   lastHash = h;
   if (v === 'settings' && Store.mode === 'file') loadBackups();
-  if (v === 'dashboard') fitChart();
+  if (v === 'insights') fitChart();
   for (const f of HOOKS.afterRender) f(v);
   if (!['inbox', 'dashboard'].includes(v)) UI.peek = null;
   if (v !== 'inbox') UI.justSaved.clear();
@@ -1385,7 +1487,7 @@ function showHelp() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Keyboard shortcuts</h2><dl class="keys">
     <dt>${k(MOD, 'K')}</dt><dd>Search applications, listings, settings and actions · ${k('>')} actions only · ${k('Tab')} change scope · ${k(MOD, 'Enter')} open the posting</dd>
     <dt>${k('N')}</dt><dd>New application</dd><dt>${k('/')}</dt><dd>Search (same as ${MOD} K)</dd><dt>${k(MOD, 'F')}</dt><dd>Filter the current list</dd>
-    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
+    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
     <dt>${k('J')} ${k('K')}</dt><dd>Next / previous job while the preview panel is open</dd>
     <dt>${k('Shift', '←', '→')}</dt><dd>Move the focused card to the previous or next stage</dd>
     <dt>${k('Enter')}</dt><dd>Open the focused card</dd><dt>${k(MOD, 'Z')}</dt><dd>Undo (up to 30 steps)</dd>
@@ -1786,6 +1888,8 @@ document.addEventListener('click', (e) => {
       act.dataset.armed = '1'; act.textContent = 'Click again to clear all'; setTimeout(() => { if (act.isConnected) { delete act.dataset.armed; act.textContent = 'Clear all data'; } }, 3000); return;
     }
     if (k === 'refresh') return startRefresh();
+    if (k === 'degree-hidden') return showDegreeHidden();
+    if (k === 'cleanup') return showCleanup();
     if (k === 'export') return doExport();
     if (k === 'export-csv') return csvExport();
     if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
@@ -1911,7 +2015,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return openDrawer(o.dataset.open); } }
   if (gPrefix && Date.now() - gPrefix < 1200) {
-    const dest = { d: 'dashboard', a: appsView(), b: 'board', t: 'table', l: 'inbox', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
+    const dest = { d: 'dashboard', i: 'insights', a: appsView(), b: 'board', t: 'table', l: 'inbox', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
     if (dest) { e.preventDefault(); return go(dest); }
   }
   if (e.key === 'g' || e.key === 'G') { gPrefix = Date.now(); return; }
@@ -1941,7 +2045,7 @@ document.addEventListener('drop', (e) => {
   showMenu(e.clientX, e.clientY, `Close ${a.company} as…`, CLOSE_REASONS.map(([value, label, hint]) => ({ value, label, hint })), move);
 });
 window.addEventListener('hashchange', () => { closeDrawer(); render(); });
-let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'dashboard') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });
+let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'insights') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });
 function tick() { const n = new Date(); n.setHours(0, 0, 0, 0); if (+n !== +TODAY) { TODAY = n; takeDailySnapshot(); UI.cache = null; if ($('#drawer').hidden) render(); } notifyCheck(); }
 setInterval(tick, 60000);
 setInterval(() => { if (!document.hidden) checkRemote(); }, 90000);
@@ -1954,7 +2058,7 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, loadKit, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {

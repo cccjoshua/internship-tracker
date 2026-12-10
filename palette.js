@@ -54,7 +54,7 @@ const daysAgo = (d) => { const t = +new Date(d); return t ? (Date.now() - t) / 8
 
 function pages() {
   return [
-    ['dashboard', 'Dashboard', 'dashboard', ['G', 'D']], ['apps', 'Applications', 'table', ['G', 'A'], 'list board'], ['board', 'Applications · Board', 'board', ['G', 'B']], ['table', 'Applications · List', 'table', ['G', 'T']],
+    ['dashboard', 'Dashboard', 'dashboard', ['G', 'D']], ['insights', 'Insights', 'dashboard', ['G', 'I'], 'pipeline pace what is working stats rates cleanup'], ['apps', 'Applications', 'table', ['G', 'A'], 'list board'], ['board', 'Applications · Board', 'board', ['G', 'B']], ['table', 'Applications · List', 'table', ['G', 'T']],
     ['inbox', 'New listings', 'inbox', ['G', 'L']], ['docs', 'Documents', 'docs', ['G', 'O']], ['profile', 'Profile', 'profile', ['G', 'P']], ['settings', 'Settings', 'settings', ['G', 'S']],
   ].map(([v, title, icon, keys, extra]) => ({ id: 'page:' + v, group: 'Pages', title, extra: 'go to open page ' + (extra || ''), icon, keys, run: () => I.go(v === 'apps' ? (I.S.ui.layout === 'board' ? 'board' : 'table') : v) }));
 }

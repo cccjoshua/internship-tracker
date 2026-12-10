@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.6.0 · Insights page, cleanup, hidden listings, next steps (Dec 10, 2026)
+- **Hidden for degree level:** New listings links to the listings left out for naming other degree levels, including those the refresh dropped (kept in listings.json as `degreeHidden`). Open the posting, show one in New listings, or save it anyway: the feed's degree tags can be wrong.
+- **Clean up your data** (Insights tip, Settings › Data check): applications with no reply 30+ days after applying can be closed as No response in one step with Undo (ones you chose to keep stay unticked); open applications with no saved posting text are listed with a link to add the description.
+- **Not enough information** on a job page now says why (Profile has no skills, the posting text names none, or what share could be assessed) and offers Paste the full description / Re-read and analyze / Open the posting.
+- **Dashboard** is about today: status strip, Today's queue, Needs attention and a pipeline summary. **Insights** (new page, G I, ⌘K) has the pipeline, applications per week, What is working and By track.
+- **Listing rows:** the second line of the fit column shows what decides it (a degree warning, the skills you lack, or the ones you have) instead of "Master's listed" on every row.
+- **Checked:** WCAG AA contrast measured on every page in light and dark (one failure fixed: the completed-step check in dark mode, 2.0:1 → 9:1); no overflow at 1440, 1100, 960 and 375 px in either theme (the job page's "What they value" heading was clipped on phones, fixed).
+
 ## 0.5.3 · Display fixes (Dec 10, 2026)
 - **Listing rows:** a long role no longer runs under the next column; company and role wrap to two lines, then an ellipsis, with the full title in the tooltip.
 - **FIT ring:** the label sits inside the ring instead of spilling below it.

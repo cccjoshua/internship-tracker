@@ -812,7 +812,7 @@ function factsPanel(J, a, job) {
     </dl>
     ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
-    ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value <small class="sub">used by the resume and the cover letter</small></summary>${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}<ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value</summary><p class="sub">${a.about ? esc(a.about) + ' ' : ''}<i>Used by the resume and the cover letter.</i></p><ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <div class="kw-l"><span class="sk-l">Keywords</span>${(a.keywords || []).map((k) => `<span class="chip ${C.hasSkill(k.term, Sk) ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${C.hasSkill(k.term, Sk) ? ' · in your profile' : ''}">${esc(k.term)}</span>`).join('')}</div>
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
       <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
@@ -936,13 +936,29 @@ function verdict(J, a, f) {
     : !isTailored() ? ['resume', 'Next: tailor the resume', 'your draft is the master resume, not tailored to this posting']
       : !LT.model ? ['letter', 'Next: cover letter', 'optional · or go straight to Apply'] : ['apply', 'Next: apply', 'download your kit and submit'];
   const blocked = f.verdict === 'blocked';
+  /* Not enough information: say what is missing and offer the step that fixes it, instead of a dead end. */
+  const insufficient = !blocked && f.total === null;
+  let fix = '';
+  const job = (JOBS.get(J.key) || {}).job || {};
+  if (insufficient && job.analysisState === 'stale') fix = '<p class="sub">The posting text changed since this analysis. Re-analyze it (above) first: the new text may have what was missing.</p>';
+  else if (insufficient) {
+    const tl = (job.text || '').length;
+    const noProfileSkills = /Profile lists no skills/.test(sk.note || ''), noPostingSkills = /posting lists no concrete skills/.test(sk.note || '');
+    const unknown = f.parts.filter((p) => !p.known).map((p) => p.label.toLowerCase());
+    const why = noProfileSkills ? 'Your Profile has no skills yet, so nothing can be compared.'
+      : noPostingSkills ? `The saved posting text${tl ? ` (${tl.toLocaleString('en-US')} characters)` : ''} names no concrete skills or requirements. It may have been cut before the qualifications.`
+        : `Only ${Math.round(f.coverage * 100)}% of the score could be assessed (${unknown.join(', ')} unknown).`;
+    fix = `<p class="sub">${esc(why)}</p><div class="row vd-fix">${noProfileSkills ? '<button type="button" class="btn sm primary" data-goto="sec:skills">Add skills to your Profile</button>'
+      : `<button type="button" class="btn sm primary" data-jb="paste">Paste the full description</button><button type="button" class="btn sm" data-jb="reanalyze" title="Reads the posting page again, then analyzes (about $0.002)">Re-read and analyze</button>${J.url ? `<a class="btn sm ghost" href="${esc(I.safeUrl(J.url))}" target="_blank" rel="noopener">Open the posting ↗</a>` : ''}`}</div>`;
+  }
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
     ${fitRing(f)}
-    <div class="vd-body"><b>${head}</b>${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
+    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
       <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} →</button>` : ''}</li>`).join('')}</ul></div>
     <div class="vd-next">${blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway →</a>`
-      : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`}</div></section>`;
+      : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
+        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`}</div></section>`;
 }
 function pasteBox() {
   return ST.paste ? `<section class="panel"><h2>Paste the job description <small>use this when the posting page cannot be read, or to analyze a newer version</small></h2>
@@ -1696,6 +1712,12 @@ function dataChecks() {
     if (!d) continue;
     if (app && ['applied', 'oa', 'interview', 'offer'].includes(app.status) && !d.submittedAt) add('warn', 'Resumes', `${r.company}: applied, but no “Submitted” resume is recorded, so you can’t tell what the employer has`, `<button class="btn xs" type="button" data-freeze="${esc(r.key)}" title="Only if the current page is what you sent">Current page is what I sent</button>`);
     if (d.editedSinceSubmit && app && ['oa', 'interview'].includes(app.status)) add('warn', 'Resumes', `${r.company}: you have an ${app.status === 'oa' ? 'assessment' : 'interview'}, and the resume changed after you sent it. Prepare from the submitted version`, `<button class="btn xs" type="button" data-dl="resumesent:pdf:${esc(r.key)}">Download sent .pdf</button>`);
+  }
+  // Cleanup: long-quiet applications and open ones that cannot be scored
+  if (I.cleanupLists) {
+    const c = I.cleanupLists();
+    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} applied with no reply for 30+ days: close them as No response so your rates stay honest`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
+    if (c.unscored.length) add('info', 'Applications', `${plural(c.unscored.length, 'open application')} with no posting text saved, so no score`, '<button class="btn xs" type="button" data-action="cleanup">Review…</button>');
   }
   // Profile
   if (P.data) {

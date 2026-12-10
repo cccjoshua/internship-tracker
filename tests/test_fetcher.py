@@ -219,6 +219,16 @@ class Refresh(unittest.TestCase):
         self.assertEqual(out["fetch"]["excluded"]["Dismissed"], 1)
         self.assertNotIn("listings", user)  # your data is never changed
 
+    def test_degree_gate_keeps_what_it_hid_for_a_spot_check(self):
+        feed = [feed_item(1), feed_item(2, degrees=["Bachelor's"], title="SWE Intern"), feed_item(3, degrees=["PhD"])]
+        res = self.run_refresh(feed, user={"settings": {"degreeLevels": ["Master's"]}})
+        self.assertEqual([l["company"] for l in res["listings"]], ["Company 1"])
+        self.assertEqual(sorted(x["company"] for x in res["degreeHidden"]), ["Company 2", "Company 3"])
+        self.assertEqual(res["fetch"]["excluded"]["Bachelor's only"], 1)
+        self.assertEqual(res["fetch"]["excluded"]["PhD/MBA only"], 1)
+        out = fetcher.apply({}, {}, res)
+        self.assertEqual(len(out["degreeHidden"]), 2)  # carried into listings.json for the page
+
     def test_saved_applications_closed_and_keep_open(self):
         url = "https://jobs.lever.co/acme/123"
         user = {"apps": [

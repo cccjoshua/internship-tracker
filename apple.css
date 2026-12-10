@@ -1161,3 +1161,33 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 /* Empty board columns: wide enough for "Interviewing 0" without the count spilling past the edge */
 .board .col.is-empty{min-width:128px}
 .board .col h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Hidden-for-degree dialog */
+.dh-list{list-style:none;margin:0;padding:0;max-height:min(60vh,560px);overflow:auto;border-top:.5px solid var(--line)}
+.dh-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 2px;border-bottom:.5px solid var(--line)}
+.dh-main{min-width:0;overflow-wrap:anywhere}.dh-main .sub{margin-top:3px;font-size:12px}
+.dh-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:600px){.dh-row{grid-template-columns:minmax(0,1fr)}.dh-acts{justify-content:flex-start}}
+
+/* Cleanup dialog */
+.cl-pick{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.cl-pick input{margin-top:3px}
+#dlg section h3{font-size:14px;margin:14px 0 4px}
+#dlg section .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* Dashboard v2: today only (queue + needs attention), then a pipeline summary linking to Insights */
+.dash.v2,.dash.v2:not(:has(.a-track)){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top att" "more more"}
+.dash.v2 .a-more{grid-area:more}
+@media (max-width:1080px){.dash.v2,.dash.v2:not(:has(.a-track)){grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "att" "more"}}
+@media (min-width:1081px){.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "more more"}}
+/* Insights page */
+.ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.ins-page .a-ins{grid-column:auto}
+@media (max-width:760px){.nav .nav-ins{display:none}}
+/* Completed-step check on the job page: white on the bright dark-mode green was 2.0:1; dark ink is 9:1 */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .jsteps a.done .sn,:root:not([data-theme="light"]) .pk-steps li.done .sn{color:#0B0B0C}}
+:root[data-theme="dark"] .jsteps a.done .sn,:root[data-theme="dark"] .pk-steps li.done .sn{color:#0B0B0C}
+@container (max-width: 759.98px){
+  /* the skills line can be long ("Missing: Kotlin, Android +2"): it shrinks with an ellipsis instead of overflowing */
+  .lmain .lc-fit .lc2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lmain .lc-fit .lc1{flex:none}
+}

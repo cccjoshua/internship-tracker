@@ -1124,6 +1124,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
     lca = LCA(log)
     now = now_local()
     excluded = {}
+    degree_hidden = []  # kept so the page can show what the degree gate left out, for a spot check
 
     def drop(reason):
         excluded[reason] = excluded.get(reason, 0) + 1
@@ -1144,6 +1145,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         degrees = it.get("degrees") or []
         if degrees and not (flt["degrees"] & set(degrees)):
+            degree_hidden.append({"company": it.get("company_name") or "", "role": it.get("title") or "", "url": it.get("url") or "", "degrees": list(degrees),
+                                  "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})
             drop("Bachelor's only" if set(degrees) <= {"Bachelor's", "Associate"} else "PhD/MBA only" if set(degrees) <= {"PhD", "MBA"} else "Degree level not yours")
             continue
         if it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I):
@@ -1254,7 +1257,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
             "excluded": excluded, "textRead": read, "h1b": h1b_label() if h1b.counts else None, "lca": lca_meta().get("label") if lca.counts else None, "error": None,
             "usingCache": bool(feed_meta.get("usingCache"))}
     info["deadlines"] = sum(1 for l in out if l["deadline"])
-    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines}
+    degree_hidden.sort(key=lambda x: x["posted"], reverse=True)
+    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "degreeHidden": degree_hidden[:200]}
 
 
 def tracked_keys(user):
@@ -1308,6 +1312,7 @@ def apply(user, listings_state, result):
         "liveChecked": result.get("liveChecked") or {},
         # Deadlines found in the postings of saved applications; the page fills an empty deadline, never overwrites yours.
         "savedDeadlines": result.get("savedDeadlines") or {},
+        "degreeHidden": result.get("degreeHidden") or [],  # left out for degree level; shown on request for a spot check
     }
 
 
