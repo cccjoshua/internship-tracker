@@ -69,7 +69,7 @@
   const isDataWord = T(/data|analytics/i);
   const isDA = T(/analyst|analytics|insights/i);
   const isDS = T(/data scien|machine learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
-  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer/i);
+  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer/i);
   const isSWE = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer/i);
 
   function inferTrack(title, category) {
@@ -219,8 +219,9 @@
     const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
     if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
     if ((scored.missing || []).length >= 2 || scored.total < top) return ['tailor', 'Tailor first'];
-    /* Relative mode: a listing whose skills could not be read is never "Apply now" on freshness alone. */
-    if (cut && !(scored.matched || []).length && !(scored.missing || []).length) return ['tailor', 'Tailor first'];
+    /* Relative mode: "Apply now" needs real skill evidence (two or more skills found in the posting), never
+       freshness alone or a single matched word. */
+    if (cut && (scored.matched || []).length + (scored.missing || []).length < 2) return ['tailor', 'Tailor first'];
     return ['now', 'Apply now'];
   }
 

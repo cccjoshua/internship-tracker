@@ -6,6 +6,10 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.5.2 · Apply now needs skill evidence (Dec 10, 2026)
+- After the new readers (visible listings with posting text: 75 of 108 → 100 of 106; without skills: 43 → 18), single-skill matches (Renesas lab roles, 1/1) reached "Apply now". "Apply now" now needs two or more skills found in the posting.
+- Failure-analysis, reliability/stress-lab and test-integration roles are classified as Other, not Software Engineering.
+
 ## 0.5.1 · Reading more postings, more skills (Dec 10, 2026)
 - 33 of the 43 listings without skills had no readable posting text. New readers use the boards' public JSON APIs: **Ashby** (one call per board), **Oracle Recruiting Cloud**, **BambooHR**, **Workable**.
 - **Workday 429s:** at most two requests at a time per site, and a 429 is retried after a pause. A read that failed for a passing reason is tried again on the next refresh (up to 3 times a day) instead of the next day.
