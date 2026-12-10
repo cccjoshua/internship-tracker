@@ -6,6 +6,15 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.7.3 · Accessibility and Apple HIG audit (Dec 11, 2026)
+Every view audited in light and dark mode (contrast from computed colours, target sizes, labels, names, landmarks, 200% zoom).
+- "Posting says" links were 4.28:1 (light) and 4.14:1 (dark); now pass 4.5:1 in both.
+- The 7px "FIT" label inside rings (below any readable size) is gone: the ring's look says what it is, and the queue header carries a small legend (coloured arc = Fit, plain circle = estimate).
+- Goal counters and the preview zoom segments are at least 24 × 24 px (WCAG 2.5.8).
+- The resume "More" menu no longer opens past the right edge on narrow windows.
+- Source buttons in the resume editor say "Source fact" instead of internal ids (ids stay in the tooltip).
+- Result: 0 contrast failures and 0 undersized targets across 10 views in both modes; no horizontal scrolling at 200% zoom.
+
 ## 0.7.2 · One click, always the current posting (Dec 11, 2026)
 - **Tailor and Cover letter refresh the posting themselves:** a posting read more than 12 hours ago is read again first (free, no AI); if it was never analyzed or its text changed, it is analyzed again (one cheap call) before anything is written. No separate Analyze click, and never a resume aimed at an old version of the posting. A page that cannot be read again keeps the stored text, and the toast says so.
 - The toast reports what happened: "posting re-read, unchanged", "the posting changed: re-read and re-analyzed", or "posting analyzed first".

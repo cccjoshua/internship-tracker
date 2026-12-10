@@ -524,7 +524,7 @@ const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a 
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
 const ring = (n, kind) => kind === 'fit'
-  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}<i class="rk-fit" aria-hidden="true">FIT</i></span></span>`
+  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}</span></span>`
   /* Priority is an estimate from the listing alone: a plain outlined circle, so it never looks like a Fit at a glance. */
   : `<span class="ring sm pri ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate from the listing alone, before analysis (not your fit)" aria-label="Priority ${n}, estimate"><span>${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
@@ -681,7 +681,7 @@ R.dashboard = () => {
   return `<div class="dashwrap">
   ${strip}
   <div class="dash v2">
-    <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · deadlines first, then saved, then new</small></h2>${topPanel}</section>
+    <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · <span class="legend"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>estimate</span> · deadlines first, then saved, then new</small></h2>${topPanel}</section>
     ${attPanel}
     ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
       const out = [['waiting', appliedA.filter((a) => a.status === 'applied').length, 'Applied, no reply yet'], ['moved on', appliedA.filter((a) => ['oa', 'interview', 'offer'].some((x) => reached(a, x))).length, 'Reached an assessment, interview or offer'],

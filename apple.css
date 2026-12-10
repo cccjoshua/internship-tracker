@@ -1219,7 +1219,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .rs-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:240px;padding:10px;background:var(--surface,#fff);border:.5px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
 .rs-menu .btn{justify-content:flex-start;width:100%}
 .rs-menu select{max-width:none;width:100%}
-@media (max-width:760px){.rs-menu{right:auto;left:0}}
+@media (max-width:760px){.rs-menu{right:0;left:auto;max-width:calc(100vw - 24px)}} /* opens toward the page, never past its right edge */
 /* Dashboard: housekeeping under Needs attention */
 .att-h{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:none}
 .a-att .att-h:first-child{margin-top:0}
@@ -1331,3 +1331,16 @@ details.panel[open]>summary{margin-bottom:8px}
 .fixlist li{flex-wrap:wrap}
 .fixlist .fix-w{flex:1 1 220px}
 .fixlist .fix-a{flex:0 0 auto}
+
+/* ---- Dec 11 audit: WCAG 2.2 AA and Apple HIG fixes ---- */
+/* A ring says what it is by its look alone (the 7px "FIT" label was below any readable size): coloured arc = Fit,
+   plain circle = priority estimate. A small legend sits in the queue header. */
+.legend{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:4px;vertical-align:-1px}
+.legend .lg-fit{background:conic-gradient(var(--tint) 70%,var(--fill-2) 0);-webkit-mask:radial-gradient(circle,transparent 2.5px,#000 3px);mask:radial-gradient(circle,transparent 2.5px,#000 3px)}
+.legend .lg-pri{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+/* "Posting says" links: 4.28:1 (light) and 4.14:1 (dark) were under 4.5:1; a touch toward the ink colour passes in both. */
+.el-q > summary{color:color-mix(in srgb,var(--accent-text) 82%,var(--ink))}
+/* Targets at least 24 by 24 px (WCAG 2.5.8): the goal counters and the preview zoom segments. */
+.strip .sv{min-width:24px;min-height:24px;display:inline-flex;align-items:baseline;justify-content:center;line-height:24px}
+.rs-seg button{min-height:24px}
