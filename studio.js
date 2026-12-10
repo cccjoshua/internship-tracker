@@ -62,7 +62,7 @@ function blankProfile() {
     v: 1, basics: { name: '', email: '', phone: '', location: '', linkedin: '', github: '', website: '' },
     preferences: { headline: '', jobTypes: ['Internship'], terms: 'Summer 2027', regions: ['United States'], workMode: 'any', industries: '', companySize: '', compensation: '',
       /* Facts about you start unknown (null / ''), never pre-filled: the fit score treats unknown as "to confirm". */
-      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, authStatement: '' },
+      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, stemOpt: null, authStatement: '' },
     education: [], experience: [], projects: [], leadership: [], skills: [], notYet: [], certifications: [], languages: '', additional: [],
     resumeRules: [], tracks: Object.fromEntries(TRACKS.map((t) => [t, { leadWith: '' }])), openQuestions: [], resumeFileName: 'Resume_[Company]', resumeActivities: 'auto', resumeGpa: 'show',
     coverLetter: { samples: [], availability: '', signoff: 'Sincerely,', signature: '', rules: [] }, coverLetterFileName: '',
@@ -330,7 +330,9 @@ function rProfile() {
     <fieldset class="field tri-set"><legend>Work authorization <span class="hint">used only for eligibility checks, never guessed from your name, school or nationality</span></legend>
       ${tri('preferences.needsSponsorship', 'Will you need visa sponsorship now or in the future?', pr.needsSponsorship)}
       ${tri('preferences.cptOpt', 'Will you work this internship on CPT or OPT?', pr.cptOpt)}
-      ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}</fieldset>
+      ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}
+      ${tri('preferences.stemOpt', 'Is your degree STEM-designated (STEM OPT, up to 3 years)?', pr.stemOpt)}
+      <p class="hint full">An F-1 student on CPT or OPT is legally authorized to work in the U.S.: a posting that only asks for work authorization is met. Only CPT/OPT not accepted, citizenship or clearance block an internship; “no sponsorship now or in the future” is a return-offer risk.</p></fieldset>
     ${fld('preferences.authStatement', 'How I answer authorization questions', { area: true, cls: 'full', ph: 'For application forms; never printed on the resume' })}`)}
 
   ${['education', 'experience', 'projects', 'leadership'].map((k) => sec(k, ENTRY[k].title, plural(p[k].length, 'entry', 'entries'), `<div class="pf-entries">${p[k].map((e, i) => entryCard(k, e, i, p[k].length)).join('') || '<p class="empty">Nothing yet.</p>'}</div>
@@ -774,7 +776,7 @@ function kwPanel(compact) {
 }
 
 /* ---------- job page ---------- */
-const STATUS_TXT = { sponsors: ['Sponsors visas', 'v-yes'], cpt_opt_ok: ['CPT / OPT welcome', 'v-yes'], not_stated: ['Not stated', 'v-unknown'], no_sponsorship: ['No sponsorship', 'v-no'], citizens_only: ['U.S. citizens only', 'v-no'], clearance_required: ['Clearance required', 'v-no'] };
+const STATUS_TXT = { auth_required: ['U.S. work authorization · CPT/OPT counts', 'v-yes'], sponsors: ['Sponsors visas', 'v-yes'], cpt_opt_ok: ['CPT / OPT welcome', 'v-yes'], not_stated: ['Not stated', 'v-unknown'], no_sponsorship: ['No future sponsorship', 'v-no'], citizens_only: ['U.S. citizens only', 'v-no'], clearance_required: ['Clearance required', 'v-no'] };
 const quote = (q) => q ? `<q class="ev-q">${esc(q)}</q>` : '';
 function factsPanel(J, a, job) {
   if (!a) {
@@ -788,7 +790,7 @@ function factsPanel(J, a, job) {
           : '<p class="empty">This application was added by hand, so no posting facts are stored yet.</p>'}
       <p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p></section>`;
   }
-  const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[sp.status] || STATUS_TXT.not_stated;
+  const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
   const Sk = C.skillSet(P.data, I.S.settings);
   const row = (k, v, ev) => v ? `<dt>${k}</dt><dd>${v}${quote(ev)}</dd>` : '';
   const grad = au.gradText || [au.gradFrom, au.gradTo].filter(Boolean).join(' – ');
@@ -802,9 +804,9 @@ function factsPanel(J, a, job) {
       ${row('Deadline', tm.deadline ? esc(I.fmt(tm.deadline)) : '')}
       ${row('Location', esc([lc.workMode !== 'unknown' ? lc.workMode : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
       ${row('Pay', esc(a.pay))}
-      <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
+      <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
     </dl>
-    ${(a.redFlags || []).length ? `<div class="notice warn"><span><b>Watch out:</b> ${a.redFlags.map(esc).join(' · ')}</span></div>` : ''}
+    ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     <div class="kw-l"><span class="sk-l">Keywords</span>${(a.keywords || []).map((k) => `<span class="chip ${C.hasSkill(k.term, Sk) ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${C.hasSkill(k.term, Sk) ? ' · in your profile' : ''}">${esc(k.term)}</span>`).join('')}</div>
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
@@ -886,7 +888,7 @@ function fitRing(f) {
   if (f.total === null) return `<span class="ring none" title="Not enough information"><span>—</span></span>`;
   return `<span class="ring ${I.band(f.total)}" style="--p:${f.total}" title="Fit ${f.total} of 100"><span>${f.total}</span></span>`;
 }
-const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], na: ['na', '–', 'Not required'] };
+const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], risk: ['warn', '!', 'Risk'], na: ['na', '–', 'Not required'] };
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
   return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${e.evidence ? `<q>${esc(e.evidence)}</q>` : ''}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
@@ -916,12 +918,13 @@ function verdict(J, a, f) {
   const days = dl ? I.daysFrom(dl) : null;
   const part = (k) => f.parts.find((p) => p.k === k) || { v: null, note: '' };
   const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'] };
-  const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, ELIG_GOTO[e.key]]);
+  const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown' || e.status === 'risk').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, e.status === 'risk' ? null : ELIG_GOTO[e.key]]);
   const sk = part('skills'); items.push([sk.v === null ? 'warn' : sk.v >= 0.8 ? 'ok' : 'warn', `Skills: ${sk.note}`, sk.v !== null && sk.v < 0.8 ? ['sec:skills', 'Profile › Skills'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
-    : f.verdict === 'check' && f.total >= 55 ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
+    : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
+    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? `Fit ${f.total} · eligible, with a sponsorship risk to weigh`
       : f.total >= 75 ? 'Strong fit · worth applying' : f.total >= 55 ? 'Reasonable fit · tailor the resume to close gaps' : 'Weak fit · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
   const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your master resume']
@@ -1163,7 +1166,7 @@ function applyPanel(J, st, appliedOn) {
   const rWarn = [unv ? `${plural(unv, 'bullet needs', 'bullets need')} checking <button type="button" class="linkbtn" data-goto="bul:${esc(firstUnv)}">Show me →</button>` : '',
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them →</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it →</a>` : ''].filter(Boolean);
-  const answers = [['Work authorization', pr.authStatement], ['Will you need sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
+  const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
     ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>

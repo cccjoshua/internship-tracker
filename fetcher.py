@@ -60,7 +60,9 @@ DEFAULT_WEIGHTS = {"fit": 30, "skills": 25, "sponsor": 20, "recency": 15, "degre
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
 DEFAULT_PLACES = ["TX", "Remote"]
 NO_SPONSOR_PENALTY = 20
-NO_SPONSOR_CAP = 40  # a posting that will not sponsor never ranks above this (core.js DEFAULTS.noSponsorCap)
+NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sponsor (core.js DEFAULTS.noSponsorCap)
+INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
+INTERN_NO_SPONSOR_CAP = 70
 RECENCY_HALF_LIFE = 5
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
@@ -904,6 +906,7 @@ def settings_of(s):
         "places": s["places"] if isinstance(s.get("places"), list) else DEFAULT_PLACES,
         "mySkills": s["mySkills"] if isinstance(s.get("mySkills"), list) else DEFAULT_MY_SKILLS,
         "noSponsorPenalty": max(0.0, _num(s.get("noSponsorPenalty"), NO_SPONSOR_PENALTY)),
+        "internNoSponsorPenalty": max(0.0, _num(s.get("internNoSponsorPenalty"), INTERN_NO_SPONSOR_PENALTY)),
         "recencyHalfLife": max(0.5, _num(s.get("recencyHalfLife"), RECENCY_HALF_LIFE)),
     }
 
@@ -938,6 +941,11 @@ def sponsor_of(l):
     return "unknown"
 
 
+def listing_is_internship(l):
+    """Simplify's feed lists internships only; others count when the title says so. Mirrors core.js listingIsInternship."""
+    return l.get("source") == "simplify" or bool(re.search(r"\bintern(ship)?s?\b|\bco-?op\b", str(l.get("role") or ""), re.I))
+
+
 def components(l, settings=None, today=None):
     """Component values in [0, 1]. Same rules as components() in core.js."""
     s = settings_of(settings)
@@ -956,8 +964,9 @@ def components(l, settings=None, today=None):
     if sp == "yes" or l.get("friendly"):
         sponsor = max(sponsor, 0.9)
     no_sponsor = sp == "no"
+    hard = no_sponsor and (bool(l.get("optExcluded")) or not listing_is_internship(l))
     if no_sponsor:
-        sponsor = 0.0
+        sponsor = 0.0 if hard else 0.15
     try:
         age = max(0, (today - dt.date.fromisoformat(l.get("posted"))).days)
     except (TypeError, ValueError):
@@ -971,9 +980,9 @@ def components(l, settings=None, today=None):
     hit = any(p in x or (p == "tx" and "texas" in x) for x in locs for p in places)
     location = 1.0 if hit else 0.5
     return {
-        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor,
+        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor, "hard": hard,
         "friendly": (not no_sponsor) and (sp == "yes" or bool(l.get("friendly"))),
-        "penalty": s["noSponsorPenalty"] if no_sponsor else 0,
+        "penalty": s["noSponsorPenalty"] if hard else s["internNoSponsorPenalty"] if no_sponsor else 0,
         "v": {"fit": fit, "skills": skills, "sponsor": sponsor, "recency": recency, "degree": degree, "location": location},
     }
 
@@ -992,7 +1001,7 @@ def score_parts(l, settings=None, today=None):
     total = 0.0
     for p in parts:
         total += p["pts"]
-    c["total"] = max(0, min(NO_SPONSOR_CAP if c["noSponsor"] else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
+    c["total"] = max(0, min(NO_SPONSOR_CAP if c["hard"] else INTERN_NO_SPONSOR_CAP if c["noSponsor"] else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
     c["parts"] = parts
     return c
 

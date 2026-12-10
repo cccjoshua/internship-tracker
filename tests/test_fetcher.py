@@ -120,9 +120,14 @@ class Scoring(unittest.TestCase):
     def test_no_sponsor_penalty_and_recency(self):
         l = self.listing(noSponsor=True)
         c = fetcher.score_parts(l, {}, self.TODAY)
-        self.assertEqual(c["penalty"], 20)
-        self.assertEqual(c["v"]["sponsor"], 0)
-        self.assertEqual(fetcher.score_parts(l, {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
+        intern = fetcher.listing_is_internship(l)
+        self.assertEqual(c["penalty"], 8 if intern else 20)  # an internship is still workable on CPT
+        self.assertEqual(c["v"]["sponsor"], 0.15 if intern else 0)
+        x = fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {}, self.TODAY)
+        self.assertEqual(x["penalty"], 20)
+        self.assertEqual(x["v"]["sponsor"], 0)
+        self.assertLessEqual(x["total"], fetcher.NO_SPONSOR_CAP)
+        self.assertEqual(fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
         old = fetcher.score_parts(self.listing(posted="2026-10-23"), {}, self.TODAY)["v"]["recency"]
         self.assertAlmostEqual(old, 0.5)
         self.assertAlmostEqual(fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 10}, self.TODAY)["v"]["recency"], 0.5 ** 0.5)

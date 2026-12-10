@@ -656,9 +656,13 @@ Rules:
 - Use only what the posting text states. Never guess. Use empty strings, empty lists, null or "not_stated" when the text is silent.
 - Evidence fields are short verbatim quotes (under 200 characters) copied from the posting.
 - Sponsorship status: "sponsors" if it says it sponsors or will sponsor visas; "cpt_opt_ok" if it welcomes CPT/OPT/F-1 or international students without promising sponsorship;
-  "no_sponsorship" if it will not sponsor now or in the future, requires authorization without sponsorship, says candidates must not require sponsorship,
-  or requires being "authorized to work in the United States now and in the future" (that wording excludes students who will need sponsorship later); "citizens_only" if U.S. citizenship (or permanent residency) is required;
+  "no_sponsorship" only if it explicitly says it will not sponsor (now or in the future), requires authorization without sponsorship, says candidates must not require sponsorship,
+  or requires being "authorized to work in the United States now and in the future"; "citizens_only" if U.S. citizenship (or permanent residency) is required;
   "clearance_required" if a security clearance is required; otherwise "not_stated".
+  A plain "open to candidates legally authorized to work in the United States" (or "must be eligible to work in the U.S.") with no word about sponsorship or the future is "not_stated":
+  F-1 students on CPT or OPT are legally authorized to work, so that sentence does not exclude them. Quote it as evidence, and do not list it as a red flag.
+- The candidate is an F-1 international MS student who works internships on CPT and can work on OPT after graduating. redFlags are only things that would actually block them:
+  citizenship or clearance, CPT/OPT not accepted, or explicit no-sponsorship wording.
 - Skills and keywords use short canonical names as a resume would list them (e.g. "Python", "SQL", "Tableau", "ETL", "Data visualization", "Machine learning", "Stakeholder communication").
   Do not list generic words (e.g. "team", "intern", "data").
 - requiredSkills / preferredSkills hold concrete, checkable skills a resume can show: languages, tools, platforms, methods, CS fundamentals
@@ -684,18 +688,29 @@ def analyze(meta, pasted=None, refetch=False):
 
 
 def check_sponsorship(a, text):
-    """Safety net for the most costly mistake: wording that excludes anyone who will need sponsorship
-    ("authorized ... now and in the future", "must not require sponsorship") must never read as "not stated"."""
+    """Safety nets for both costly mistakes:
+    1. wording that excludes anyone who will need sponsorship ("authorized ... now and in the future", "must not
+       require sponsorship") must never read as "not stated";
+    2. the plain "legally authorized to work in the United States", which an F-1 student on CPT/OPT meets, must never
+       read as "no sponsorship" when the posting has no sponsorship wording anywhere."""
     sp = a.get("sponsorship") if isinstance(a.get("sponsorship"), dict) else None
-    if sp is None or sp.get("status") not in ("not_stated", "cpt_opt_ok"):
+    if sp is None:
         return a
     m = fetcher.NO_SPONSOR.search(text or "") or fetcher.NO_SPONSOR.search(sp.get("evidence") or "")
-    if m:
+    if sp.get("status") in ("not_stated", "cpt_opt_ok") and m:
         lo = max(0, m.start() - 40)
         sp["status"] = "no_sponsorship"
         sp["evidence"] = sp.get("evidence") or (text[lo:m.end() + 40].strip()[:200])
-        sp["note"] = "Requires work authorization without sponsorship, now and in the future. Students who will need H-1B sponsorship later are usually screened out."
+        sp["note"] = "Says it will not sponsor now or in the future. For an internship you can still work on CPT, but answering “Yes” to the future-sponsorship question is often screened out."
+    elif sp.get("status") == "no_sponsorship" and not m and not SPONSOR_WORDS.search(sp.get("evidence") or "") and not fetcher.OPT_EXCLUDED.search(text or ""):
+        sp["status"] = "not_stated"
+        sp["note"] = "Asks for U.S. work authorization only. F-1 students on CPT/OPT are authorized; nothing says the employer refuses sponsorship."
+        a["redFlags"] = [f for f in (a.get("redFlags") or []) if not AUTH_FLAG.search(str(f))]
     return a
+
+
+SPONSOR_WORDS = re.compile(r"sponsor|visa|h-?1b|immigration|green card|permanent resid|in the future", re.I)  # mirrors core.js SPONSOR_WORDS
+AUTH_FLAG = re.compile(r"authori[sz]|sponsor|visa|f-?1|international|cpt|opt\b|citizen", re.I)
 
 
 # ---------------------------------------------------------------- profile text for prompts

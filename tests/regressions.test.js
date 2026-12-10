@@ -26,8 +26,8 @@ test('#1 unknown components get no free points and are not counted as gaps', () 
   assert.equal(r.total, null);
   const r2 = C.fit(PROFILE, Object.assign({ audience: { degreeLevels: ['Master'] }, location: { workMode: 'onsite', places: ['Austin, TX'] } }, a), { settings: SET, role: 'Software Engineer Intern' });
   assert.equal(r2.total, 93); // Python is only listed (0.7 credit), SQL is shown at work: skills 0.85, everything else full
-  assert.equal(r2.verdict, 'check'); // sponsorship and CPT/OPT not stated: open questions, not a score bonus
-  assert.ok(r2.open.includes('Future sponsorship'));
+  assert.equal(r2.verdict, 'ok'); // an F-1 intern on CPT: silence on sponsorship is neither a question nor a score bonus
+  assert.equal(r2.parts.find((p) => p.k === 'auth').known, false);
 });
 
 test('#2 graduation outside the window blocks and caps, whatever else scores', () => {
@@ -116,4 +116,35 @@ test('CPT/OPT exclusion is a fail for a student who needs CPT/OPT, never "friend
     assert.equal(r.verdict, 'blocked');
   }
   assert.ok(!C.OPT_EXCLUDED.test('CPT and OPT students are welcome to apply.'));
+});
+
+test('F-1 on CPT: "legally authorized to work in the United States" is met, even when the model called it no sponsorship', () => {
+  const ev = 'This position is open to candidates who are legally authorized to work in the United States.';
+  const a = { requiredSkills: ['Python', 'SQL'], audience: { degreeLevels: ['Master'] }, location: { workMode: 'onsite', places: ['Austin, TX'] },
+    sponsorship: { status: 'no_sponsorship', evidence: ev }, redFlags: ['Open only to candidates legally authorized to work in the US, which likely excludes F-1 students'] };
+  const r = C.fit(PROFILE, a, { settings: SET, role: 'ML Research Intern' });
+  assert.equal(r.verdict, 'ok');
+  assert.equal(r.authStatus, 'auth_required');
+  assert.equal(r.eligibility.find((e) => e.key === 'cptopt').status, 'meets');
+  assert.deepEqual(C.redFlagsFor(a), []);
+  assert.equal(C.authStatus({ status: 'not_stated', evidence: ev }), 'auth_required');
+});
+
+test('F-1 intern: "no sponsorship now or in the future" is a risk below the strong band, never a blocker; full-time still blocks', () => {
+  const a = { requiredSkills: ['Python', 'SQL'], audience: { degreeLevels: ['Master'] }, location: { workMode: 'onsite', places: ['Austin, TX'] },
+    sponsorship: { status: 'no_sponsorship', evidence: 'Must be authorized to work in the U.S. now and in the future without sponsorship.' } };
+  const r = C.fit(PROFILE, a, { settings: SET, role: 'Data Analyst Intern' });
+  assert.equal(r.verdict, 'check');
+  assert.ok(r.total <= 70, String(r.total));
+  assert.deepEqual(r.blockers, []);
+  assert.equal(r.eligibility.find((e) => e.key === 'sponsorship').status, 'risk');
+  assert.equal(C.fit(PROFILE, a, { settings: SET, role: 'Data Analyst' }).verdict, 'blocked');
+});
+
+test('F-1 intern: CPT/OPT not accepted, or citizenship required, still blocks', () => {
+  const base = { requiredSkills: ['Python'], audience: { degreeLevels: ['Master'] } };
+  const opt = C.fit(PROFILE, Object.assign({ sponsorship: { status: 'not_stated', evidence: 'We are unable to accept candidates on CPT or OPT.' } }, base), { settings: SET, role: 'SWE Intern' });
+  assert.equal(opt.verdict, 'blocked');
+  const cit = C.fit(PROFILE, Object.assign({ sponsorship: { status: 'citizens_only', evidence: 'Must be a U.S. citizen.' } }, base), { settings: SET, role: 'SWE Intern' });
+  assert.equal(cit.verdict, 'blocked');
 });

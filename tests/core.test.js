@@ -17,9 +17,12 @@ test('settings change the score immediately', () => {
 test('manual listings use the sponsorship field and free-text degree', () => {
   const s = C.score({ company: 'B', role: 'Data Engineer Intern', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {}, '2026-10-28');
   assert.equal(s.sponsor, 'no');
-  assert.equal(s.pen, 20);
+  assert.equal(s.pen, 8); // an internship that will not sponsor later is still workable on CPT
   assert.equal(s.track, 'DE');
-  assert.deepEqual(s.flags, ['No sponsorship']);
+  assert.deepEqual(s.flags, ['No future sponsorship']);
+  const ft = C.score({ company: 'B', role: 'Data Engineer', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {}, '2026-10-28');
+  assert.equal(ft.pen, 20);
+  assert.deepEqual(ft.flags, ['No sponsorship']);
 });
 
 test('action labels', () => {
@@ -186,10 +189,13 @@ test('skills shown at work count more than skills only listed', () => {
   assert.equal(C.skillDepth('Python', C.skillSet(unconf, {})), 'listed');
 });
 
-test('a posting that will not sponsor never ranks above the cap', () => {
+test('an internship that will not sponsor later stays below Apply now; CPT/OPT turned away is low priority', () => {
   const s = C.score(L({ noSponsor: true, h1b: 99999 }), {}, '2026-10-28');
-  assert.ok(s.total <= C.DEFAULTS.noSponsorCap);
-  assert.equal(C.action(s, {})[0], 'low');
+  assert.ok(s.total <= C.DEFAULTS.internNoSponsorCap);
+  assert.notEqual(C.action(s, {})[0], 'now');
+  const x = C.score(L({ noSponsor: true, optExcluded: true, h1b: 99999 }), {}, '2026-10-28');
+  assert.ok(x.total <= C.DEFAULTS.noSponsorCap);
+  assert.equal(C.action(x, {})[0], 'low');
 });
 
 const RES = (bullets, extra) => Object.assign({ header: { name: 'A', contact: 'Houston, TX | a@b.c | linkedin.com/in/a' }, sections: [

@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.4.2 · Work authorization for an F-1 intern (Dec 10, 2026)
+- **Plain "legally authorized to work in the United States" is met** by an F-1 student on CPT/OPT. It no longer reads as "no sponsorship": the analysis prompt says so, `ai.check_sponsorship` corrects the model when the posting has no sponsorship wording, and `core.authStatus` fixes older saved analyses without re-running Claude (with their red flags).
+- **Two separate questions.** *Work authorization for this internship*: blocked only by CPT/OPT not accepted, citizenship or clearance. *Sponsorship after graduation (return offer)*: "no sponsorship now or in the future" is a **risk**, not a blocker, for an internship (still a blocker for a full-time role).
+- **Score:** a job with a sponsorship risk stays eligible but is capped at 70 (below "strong fit"); silence on sponsorship is neither a gap nor a bonus. Listings: an internship that refuses future sponsorship gets an 8-point penalty and a cap of 70 ("Tailor first", never "Apply now"); CPT/OPT turned away keeps the 20-point penalty and the cap of 40.
+- **Profile:** new "STEM-designated degree (STEM OPT)" question. **Apply kit:** "Legally authorized to work in the U.S.?" answer added next to the sponsorship question.
+
 ## 0.4.1 · Apple reference styling (Nov 7, 2026)
 - Visual pass against the Apple `DESIGN.md` from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (copy in `docs/reference/apple-DESIGN.md`). Mostly stylesheets; the Documents table markup changed too. No logic or data changes.
 - One Action Blue (`#0066CC`, `#2997FF` on dark) for links, buttons and selection; solid 2px focus ring in `#0071E3`.

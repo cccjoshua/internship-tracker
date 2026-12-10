@@ -306,6 +306,18 @@ class StudioTest(unittest.TestCase):
         a = {"sponsorship": {"status": "not_stated", "evidence": "", "note": ""}}
         self.assertEqual(ai.check_sponsorship(a, "Open to all students. CPT welcome.")["sponsorship"]["status"], "not_stated")
 
+    def test_plain_work_authorization_is_not_no_sponsorship(self):
+        # F-1 students on CPT/OPT are legally authorized to work: this sentence alone must not read as "no sponsorship"
+        ev = "This position is open to candidates who are legally authorized to work in the United States."
+        a = {"sponsorship": {"status": "no_sponsorship", "evidence": ev, "note": ""}, "redFlags": ["Likely excludes F-1 students needing sponsorship", "Onsite 5 days"]}
+        ai.check_sponsorship(a, "Build a benchmark. " + ev + " Pay $44-$63.")
+        self.assertEqual(a["sponsorship"]["status"], "not_stated")
+        self.assertEqual(a["redFlags"], ["Onsite 5 days"])
+        # an explicit refusal elsewhere in the posting keeps it
+        a = {"sponsorship": {"status": "no_sponsorship", "evidence": ev, "note": ""}}
+        ai.check_sponsorship(a, ev + " We are unable to sponsor visas for this role.")
+        self.assertEqual(a["sponsorship"]["status"], "no_sponsorship")
+
     def test_cover_letter_uses_style_samples_but_only_profile_facts(self):
         self.req("POST", "/api/ai/key", {"key": KEY})
         prof = dict(PROFILE, coverLetter={"samples": ["MY OLD LETTER STYLE SAMPLE"], "availability": "May 2027"})

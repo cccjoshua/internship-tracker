@@ -26,8 +26,12 @@
       'Regression', 'Tableau', 'Data visualization', 'ETL', 'Data modeling', 'Databases', 'Git', 'Java', 'C#', 'C/C++',
       'JavaScript', 'LLMs', 'Prompt engineering'],
     noSponsorPenalty: 20,
-    /* A posting that will not sponsor never ranks above this, so it never sits among your first-priority listings. */
+    /* A posting that turns away CPT/OPT candidates (or a full-time role that will not sponsor) never ranks above this. */
     noSponsorCap: 40,
+    /* An internship that says "no sponsorship now or in the future" can still be worked on CPT: the risk is the
+       screening question and the return offer, so it is held below topScore (never "Apply now") but not buried. */
+    internNoSponsorPenalty: 8,
+    internNoSponsorCap: 70,
     recencyHalfLife: 5,
     topScore: 75,
     minScore: 55,
@@ -104,6 +108,8 @@
   };
   const sponsorOf = (l) => (l.noSponsor || l.sponsor === 'no') ? 'no' : (l.friendly || l.sponsor === 'yes') ? 'yes' : 'unknown';
   const trackOf = (l) => l.track || inferTrack(l.role, l.category);
+  /* Simplify's feed lists internships only; a clipped or hand-added listing counts as one when its title says so. */
+  const listingIsInternship = (l) => l.source === 'simplify' || /\bintern(ship)?s?\b|\bco-?op\b/i.test(String(l.role || ''));
   const locationsOf = (l) => Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location ? [l.location] : []);
   const num = (x, d) => { const n = Number(x); return Number.isFinite(n) ? n : d; };
 
@@ -116,6 +122,7 @@
       places: Array.isArray(s.places) ? s.places : DEFAULTS.places,
       mySkills: Array.isArray(s.mySkills) ? s.mySkills : DEFAULTS.mySkills,
       noSponsorPenalty: Math.max(0, num(s.noSponsorPenalty, DEFAULTS.noSponsorPenalty)),
+      internNoSponsorPenalty: Math.max(0, num(s.internNoSponsorPenalty, DEFAULTS.internNoSponsorPenalty)),
       recencyHalfLife: Math.max(0.5, num(s.recencyHalfLife, DEFAULTS.recencyHalfLife))
     };
   }
@@ -137,7 +144,11 @@
     let sponsor = sponsorEvidence(l);
     if (sp === 'yes' || l.friendly) sponsor = Math.max(sponsor, 0.9);
     const noSponsor = sp === 'no';
-    if (noSponsor) sponsor = 0.0;
+    /* Hard: CPT/OPT turned away, or a non-internship that will not sponsor. Soft: an internship that only says it
+       will not sponsor later (still workable on CPT). */
+    const intern = listingIsInternship(l);
+    const hard = noSponsor && (!!l.optExcluded || !intern);
+    if (noSponsor) sponsor = hard ? 0.0 : 0.15;
 
     const age0 = daysBetween(l.posted, todayIso);
     const age = age0 === null ? 30 : Math.max(0, age0);
@@ -152,8 +163,8 @@
     const location = hit ? 1.0 : 0.5;
 
     return {
-      track, matched, missing, noSponsor, friendly: !noSponsor && (sp === 'yes' || !!l.friendly),
-      penalty: noSponsor ? s.noSponsorPenalty : 0,
+      track, matched, missing, noSponsor, hard, friendly: !noSponsor && (sp === 'yes' || !!l.friendly),
+      penalty: hard ? s.noSponsorPenalty : noSponsor ? s.internNoSponsorPenalty : 0,
       v: { fit, skills, sponsor, recency, degree, location }
     };
   }
@@ -171,18 +182,18 @@
     for (const p of parts) sum += p.pts;
     const flags = [];
     if (c.friendly) flags.push('CPT/OPT friendly');
-    if (c.noSponsor) flags.push('No sponsorship');
+    if (c.noSponsor) flags.push(c.hard ? (l.optExcluded ? 'CPT/OPT not accepted' : 'No sponsorship') : 'No future sponsorship');
     if (l.source === 'simplify' && !l.textRead) flags.push('Text not read');
     return {
-      total: Math.max(0, Math.min(c.noSponsor ? DEFAULTS.noSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track,
-      matched: c.matched, missing: c.missing, sponsor: c.noSponsor ? 'no' : c.friendly ? 'yes' : 'unknown', flags
+      total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track,
+      matched: c.matched, missing: c.missing, sponsor: c.noSponsor ? 'no' : c.friendly ? 'yes' : 'unknown', hardBlock: c.hard, flags
     };
   }
 
   /* Recommended next step: Apply now / Tailor first / Low priority. */
   function action(scored, settings) {
     const top = num((settings || {}).topScore, DEFAULTS.topScore), min = num((settings || {}).minScore, DEFAULTS.minScore);
-    if (scored.sponsor === 'no' || scored.total < min) return ['low', 'Low priority'];
+    if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
     if ((scored.missing || []).length >= 2 || scored.total < top) return ['tailor', 'Tailor first'];
     return ['now', 'Apply now'];
   }
@@ -278,6 +289,8 @@
   const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role fit', location: 'Location', auth: 'Work authorization' };
   const FIT_WEIGHTS = { skills: 35, education: 15, experience: 10, role: 15, location: 10, auth: 15 };
   const MIN_COVERAGE = 0.6, BLOCKED_CAP = 35, IMPLIED_CREDIT = 0.5;
+  /* An eligible job with a sponsorship risk (an internship that will not sponsor later) stays below the 75 "strong fit" band. */
+  const RISK_CAP = 70;
   const ALIAS = {
     'database systems': 'databases', 'relational databases': 'databases', 'database': 'databases', 'dbms': 'databases',
     js: 'javascript', 'node': 'node.js', nodejs: 'node.js', ts: 'typescript', py: 'python', postgres: 'postgresql', ml: 'machine learning',
@@ -375,6 +388,28 @@
   /* "CPT and OPT students are welcome", "F-1 students on CPT are eligible": checked sentence by sentence, never a negated one. */
   const OPT_WELCOME = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(welcome|eligible|encouraged|accept(ed)?|consider(ed)?)\b/i;
   const optWelcome = (t) => String(t || '').split(/(?<=[.!?;])\s+/).some((x) => OPT_WELCOME.test(x) && !OPT_EXCLUDED.test(x) && !/\b(not|no|never|ineligible|unable|cannot)\b/i.test(x));
+  /* Wording that really is about sponsorship ("will not sponsor", "now and in the future", H-1B), as opposed to the
+     plain "open to candidates legally authorized to work in the United States", which an F-1 student on CPT/OPT meets. */
+  const SPONSOR_WORDS = /sponsor|visa|h-?1b|immigration|green card|permanent resid|now\s+and\s+in\s+the\s+future|now\s+or\s+in\s+the\s+future|\bfuture\b/i;
+  const AUTH_ONLY = /(legally\s+)?(authori[sz]ed|eligible|permitted)\s+to\s+work\s+(in|for)\s+(the\s+)?(united\s+states|u\.?s\.?a?\b)|(u\.?s\.?|united\s+states)\s+work\s+authori[sz]ation/i;
+  /* The sponsorship status the fit uses. A model that read the plain authorization sentence as "no sponsorship" is
+     corrected here, so older saved analyses are judged right without re-running Claude. */
+  function authStatus(spo) {
+    spo = spo || {};
+    const raw = spo.status || 'not_stated', evd = String(spo.evidence || '');
+    if (['not_stated', 'cpt_opt_ok', ''].includes(raw) && NOW_FUTURE.test(evd + ' ' + (spo.note || ''))) return 'no_sponsorship';
+    if (raw === 'no_sponsorship' && evd && !SPONSOR_WORDS.test(evd) && AUTH_ONLY.test(evd)) return 'auth_required';
+    if (raw === 'not_stated' && AUTH_ONLY.test(evd) && !SPONSOR_WORDS.test(evd)) return 'auth_required';
+    return raw;
+  }
+  /* Red flags the model wrote from the same misreading ("likely excludes F-1 students") are dropped with it. */
+  const AUTH_FLAG = /authori[sz]|sponsor|visa|f-?1|international|cpt|opt\b|citizen/i;
+  function redFlagsFor(a) {
+    a = a || {};
+    const flags = Array.isArray(a.redFlags) ? a.redFlags : [];
+    return authStatus(a.sponsorship) === 'auth_required' ? flags.filter((x) => !AUTH_FLAG.test(String(x)) || OPT_EXCLUDED.test(String(x))) : flags;
+  }
+  const isInternship = (role, a) => /\bintern(ship)?s?\b|\bco-?op\b|\bsummer\s+(analyst|associate)\b/i.test(String(role || '')) || /\bintern/i.test(String(((a || {}).timing || {}).term || '')) || /intern/i.test(String(((a || {}).audience || {}).enrollment || '')) || (!role && /intern/i.test(String((a || {}).summary || '')));
   const elig = (key, label, status, detail, evidence) => ({ key, label, status, detail: detail || '', evidence: evidence || '' });
   const known = (x) => x !== null && x !== undefined;
 
@@ -474,27 +509,51 @@
     const usCitizen = pref.usCitizen === true ? true : (pref.usCitizen === false || needs === true) ? false : null;
     const optAns = pref.needsCptOpt !== undefined ? pref.needsCptOpt : pref.cptOpt; // Profile field: "Will you work this internship on CPT or OPT?"
     const usesOpt = optAns === true ? true : optAns === false ? false : null;
+    const stem = pref.stemOpt === true;
+    const intern = isInternship(ctx.role, a);
     const spo = a.sponsorship || {}, said = (spo.evidence || '') + ' ' + (spo.note || '');
-    const st = ['not_stated', 'cpt_opt_ok', undefined, ''].includes(spo.status) && NOW_FUTURE.test(said) ? 'no_sponsorship' : (spo.status || 'not_stated');
+    const st = authStatus(spo);
     const optOut = OPT_EXCLUDED.test(said) || (a.redFlags || []).some((x) => OPT_EXCLUDED.test(String(x)));
     const ev = spo.evidence || '';
+    const later = stem ? 'OPT plus the STEM extension (up to 3 years)' : 'OPT (12 months, up to 3 years for a STEM degree)';
+    const ref = ctx.h1b || ctx.lca ? ` · reference only: ${[ctx.lca ? `${Number(ctx.lca).toLocaleString('en-US')} tech H-1B filings${ctx.lcaPeriod ? ' in ' + ctx.lcaPeriod : ' in the last 12 months'}` : '', ctx.h1b ? `${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals${ctx.h1bYear ? ' in ' + ctx.h1bYear : ''}` : ''].filter(Boolean).join(', ')} (employer-wide, not a commitment for this role)` : '';
     if (st === 'citizens_only' || st === 'clearance_required') {
       const what = st === 'citizens_only' ? 'U.S. citizenship required' : 'Security clearance required';
       const stc = usCitizen === false ? 'fails' : (usCitizen === true && st === 'citizens_only') ? 'meets' : 'unknown';
       eligibility.push(elig('citizenship', st === 'citizens_only' ? 'Citizenship' : 'Security clearance', stc, usCitizen === null ? `${what}; your Profile does not say` : what, ev));
     } else eligibility.push(elig('citizenship', 'Citizenship / clearance', 'na', 'Not required by the posting'));
-    if (optOut) eligibility.push(elig('cptopt', 'Internship authorization (CPT/OPT)', usesOpt === true ? 'fails' : usesOpt === false ? 'meets' : 'unknown', 'The posting does not accept CPT/OPT candidates', ev));
-    else if (st === 'cpt_opt_ok' || optWelcome(said)) eligibility.push(elig('cptopt', 'Internship authorization (CPT/OPT)', 'meets', 'CPT / OPT welcome', ev));
-    else eligibility.push(elig('cptopt', 'Internship authorization (CPT/OPT)', usesOpt === false ? 'na' : 'unknown', usesOpt === false ? 'You do not need CPT/OPT' : 'Not stated in the posting'));
-    if (st === 'no_sponsorship') eligibility.push(elig('sponsorship', 'Future sponsorship', needs === true ? 'fails' : needs === false ? 'meets' : 'unknown', 'Requires work authorization without sponsorship, now and in the future', ev));
-    else if (st === 'sponsors') eligibility.push(elig('sponsorship', 'Future sponsorship', 'meets', 'Says it sponsors visas', ev));
-    else eligibility.push(elig('sponsorship', 'Future sponsorship', needs === false ? 'na' : 'unknown', 'Not stated' + (ctx.h1b || ctx.lca ? ` · reference only: ${[ctx.lca ? `${Number(ctx.lca).toLocaleString('en-US')} tech H-1B filings${ctx.lcaPeriod ? ' in ' + ctx.lcaPeriod : ' in the last 12 months'}` : '', ctx.h1b ? `${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals${ctx.h1bYear ? ' in ' + ctx.h1bYear : ''}` : ''].filter(Boolean).join(', ')} (employer-wide, not a commitment for this role)` : ''), st === 'cpt_opt_ok' ? '' : ev));
+    /* Working this role. An F-1 student on CPT (internship) or OPT is legally authorized to work in the U.S. and needs no
+       employer sponsorship for it, so "must be authorized to work in the U.S." is met; only wording that turns away
+       CPT/OPT candidates, or citizenship/clearance, blocks the role itself. */
+    const wl = intern ? 'Work authorization for this internship' : 'Work authorization for this role';
+    const cpt = intern ? 'CPT' : 'OPT';
+    if (optOut) eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : usesOpt === false ? 'meets' : 'unknown', 'The posting does not accept CPT/OPT candidates', ev));
+    else if (usesOpt === false) eligibility.push(elig('cptopt', wl, 'na', 'You do not need CPT/OPT'));
+    else if (st === 'cpt_opt_ok' || optWelcome(said)) eligibility.push(elig('cptopt', wl, 'meets', 'CPT / OPT welcome', ev));
+    else if (st === 'citizens_only' || st === 'clearance_required') eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : 'unknown', 'CPT/OPT does not meet a citizenship or clearance requirement', ev));
+    else if (usesOpt !== true) eligibility.push(elig('cptopt', wl, 'unknown', 'Not stated in the posting'));
+    else if (st === 'auth_required') eligibility.push(elig('cptopt', wl, 'meets', `Asks for U.S. work authorization: an F-1 student on ${cpt} is authorized, with no employer sponsorship needed`, ev));
+    else if (st === 'no_sponsorship') eligibility.push(elig('cptopt', wl, 'risk', `You can work it on ${cpt} without sponsorship, but recruiters often screen out anyone who answers “Yes” to the future-sponsorship question. Ask the recruiter or apply with a referral`, ev));
+    else if (st === 'sponsors') eligibility.push(elig('cptopt', wl, 'meets', `Says it sponsors visas; ${cpt} covers the ${intern ? 'internship' : 'start'}`, ev));
+    else eligibility.push(elig('cptopt', wl, 'meets', `No restriction stated; ${cpt} covers ${intern ? 'an internship' : 'the start of a job'} unless the posting says otherwise`));
+    /* After graduation. For an internship this is about a return offer, not about doing the internship, so it is a risk,
+       never a blocker. For a full-time role that needs sponsorship it still blocks. */
+    const sl = intern ? 'Sponsorship after graduation (return offer)' : 'Future sponsorship (H-1B)';
+    if (needs === false) eligibility.push(elig('sponsorship', sl, st === 'no_sponsorship' ? 'meets' : 'na', st === 'no_sponsorship' ? 'Says no sponsorship; you do not need it' : 'You do not need sponsorship'));
+    else if (st === 'sponsors') eligibility.push(elig('sponsorship', sl, 'meets', 'Says it sponsors visas', ev));
+    else if (st === 'no_sponsorship') eligibility.push(intern
+      ? elig('sponsorship', sl, needs === true ? 'risk' : 'unknown', `Says it will not sponsor now or in the future. A return offer would rely on ${later}, with no H-1B from this employer`, ev)
+      : elig('sponsorship', sl, needs === true ? 'fails' : 'unknown', 'Requires work authorization without sponsorship, now and in the future', ev));
+    else eligibility.push(elig('sponsorship', sl, intern ? 'na' : 'unknown', (intern ? 'Not stated · matters only for a return offer' : 'Not stated') + ref));
     const authFails = eligibility.some((e) => ['citizenship', 'cptopt', 'sponsorship'].includes(e.key) && e.status === 'fails');
-    const authMeets = !authFails && (needs === false || st === 'sponsors') && !optOut;
-    v.auth = authFails ? 0 : authMeets ? 1 : (st === 'cpt_opt_ok' && !optOut) ? 0.8 : null;
-    notes.auth = ({ sponsors: 'Sponsors visas', cpt_opt_ok: 'CPT / OPT welcome', no_sponsorship: 'No sponsorship', citizens_only: 'Citizens only', clearance_required: 'Clearance required' })[st] || 'Not stated';
+    const authRisk = eligibility.some((e) => ['cptopt', 'sponsorship'].includes(e.key) && e.status === 'risk');
+    /* Silence ("not stated") stays unscored: no gap and no bonus. Only what the posting says moves the score. */
+    v.auth = authFails ? 0 : needs === false && !optOut ? 1 : st === 'sponsors' ? 1 : st === 'cpt_opt_ok' ? 0.95
+      : authRisk ? (intern ? 0.35 : 0.2) : st === 'auth_required' && usesOpt === true ? 0.85 : null;
+    notes.auth = ({ sponsors: 'Sponsors visas', cpt_opt_ok: 'CPT / OPT welcome', no_sponsorship: 'No future sponsorship', citizens_only: 'Citizens only', clearance_required: 'Clearance required', auth_required: 'U.S. work authorization (CPT/OPT counts)' })[st] || 'Not stated';
     if (optOut) notes.auth += ' · CPT/OPT not accepted';
-    if (st === 'not_stated' && ctx.h1b) notes.auth += ` · ${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals on record (reference)`;
+    else if (st === 'no_sponsorship' && intern && usesOpt === true) notes.auth += ' · internship OK on CPT, return-offer risk';
+    if ((st === 'not_stated' || st === 'auth_required') && ctx.h1b) notes.auth += ` · ${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals on record (reference)`;
     // total over the components that could be assessed
     const wt = (k) => Math.max(0, num(w[k], 0));
     let all = 0, kn = 0, got = 0;
@@ -505,12 +564,13 @@
       return { k, label: FIT_LABEL[k], v: ok ? v[k] : null, known: ok, pts: ok && kn ? wt(k) * v[k] / kn * 100 : 0, max: ok && kn ? wt(k) / kn * 100 : 0, weight: all ? wt(k) / all * 100 : 0, note: notes[k] };
     });
     const blockers = eligibility.filter((e) => e.status === 'fails').map((e) => `${e.label}: ${e.detail}`);
-    const open = eligibility.filter((e) => e.status === 'unknown');
+    const open = eligibility.filter((e) => e.status === 'unknown'), risks = eligibility.filter((e) => e.status === 'risk');
     let total = kn && coverage >= MIN_COVERAGE && known(v.skills) ? Math.round(got / kn * 100) : null;
-    const verdict = blockers.length ? 'blocked' : total === null ? 'insufficient' : open.length ? 'check' : 'ok';
+    const verdict = blockers.length ? 'blocked' : total === null ? 'insufficient' : open.length || risks.length ? 'check' : 'ok';
     const rawTotal = total;
     if (blockers.length && total !== null) total = Math.min(total, BLOCKED_CAP);
-    return { total, rawTotal, coverage: Math.round(coverage * 100) / 100, verdict, parts, track, blockers, open: open.map((e) => e.label), eligibility, flagged,
+    else if (risks.length && total !== null) total = Math.min(total, RISK_CAP);
+    return { total, rawTotal, coverage: Math.round(coverage * 100) / 100, verdict, parts, track, blockers, open: open.map((e) => e.label), risks: risks.map((e) => e.label), authStatus: st, internship: intern, eligibility, flagged,
       skills: { evidence: [...reqHit, ...optHit].map((x) => ({ term: show(x), depth: kind.get(x) === 'implied' ? 'implied' : depthOf.get(x) || 'work', required: req.indexOf(x) >= 0 })), reqHit: reqHit.map(show), reqMiss: req.filter((x) => reqHit.indexOf(x) < 0).map(show), optHit: optHit.map(show), optMiss: opt.filter((x) => optHit.indexOf(x) < 0).map(show), inferred } };
   }
 
@@ -694,7 +754,7 @@
   const RETRY_SECONDS = [5, 15, 60];
   const retryDelay = (n) => RETRY_SECONDS[Math.min(Math.max(0, n), RETRY_SECONDS.length - 1)];
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });
