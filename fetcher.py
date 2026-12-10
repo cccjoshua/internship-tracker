@@ -37,6 +37,7 @@ import math
 import os
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -93,8 +94,14 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
     "C/C++": r"c\+\+", "JavaScript": r"javascript", "TypeScript": r"typescript", "React": r"\breact\b",
     "Scala": r"\bscala\b", "Rust": r"\brust\b", "R": r"\bR\b(?![&\-/'])", "LLMs": r"\bllms?\b|large language model|generative ai|genai",
     "Prompt engineering": r"prompt engineering|prompting", "Databases": r"relational database|postgres|mysql|sql server|database",
+    # added Dec 2026: common in SWE / ML postings and missing before
+    "Computer vision": r"computer vision|image (recognition|processing|segmentation)|\bopencv\b", "Reinforcement learning": r"reinforcement learning|\brlhf\b",
+    "CUDA": r"\bcuda\b", "Go": r"\bGolang\b|\bGo\b(?=\s*[,/)]|\s+(?:or|and)\b)", "Swift": r"\bswift(ui)?\b", "Kotlin": r"\bkotlin\b",
+    "Android": r"\bandroid\b", "iOS": r"\bios\b", "Node.js": r"node\.?js", "REST APIs": r"\brest(ful)?\s+(apis?|services|web services)\b",
+    "NoSQL": r"nosql|mongodb|dynamodb|cassandra|\bredis\b", "MATLAB": r"\bmatlab\b", "Bash": r"\bbash\b|shell script", "CI/CD": r"ci/cd|continuous integration|github actions|jenkins",
+    "Data structures": r"data structures", "Time series": r"time[- ]series", "Clustering": r"\bclustering\b", "HTML/CSS": r"\bhtml5?\b|\bcss3?\b", ".NET": r"(?<![a-z])\.net\b|asp\.net",
 }
-CASE_SENSITIVE = {"R"}
+CASE_SENSITIVE = {"R", "Go"}
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
 
 CITIZEN = re.compile(r"(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship", re.I)
@@ -742,14 +749,39 @@ def find_deadline(text, today=None):
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
 
 
+_HOST_SLOTS, _HOST_LOCK = {}, threading.Lock()
+
+
+def _slot(url):
+    """At most two requests at a time per site: Workday answers 429 (Too Many Requests) to eight at once."""
+    host = urllib.parse.urlparse(url).netloc.lower().split(".", 1)[-1]
+    with _HOST_LOCK:
+        return _HOST_SLOTS.setdefault(host, threading.BoundedSemaphore(2))
+
+
 def _api(url, headers=None):
-    """GET an ATS API; a 404/410 means the posting was removed."""
-    try:
-        return http_get(url, headers, timeout=15)[2]
-    except urllib.error.HTTPError as e:
-        if e.code in (404, 410):
-            raise PostingClosed(f"HTTP {e.code}")
-        raise
+    """GET an ATS API; a 404/410 means the posting was removed. A 429 is retried twice after a pause."""
+    for attempt in range(3):
+        try:
+            with _slot(url):
+                return http_get(url, headers, timeout=15)[2]
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                raise PostingClosed(f"HTTP {e.code}")
+            if e.code == 429 and attempt < 2:
+                time.sleep(3 * (attempt + 1))
+                continue
+            raise
+
+
+_ASHBY = {}
+
+
+def _ashby_board(org):
+    """All open jobs of an Ashby board in one call (cached for this run)."""
+    if org not in _ASHBY:
+        _ASHBY[org] = json.loads(_api(f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(org)}?includeCompensation=true")).get("jobs") or []
+    return _ASHBY[org]
 
 
 def posting_text(url):
@@ -775,6 +807,29 @@ def posting_text(url):
         if re.match(r"^(job-boards|boards)(\.eu)?\.greenhouse\.io$", host) and len(parts) >= 3 and parts[1] == "jobs":
             b = _api(f"https://boards-api.greenhouse.io/v1/boards/{parts[0]}/jobs/{parts[2]}")
             return strip_html(html.unescape(json.loads(b).get("content", "")))
+        if host == "jobs.ashbyhq.com" and len(parts) >= 2:  # jobs.ashbyhq.com/<org>/<job id>[/application]
+            job = next((j for j in _ashby_board(parts[0]) if str(j.get("id")) == parts[1]), None)
+            if job is None:
+                raise PostingClosed("Ashby board no longer lists it")
+            comp = (job.get("compensation") or {}).get("compensationTierSummary") or ""
+            return " ".join(x for x in [job.get("title", ""), job.get("location", ""), job.get("descriptionPlain") or strip_html(job.get("descriptionHtml", "")), comp] if x)
+        m = re.search(r"/sites/([^/]+)/job/(\d+)", u.path)
+        if host.endswith("oraclecloud.com") and m:  # Oracle Recruiting Cloud (HCM)
+            q = f"expand=all&onlyData=true&finder=ById;Id=%22{m.group(2)}%22,siteNumber={urllib.parse.quote(m.group(1))}"
+            items = json.loads(_api(f"https://{u.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?{q}", {"Accept": "application/json"})).get("items") or []
+            if not items:
+                raise PostingClosed("Oracle has no posting")
+            it = items[0]
+            return " ".join(strip_html(it.get(k) or "") for k in ("Title", "ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr", "CorporateDescriptionStr"))
+        if host.endswith(".bamboohr.com") and len(parts) >= 2 and parts[0] == "careers":
+            j = json.loads(_api(f"https://{u.netloc}/careers/{parts[1]}/detail", {"Accept": "application/json"}))
+            op = ((j.get("result") or {}).get("jobOpening")) or {}
+            if not op:
+                raise PostingClosed("BambooHR has no posting")
+            return " ".join([op.get("jobOpeningName") or "", strip_html(op.get("description") or "")])
+        if host == "apply.workable.com" and len(parts) >= 3 and parts[1] == "j":
+            j = json.loads(_api(f"https://apply.workable.com/api/v2/accounts/{parts[0]}/jobs/{parts[2]}", {"Accept": "application/json"}))
+            return " ".join(strip_html(j.get(k) or "") for k in ("title", "description", "requirements", "benefits"))
         if host == "jobs.lever.co" and len(parts) >= 2:
             j = json.loads(_api(f"https://api.lever.co/v0/postings/{parts[0]}/{parts[1]}"))
             return " ".join([j.get("descriptionPlain", ""), *[strip_html(x.get("content", "")) for x in j.get("lists", [])], j.get("additionalPlain", "")])
@@ -783,7 +838,8 @@ def posting_text(url):
     except Exception:
         pass
     try:
-        _, _, b = http_get(url, {"Accept": "text/html"}, timeout=15, public_only=True)
+        with _slot(url):
+            _, _, b = http_get(url, {"Accept": "text/html"}, timeout=15, public_only=True)
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
             raise PostingClosed(f"HTTP {e.code}")
@@ -1121,6 +1177,10 @@ def refresh(user, listings_state=None, log=print, progress=None):
     # New postings first, then a once-a-day recheck so closed postings drop out.
     new = [it for it, _ in pre if it["id"] not in cache]
     stale = [it for it, _ in pre if it["id"] in cache and (cache[it["id"]].get("at") or "") < today]
+    # A read that failed for a passing reason (429, timeout) is tried again on the next refresh, up to 3 times a day.
+    retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today and not cache[it["id"]].get("read")
+             and not cache[it["id"]].get("closed") and (cache[it["id"]].get("tries") or 1) < 3]
+    stale += retry
     todo = (new + stale)[:MAX_TEXT_READS]
     if todo:
         progress("Reading postings", 0, len(todo))
@@ -1132,6 +1192,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
+                if not res.get("read") and not res.get("closed"):
+                    res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
                 cache[it["id"]] = res
     keep_ids = {it["id"] for it, _ in pre}
     cache = {k: v for k, v in cache.items() if k in keep_ids}

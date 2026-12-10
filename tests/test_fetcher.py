@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -274,3 +275,58 @@ class StripHtml(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AtsReaders(unittest.TestCase):
+    """Script-rendered boards are read through their public JSON APIs (answers mocked here)."""
+
+    def setUp(self):
+        self._api, self.calls, self._chk = fetcher._api, [], fetcher.check_public_url
+        fetcher.check_public_url = lambda u: None  # no DNS in tests
+        fetcher._ASHBY.clear()
+
+    def tearDown(self):
+        fetcher._api, fetcher.check_public_url = self._api, self._chk
+
+    def mock(self, answers):
+        def fake(url, headers=None):
+            self.calls.append(url)
+            for k, v in answers.items():
+                if k in url:
+                    return json.dumps(v).encode()
+            raise fetcher.PostingClosed("HTTP 404")
+        fetcher._api = fake
+
+    def test_ashby_board_api(self):
+        self.mock({"posting-api/job-board/persona.ai": {"jobs": [{"id": "2a13", "title": "RL Engineer Intern", "location": "Houston, TX", "descriptionPlain": "Train policies with PyTorch and reinforcement learning. " * 10}]}})
+        t = fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/2a13/application?embed=true")
+        self.assertIn("reinforcement learning", t)
+        fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/2a13")
+        self.assertEqual(sum("job-board" in c for c in self.calls), 1)  # one call per board and run
+        with self.assertRaises(fetcher.PostingClosed):
+            fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/gone")
+
+    def test_oracle_bamboohr_workable_apis(self):
+        self.mock({"recruitingCEJobRequisitionDetails": {"items": [{"Title": "Data Intern", "ExternalDescriptionStr": "<p>Build SQL reports</p>", "ExternalQualificationsStr": "<li>Python</li>"}]},
+                   "careers/26/detail": {"result": {"jobOpening": {"jobOpeningName": "ML Intern", "description": "<p>Use scikit-learn</p>"}}},
+                   "api/v2/accounts/acme/jobs/AB12": {"title": "SWE Intern", "description": "<p>Write Go services</p>", "requirements": "<p>Kubernetes</p>"}})
+        t = fetcher.posting_text("https://cva.fa.us1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/job/10361")
+        self.assertIn("Build SQL reports", t); self.assertIn("Python", t)
+        self.assertIn("siteNumber=CX_3", self.calls[-1]); self.assertIn("Id=%2210361%22", self.calls[-1])
+        self.assertIn("scikit-learn", fetcher.posting_text("https://acquiredata.bamboohr.com/careers/26/"))
+        self.assertIn("Kubernetes", fetcher.posting_text("https://apply.workable.com/acme/j/AB12/"))
+
+    def test_429_is_retried(self):
+        n = {"i": 0}
+        def get(url, headers=None, timeout=20, public_only=False):
+            n["i"] += 1
+            if n["i"] < 3:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            return 200, {}, b"ok"
+        orig, sl = fetcher.http_get, fetcher.time.sleep
+        fetcher.http_get, fetcher.time.sleep = get, lambda s: None
+        try:
+            self.assertEqual(self._api("https://x.wd1.myworkdayjobs.com/wday/cxs/x/y/job/z"), b"ok")
+            self.assertEqual(n["i"], 3)
+        finally:
+            fetcher.http_get, fetcher.time.sleep = orig, sl

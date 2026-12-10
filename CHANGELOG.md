@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.5.1 · Reading more postings, more skills (Dec 10, 2026)
+- 33 of the 43 listings without skills had no readable posting text. New readers use the boards' public JSON APIs: **Ashby** (one call per board), **Oracle Recruiting Cloud**, **BambooHR**, **Workable**.
+- **Workday 429s:** at most two requests at a time per site, and a 429 is retried after a pause. A read that failed for a passing reason is tried again on the next refresh (up to 3 times a day) instead of the next day.
+- **Skill catalog +19:** Computer vision, Reinforcement learning, CUDA, Go, Swift, Kotlin, Android, iOS, Node.js, REST APIs, NoSQL, MATLAB, Bash, CI/CD, Data structures, Time series, Clustering, HTML/CSS, .NET (core.js and fetcher.py, kept in parity). Already-read postings pick them up at their daily recheck.
+
 ## 0.5.0 · Scoring v2: scores that separate, one score per job (Dec 10, 2026)
 - **Listing priority v2** (core.js and fetcher.py): weights fit 20 · skills 35 · sponsorship 10 · recency 25 · location 10 · degree 0 (role fit and degree were near-constant after the feed's own filters); recency half-life 7 days; skill match with half a skill of prior each way. Weights still at the old defaults move to the new ones once; changed weights are kept.
 - **Relative labels:** "Apply now" is the top 15% of today's eligible listings and "Low priority" the bottom 25% (Settings › Scoring), because listing priorities bunch together. A listing whose skills could not be read is never "Apply now" on freshness alone. On the current 108 listings: 8 Apply now / 73 Tailor first / 27 Low (was 9 / 86 / 13, with half of all scores inside 60–69).

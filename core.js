@@ -15,7 +15,9 @@
     'NLP', 'Statistics', 'A/B testing', 'Regression', 'Tableau', 'Power BI', 'Excel', 'Looker', 'Data visualization', 'ETL',
     'Data modeling', 'Spark', 'Airflow', 'dbt', 'Snowflake', 'BigQuery', 'Redshift', 'Kafka', 'Hadoop', 'AWS', 'GCP', 'Azure',
     'Docker', 'Kubernetes', 'Git', 'Linux', 'Java', 'C#', 'C/C++', 'JavaScript', 'TypeScript', 'React', 'Scala', 'Rust', 'R',
-    'LLMs', 'Prompt engineering', 'Databases'];
+    'LLMs', 'Prompt engineering', 'Databases',
+    'Computer vision', 'Reinforcement learning', 'CUDA', 'Go', 'Swift', 'Kotlin', 'Android', 'iOS', 'Node.js', 'REST APIs', 'NoSQL', 'MATLAB', 'Bash', 'CI/CD',
+    'Data structures', 'Time series', 'Clustering', 'HTML/CSS', '.NET'];
 
   const DEFAULTS = {
     targets: ['SWE', 'DE', 'DA', 'DS', 'BIE'],
