@@ -1326,3 +1326,8 @@ details.panel>summary h2::before{content:"›";display:inline-block;color:var(--
 details.panel[open]>summary h2::before{transform:rotate(90deg)}
 details.panel[open]>summary{margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){details.panel>summary h2::before{transition:none}}
+
+/* Fix lists in narrow panels (the base-resume dialog): the text takes the row and the buttons wrap below it. */
+.fixlist li{flex-wrap:wrap}
+.fixlist .fix-w{flex:1 1 220px}
+.fixlist .fix-a{flex:0 0 auto}

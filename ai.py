@@ -1150,9 +1150,31 @@ def _write_resume(job, profile, instructions, rules_extra, activities, baseline,
     for sec in ("experience", "projects", "leadership", "education"):
         for e in result.get(sec) or []:
             check_sources(e.get("bullets") or [], valid)
+    digits_for_counts(result)
     if update:
         edit_guard(result, baseline)
     return result, row
+
+
+_COUNT_WORD = re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=[\s-][A-Za-z])", re.I)
+
+
+def digits_for_counts(result):
+    """Counts in bullets as digits ("three BPM forms" -> "3 BPM forms", "four-person" -> "4-person"), so the numbers stand out
+    and the key number can be bolded. Mechanical and meaning-preserving, so it is applied after Claude rather than left to the
+    model (an update keeps approved wording and would otherwise keep the words). Mirrors the check in core.js resumeScore."""
+    def fix(t):
+        return _COUNT_WORD.sub(lambda m: NUM_WORDS[m.group(1).lower()], t or "")
+    if isinstance(result.get("summary"), str):
+        result["summary"] = fix(result["summary"])
+    for sec in ("experience", "projects", "leadership"):
+        for e in result.get(sec) or []:
+            for b in e.get("bullets") or []:
+                if isinstance(b.get("text"), str):
+                    b["text"] = fix(b["text"])
+            if isinstance(e.get("subtitle"), str):
+                e["subtitle"] = fix(e["subtitle"])
+    return result
 
 
 _DRAFT_BULLET = re.compile(r"^- (?:\([^)]*\) )?(.+?)(?: \[NOT BACKED[^\]]*\])?$")

@@ -619,3 +619,15 @@ class DigitsMatchWords(unittest.TestCase):
         import ai
         self.assertEqual(ai.claim_issues("Developed 3 BPM workflow forms in a 7-person team", "Developed three BPM workflow forms in a 7-person team"), [])
         self.assertTrue(any("4" in x for x in ai.claim_issues("Developed 4 forms", "Developed three forms")))
+
+
+class CountsAsDigits(unittest.TestCase):
+    def test_bullets_and_subtitles(self):
+        import ai
+        r = {"experience": [{"subtitle": "Project Lead, Four-Person Team", "bullets": [{"text": "Developed three BPM workflow forms in a seven-person team"}]}],
+             "projects": [{"bullets": [{"text": "Led a four-person team classifying 2,000+ judgments into four compensation ranges"}, {"text": "Built one tool"}]}], "summary": ""}
+        ai.digits_for_counts(r)
+        self.assertEqual(r["experience"][0]["bullets"][0]["text"], "Developed 3 BPM workflow forms in a 7-person team")
+        self.assertEqual(r["experience"][0]["subtitle"], "Project Lead, 4-Person Team")
+        self.assertEqual(r["projects"][0]["bullets"][0]["text"], "Led a 4-person team classifying 2,000+ judgments into 4 compensation ranges")
+        self.assertEqual(r["projects"][0]["bullets"][1]["text"], "Built one tool")

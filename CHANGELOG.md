@@ -10,6 +10,8 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 Modelled on a strong one-page data resume the owner shared: every count in digits and each bullet's key figure in bold.
 - **Bold key numbers:** each bullet's key figure is set in bold in the export and the preview ("**10+ Python-based ETL pipelines**", "**from 78% to 80%**", "**220-task agent benchmark**"): a from–to change first, then a percentage, then a "10+" or "$" figure, then the largest count with what it counts. Numbers in parentheses and bare years stay plain. It does not count against the two-keyword limit, and has its own switch next to "Bold posting keywords". Python and core.js are kept identical by a test.
 - **Counts as digits:** tailoring writes "3 workflow forms", "4-person team"; the resume checker suggests it; both fact checkers read "three" in a Profile fact as backing "3" and still catch a wrong number.
+- **Digits applied by the server:** after every Claude resume write, counts in bullets and subtitles become digits ("three BPM forms" → "3 BPM forms", "four-person" → "4-person"). An update keeps approved wording, so this mechanical fix is no longer left to the model.
+- **Fix lists in narrow panels:** the question text in the base-resume dialog no longer collapses to one character per line.
 - **Recognition on the subtitle line:** an award, ranking or exhibition for an entry goes on its italic line, not in a bullet.
 
 ## 0.7.0 · Strict review: scoring, tailoring, one look per number (Dec 10, 2026)
