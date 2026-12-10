@@ -156,7 +156,7 @@ test('without concrete skills, work habits are not scored as missing skills', ()
   assert.equal(sk.known, false);
   assert.equal(sk.note, 'The posting lists no concrete skills');
   const b = Object.assign({}, a, { keywords: [...a.keywords, { term: 'Python', importance: 2, kind: 'tool' }] });
-  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1/1 required · 0/0 preferred · 1 listed only (not shown in a job or project)');
+  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1/1 required · 1 listed only (not shown in a job or project)');
 });
 
 test('one-of options inside a label, and Git suggests version control', () => {

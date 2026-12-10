@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.6.1 · Job page clean-up (Dec 10, 2026)
+- **No more "SWE" by default:** a job with no track was treated as Software Engineering on its job page, inflating role fit (the Amazon data-center role read Fit 37; with the right track it is 19). It is now "Other". A track guessed for a job added from Chrome follows the current rules until you pick one in Edit.
+- **One score, once:** the Candidate fit panel no longer repeats the ring under the verdict; it explains how the score is made up.
+- **Weak fit (below 55):** "Not applying" comes first and "build the resume anyway" is a link, instead of a primary button that nudged toward a poor match. The skills line names what is missing ("missing AWS") and drops empty counts ("0/0 preferred").
+- **Keywords:** most important first, yours marked ✓ with a count ("0 of 24 in your Profile"), 12 shown and the rest behind "N more".
+
 ## 0.6.0 · Insights page, cleanup, hidden listings, next steps (Dec 10, 2026)
 - **Hidden for degree level:** New listings links to the listings left out for naming other degree levels, including those the refresh dropped (kept in listings.json as `degreeHidden`). Open the posting, show one in New listings, or save it anyway: the feed's degree tags can be wrong.
 - **Clean up your data** (Insights tip, Settings › Data check): applications with no reply 30+ days after applying can be closed as No response in one step with Undo (ones you chose to keep stay unticked); open applications with no saved posting text are listed with a link to add the description.

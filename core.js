@@ -477,7 +477,7 @@
     v.skills = denom && haveSkills ? (2 * req.reduce((t, x) => t + credit(x), 0) + opt.reduce((t, x) => t + credit(x), 0)) / denom : null;
     const flagged = [...req, ...opt].filter((x) => S.no.has(nk(x)));
     notes.skills = !denom ? 'The posting lists no concrete skills' : !haveSkills ? 'Your Profile lists no skills yet'
-      : `${reqHit.length}/${req.length} required · ${optHit.length}/${opt.length} preferred${inferred.length ? ` · ${inferred.length} inferred` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed only (not shown in a job or project)` : ''; })()}`;
+      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} inferred` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed only (not shown in a job or project)` : ''; })()}`;
     // education and graduation window
     const au = a.audience || {}, levels = au.degreeLevels || [];
     const pursuing = pref.degreePursuing || '', held = Array.isArray(pref.degreesHeld) ? pref.degreesHeld : [];

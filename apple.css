@@ -1191,3 +1191,9 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
   .lmain .lc-fit .lc2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lmain .lc-fit .lc1{flex:none}
 }
+
+/* Job page: keyword block and the fit explanation line */
+.kw-block{margin-top:14px}.kw-block .sk-l .hint{font-weight:400;margin-left:6px}
+.kw-l .chip.imp3{font-weight:600}
+.kw-more{margin-top:6px}.kw-more summary{cursor:pointer;font-size:12px;color:var(--muted);padding:4px 0}
+.fit-how{margin:4px 0 12px}

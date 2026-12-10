@@ -135,6 +135,10 @@ function migrate(d) {
     b.contacts = (Array.isArray(b.contacts) ? b.contacts : []).filter((c) => c && typeof c === 'object').map((c) => Object.assign({ id: uid(), name: '', title: '', email: '', link: '', note: '' }, c));
     if (typeof b.contact === 'string' && b.contact.trim() && !b.contacts.length) b.contacts.push({ id: uid(), name: b.contact.trim(), title: '', email: '', link: '', note: 'Moved from the old Contact field' });
     delete b.contact;
+    /* A track guessed when a job came from Chrome follows the current rules until you pick one (the Amazon data-center
+       job was saved as SWE before facilities roles were recognised). */
+    if (b.trackAuto === undefined && /with the Chrome extension/.test(b.notes || '')) b.trackAuto = true;
+    if (b.trackAuto) b.track = inferTrack(b.role);
     if (typeof b.score !== 'number' && typeof b.matchScore === 'number') b.score = b.matchScore;
     delete b.matchScore;
     if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
@@ -333,7 +337,7 @@ async function ingestClips() {
       if (findDup(c.company, c.role, c.url)) { skipped.push(c.id); continue; }
       if (!added.length) checkpoint();
       const d = (c.at || '').slice(0, 10) || iso(TODAY);
-      const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
+      const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), trackAuto: !c.track || c.track === inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
         sponsor: c.sponsor || 'unknown', source: c.source || '', notes: [c.source ? `Added from ${c.source} with the Chrome extension.` : 'Added with the Chrome extension.', c.pay ? `Pay: ${c.pay}.` : '', c.workMode ? `Work mode: ${c.workMode}.` : '', c.notes].filter(Boolean).join(' '),
         history: [{ s: 'saved', d }] });
       if (c.status === 'applied') setStatus(a, 'applied');
@@ -1626,7 +1630,9 @@ function submitForm(e) {
   if (isNew) { a = blankApp(Object.assign({}, UI.prefill || {})); S.apps.push(a); }
   UI.prefill = null;
   if (CLOSED.includes(origStatus) && !CLOSED.includes(st)) a.keepOpen = true;
+  const trackBefore = a.track;
   for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
+  if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
   a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }

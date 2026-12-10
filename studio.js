@@ -433,7 +433,7 @@ function resolveJob(id) {
   const b = app || l, url = (app && app.url) || (l && l.url) || '';
   return { id, app, l, company: b.company, role: b.role, url, location: (app && app.location) || (l && l.location) || '',
     locations: l ? (l.locations && l.locations.length ? l.locations : [l.location]) : [app.location].filter(Boolean),
-    track: (app && app.track) || (l && TRACKS.includes(l.t) && l.t) || I.inferTrack(b.role) || 'SWE', h1b: l ? l.h1b : null, lca: l ? l.lca : null, l0: l,
+    track: (app && app.track) || (l && TRACKS.includes(l.t) && l.t) || C.inferTrack(b.role), // 'Other' when it is none of yours (was: SWE by default) h1b: l ? l.h1b : null, lca: l ? l.lca : null, l0: l,
     deadline: (app && app.deadline) || (l && l.deadline) || '', posted: (l && l.posted) || (app && app.posted) || '', key: I.listingKey({ url, company: b.company, role: b.role }) };
 }
 const curId = () => decodeURIComponent((location.hash.split('/')[1] || ''));
@@ -813,7 +813,14 @@ function factsPanel(J, a, job) {
     ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value</summary><p class="sub">${a.about ? esc(a.about) + ' ' : ''}<i>Used by the resume and the cover letter.</i></p><ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <div class="kw-l"><span class="sk-l">Keywords</span>${(a.keywords || []).map((k) => `<span class="chip ${C.hasSkill(k.term, Sk) ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${C.hasSkill(k.term, Sk) ? ' · in your profile' : ''}">${esc(k.term)}</span>`).join('')}</div>
+    ${(() => {
+      /* Most important first; yours marked; the first 12 shown, the rest one click away (a wall of 25 pills hid the point). */
+      const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1));
+      const chip = (k) => { const have = !!C.hasSkill(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
+      const mine = kw.filter((k) => C.hasSkill(k.term, Sk)).length;
+      return kw.length ? `<div class="kw-block"><div class="kw-l"><span class="sk-l">Keywords <span class="hint">${mine} of ${kw.length} in your Profile · most important first</span></span>${kw.slice(0, 12).map(chip).join('')}</div>
+        ${kw.length > 12 ? `<details class="kw-more"><summary>${kw.length - 12} more keywords</summary><div class="kw-l">${kw.slice(12).map(chip).join('')}</div></details>` : ''}</div>` : '';
+    })()}
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
       <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
 }
@@ -839,7 +846,7 @@ function matchPanel(J, a) {
   const DT = { work: 'Shown in a job: full credit', project: 'Shown in a project: 90% credit', listed: 'Only listed in Skills or coursework: 70% credit. Add a confirmed point that shows you using it to raise this.' };
   const chips = (xs, cls) => xs.map((x) => { const d = depth.get(x); return `<span class="chip ${cls}${inferred.has(x) ? ' inferred' : ''}${d === 'listed' ? ' listed' : ''}" title="${inferred.has(x) ? `Inferred from ${esc((f.skills.inferred.find((y) => y.term === x) || {}).from || '')} · half credit` : esc(DT[d] || '')}">${esc(x)}${inferred.has(x) ? ' ~' : d === 'listed' ? ' ◦' : d === 'project' ? ' ▪' : ''}</span>`; }).join('');
   return `<section class="panel jb-match"><h2>Candidate fit <small>your Profile vs. this posting · computed here, no tokens</small></h2>
-    <div class="kw-head">${fitRing(f)}<div><b>${f.verdict === 'blocked' ? `Not eligible${f.rawTotal !== null ? ` · background fit ${f.rawTotal} (not counted)` : ''}` : f.total === null ? 'Not enough information to score' : `Fit ${f.total} of 100`}</b><div class="sub">Assessed ${Math.round(f.coverage * 100)}% of the weight; components marked n/a are left out, not counted as gaps. This is not an employer’s ATS score or a chance of an offer.</div></div></div>
+    <p class="sub fit-how">How the ${f.total === null ? 'fit would be' : f.verdict === 'blocked' ? `background fit (${f.rawTotal === null ? 'n/a' : f.rawTotal}, not counted)` : `fit of ${f.total}`} is made up. Assessed ${Math.round(f.coverage * 100)}% of the weight; parts marked n/a are left out, not counted as gaps. Not an employer’s ATS score or a chance of an offer.</p>
     ${eligibilityList(f)}
     <div class="fps">${f.parts.map(bar).join('')}</div>
     <div class="kw-l"><span class="sk-l">Required</span>${chips(f.skills.reqHit, 'v-yes')}${chips(f.skills.reqMiss, 'miss')}${!f.skills.reqHit.length && !f.skills.reqMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
@@ -924,7 +931,8 @@ function verdict(J, a, f) {
   const part = (k) => f.parts.find((p) => p.k === k) || { v: null, note: '' };
   const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'] };
   const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown' || e.status === 'risk').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, e.status === 'risk' ? null : ELIG_GOTO[e.key]]);
-  const sk = part('skills'); items.push([sk.v === null ? 'warn' : sk.v >= 0.8 ? 'ok' : 'warn', `Skills: ${sk.note}`, sk.v !== null && sk.v < 0.8 ? ['sec:skills', 'Profile › Skills'] : null]);
+  const sk = part('skills'), miss = (f.skills && f.skills.reqMiss) || [];
+  items.push([sk.v === null ? 'warn' : sk.v >= 0.8 ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && sk.v < 0.8 ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
@@ -958,6 +966,7 @@ function verdict(J, a, f) {
     <div class="vd-next">${blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway →</a>`
       : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
+        : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a><span class="sub">a weak fit: your time may go further on a stronger one</span>`
         : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`}</div></section>`;
 }
 function pasteBox() {
