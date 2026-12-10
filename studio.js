@@ -1780,6 +1780,13 @@ function lcaField(m) {
       <p class="sub">Counted: certified H-1B Labor Condition Applications in computer and math occupations (software, data, analytics: SOC 15-xxxx) in the 12 months up to the newest decision date. An LCA is filed before every H-1B petition, so it shows an employer sponsoring these roles now. It is not an approved visa and includes transfers and extensions, and a posting’s own words about sponsorship always override it.</p></details></div>`;
 }
 /* ---------- settings: Claude API ---------- */
+function autoField(u) {
+  const a = (u.byTask || {}).analyze, each = a && a.calls ? a.cost / a.calls : 0.002, lim = autoLimit(), L = autoLog(), on = !!I.S.settings.autoAnalyze;
+  return `<div class="field"><span>Analyze top new listings automatically <span class="hint">off by default · ${prov('analyze') === 'pro' ? 'runs on Claude Pro (no API cost, shares your Pro limits, about a minute each)' : 'uses the API (analysis task)'}</span></span>
+    <label class="switch"><input type="checkbox" data-auto-an ${on ? 'checked' : ''}> Each day, analyze the highest-ranked new listings that are not analyzed yet</label>
+    <label class="field auto-n"><span>Listings per day <span class="hint">1–20</span></span><input type="number" min="1" max="20" step="1" data-auto-n value="${lim}"></label>
+    <span class="hint">${prov('analyze') === 'pro' ? '' : `About ${money(each)} each${a && a.calls ? ` (your average over ${a.calls} analyses)` : ''}, so at most about ${money(each * lim * 30)} a month; the monthly budget above still applies to every call. `}Why: listing priority sees only the title and a few signals and often disagrees with Fit (see Insights), so the jobs at the top are worth reading in full. Skips listings with a hard block, unreadable text, or already analyzed.${on && L.keys.length ? ` Today: ${L.keys.length} of ${lim} done (${money(L.cost || 0)}).` : ''}</span></div>`;
+}
 function rSettings() {
   const st = AI.status;
   if (!st) return `<section class="panel" id="s-claude"><h2>Claude API</h2><p class="empty">Start the local server (python3 server.py) to use Claude features.</p></section>`;
@@ -1809,6 +1816,7 @@ function rSettings() {
       <label class="field"><span>Cover letter model</span>${sel('cover')}<span class="hint">about $0.03 per letter on Sonnet</span></label>
       <label class="field"><span>Bullet and paragraph rewrite model</span>${sel('rewrite')}</label>
       <label class="field"><span>Monthly budget (USD)</span><input type="number" min="0" max="1000" step="1" data-ai-budget value="${budget}"><span class="hint">checked before every API call: this month’s recorded cost + calls in progress + the new call’s worst case (full output limit) must fit. This app’s own limit, not an Anthropic billing cap; costs are estimates from the price table. 0 means no limit.</span></label></div>
+    ${autoField(u)}
     <label class="switch"><input type="checkbox" data-ai-post ${c.includePosting ? 'checked' : ''}> Send a trimmed posting excerpt when tailoring (better wording, ~1.5K more input tokens)</label>
     <div class="field"><span>This month <span class="hint">${esc(u.month)} · estimated from token counts and list prices</span></span>
       <div class="share"><span class="prog ${pct >= 90 ? '' : 'done'}"><span style="width:${pct}%"></span></span>${money(u.spend)} of ${budget ? money(budget) : 'no limit'}</div>
@@ -1881,6 +1889,8 @@ document.addEventListener('change', (e) => {
   if (t.hasAttribute('data-ai-budget')) return aiConfig({ monthlyBudget: +t.value || 0 }, 'Budget saved');
   if (t.hasAttribute('data-ai-post')) return aiConfig({ includePosting: t.checked }, 'Saved');
   if (t.dataset.aiProv) return aiConfig({ providers: { [t.dataset.aiProv]: t.value } }, t.value === 'pro' ? 'This task now runs on your Claude Pro plan' : 'This task now runs on the API');
+  if (t.hasAttribute('data-auto-an')) { I.S.settings.autoAnalyze = t.checked; AUTO.triedThisVisit = false; I.save(); I.render(); return I.toast(t.checked ? `Auto-analysis on: up to ${autoLimit()} listings a day` : 'Auto-analysis off'); }
+  if (t.hasAttribute('data-auto-n')) { I.S.settings.autoAnalyzePerDay = Math.max(1, Math.min(20, Math.round(+t.value || 5))); I.save(); return; }
   if (t.hasAttribute('data-ai-fallback')) return aiConfig({ fallback: t.checked }, t.checked ? 'API fallback on' : 'API fallback off');
   if (t.id === 'h1bFile' && t.files && t.files[0]) {
     const f = t.files[0]; I.toast(`Reading ${f.name}…`);
@@ -2162,6 +2172,43 @@ I.HOOKS.afterRender.push((v) => {
   if (v !== 'profile') rProfile.scrolled = false;
   applyGoto();
 });
+/* ---------- optional: analyze the top new listings automatically ----------
+   Off unless you turn it on (it spends API money). Once per day and page visit, the highest-ranked listings that are not
+   analyzed yet, whose text the tracker could read and that have no hard block, are analyzed one at a time, up to your
+   daily limit. The monthly budget is still checked by the server before every call; a budget stop ends the run. */
+const AUTO = { running: false, triedThisVisit: false };
+const autoLimit = () => Math.max(1, Math.min(20, +I.S.settings.autoAnalyzePerDay || 5));
+function autoLog() {
+  const today = I.iso(new Date()), L = I.S.settings.autoAnalyzeLog;
+  return L && L.d === today ? L : { d: today, keys: [], cost: 0 };
+}
+function autoCandidates() {
+  const done = new Set(autoLog().keys);
+  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed)
+    .sort((a, b) => b.total - a.total);
+}
+async function autoAnalyze() {
+  if (AUTO.running || AUTO.triedThisVisit || !I.S || !I.S.settings.autoAnalyze || !aiReady() || I.Store.mode !== 'file') return;
+  AUTO.triedThisVisit = true;
+  const log = autoLog(), left = autoLimit() - log.keys.length; if (left <= 0) return;
+  const todo = autoCandidates().slice(0, left); if (!todo.length) return;
+  AUTO.running = true; let n = 0, cost = 0, stop = '';
+  for (const l of todo) {
+    if (ST.busy) break;                                   // you started something yourself: leave the rest for next visit
+    const key = I.listingKey(l);
+    log.keys.push(key); I.S.settings.autoAnalyzeLog = log; I.save();
+    try {
+      const r = await api('POST', 'api/ai/analyze', { key, company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } /* unreadable posting: counted as tried */ }
+  }
+  log.cost = +(((log.cost || 0) + cost).toFixed(4)); I.S.settings.autoAnalyzeLog = log; I.save();
+  AUTO.running = false;
+  if (n) { await I.loadKit(); I.render(); }
+  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). Their Fit now ranks them.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
+}
+I.HOOKS.afterRender.push((v) => { if (['inbox', 'dashboard'].includes(v) && I.S && I.S.settings.autoAnalyze && !AUTO.triedThisVisit) setTimeout(autoAnalyze, 1500); });
+
 /* Revise box: keep the typed request across re-renders, fill it from an idea, send with the button or ⌘↵ / Ctrl+↵. */
 function sendRevise() {
   const J = JOB, i = $('#rvIns'); if (!J || !i) return;

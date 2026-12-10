@@ -50,6 +50,8 @@
     dailyGoal: 3,
     weeklyGoal: 10,
     hideNoSponsor: false,
+    autoAnalyze: false,       // spends API money: only when you turn it on
+    autoAnalyzePerDay: 5,
     windowDays: 10,
     fetchHours: 2,
     notify: false,
@@ -809,6 +811,55 @@
      groups are compared only when both have that many: small samples swing by many points on one reply. */
   const REPLY_STAGES = ['oa', 'interview', 'offer', 'rejected'];
   const MIN_GROUP = 5;
+  /* ---------- small-sample statistics ----------
+     Wilson 95% interval for a rate (honest at n = 5..50, unlike ±1.96·√(p(1−p)/n)); Fisher's exact test for two rates
+     (no large-sample assumption); Spearman rank correlation (ties averaged). */
+  function wilson(k, n, z) {
+    if (!n) return null; z = z || 1.96;
+    const p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+    return [Math.max(0, c - h), Math.min(1, c + h)];
+  }
+  function fisherP(a, b, c, d) { // 2x2 [[a, b], [c, d]]: two-sided p-value
+    const lf = (n) => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+    const r1 = a + b, r2 = c + d, c1 = a + c, n = r1 + r2;
+    const pr = (x) => Math.exp(lf(r1) + lf(r2) + lf(c1) + lf(n - c1) - lf(n) - lf(x) - lf(r1 - x) - lf(c1 - x) - lf(r2 - c1 + x));
+    const p0 = pr(a); let p = 0;
+    for (let x = Math.max(0, c1 - r2); x <= Math.min(r1, c1); x++) { const q = pr(x); if (q <= p0 * (1 + 1e-7)) p += q; }
+    return Math.min(1, p);
+  }
+  function spearman(x, y) {
+    const n = Math.min(x.length, y.length); if (n < 3) return null;
+    const rank = (a) => { const s = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = Array(a.length); let i = 0; while (i < s.length) { let j = i; while (j + 1 < s.length && s[j + 1][0] === s[i][0]) j++; for (let k = i; k <= j; k++) r[s[k][1]] = (i + j) / 2; i = j + 1; } return r; };
+    const rx = rank(x.slice(0, n)), ry = rank(y.slice(0, n)), m = (n - 1) / 2;
+    let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (rx[i] - m) * (ry[i] - m); sx += (rx[i] - m) ** 2; sy += (ry[i] - m) ** 2; }
+    return sx && sy ? sxy / Math.sqrt(sx * sy) : null;
+  }
+
+  /* The part of a priority that is about you (role, skills, sponsorship, place), on 0–100, without how new the posting
+     is. Fit has no notion of time, so this is the fair half to compare it with. */
+  function priorityNoTime(sc) {
+    if (!sc || !sc.parts) return null;
+    const rest = sc.parts.filter((p) => p.k !== 'recency'), max = rest.reduce((t, p) => t + p.max, 0);
+    if (!max) return null;
+    return Math.max(0, Math.min(100, Math.round((rest.reduce((t, p) => t + p.pts, 0) - (sc.pen || 0)) / max * 100)));
+  }
+
+  /* How far the listing priority (cheap, from the feed) agrees with the Fit (from the full posting and your Profile)
+     on the jobs that have both. rho: Spearman; ci: 95% range by Fisher z with the Fieller (1957) variance 1.06/(n−3);
+     top: of the top quarter by priority, how many are also in the top quarter by Fit (chance would give about a quarter). */
+  function agreement(pairs) {
+    const P = (pairs || []).filter((p) => typeof p.priority === 'number' && typeof p.fit === 'number');
+    const n = P.length, rho = spearman(P.map((p) => p.priority), P.map((p) => p.fit));
+    if (n < 10 || rho === null) return { n, rho, ci: null, strength: null, top: null };
+    const r = Math.max(-0.9999, Math.min(0.9999, rho)), z = 0.5 * Math.log((1 + r) / (1 - r)), se = Math.sqrt(1.06 / (n - 3));
+    const ci = [Math.tanh(z - 1.96 * se), Math.tanh(z + 1.96 * se)];
+    const q = Math.max(1, Math.round(n / 4));
+    const order = (k) => P.map((p, i) => [p[k], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, q).map((x) => x[1]);
+    const byFit = new Set(order('fit')), hit = order('priority').filter((i) => byFit.has(i)).length;
+    const a = Math.abs(rho), strength = ci[0] <= 0 && ci[1] >= 0 ? 'unclear' : a < 0.3 ? 'weak' : a < 0.5 ? 'moderate' : 'strong';
+    return { n, rho, ci, strength, top: { q, hit } };
+  }
+
   function outcomeInsights(apps, opt) {
     opt = opt || {};
     const tailoredOf = opt.tailoredOf || (() => null);
@@ -818,7 +869,7 @@
     const stat = (xs) => {
       const n = xs.length, rep = xs.filter((a) => REPLY_STAGES.some((st) => hasS(a, st))).length;
       const adv = xs.filter((a) => ['oa', 'interview', 'offer'].some((st) => hasS(a, st))).length, iv = xs.filter((a) => hasS(a, 'interview') || hasS(a, 'offer')).length;
-      return { n, rep, adv, iv, repRate: n >= MIN_GROUP ? rep / n : null, advRate: n >= MIN_GROUP ? adv / n : null };
+      return { n, rep, adv, iv, repRate: n >= MIN_GROUP ? rep / n : null, advRate: n >= MIN_GROUP ? adv / n : null, repCI: n >= MIN_GROUP ? wilson(rep, n) : null, advCI: n >= MIN_GROUP ? wilson(adv, n) : null };
     };
     const levers = [];
     const split = (key, label, fn, names) => {
@@ -826,14 +877,17 @@
       for (const a of A) { const k = fn(a); if (k === null || k === undefined) continue; (g[k] = g[k] || []).push(a); }
       const groups = names.filter(([k]) => g[k]).map(([k, l]) => Object.assign({ k, label: l }, stat(g[k])));
       const ok = groups.filter((x) => x.n >= MIN_GROUP);
-      let lead = null;
+      let lead = null, replyTest = null;
       if (ok.length >= 2) {
-        /* Compared on progress (assessment or further), not on replies: a rejection is a reply but not a result. */
-        const by = ok.slice().sort((x, y) => y.advRate - x.advRate);
-        const gap = by[0].advRate - by[by.length - 1].advRate;
-        if (gap >= 0.1) lead = { k: by[0].k, label: by[0].label, gap: Math.round(gap * 100) };
+        /* Compared on progress (assessment or further), not on replies: a rejection is a reply but not a result.
+           A lead is named only when Fisher's exact test says the gap is unlikely to be chance (p < 0.05). */
+        const by = ok.slice().sort((x, y) => y.advRate - x.advRate), hi = by[0], lo = by[by.length - 1];
+        const p = fisherP(hi.adv, hi.n - hi.adv, lo.adv, lo.n - lo.adv);
+        if (hi.advRate - lo.advRate >= 0.1 && p < 0.05) lead = { k: hi.k, label: hi.label, gap: Math.round((hi.advRate - lo.advRate) * 100), p };
+        const br = ok.slice().sort((x, y) => y.repRate - x.repRate), rh = br[0], rl = br[br.length - 1];
+        replyTest = { hi: rh.k, lo: rl.k, p: fisherP(rh.rep, rh.n - rh.rep, rl.rep, rl.n - rl.rep) };
       }
-      levers.push({ key, label, groups, lead, unknown: A.length - groups.reduce((t, x) => t + x.n, 0) });
+      levers.push({ key, label, groups, lead, replyTest, unknown: A.length - groups.reduce((t, x) => t + x.n, 0) });
     };
     split('resume', 'Resume', (a) => { const t = tailoredOf(a); return t === true ? 'tailored' : t === false ? 'master' : null; },
       [['tailored', 'Tailored to the posting'], ['master', 'Not tailored']]);
@@ -841,16 +895,19 @@
       [['early', 'Within 7 days of posting'], ['late', '8 or more days after posting']]);
     split('referral', 'Referral', (a) => (a.contacts || []).length || a.referral ? 'ref' : 'cold', [['ref', 'With a referral or contact'], ['cold', 'Cold application']]);
     split('track', 'Track', (a) => a.track || null, [['SWE', 'Software Eng.'], ['DE', 'Data Eng.'], ['DA', 'Data Analyst'], ['DS', 'Data Science'], ['BIE', 'BI Engineer']]);
-    const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; return first ? daysBetween(dateOf(a, 'applied'), first) : null; })
+    /* Reply timing: imported records (Notion) often carry the import day as every date, so a same-day reply there
+       is a placeholder, not a fact. Those are left out and counted. */
+    let placeholders = 0;
+    const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; if (!first) return null; const w = daysBetween(dateOf(a, 'applied'), first); if (w === 0 && a.source === 'notion') { placeholders++; return null; } return w; })
       .filter((x) => x !== null && x >= 0).sort((x, y) => x - y);
     const median = waits.length ? (waits.length % 2 ? waits[(waits.length - 1) / 2] : Math.round((waits[waits.length / 2 - 1] + waits[waits.length / 2]) / 2)) : null;
     const waiting = A.filter((a) => a.status === 'applied' && !REPLY_STAGES.some((st) => hasS(a, st)));
     const today = opt.today || '';
-    return { total: stat(A), levers, medianReplyDays: median, replies: waits.length, waiting: waiting.length,
+    return { total: stat(A), levers, medianReplyDays: median, replies: waits.length, replyDatePlaceholders: placeholders, waiting: waiting.length,
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

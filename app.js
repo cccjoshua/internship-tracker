@@ -677,6 +677,7 @@ R.insights = () => {
     <section class="panel"><h2>Pipeline <small>${applied} applied · replies ${pct(replied, applied)} (rejections included) · reached an assessment or more ${pct(adv, applied)}</small></h2><div class="funnel">${funnel}</div></section>
     <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
     ${insightsPanel()}
+    ${agreementPanel()}
     <section class="panel"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>
   </div>`;
 };
@@ -762,9 +763,13 @@ function insightTips(I0) {
   if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
   const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
   if (T.n >= 10 && (!tl || tl.n < 5) && ms) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
-  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often.`]);
-  const e = grp('speed', 'early'), l = grp('speed', 'late');
-  if (e && l && e.n >= 5 && l.n >= 5 && e.repRate !== null && l.repRate !== null && !lev('speed').lead) tips.push(['info', `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply, vs ${Math.round(l.repRate * 100)}% later. Postings fill fast; keep applying early.`]);
+  const pTxt = (p) => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
+  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often (${pTxt(L.lead.p)}, unlikely to be chance).`]);
+  /* Differences in reply rate are reported with their test: "not distinguishable yet" is a finding, not silence. */
+  const e = grp('speed', 'early'), l = grp('speed', 'late'), sp = lev('speed').replyTest;
+  if (e && l && e.repRate !== null && l.repRate !== null && sp && !lev('speed').lead) tips.push(['info', sp.p < 0.05
+    ? `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply vs ${Math.round(l.repRate * 100)}% later (${pTxt(sp.p)}). Keep applying early.`
+    : `Early vs late applying: ${Math.round(e.repRate * 100)}% vs ${Math.round(l.repRate * 100)}% replies, but with ${e.n} and ${l.n} applications that gap could be chance (${pTxt(sp.p)}). Not a finding yet.`]);
   if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`, 'cleanup']);
   return tips;
 }
@@ -772,14 +777,79 @@ function insightsPanel() {
   const I0 = C.outcomeInsights(S.apps, { tailoredOf, today: iso(TODAY) }), T = I0.total;
   if (T.n < 10) return '';
   const pc = (x) => x === null ? '—' : Math.round(x * 100) + '%';
+  /* A rate with its 95% range: "30% (17–48)". The range is what a group this size can tell you. */
+  const pci = (x, ci) => x === null ? '—' : `${Math.round(x * 100)}%<span class="ci"> (${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)})</span>`;
   const tips = insightTips(I0);
-  const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pc(g.repRate)}</td><td class="n">${pc(g.advRate)}</td></tr>`).join('')).join('');
+  const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pci(g.repRate, g.repCI)}</td><td class="n">${pci(g.advRate, g.advCI)}</td></tr>`).join('')).join('');
   return `<section class="panel a-ins"><h2>What is working <small>your ${T.n} applications · descriptive, not a prediction · rates show from ${I0.minGroup} per group</small></h2>
-    <p class="ins-sum"><b class="mono">${T.n}</b> applied · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.medianReplyDays && I0.replies >= 5 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days` : ''}</p>
+    <p class="ins-sum"><b class="mono">${T.n}</b> applied · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.replies >= 3 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days (n = ${I0.replies})` : I0.replies ? ` · reply times known for only ${I0.replies}` : ''}${I0.replyDatePlaceholders ? `<span class="sub"> · ${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing</span>` : ''}</p>
     ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t, act]) => `<li class="${c}">${esc(t)}${act === 'cleanup' ? ' <button type="button" class="linkbtn" data-action="cleanup">Clean up →</button>' : ''}</li>`).join('')}</ul>` : ''}
     <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. Groups compare only when each has ${I0.minGroup}+ applications and differ by 10+ points.</p></details></section>`;
+    <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
 }
+/* ---------- does the listing priority point at the right jobs? ----------
+   Checked on the jobs that have both numbers: the priority (from the feed or the clipped page) and the Fit (from the
+   full posting and your Profile). Facts for analyzed jobs that never got a priority are read once per visit, kept in
+   memory only, and never change the job. */
+let agreeFacts = null, agreeLoading = false, agreeWait = 0, agreeTries = 0, agreeRev = -1;
+/* Every analyzed job, once: the saved application, else today's listing, else the analyzed posting on its own. */
+function agreementItems() {
+  const apps = new Map(S.apps.map((a) => [listingKey(a), a])), lists = new Map(scored().map((l) => [listingKey(l), l]));
+  return Object.keys(KIT).filter((k) => KIT[k].fitIn).map((key) => ({ key, a: apps.get(key), l: lists.get(key) }));
+}
+async function loadAgreementFacts() {
+  if (agreeFacts && agreeRev === KIT_REV) return;
+  if (agreeLoading || Store.mode !== 'file' || !S) return;
+  /* Wait for the Profile and the list of analyzed jobs; read again whenever that list changes (a new analysis). */
+  if (!(HOOKS.profileSkills && HOOKS.profileSkills()) || !KIT_REV) {          // Profile not loaded yet: try again shortly
+    if (!agreeWait && agreeTries++ < 25) agreeWait = setTimeout(() => { agreeWait = 0; if (route() === 'insights') render(); }, 400); // at most ~10 s
+    return;
+  }
+  const todo = agreementItems().filter((x) => !(x.a && x.a.facts) && !x.l);
+  if (!todo.length) { agreeFacts = {}; agreeRev = KIT_REV; return; }
+  agreeLoading = true; agreeRev = KIT_REV;
+  try {
+    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ withJob: true, items: todo.map((x) => ({ key: x.key, company: x.a ? x.a.company : '' })) }) });
+    const got = r.ok ? (await r.json()).facts || {} : {};
+    /* A server from before this check sends no company or role: read them from the saved job (local, once). */
+    await Promise.all(Object.keys(got).filter((k) => !got[k].role).map(async (k) => {
+      try { const j = (await (await fetch('api/job?key=' + encodeURIComponent(k))).json()).job || {}; got[k].company = j.company || ''; got[k].role = j.role || ''; } catch (_) { /* left out */ }
+    }));
+    agreeFacts = got;
+  } catch (_) { agreeFacts = {}; }
+  agreeLoading = false;
+  if (route() === 'insights') render();
+}
+function agreementPairs() {
+  const pairs = [];
+  for (const { key, a, l } of agreementItems()) {
+    const f = a && a.facts || (agreeFacts || {})[key];
+    const x = a || l || (f && f.role ? { url: /^https?:/.test(key) ? key : '', company: f.company, role: f.role, track: inferTrack(f.role) } : null);
+    if (!x) continue;
+    const v = eligOf(x); if (!v || v.total === null) continue;
+    const sc = a || !l ? (f ? factScore(x, f) : null) : l;
+    const pr = C.priorityNoTime(sc); if (pr === null) continue;
+    pairs.push({ priority: pr, fit: v.total, blocked: v.verdict === 'blocked' });
+  }
+  return pairs;
+}
+function agreementPanel() {
+  if (!agreeFacts || agreeRev !== KIT_REV) loadAgreementFacts();
+  const pairs = agreementPairs(), g = C.agreement(pairs);
+  const head = `<h2>Does listing priority find your best fits? <small>every analyzed job · priority without the freshness part, since Fit ignores dates</small></h2>`;
+  if (!g.ci) return `<section class="panel a-agree">${head}<p class="sub">${!agreeFacts ? 'Reading your analyzed jobs…' : `Needs 10 analyzed jobs that also have a listing priority (now ${g.n}). Analyze a few more and this check appears.`}</p></section>`;
+  const blk = pairs.filter((p) => p.blocked).length;
+  const r2 = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2), chance = (g.top.q * g.top.q / g.n).toFixed(1);
+  const word = { strong: 'Strong agreement', moderate: 'Moderate agreement', weak: 'Weak agreement', unclear: 'No clear agreement' }[g.strength];
+  const use = g.strength === 'strong' ? 'Priority is a good first sort; Fit still decides.'
+    : g.strength === 'moderate' ? 'Priority is a reasonable first sort, but check the Fit before you tailor.'
+    : 'Treat priority as “worth analyzing”, not “worth applying”: analyze a posting before you spend time on it.';
+  return `<section class="panel a-agree">${head}
+    <p class="ins-sum"><b>${word}</b> · Spearman ρ <b class="mono">${r2(g.rho)}</b> <span class="ci">(95% range ${r2(g.ci[0])} to ${r2(g.ci[1])})</span> · n = <b class="mono">${g.n}</b></p>
+    <p>Of the <b class="mono">${g.top.q}</b> jobs priority ranks highest, <b class="mono">${g.top.hit}</b> are also in the top ${g.top.q} by Fit (chance alone: about ${chance}).${blk ? ` <b class="mono">${blk}</b> of all ${g.n} turned out not eligible once the full posting was read (sponsorship, citizenship or degree), which a listing cannot show.` : ''}</p>
+    <p class="hint">${use} Priority sees only the listing (title, skills named, date, place, sponsor signals); Fit reads the whole posting against your Profile, so it is the better number when you have it.</p></section>`;
+}
+
 function attentionItems() {
   const items = [];
   for (const a of S.apps) {

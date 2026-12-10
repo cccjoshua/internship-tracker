@@ -279,3 +279,45 @@ test('scoring v2: listing labels are relative to today (top / bottom share), Fit
   assert.equal(C.DEFAULTS.weights.degree, 0);
   assert.equal(C.DEFAULTS.recencyHalfLife, 7);
 });
+
+test('statistics match SciPy / statsmodels reference values', () => {
+  const close = (a, b, e = 1e-4) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
+  const w = C.wilson(3, 10); close(w[0], 0.107791); close(w[1], 0.603222);   // statsmodels proportion_confint(method='wilson')
+  close(C.fisherP(3, 1, 1, 3), 0.485714);                                    // scipy.stats.fisher_exact
+  close(C.fisherP(9, 21, 3, 12), 0.722210);
+  close(C.fisherP(10, 0, 0, 10), 1.0825e-5, 1e-8);
+  close(C.spearman([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]), 0.820783);             // scipy.stats.spearmanr (ties averaged)
+  assert.equal(C.wilson(0, 0), null);
+});
+
+test('reply timing leaves out imported same-day placeholder dates', () => {
+  const app = (o) => Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-01' }] }, o);
+  const r = C.outcomeInsights([app({ source: 'notion' }), app({ source: 'notion' }), app({ history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-11' }] })], {});
+  assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 10); assert.equal(r.replyDatePlaceholders, 2);
+});
+
+test('priority–Fit agreement: rank correlation, 95% range and top-quarter overlap', () => {
+  assert.equal(C.agreement([{ priority: 1, fit: 2 }]).ci, null);                 // too few to say anything
+  const pairs = Array.from({ length: 20 }, (_, i) => ({ priority: i, fit: i + (i % 3) }));
+  const g = C.agreement(pairs);
+  assert.equal(g.n, 20); assert.ok(g.rho > 0.9); assert.equal(g.strength, 'strong'); assert.equal(g.top.q, 5); assert.ok(g.top.hit >= 4);
+  const noise = Array.from({ length: 12 }, (_, i) => ({ priority: i, fit: [5, 1, 9, 3, 7, 2, 8, 0, 6, 4, 11, 10][i] }));
+  const u = C.agreement(noise); assert.ok(u.ci[0] < u.rho && u.rho < u.ci[1]);
+  // Fisher-z range, checked by hand: rho 0.26, n 40 → about (−0.07, 0.54)
+  const z = 0.5 * Math.log(1.26 / 0.74), se = Math.sqrt(1.06 / 37);
+  assert.ok(Math.abs(Math.tanh(z - 1.96 * se) - (-0.068)) < 0.01 && Math.abs(Math.tanh(z + 1.96 * se) - 0.543) < 0.01);
+});
+
+test('priorityNoTime drops only the freshness part and rescales to 0–100', () => {
+  const l = { company: 'Acme', role: 'Data Engineer Intern', skillsFound: ['python', 'sql'], posted: '2026-01-01', location: 'Houston, TX' };
+  const old = C.score(l, {}, '2026-12-10'), fresh = C.score(Object.assign({}, l, { posted: '2026-12-09' }), {}, '2026-12-10');
+  assert.ok(fresh.total > old.total);                                    // freshness moves the full priority…
+  assert.equal(C.priorityNoTime(old), C.priorityNoTime(fresh));          // …but not the part compared with Fit
+  assert.ok(C.priorityNoTime(old) >= 0 && C.priorityNoTime(old) <= 100);
+  assert.equal(C.priorityNoTime(null), null);
+});
+
+test('automatic analysis is off by default (it spends API money)', () => {
+  assert.equal(C.DEFAULTS.autoAnalyze, false);
+  assert.equal(C.DEFAULTS.autoAnalyzePerDay, 5);
+});

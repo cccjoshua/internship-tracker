@@ -120,6 +120,10 @@ class ClipTest(unittest.TestCase):
         key = self.j("GET", "/api/clips")[1]["pending"][0]["key"]
         got = self.j("POST", "/api/facts", {"items": [{"key": key, "company": "Acme"}, {"key": "nope", "company": "X"}]})[1]["facts"]
         self.assertEqual(list(got), [key])
+        self.assertNotIn("role", got[key])                       # facts alone unless asked: they are stored on the job
+        # Insights asks for who and what too, for analyzed jobs that are no longer in the feed
+        got = self.j("POST", "/api/facts", {"withJob": True, "items": [{"key": key}]})[1]["facts"][key]
+        self.assertEqual((got["company"], got["role"]), ("Acme", "Data Engineer Intern"))
         self.assertEqual(self.j("POST", "/api/facts", {"items": []}, {"Origin": "https://evil.example"})[0], 403)
 
     def test_check_finds_jobs_already_in_the_tracker(self):

@@ -1197,3 +1197,8 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .kw-l .chip.imp3{font-weight:600}
 .kw-more{margin-top:6px}.kw-more summary{cursor:pointer;font-size:12px;color:var(--muted);padding:4px 0}
 .fit-how{margin:4px 0 12px}
+
+.ins-t .ci{color:var(--muted);font-size:11px;margin-left:2px}
+.a-agree .ci{color:var(--muted);font-size:12px}
+.a-agree p{margin:6px 0}
+.auto-n{max-width:340px;margin-top:6px}

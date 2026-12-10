@@ -966,6 +966,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 rec = ai.load_job(key) if key else None
                 if rec and len(rec.get("text") or "") >= 200:
                     out[key] = clips.facts(str(it.get("company") or rec.get("company") or ""), rec.get("text"), rec.get("analysis"))
+                    if b.get("withJob"):  # analyzed jobs no longer in the feed: who and what, for the Insights check
+                        out[key].update(company=str(rec.get("company") or "")[:120], role=str(rec.get("role") or "")[:200])
             return self._json(200, {"facts": out})
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
