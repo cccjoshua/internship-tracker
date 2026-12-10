@@ -1104,6 +1104,8 @@ def base_tailor(profile, track, lead_with="", instructions="", rules_extra=None,
 UPDATE_NOTE = ("\nUPDATE THE CURRENT DRAFT for this target. The draft is the page the candidate already approved: edit it, do not rebuild it. "
                "Return the same sections, entries and order, and keep each bullet's wording and source ids unless a change makes it clearly "
                "more relevant to this target (a posting keyword that is true, a stronger profile point swapped in for a weaker one, skills reordered). "
+               "Edit budget: an update usually reorders skills and changes at most about a third of the bullets; never reword a bullet only for "
+               "style, and swap a posting's term in for the candidate's word only when both name the same thing. "
                "Keep every section, entry and bullet you do not need to change exactly as it is. List every edit in \"changes\"; "
                "if nothing needed to change, say so. A draft bullet marked [NOT BACKED by the current Profile: ...] states something the "
                "profile no longer supports (the fact was edited or removed): rewrite it from its cited facts as they are now, or drop it, "
@@ -1141,7 +1143,38 @@ def _write_resume(job, profile, instructions, rules_extra, activities, baseline,
     for sec in ("experience", "projects", "leadership", "education"):
         for e in result.get(sec) or []:
             check_sources(e.get("bullets") or [], valid)
+    if update:
+        edit_guard(result, baseline)
     return result, row
+
+
+_DRAFT_BULLET = re.compile(r"^- (?:\([^)]*\) )?(.+?)(?: \[NOT BACKED[^\]]*\])?$")
+
+
+def edit_guard(result, baseline, limit=0.5):
+    """An update that rewrote most of an approved page is flagged, so the candidate compares it with the saved 'Before updating'
+    version instead of trusting it blindly. A bullet counts as kept when it is the same or nearly the same (ratio 0.85)."""
+    import difflib
+    old, in_entry = [], False
+    for line in (baseline or "").splitlines():
+        if line.startswith("### "):
+            in_entry = True
+        elif line.startswith("## "):
+            in_entry = False
+        elif in_entry and line.startswith("- "):
+            m = _DRAFT_BULLET.match(line)
+            if m:
+                old.append(m.group(1).strip().lower())
+    new = [(b.get("text") or "").strip().lower() for sec in ("experience", "projects", "leadership") for e in result.get(sec) or [] for b in e.get("bullets") or []]
+    new = [t for t in new if t]
+    if len(old) < 4 or not new:
+        return None
+    changed = sum(1 for t in new if not any(t == o or difflib.SequenceMatcher(None, t, o).ratio() >= 0.85 for o in old))
+    result["editShare"] = {"changed": changed, "total": len(new)}
+    if changed / len(new) > limit:
+        result.setdefault("changes", []).insert(0, f"Check this update: {changed} of {len(new)} bullets differ from your approved page, more than an update "
+                                                     "usually needs. Compare it with the saved \"Before updating\" version and keep your wording where it was better.")
+    return result["editShare"]
 
 
 # ---------------------------------------------------------------- 3. bullet rewrite

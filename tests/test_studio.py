@@ -590,3 +590,25 @@ print(json.dumps({{"is_error": False, "structured_output": out, "usage": usage, 
         L = server.load_listings()
         self.assertEqual((L["listings"][0]["h1b"], L["fetch"]["h1b"], L["lrev"]), (4, "FY2026", 2))
         self.assertEqual(ai.status()["h1b"]["label"], "FY2026")
+
+
+class EditGuard(unittest.TestCase):
+    """An update that rewrites most of an approved page says so; a light update passes quietly."""
+    BASE = "## Projects\n### Tracker | | Sep 2026\n- (t.1) Built a job-search platform that refreshes listings every 2 hours\n- (t.2) Designed a transparent 0-100 listing score\n" \
+           "- (t.3) Integrated the Claude API to extract posting requirements\n- (t.4) Wrote 5 tasks for an agent benchmark with Python verifiers\n## Technical Skills\n- Languages: Python, SQL"
+
+    def page(self, bullets):
+        return {"projects": [{"bullets": [{"text": b} for b in bullets]}], "changes": []}
+
+    def test_light_update_passes(self):
+        import ai
+        r = self.page(["Built a job-search platform that refreshes listings every 2 hours", "Designed a transparent 0-100 listing score",
+                       "Integrated the Claude API to extract posting requirements and skills", "Wrote 5 tasks for an agent benchmark with Python verifiers"])
+        self.assertEqual(ai.edit_guard(r, self.BASE), {"changed": 0, "total": 4})
+        self.assertEqual(r["changes"], [])
+
+    def test_rewrite_is_flagged(self):
+        import ai
+        r = self.page(["Engineered a scalable platform", "Spearheaded a ranking engine", "Leveraged LLMs for extraction", "Wrote 5 tasks for an agent benchmark with Python verifiers"])
+        self.assertEqual(ai.edit_guard(r, self.BASE)["changed"], 3)
+        self.assertIn("3 of 4 bullets differ", r["changes"][0])

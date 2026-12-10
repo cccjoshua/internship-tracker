@@ -536,7 +536,7 @@ const VIEWS = {
   board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
   table: ['Applications', () => 'Select a company to edit; select a column to sort'],
   insights: ['Insights', () => 'How your search is going: pipeline, pace and what is working. Descriptive, from your own applications.'],
-  inbox: ['New listings', () => 'Ranked by priority: freshness, role fit, skills and sponsorship signals. A ring marked FIT is the Fit from the full posting. Select one to see why.'],
+  inbox: ['New listings', () => 'Plain circle: priority, a quick estimate from the listing. Coloured ring marked FIT: your Fit from the full posting. Select a row to see why.'],
   settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
