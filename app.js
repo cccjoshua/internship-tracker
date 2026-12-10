@@ -650,11 +650,12 @@ R.dashboard = () => {
       if (!id) return ''; const same = staleKeys.filter((k2) => { const y = S.apps.find((z) => listingKey(z) === k2) || scored().find((z) => listingKey(z) === k2); return y && y.company === x.company; }).length;
       const role = String(x.role || '').replace(/^(FY\d+\s*)?Intern(ship)?\s*[-–]\s*/i, '');
       return `<a href="${jobHref(id, 'analyze')}">${esc(x.company)}${same > 1 ? ' · ' + esc(role.length > 22 ? role.slice(0, 21) + '…' : role) : ''}</a>`; }).filter(Boolean);
-    tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}). Re-analyze each, about $0.002.` });
+    tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
+      btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
   }
   const quietN = cleanupLists().quiet.length;
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${QUIET_DAYS}+ days. Closing the ones you have given up on keeps your reply rates honest.`, action: 'cleanup', label: 'Clean up' });
-  const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : ''}</li>`).join('')}</ul>` : '';
+  const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
   const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
     : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
   if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
@@ -1863,6 +1864,14 @@ async function runAnalyze(ids) {
   UI.analyzing = true; render();
   try { await HOOKS.analyzeListings(ls); } finally { UI.analyzing = false; render(); }
 }
+/* Analyses whose posting text changed: the job is a saved application or a listing; either carries what the call needs. */
+async function reanalyzeKeys(keys) {
+  if (UI.analyzing || !HOOKS.analyzeListings) return;
+  const L = scored(), jobs = keys.map((k) => S.apps.find((a) => listingKey(a) === k) || L.find((l) => listingKey(l) === k)).filter(Boolean);
+  if (!jobs.length) return;
+  UI.analyzing = true; render();
+  try { await HOOKS.analyzeListings(jobs); } finally { UI.analyzing = false; render(); }
+}
 function dismissListings(ids, reason) {
   const L = scored(); let n = 0, name = '';
   checkpoint();
@@ -1977,6 +1986,7 @@ document.addEventListener('click', (e) => {
   const ts = t.closest('[data-tsec]'); if (ts) { const k = ts.dataset.tsec; S.ui.tsec = Object.assign({}, S.ui.tsec, { [k]: ts.getAttribute('aria-expanded') !== 'true' }); save(); render(); const b = $(`[data-tsec="${k}"]`); if (b) b.focus(); return; }
   const tr = t.closest('[data-trackl]'); if (tr) return trackListings([tr.dataset.trackl], 'saved');
   const am = t.closest('[data-analyze-many]'); if (am) return runAnalyze(am.dataset.analyzeMany.split(','));
+  const ra = t.closest('[data-reanalyze]'); if (ra) return reanalyzeKeys(ra.dataset.reanalyze.split('\n'));
   const dl = t.closest('[data-dismissl]'); if (dl) { const lid = dl.dataset.dismissl; return menuAt(dl, 'Why not interested?', dismissItems(), (r) => { dismissListings([lid], r); location.hash = '#inbox'; }); }
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }
   const gl = t.closest('[data-goal]'); if (gl) { UI.editGoal = gl.dataset.goal; render(); const i = $('#g-' + gl.dataset.goal); if (i) { i.focus(); i.select(); } return; }

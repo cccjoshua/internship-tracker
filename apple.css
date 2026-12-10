@@ -1298,3 +1298,11 @@ input[type=number]{min-height:28px}
 @media (max-width:760px){.dgrp .tablewrap{max-height:none;height:auto}}
 @media (max-width:760px){.docs-t td[data-label]::before{grid-row:1 / span 2}.docs-t td[data-label]{row-gap:4px}}
 .why summary{max-width:100%;overflow-wrap:anywhere}
+/* Remaining 11px labels at 12px */
+.eff,.sbody .eff{font-size:12px}
+.vis{font-size:12px}
+/* Documents on a phone: status facts one per line, no leading separator on wrapped lines */
+@media (max-width:760px){
+  .docs-t .dc-st{flex-direction:column;align-items:flex-start;gap:2px}
+  .docs-t .dc-st>*+*::before{content:none}
+}

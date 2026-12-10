@@ -600,7 +600,7 @@ function resumeText(m) {
   return out.filter(Boolean).join('\n');
 }
 function pointText(id) {
-  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) { if (e.id === id && !e.hidden) return entryFacts(e); for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text; }
+  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) { if (e.id === id) return entryFacts(e); for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text; }
   return null;
 }
 /* What a citation can back, for the truth check (mirrors profile_points in ai.py): a cited point plus its entry's own
@@ -610,8 +610,8 @@ const ENTRY_FACTS = ['title', 'name', 'org', 'degree', 'location', 'start', 'end
 const entryFacts = (e) => ENTRY_FACTS.map((k) => e[k]).filter(Boolean).join(' | ');
 function sourceText(src, standing) {
   const ids = String(src || '').split(',').map((x) => x.trim()).filter(Boolean), out = [];
+  /* A hidden entry is left off new resumes, but its facts are still true: a page that cites it is backed. */
   for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k] || []) {
-    if (e.hidden) continue;
     if (ids.indexOf(e.id) >= 0) out.push(entryFacts(e));
     for (const x of e.points || []) if (ids.indexOf(x.id) >= 0 && !x.confirm) out.push(x.text, entryFacts(e));
   }

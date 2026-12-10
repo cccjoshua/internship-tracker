@@ -860,7 +860,21 @@ def posting_text(url):
         if e.code in (404, 410):
             raise PostingClosed(f"HTTP {e.code}")
         raise
-    text = strip_html(b.decode("utf-8", "replace"))[:80000]
+    page = b.decode("utf-8", "replace")
+    text = strip_html(page)[:80000]
+    # iCIMS career sites (jobs.<company>.com/jobs/<id>?icims=1) show the posting inside an iframe: read the iframe.
+    m = re.search(r'<iframe[^>]+id=["\']icims_content_iframe["\'][^>]+src=["\']([^"\']+)', page) or re.search(r'src=["\'](https?://[^"\']*icims\.com/jobs/[^"\']+)', page)
+    if m and posting_junk(text):
+        src = html.unescape(m.group(1))
+        src = src if "in_iframe=1" in src else src + ("&" if "?" in src else "?") + "in_iframe=1"
+        try:
+            with _slot(src):
+                _, _, b2 = http_get(src, {"Accept": "text/html"}, timeout=15, public_only=True)
+            inner = strip_html(b2.decode("utf-8", "replace"))[:80000]
+            if not posting_junk(inner):
+                text = inner
+        except Exception:
+            pass
     # Closed-job pages are short; a long page that merely mentions "no longer available" somewhere is not.
     if len(text) < 12000 and CLOSED_TEXT.search(text):
         raise PostingClosed("Page says the job is closed")

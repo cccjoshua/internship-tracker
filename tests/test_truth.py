@@ -47,6 +47,24 @@ class PostingJunk(unittest.TestCase):
         self.assertIn("You will build models", t)
         self.assertIn("San Jose, CA", t)
 
+    def test_icims_posting_is_read_from_its_iframe(self):
+        outer = ('<html><body><nav>Careers Home Browse Jobs Login</nav><iframe id="icims_content_iframe" '
+                 'src="https://careers-acme.icims.com/jobs/110099/ai-intern/job?mobile=false&amp;width=1200"></iframe></body></html>').encode()
+        inner = ("<html><body><h1>AI Engineer Intern</h1><p>Responsibilities: you will build Python services. "
+                 "Qualifications: pursuing a degree in Computer Science.</p></body></html>" * 3).encode()
+        seen = []
+        def fake_get(url, headers=None, timeout=15, public_only=False):
+            seen.append(url)
+            return 200, {}, inner if "icims.com" in url else outer
+        old_get, old_check = fetcher.http_get, fetcher.check_public_url
+        try:
+            fetcher.http_get, fetcher.check_public_url = fake_get, lambda url: None
+            t = fetcher.posting_text("https://jobs.acme.com/jobs/110099?icims=1")
+        finally:
+            fetcher.http_get, fetcher.check_public_url = old_get, old_check
+        self.assertIn("you will build Python services", t)
+        self.assertTrue(seen[-1].endswith("in_iframe=1") and "&width=1200" in seen[-1])
+
 
 PROFILE = {
     "preferences": {"availability": "Start in May or June 2027", "graduation": "2028-05"},
