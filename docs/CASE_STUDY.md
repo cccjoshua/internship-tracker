@@ -28,7 +28,7 @@ v3 itself went through roughly 55 commits in two weeks: a data-safety pass, the 
 ## 3. Key decisions and trade-offs
 
 ### Rules rank, the model reads
-- **Decision.** The listing priority is a fixed, weighted formula (role fit 30, skill overlap 25, sponsorship evidence 20, recency 15, degree 5, location 5) that I chose and can explain. Claude is used only to turn one posting into structured data (requirements, keywords, eligibility rules with quotes) and to draft text.
+- **Decision.** The listing priority is a fixed, weighted formula that I chose and can explain: first role fit 30, skill overlap 25, sponsorship evidence 20, recency 15, degree 5, location 5; since Dec 2026 skill overlap 35, recency 25, role fit 20, location 10, sponsorship 10, because the feed's own filters made role fit and degree nearly constant (degree level became a filter). Claude is used only to turn one posting into structured data (requirements, keywords, eligibility rules with quotes) and to draft text.
 - **Why.** A ranking must be repeatable and free to recompute for 170+ postings every two hours. Reading messy job descriptions is where a model is genuinely better than regular expressions.
 - **Trade-off.** The formula cannot "understand" a posting; it relies on detected skills and wording. That is why the per-job page re-reads the posting with Claude on demand.
 
@@ -53,12 +53,12 @@ v3 itself went through roughly 55 commits in two weeks: a data-safety pass, the 
 
 ### Cost control
 - Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Posting analysis uses the cheapest model on boilerplate-trimmed text and is cached per job. Tailoring can run on a Claude Pro plan through Claude Code at no API cost.
-- In my own use: 41 calls (23 analyses, 17 tailorings, 1 cover letter) for about $0.12 in API fees.
+- In my own use: 41 calls for about $0.12 by Nov 2026; by Dec 11, 2026, 136 calls (83 analyses, 49 tailorings, 3 cover letters, 1 page reading) for about $0.22 in API fees, 51 of them on Claude Pro at no API cost.
 
 ## 4. Results (Nov 2026)
 
 - 17,664 listings in the feed narrowed to about 170 that fit my Profile, refreshed every 2 hours.
-- 40 applications tracked in one place (22 migrated from Notion).
+- 40 applications tracked in one place by Nov 2026 (22 migrated from Notion); 75 by Dec 11, 2026.
 - Each tailored resume is one page, cites its sources, and the version sent is kept for interview prep.
 - ~11,600 lines of Python, JavaScript and CSS; unit, regression, parity and browser end-to-end tests run in GitHub Actions without secrets.
 

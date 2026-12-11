@@ -90,6 +90,42 @@ class ClipTest(unittest.TestCase):
         self.assertEqual(self.j("POST", "/api/clips/ack", {"added": [c["id"]]})[1]["removed"], 1)
         self.assertEqual(self.j("GET", "/api/clips")[1]["pending"], [])
 
+    def test_a_link_only_clip_reads_the_posting_in_the_background(self):
+        # right-click menu: no description, so the server reads the posting from its link (then analyzes when asked)
+        import threading as th
+        seen, done = [], th.Event()
+        orig = ai.ensure_text
+        def fake(meta, pasted=None, refetch=False):
+            seen.append((meta["url"], pasted)); done.set(); return {}
+        ai.ensure_text = fake
+        try:
+            code, r, _ = self.j("POST", "/api/clip", {"company": "Gamma", "role": "Data Analyst Intern", "url": "https://boards.greenhouse.io/gamma/jobs/42", "fetchText": True, "analyze": False}, EXT)
+            self.assertEqual(code, 200)
+            self.assertTrue(done.wait(5))
+            self.assertEqual(seen, [("https://boards.greenhouse.io/gamma/jobs/42", None)])
+        finally:
+            ai.ensure_text = orig
+
+    def test_clips_and_saved_jobs_carry_the_facts_a_feed_listing_has(self):
+        body = {"company": "Acme", "role": "Data Engineer Intern", "url": "https://boards.greenhouse.io/acme/jobs/7",
+                "description": "Currently pursuing a Master's degree in CS. Build ETL pipelines in Python and SQL with Airflow. "
+                "You will own data quality checks for the analytics warehouse, work with product teams on event tracking, document data contracts, "
+                "and present results to the team every week. Must be authorized to work in the U.S. now and in the future without sponsorship."}
+        code, r, _ = self.j("POST", "/api/clip", body, EXT)
+        self.assertEqual(code, 200)
+        f = self.j("GET", "/api/clips")[1]["pending"][0]["facts"]
+        self.assertTrue({"Python", "SQL", "Airflow", "ETL"} <= set(f["skillsFound"]))
+        self.assertEqual((f["degrees"], f["noSponsor"], f["textRead"]), (["Master's"], True, True))
+        # the page asks for facts of jobs it already has (same key as the clip); jobs with no saved text get none
+        key = self.j("GET", "/api/clips")[1]["pending"][0]["key"]
+        got = self.j("POST", "/api/facts", {"items": [{"key": key, "company": "Acme"}, {"key": "nope", "company": "X"}]})[1]["facts"]
+        self.assertEqual(list(got), [key])
+        self.assertNotIn("role", got[key])                       # facts alone unless asked: they are stored on the job
+        # Insights asks for who and what too, for analyzed jobs that are no longer in the feed
+        got = self.j("POST", "/api/facts", {"withJob": True, "items": [{"key": key}]})[1]["facts"][key]
+        self.assertEqual((got["company"], got["role"]), ("Acme", "Data Engineer Intern"))
+        self.assertEqual(self.j("POST", "/api/facts", {"items": []}, {"Origin": "https://evil.example"})[0], 403)
+
     def test_check_finds_jobs_already_in_the_tracker(self):
         server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Analyst Intern", "status": "applied", "url": "https://jobs.lever.co/acme/123",
                                                   "history": [{"s": "saved", "d": "2026-10-20"}, {"s": "applied", "d": "2026-10-22"}]}]})
@@ -102,3 +138,12 @@ class ClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SponsorOfClip(unittest.TestCase):
+    def test_citizens_persons_clearance_count_as_no(self):
+        for t in ("Applicants must be a U.S. citizen.", "Due to ITAR, candidates must be U.S. persons.",
+                  "Must be able to obtain a security clearance.", "This position is not eligible for visa sponsorship."):
+            self.assertEqual(clips.sponsor_of(t), "no", t)
+        self.assertEqual(clips.sponsor_of("CPT and OPT students are welcome to apply."), "yes")
+        self.assertEqual(clips.sponsor_of("You may opt out of emails. Build pipelines in Python."), "unknown")

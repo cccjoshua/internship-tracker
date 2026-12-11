@@ -40,7 +40,8 @@ def random_listing(r, today):
         "lca": r.choice([None, None, 0, 3, 40, 5000]),
         "friendly": r.random() < 0.2, "noSponsor": r.random() < 0.15, "source": "simplify", "textRead": r.random() < 0.8,
         "skillsFound": r.sample(fetcher.DEFAULT_MY_SKILLS + ["Spark", "Airflow", "AWS", "Excel", "Statistics"], r.randint(0, 8)),
-        "locations": r.sample(["Austin, TX", "Remote in USA", "Seattle, WA", "Houston, Texas", "New York, NY"], r.randint(0, 3)),
+        "locations": r.sample(["Austin, TX", "Remote in USA", "Seattle, WA", "Houston, Texas", "New York, NY"], r.randint(0, 3)) if r.random() < 0.75
+        else r.sample(["London, UK", "Markham, ON", "Hsinchu, Taiwan", "Tokyo, Japan", "Toronto, ON, Canada", "Bengaluru, India"], r.randint(1, 2)),
     }
     if r.random() < 0.5:
         l["degrees"] = r.sample(["Bachelor's", "Master's", "PhD", "MBA"], r.randint(0, 2))
@@ -50,7 +51,7 @@ def random_listing(r, today):
         for k in ("friendly", "noSponsor", "skillsFound", "source", "category"):
             l.pop(k, None)
         l["sponsor"] = r.choice(["yes", "no", "unknown"])
-        l["location"] = r.choice(["Dallas, TX", "Remote (US)", "Boston, MA"])
+        l["location"] = r.choice(["Dallas, TX", "Remote (US)", "Boston, MA", "London, UK", "Taipei, Taiwan"])
         l.pop("locations")
     elif r.random() < 0.5:
         l["track"] = r.choice(["SWE", "DS", "Quant", "Other"])
@@ -71,6 +72,8 @@ def random_settings(r):
         s["noSponsorPenalty"] = r.choice([0, 10, 20, 35])
     if r.random() < 0.4:
         s["recencyHalfLife"] = r.choice([1, 3, 5, 7.5, 14])
+    if r.random() < 0.4:
+        s["workCountries"] = r.choice(["Taiwan", "taiwan, Japan", ["Canada"], "", "United Kingdom; India"])
     return s
 
 
@@ -99,7 +102,7 @@ class Parity(unittest.TestCase):
         r = random.Random(42)
         today = dt.date(2026, 10, 28)
         cases = [{"l": random_listing(r, today), "s": random_settings(r)} for _ in range(600)]
-        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>{const o=c.score(x.l,x.s,'2026-10-28');return{t:o.total,p:o.parts.map(p=>p.pts),v:o.parts.map(p=>p.v),m:o.matched,x:o.missing,k:o.track,pen:o.pen}}))))", cases)
+        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>{const o=c.score(x.l,x.s,'2026-10-28');return{t:o.total,p:o.parts.map(p=>p.pts),v:o.parts.map(p=>p.v),m:o.matched,x:o.missing,k:o.track,pen:o.pen,a:o.abroad,w:o.permit}}))))", cases)
         for case, j in zip(cases, js):
             py = fetcher.score_parts(case["l"], case["s"], today)
             with self.subTest(case=case):
@@ -108,8 +111,18 @@ class Parity(unittest.TestCase):
                 self.assertEqual(py["matched"], j["m"])
                 self.assertEqual(py["missing"], j["x"])
                 self.assertAlmostEqual(py["penalty"], j["pen"])
+                self.assertEqual(py["abroad"], j["a"])
+                self.assertEqual(py["permit"], j["w"])
                 for a, b in zip([p["pts"] for p in py["parts"]], j["p"]):
                     self.assertAlmostEqual(a, b, places=9)
+
+    def test_country_of_matches(self):
+        places = ["London, UK", "Darlington, UK", "Markham, ON", "Winnipeg, MB, Canada", "Dublin, OH", "Dublin, Ireland", "Remote in USA", "Remote",
+                  "Remote - UK", "Taipei, Taiwan", "Hsinchu", "Mexico, NY", "New Mexico", "Guadalajara, Mexico", "Paris, TX", "Paris, France",
+                  "Cambridge, MA", "Cambridge, UK", "Rome, GA", "Bengaluru, India", "Zürich, Switzerland", "São Paulo, Brazil", "US", "Austin, TX",
+                  "Tokyo, Japan", "Seoul", "Singapore", "Sydney, NSW", "Somewhere", ""]
+        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(p=>c.countryOf(p)))))", places)
+        self.assertEqual(js, [fetcher.country_of(p) for p in places])
 
 
 if __name__ == "__main__":

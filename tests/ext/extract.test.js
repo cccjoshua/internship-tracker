@@ -6,6 +6,16 @@ const src = fs.readFileSync(path.join(__dirname, '../../extension/extract.js'), 
 
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 const CASES = [
+  /* Work-authorization wording and deadlines an F-1 student needs before saving (added in clipper 1.4.0). */
+  ['https://careers.northwind-data.com/jobs/481', `<html><head><title>Data Analyst Intern - Northwind Data Careers</title></head><body><main><h1>Data Analyst Intern</h1>
+    <section class="description"><p>Analyze product data with SQL.</p><p>This position is not eligible for visa sponsorship.</p><p>Applications close 1/31/27.</p>${'<p>Work with the analytics team on dashboards and reports.</p>'.repeat(8)}</section></main></body></html>`,
+    { role: 'Data Analyst Intern', sigAuth: 'warn', deadline: '2027-01-31', fromDeadline: 'posting text' }],
+  ['https://careers.contoso-labs.com/jobs/77', `<html><head><title>Software Intern - Contoso Labs Careers</title></head><body><main><h1>Software Intern</h1>
+    <section class="description"><p>Proficiency in MS Excel. Currently pursuing a BS in Computer Science.</p><p>You may opt out of recruiting emails at any time.</p><p>Deadline: 15 January 2027</p>${'<p>Build internal tools with Python and React.</p>'.repeat(8)}</section></main></body></html>`,
+    { sigAuth: '', sigDegree: "Bachelor's", deadline: '2027-01-15' }],
+  ['https://careers.fabrikam-aero.com/jobs/12', `<html><head><title>Embedded Software Intern - Fabrikam Aero Careers</title></head><body><main><h1>Embedded Software Intern</h1>
+    <section class="description"><p>Due to ITAR, candidates must be U.S. persons.</p>${'<p>Write flight software in C++ for test rigs.</p>'.repeat(8)}</section></main></body></html>`,
+    { sigAuth: 'no' }],
   ['https://boards.greenhouse.io/acme/jobs/4455?gh_src=x', `<html><head><title>Job Application for Data Engineer Intern at Acme</title>${ld({ '@context': 'https://schema.org', '@type': 'JobPosting', title: 'Data Engineer Intern', hiringOrganization: { '@type': 'Organization', name: 'Acme Robotics' },
     jobLocation: [{ '@type': 'Place', address: { addressLocality: 'Austin', addressRegion: 'TX', addressCountry: 'US' } }], datePosted: '2026-10-20', validThrough: '2099-01-01',
     description: '<p>Build pipelines in <b>Python</b> and SQL.</p><p>Application deadline: November 15, 2026.</p>' + '<p>More text about the role and the team.</p>'.repeat(8), baseSalary: { currency: 'USD', value: { minValue: 30, maxValue: 45, unitText: 'HOUR' } } })}</head><body><h1 class="app-title">Data Engineer Intern</h1></body></html>`,
@@ -29,6 +39,33 @@ const CASES = [
   ['https://careers.example-bank.de/stellen/working-student-data-analytics', `<html><head><title>Working Student Data Analytics (m/w/d) - Example Bank Careers</title></head><body><main><h1>Working Student Data Analytics (m/w/d)</h1>
     <div class="job-location">Frankfurt am Main, Germany</div><section class="description">${'<p>Analyse data with SQL and Power BI. Apply by 2026-12-01.</p>'.repeat(8)}</section></main></body></html>`,
     { company: 'Example Bank', role: 'Working Student Data Analytics', location: 'Frankfurt am Main, Germany', deadline: '2026-12-01' }],
+  // F-1 signals: plain authorization is met by CPT/OPT; explicit refusal of future sponsorship is a risk; term, degree, job ID
+  ['https://boards.greenhouse.io/acme/jobs/8971522002', `<html><head><title>ML Research Intern at Acme</title>${ld({ '@context': 'https://schema.org', '@type': 'JobPosting', title: 'Machine Learning Research Engineer Intern', hiringOrganization: { name: 'Acme Research' },
+    identifier: { '@type': 'PropertyValue', value: 'R-10442' }, employmentType: 'INTERN', datePosted: '2026-12-01',
+    description: '<p>Summer 2027 internship. Currently pursuing a MS or Ph.D. in Computer Science.</p><p>This position is open to candidates who are legally authorized to work in the United States.</p>' + '<p>Build a benchmark and train detection models.</p>'.repeat(8) })}</head><body><h1>Machine Learning Research Engineer Intern</h1></body></html>`,
+    { company: 'Acme Research', jobId: 'R-10442', employmentType: 'INTERN', sigAuth: 'yes', sigTerm: 'Summer 2027', sigDegree: "Master's / PhD" }],
+  ['https://careers.example.com/jobs/123', `<html><head><title>Data Analyst Intern - Example</title></head><body><main><h1>Data Analyst Intern</h1>
+    <div class="job-description">${'<p>Analyze data with SQL.</p>'.repeat(10)}<p>Applicants must be authorized to work in the U.S. now and in the future without sponsorship.</p><p>Job ID: 2026-4471</p></div></main></body></html>`,
+    { role: 'Data Analyst Intern', jobId: '2026-4471', sigAuth: 'warn' }],
+  // schema.org microdata
+  ['https://jobs.example.org/posting/77', `<html><head><title>Careers</title></head><body><div itemscope itemtype="https://schema.org/JobPosting"><h1 itemprop="title">Software Engineering Intern</h1>
+    <span itemprop="hiringOrganization" itemscope itemtype="https://schema.org/Organization"><span itemprop="name">Example Org</span></span><div itemprop="jobLocation">Houston, TX</div>
+    <meta itemprop="datePosted" content="2026-11-30"><div itemprop="description">${'<p>Write Java services. CPT students welcome.</p>'.repeat(10)}</div></div></body></html>`,
+    { company: 'Example Org', role: 'Software Engineering Intern', location: 'Houston, TX', posted: '2026-11-30', sigAuth: 'yes' }],
+  // "Show more" clamp: the hidden half of the description is kept
+  ['https://www.linkedin.com/jobs/view/4099999999/', `<html><head><title>Data Science Intern | Beta | LinkedIn</title></head><body><main><div class="job-details-jobs-unified-top-card__job-title"><h1>Data Science Intern</h1></div>
+    <div class="job-details-jobs-unified-top-card__company-name"><a>Beta</a></div><div id="job-details"><p>${'Visible part of the description. '.repeat(12)}</p><p style="display:none">${'Hidden requirements: Python, SQL, statistics. '.repeat(12)}</p></div></main></body></html>`,
+    { company: 'Beta', role: 'Data Science Intern', descIncludes: 'Hidden requirements' }],
+  // a company page that embeds Greenhouse
+  ['https://www.example-co.com/careers/?gh_jid=4455667', `<html><head><title>Careers at Example Co</title><script src="https://boards.greenhouse.io/embed/job_board/js?for=exampleco"></script></head><body><h1>Join us</h1>
+    <iframe src="https://job-boards.greenhouse.io/embed/job_app?for=exampleco&token=4455667" style="width:800px;height:900px"></iframe></body></html>`,
+    { embed0: 'https://job-boards.greenhouse.io/embed/job_app?for=exampleco&token=4455667', embedHas: 'https://job-boards.greenhouse.io/exampleco/jobs/4455667' }],
+  // an aggregator page (GoingGlobal / Interstride): a notifications heading in the banner, label/value pairs, company not labelled
+  ['https://student.goingglobal.com/jobs/detail/211533939', `<html><head><title>Jobs | GoingGlobal</title><meta property="og:site_name" content="Interstride"></head><body>
+    <header><h1>New Notifications</h1></header><main><h1 style="font-size:32px">Data Center Infrastructure Engineer Intern, Summer 2027 - East</h1>
+    <div><span>Position</span><span>Internship</span></div><div><span>Experience</span><span>Entry-level</span></div><div><span>Location</span><span>Herndon, VA</span></div>
+    <div><img alt="logo"><h3>Amazon.com Inc</h3></div><h2>Job Description</h2><div class="job-description">${'<p>At Amazon, our engineers work on scalable systems and data center infrastructure.</p>'.repeat(8)}</div></main></body></html>`,
+    { role: 'Data Center Infrastructure Engineer Intern, Summer 2027 - East', location: 'Herndon, VA', employmentType: 'Internship', sigTerm: 'Summer 2027' }],
 ];
 
 (async () => {
@@ -43,10 +80,16 @@ const CASES = [
       let ok, actual;
       if (k === 'postedDaysAgo') { const d = new Date(); d.setDate(today.getDate() - v); const exp = d.toISOString().slice(0, 10); actual = got.posted; ok = Math.abs(new Date(actual) - new Date(exp)) <= 864e5 * 1.01; }
       else if (k === 'fromDeadline') { actual = got.from.deadline; ok = actual === v; }
+      else if (k === 'sigAuth') { actual = (got.signals.auth || [])[0]; ok = actual === v; }
+      else if (k === 'sigTerm') { actual = got.signals.term; ok = actual === v; }
+      else if (k === 'sigDegree') { actual = got.signals.degree; ok = actual === v; }
+      else if (k === 'descIncludes') { actual = got.description.slice(0, 80) + '…'; ok = got.description.includes(v); }
+      else if (k === 'embed0') { actual = got.embeds[0]; ok = actual === v; }
+      else if (k === 'embedHas') { actual = got.embeds; ok = got.embeds.includes(v); }
       else { actual = got[k]; ok = actual === v; }
       if (!ok) { fail++; console.log(`FAIL ${new URL(url).hostname} ${k}: got ${JSON.stringify(actual)} want ${JSON.stringify(v)}`); }
     }
-    if (got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
+    if (!want.embed0 && got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
     await p.close();
   }
   await b.close();

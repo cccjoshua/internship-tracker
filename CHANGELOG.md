@@ -6,6 +6,147 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.8.0 · Launch polish (Dec 11, 2026)
+A full review of every view (desktop, phone, light and dark) and the fixes it called for.
+- **One vocabulary for counts:** Open (To apply + In progress), Sent (ever submitted), Top priority. The same number keeps the same name on the sidebar, Applications, Results and Insights; the stage tabs explain themselves on hover (DESIGN.md §11).
+- **Score breakdowns add up:** the parts are rounded so they sum to the total shown (an 81 used to list parts adding to 82), zero-weight parts are hidden, and a cap is named when one applies. The scoring itself is unchanged.
+- **Bugs:** the job page's score ring rendered as a 47×56 oval; New listings columns shifted when a row had no Analyze button; an open preview pane squeezed rows into truncated columns (rows now fold to two lines); form errors name and focus the field (aria-invalid) instead of a banner alone.
+- **Design tokens:** one blue in light mode, corner radii reduced from 14 values to 4 (6 / 8 / 11 / 18 + capsule), seven type sizes with no half pixels, and three button levels (filled primary, tinted secondary, plain). The header "Add application" steps down to secondary when a page has its own primary action, so each view has one filled button. Secondary buttons pass 4.5:1 in light and dark.
+- **Calmer copy and colour:** Insights shows stat tiles and one card per observation instead of red paragraphs (p-values stay in the By lever table); shorter page subtitles; "Fit unknown" and "Weak fit" in grey, red kept for what is due or blocked; base resumes show one "Tailored" line (model in the tooltip); the new-application sheet has one Cancel; Results sits beside the queue on the dashboard.
+- **Phone:** Applications rows become labelled cards, the stage filter scrolls on one line, filters sit side by side, Insights joins the tab bar and Profile moves to a header icon.
+- **Screenshots:** `npm run screenshots` regenerates the README images from the demo data.
+
+## 0.7.5 · Clipper 1.4.0: visa wording and deadlines (Dec 11, 2026)
+- **Work authorization read right:** "not eligible for visa sponsorship" and "we do not sponsor" are now caught (they were missed, in the clipper and in the feed's scoring); "U.S. persons" under ITAR/export control counts as citizens-only; "citizen or permanent resident" is labelled as such; a lower-case "opt out" is no longer read as OPT.
+- **Deadlines from the posting text** in more forms: "Applications close 1/31/27", "Deadline: 15 January 2027", "Priority deadline: Nov 1" (next occurrence). A listing expiry used as the deadline is noted as such.
+- **"MS Excel" is not a master's degree** in the degree chip.
+- When the rules find no work-authorization sentence, Claude's page reading fills it in. The popup always shows the work-authorization chip ("not stated" included), and the job's notes keep it with the term and degree levels.
+- A clipped job that requires citizenship, U.S.-person status or a clearance is marked "No" for sponsorship before analysis.
+- Job page: the weak-fit verdict no longer repeats itself under the "anyway" link.
+
+## 0.7.4 · Course names, clean headers, key numbers (Dec 11, 2026)
+- **Course names, not codes:** tailoring writes "Probabilistic Algorithms and Data Structures, Rice University", never "COMP 580"; the resume score flags any course code left on a page. Profile, base resumes and the standing rules were updated.
+- **Header links once:** a link entered as both GitHub and Website appeared twice in every base resume's header. The contact line now drops repeats, the 5 base resumes were repaired, and the resume score flags a repeated item.
+- **Key-number bolding:** a team size ("7-person team") now ranks below what was produced ("3 BPM workflow forms").
+- README and case study show the current scoring weights and usage (136 Claude calls, about $0.22).
+
+## 0.7.3 · Accessibility and Apple HIG audit (Dec 11, 2026)
+Every view audited in light and dark mode (contrast from computed colours, target sizes, labels, names, landmarks, 200% zoom).
+- "Posting says" links were 4.28:1 (light) and 4.14:1 (dark); now pass 4.5:1 in both.
+- The 7px "FIT" label inside rings (below any readable size) is gone: the ring's look says what it is, and the queue header carries a small legend (coloured arc = Fit, plain circle = estimate).
+- Goal counters and the preview zoom segments are at least 24 × 24 px (WCAG 2.5.8).
+- The resume "More" menu no longer opens past the right edge on narrow windows.
+- Source buttons in the resume editor say "Source fact" instead of internal ids (ids stay in the tooltip).
+- Result: 0 contrast failures and 0 undersized targets across 10 views in both modes; no horizontal scrolling at 200% zoom.
+
+## 0.7.2 · One click, always the current posting (Dec 11, 2026)
+- **Tailor and Cover letter refresh the posting themselves:** a posting read more than 12 hours ago is read again first (free, no AI); if it was never analyzed or its text changed, it is analyzed again (one cheap call) before anything is written. No separate Analyze click, and never a resume aimed at an old version of the posting. A page that cannot be read again keeps the stored text, and the toast says so.
+- The toast reports what happened: "posting re-read, unchanged", "the posting changed: re-read and re-analyzed", or "posting analyzed first".
+
+## 0.7.1 · Numbers that stand out (Dec 10, 2026)
+Modelled on a strong one-page data resume the owner shared: every count in digits and each bullet's key figure in bold.
+- **Bold key numbers:** each bullet's key figure is set in bold in the export and the preview ("**10+ Python-based ETL pipelines**", "**from 78% to 80%**", "**220-task agent benchmark**"): a from–to change first, then a percentage, then a "10+" or "$" figure, then the largest count with what it counts. Numbers in parentheses and bare years stay plain. It does not count against the two-keyword limit, and has its own switch next to "Bold posting keywords". Python and core.js are kept identical by a test.
+- **Counts as digits:** tailoring writes "3 workflow forms", "4-person team"; the resume checker suggests it; both fact checkers read "three" in a Profile fact as backing "3" and still catch a wrong number.
+- **Digits applied by the server:** after every Claude resume write, counts in bullets and subtitles become digits ("three BPM forms" → "3 BPM forms", "four-person" → "4-person"). An update keeps approved wording, so this mechanical fix is no longer left to the model.
+- **Fix lists in narrow panels:** the question text in the base-resume dialog no longer collapses to one character per line.
+- **Recognition on the subtitle line:** an award, ranking or exhibition for an entry goes on its italic line, not in a bullet.
+
+## 0.7.0 · Strict review: scoring, tailoring, one look per number (Dec 10, 2026)
+Approved by the owner after a full review against his own data (101 listings, 48 analyses, 31 resumes, 3 letters).
+- **Track rules:** optical, photonic, device, component and low/high-voltage engineering roles are no longer "SWE" (Anduril *Optical Engineer* ranked 66 as software). "Reinforcement learning" roles are Data Science.
+- **Undergraduate-only titles hidden:** "Sophomore", "Freshman", "Undergraduate intern", UK "Placement Student/Year" count as Bachelor's only when the listing names no degree level.
+- **Listing priority:** a posting that names none of your skills (or was not read) now scores skills at 0.35, not 0.5, so it no longer ties a 6-of-8 match on freshness. "Apply now" weighs the *share* of skills missing (2 of 7 is still strong; 2 of 3 is not): Apply now went from 5 to 9 of 101.
+- **Candidate Fit reweighted:** skills 45 (was 35), education 10 (15), role 10 (15). Education and role are almost always full after the feed's filters, so they had handed a 1-of-4 skills match a passing 60 (Paccar: now 53).
+- **Partial skills:** a requirement more specific than your skill ("React Native" for React, "Azure Data Factory" for Azure) is weighed like an inferred skill and is never offered as something to claim. Filler words ("Python programming") still count as the skill.
+- **Resume score is stricter** (31 resumes: twelve scored a flat 100; now 77–98, each with fixes): results vs scale (a third of bullets should say what changed), -ing openers and present tense on finished work, Technical Skills listed once each, tools not phrases, at most ~30 items.
+- **Prompts:** tailoring asks for results over scale and a clean skills section; bullet rewrites follow the entry's tense; cover letters avoid machine-sounding wording and em dashes, and open with something specific to the company. The letter checklist flags those phrases by name.
+- **No over-editing:** a job resume still starts from your approved page (this job's draft, else the track's base) and only updates it. The prompt now sets an edit budget (skills reordered, about a third of bullets at most, no rewording for style), and the server flags any update that changed more than half the bullets, pointing you to the saved "Before updating" version.
+- **Screens:** listing priority is an outlined circle and Fit keeps the coloured arc, so the two never look alike. Dashboard shows Results (waiting / moved on / rejected / offers) instead of repeating the Insights pipeline chart. Next-step buttons say what they do ("Analyze", "Write resume"). The same company and role listed per city is one row with every place, dismissed together. Insights no longer calls rejections "replies"; the scoring check is folded away.
+
+## 0.6.2 · Degree tags: unknown is not "other" (Dec 10, 2026)
+- A feed tag that is not a degree level ("Incomplete", meaning unknown) no longer hides a listing, in the refresh and on the page.
+- Verified on the live refresh: 185 listings hidden for degree level (164 Bachelor's only, 15 PhD only, 4 MBA only), all listed in the new dialog. Spot check of three Bachelor's-only postings (Smartsheet, Emerson Collective, iCapital): all three really were undergraduate-only.
+
+## 0.6.1 · Job page clean-up (Dec 10, 2026)
+- **No more "SWE" by default:** a job with no track was treated as Software Engineering on its job page, inflating role fit (the Amazon data-center role read Fit 37; with the right track it is 19). It is now "Other". A track guessed for a job added from Chrome follows the current rules until you pick one in Edit.
+- **One score, once:** the Candidate fit panel no longer repeats the ring under the verdict; it explains how the score is made up.
+- **Weak fit (below 55):** "Not applying" comes first and "build the resume anyway" is a link, instead of a primary button that nudged toward a poor match. The skills line names what is missing ("missing AWS") and drops empty counts ("0/0 preferred").
+- **Keywords:** most important first, yours marked ✓ with a count ("0 of 24 in your Profile"), 12 shown and the rest behind "N more".
+
+## 0.6.0 · Insights page, cleanup, hidden listings, next steps (Dec 10, 2026)
+- **Hidden for degree level:** New listings links to the listings left out for naming other degree levels, including those the refresh dropped (kept in listings.json as `degreeHidden`). Open the posting, show one in New listings, or save it anyway: the feed's degree tags can be wrong.
+- **Clean up your data** (Insights tip, Settings › Data check): applications with no reply 30+ days after applying can be closed as No response in one step with Undo (ones you chose to keep stay unticked); open applications with no saved posting text are listed with a link to add the description.
+- **Not enough information** on a job page now says why (Profile has no skills, the posting text names none, or what share could be assessed) and offers Paste the full description / Re-read and analyze / Open the posting.
+- **Dashboard** is about today: status strip, Today's queue, Needs attention and a pipeline summary. **Insights** (new page, G I, ⌘K) has the pipeline, applications per week, What is working and By track.
+- **Listing rows:** the second line of the fit column shows what decides it (a degree warning, the skills you lack, or the ones you have) instead of "Master's listed" on every row.
+- **Checked:** WCAG AA contrast measured on every page in light and dark (one failure fixed: the completed-step check in dark mode, 2.0:1 → 9:1); no overflow at 1440, 1100, 960 and 375 px in either theme (the job page's "What they value" heading was clipped on phones, fixed).
+
+## 0.5.3 · Display fixes (Dec 10, 2026)
+- **Listing rows:** a long role no longer runs under the next column; company and role wrap to two lines, then an ellipsis, with the full title in the tooltip.
+- **FIT ring:** the label sits inside the ring instead of spilling below it.
+- **Narrow windows (≤ 1100 px):** the Applications tables drop Saved / Resume / Sponsors visa instead of pushing the action buttons off-screen; empty board columns fit their header.
+- **Tracks:** feed listings follow the current classification rules (a stored track no longer lags until the next refresh).
+- **Sponsorship on applications** follows the analysis's corrected reading unless you set it yourself; the old "Sponsorship: no" from the misread authorization sentence is cleared (Samsung Research America).
+
+## 0.5.2 · Apply now needs skill evidence (Dec 10, 2026)
+- After the new readers (visible listings with posting text: 75 of 108 → 100 of 106; without skills: 43 → 18), single-skill matches (Renesas lab roles, 1/1) reached "Apply now". "Apply now" now needs two or more skills found in the posting.
+- Failure-analysis, reliability/stress-lab and test-integration roles are classified as Other, not Software Engineering.
+
+## 0.5.1 · Reading more postings, more skills (Dec 10, 2026)
+- 33 of the 43 listings without skills had no readable posting text. New readers use the boards' public JSON APIs: **Ashby** (one call per board), **Oracle Recruiting Cloud**, **BambooHR**, **Workable**.
+- **Workday 429s:** at most two requests at a time per site, and a 429 is retried after a pause. A read that failed for a passing reason is tried again on the next refresh (up to 3 times a day) instead of the next day.
+- **Skill catalog +19:** Computer vision, Reinforcement learning, CUDA, Go, Swift, Kotlin, Android, iOS, Node.js, REST APIs, NoSQL, MATLAB, Bash, CI/CD, Data structures, Time series, Clustering, HTML/CSS, .NET (core.js and fetcher.py, kept in parity). Already-read postings pick them up at their daily recheck.
+
+## 0.5.0 · Scoring v2: scores that separate, one score per job (Dec 10, 2026)
+- **Listing priority v2** (core.js and fetcher.py): weights fit 20 · skills 35 · sponsorship 10 · recency 25 · location 10 · degree 0 (role fit and degree were near-constant after the feed's own filters); recency half-life 7 days; skill match with half a skill of prior each way. Weights still at the old defaults move to the new ones once; changed weights are kept.
+- **Relative labels:** "Apply now" is the top 15% of today's eligible listings and "Low priority" the bottom 25% (Settings › Scoring), because listing priorities bunch together. A listing whose skills could not be read is never "Apply now" on freshness alone. On the current 108 listings: 8 Apply now / 73 Tailor first / 27 Low (was 9 / 86 / 13, with half of all scores inside 60–69).
+- **One score per job:** once a job is analyzed, its Fit (your Profile against the posting) replaces the listing priority in rings, groups, sorting and labels, marked "FIT". Fit keeps absolute bands (Strong fit from 75, Weak below 55).
+
+## 0.4.7 · Jobs from Chrome are scored like feed listings (Dec 10, 2026)
+- A job added from Chrome (or by hand, once its posting text is saved) gets the same raw facts as a feed listing: skills found in the posting, degree levels, H-1B record, sponsorship wording. The page scores it with the same formula and settings, shows the ring, the score breakdown, skills and flags in Quick view, and keeps the score current when settings, Profile skills or the track change. Existing jobs are filled in once on load (`/api/facts`).
+- Clipper: Claude keeps the qualifications and benefits when it trims a description; a trimmed description that lost the qualifications is never used.
+- Data-center infrastructure / facilities roles are no longer read as Software Engineering.
+
+## 0.4.6 · Claude reads pages, degree filter, row menus (Dec 10, 2026)
+- **Clipper 1.3:** when its rules are unsure (company = site name, role = a banner heading, description = best guess), Claude reads the page text and fills the form (`/api/clip/extract`, Haiku, ≈ $0.002); structured data and your edits are never overwritten. Better rules too: the job-like heading wins over "New notifications", and label/value pairs (Location, Position, Salary, Job ID...) are read. The right-click menu opens the toolbar popup instead of a new window.
+- **Degree filter:** listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only) are left out of New listings and of the refresh; an analyzed posting for Bachelor's students only is "Not eligible".
+- **Row menus:** company and role in the header; grouped as decide (Save / Mark applied, or Move to stage / Log follow-up / Reopen), look (Quick view, Job page, Original posting, Copy link), edit, and leave (Not interested, Unsave, Not applying, Close as…) with submenus; opens aligned to the ⋯ button.
+
+## 0.4.5 · Clipper 1.2: right-click a job link (Dec 10, 2026)
+- **Right-click any job link → Add this job to Internship Tracker:** reads the job card around the link (LinkedIn, Indeed, Glassdoor, Handshake, Simplify, company job lists), saves it without opening it, and confirms with a note in the page. LinkedIn and Indeed links become their stable job addresses.
+- The tracker then reads the posting from the link in the background and analyzes it if that option is on. A card without company or role opens the form instead.
+- **Right-click the page → Add this page…** opens the form in its own window.
+
+## 0.4.4 · Clipper 1.1 (Dec 10, 2026)
+- **Signals before saving:** work authorization as an F-1 intern sees it (same rules as the tracker), term, degree levels, and a "looks full-time" warning.
+- **More fields:** job ID (JSON-LD identifier, "Job ID / Req ID" text or the Workday address) and an editable link; job ID, term and an embedded board's link go into the notes.
+- **Reads more pages:** schema.org microdata; SuccessFactors, Jobvite, iCIMS, Workable, Simplify and Built In; the full description behind "Show more"; web components (open shadow roots); job boards embedded in an iframe, after a one-time, per-site permission (optional host permission, never granted up front).
+- **Clearer when a page cannot be read** (Chrome pages, the PDF viewer, local files, the Web Store), with the link field as the way to still save it.
+
+## 0.4.3 · What is working, Profile skills, per-company load (Dec 10, 2026)
+- **What is working** (Dashboard, from 10 applications): reply and assessment rates by resume (tailored or not), how soon you applied after posting, referral or cold, and track, with plain tips. Groups compare on reaching an assessment, not on replies (a rejection is a reply), and only when each has 5+ applications.
+- **Listing skills come from the Profile** by default, the same skills the per-job fit reads (direct or implied: PyTorch → Deep learning, Tableau → Data visualization, SQL Server → Databases, Claude API → LLMs). Ticking by hand is still one click away.
+- **Open applications per company:** a listing shows “N open at Company” when you already have saved or active applications there.
+- **Listing rows:** “No future sponsorship” (amber, workable on CPT) is told apart from “CPT/OPT not accepted”.
+- **Resume and cover letter:** the analysis now also records what the team values beyond skills and what the team or product is; both writers use them, and the job page shows them. Analyze again to fill them for older jobs.
+- **Fix:** a hand-named copy in `data/backups/profile/` (e.g. `profile-before-claude-2026-12-08.json`) made every Profile save fail.
+
+## 0.4.2 · Work authorization for an F-1 intern (Dec 10, 2026)
+- **Plain "legally authorized to work in the United States" is met** by an F-1 student on CPT/OPT. It no longer reads as "no sponsorship": the analysis prompt says so, `ai.check_sponsorship` corrects the model when the posting has no sponsorship wording, and `core.authStatus` fixes older saved analyses without re-running Claude (with their red flags).
+- **Two separate questions.** *Work authorization for this internship*: blocked only by CPT/OPT not accepted, citizenship or clearance. *Sponsorship after graduation (return offer)*: "no sponsorship now or in the future" is a **risk**, not a blocker, for an internship (still a blocker for a full-time role).
+- **Score:** a job with a sponsorship risk stays eligible but is capped at 70 (below "strong fit"); silence on sponsorship is neither a gap nor a bonus. Listings: an internship that refuses future sponsorship gets an 8-point penalty and a cap of 70 ("Tailor first", never "Apply now"); CPT/OPT turned away keeps the 20-point penalty and the cap of 40.
+- **Profile:** new "STEM-designated degree (STEM OPT)" question. **Apply kit:** "Legally authorized to work in the U.S.?" answer added next to the sponsorship question.
+
+## 0.4.1 · Apple reference styling (Nov 7, 2026)
+- Visual pass against the Apple `DESIGN.md` from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (copy in `docs/reference/apple-DESIGN.md`). Mostly stylesheets; the Documents table markup changed too. No logic or data changes.
+- One Action Blue (`#0066CC`, `#2997FF` on dark) for links, buttons and selection; solid 2px focus ring in `#0071E3`.
+- Cards and panels on a 1px hairline instead of drop shadows; radii reduced to 8 / 11 / 18 and the capsule.
+- Weight ladder 400 / 600 (no 500 or 700); headlines at 600 with Apple-tight tracking.
+- Buttons: blue primary pill, outline secondary pill, capsule segmented controls and search field, press = scale(.95).
+- Dark mode: true black canvas with `#272729` panels.
+- Documents table: status chips became one quiet text line (`Submitted Nov 7 · edited since · score 98`); downloads are blue `.docx` / `.pdf` links with the current and sent copies on one line. Every row is the same height. Checked with the Impeccable detector: fixes a dark-mode contrast failure on the old download chips (3.8:1) and an over-long line in the Base resumes note. The same pass fixed dark-mode contrast on tinted buttons (`--tint-text`), capped helper notes at about 75 characters (60ch) and stopped single-word last lines. All seven views now scan clean.
+- New listings: each row now shows the two things that decide "apply or skip" without opening it. **Fit**: track, skills matched ("5 of 6 skills") and degree ("Bachelor's only" and "PhD only" flagged). **Work authorization**: what the posting says (No sponsorship / CPT/OPT friendly / not stated, or "Outside the U.S." where CPT and OPT do not apply) and the employer's H-1B record, with the source in the tooltip. Columns line up on a wide window and fold into two short lines when the preview pane is docked (container query). U.S. locations are listed first. Display only: listing score, ranking and filters are unchanged. Impeccable: 0 findings at 1680, 1280, 900 and 390 px.
+
 ## 0.4 · Truthful resumes and correct data (Nov 6, 2026)
 - **Resume standard** based on Rice Center for Career Development guidance: one page, a reference layout, bolded posting keywords, Professional Experience under Skills, tailoring that updates the current page instead of rewriting it.
 - **Resume score** (match, impact, clarity, format, truth) with the biggest fixes and links to the exact bullet or Profile fact to change; evidence-weighted skill match.

@@ -1,4 +1,5 @@
 """Resume layout rules: organization/location and title/dates lines, bullets for details and skills, bold keywords."""
+import json
 import os
 import sys
 import unittest
@@ -35,7 +36,7 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(rx.bold_segments("ascii only", []), [("ascii only", False)])
 
     def test_bold_can_be_turned_off_and_exports_stay_one_page(self):
-        off = dict(MODEL, boldKeywords=False)
+        off = dict(MODEL, boldKeywords=False, boldMetrics=False)  # each switch turns its own bold off
         bullet = [x for x in rx.blocks(off) if x[0] == "bullet" and x[1].startswith("Built")][0]
         self.assertFalse(any(bo for _, bo in bullet[2]))
         size, tight, pages, fill = rx.fit(MODEL)
@@ -74,3 +75,52 @@ class PreviewAndSubmittedTest(unittest.TestCase):
             self.assertEqual(sub[0]["resume"]["header"]["name"], "v1")
             self.assertTrue(doc["state"]["editedSinceSubmit"])
             self.assertEqual(ai.mark_submitted({"key": "https://example.com/none", "company": "", "role": ""}), {})
+
+
+class GpaSettingTest(unittest.TestCase):
+    """Profile › Resume rules › GPA on resumes: Hide keeps GPA and class rank out of Claude's input and its output."""
+
+    def test_hide_gpa(self):
+        import ai
+        prof = {"basics": {"name": "A"}, "education": [{"id": "u", "org": "Example University", "gpa": "3.74/4.00 (Rank 12/227)",
+                                                         "points": [{"id": "u.1", "kind": "fact", "text": "Last-two-year GPA 3.69/4.00."}]}]}
+        self.assertIn("GPA: 3.74", ai.profile_block(prof))
+        prof["resumeGpa"] = "hide"
+        block = ai.profile_block(prof)
+        self.assertNotIn("3.74", block)
+        self.assertNotIn("3.69", block)
+        out = ai.strip_gpa({"education": [{"lines": ["GPA: 3.74/4.00 (Rank 12/227)", "Relevant Coursework: Data Mining"], "bullets": []}]})
+        self.assertEqual(out["education"][0]["lines"], ["Relevant Coursework: Data Mining"])
+
+
+class KeyNumbers(unittest.TestCase):
+    """Each bullet's key number is bolded the same way in the export (Python) and the preview (core.js)."""
+    CASES = ["Developed 10+ Python-based ETL pipelines to extract data", "Tuning raised accuracy from 78% to 80%",
+             "Led a four-person team classifying 2,000+ Taiwanese court judgments into four ranges",
+             "Built an MCP tool using a Bloom filter (8,192 bits, 6 hashes) to skip commands",
+             "Developed three BPM workflow forms for external B2B clients in a 7-person team using C#",
+             "Developed 3 BPM workflow forms for external B2B clients in a 7-person team using C#",
+             "Wrote 5 tasks for the course's 220-task agent benchmark, each with 10 use cases", "Top 6 out of 30+ teams",
+             "Built a platform in 2026 that refreshes 17,000+ listings every 2 hours", "Reduced report time by 40%",
+             "Saved $12,000 in annual costs", "Trained a PyTorch TextCNN on Doc2Vec embeddings",
+             "Redesigned tools so the agent finishes in 1–2 tool calls (813 output tokens)", "Sep 2023 – Jun 2024 capstone"]
+    WANT = ["10+ Python-based ETL pipelines", "from 78% to 80%", "2,000+ Taiwanese court judgments", None, "7-person team", "3 BPM workflow forms", "220-task agent benchmark",
+            "30+ teams", "17,000+ listings", "40%", "$12,000", None, "1–2 tool calls", None]
+
+    def test_python(self):
+        import resume_export as R
+        got = [(c[s[0]:s[1]] if s else None) for c, s in ((c, R.metric_span(c)) for c in self.CASES)]
+        self.assertEqual(got, self.WANT)
+        seg = R.bold_segments("Developed 10+ Python-based ETL pipelines in SQL Server", ["SQL Server"], metric=True)
+        self.assertEqual([t for t, b in seg if b], ["10+ Python-based ETL pipelines", "SQL Server"])
+        self.assertEqual(R.bold_segments("Developed 10+ pipelines", [], metric=False), [("Developed 10+ pipelines", False)])
+
+    def test_same_in_core_js(self):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        js = "const C=require('./core.js');const cs=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(cs.map((c)=>{const s=C.metricSpan(c);return s?c.slice(s[0],s[1]):null;})))"
+        out = subprocess.run([node, "-e", js], input=json.dumps(self.CASES), capture_output=True, text=True, cwd=root, check=True).stdout
+        self.assertEqual(json.loads(out), self.WANT)

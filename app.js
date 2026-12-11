@@ -107,6 +107,13 @@ function migrate(d) {
     resumes: Object.assign({}, DEFAULTS.resumes, ds.resumes || {}),
   });
   if (!Array.isArray(settings.mySkills)) settings.mySkills = DEFAULTS.mySkills.slice();
+  /* Scoring v2: weights and half-life still at the old defaults move to the new ones; weights you changed stay. */
+  if (!ds.scoringV2) {
+    const OLD = { fit: 30, skills: 25, sponsor: 20, recency: 15, degree: 5, location: 5 };
+    if (C.WEIGHT_KEYS.every((k) => +settings.weights[k] === OLD[k])) settings.weights = clone(DEFAULTS.weights);
+    if (+settings.recencyHalfLife === 5) settings.recencyHalfLife = DEFAULTS.recencyHalfLife;
+    settings.scoringV2 = true;
+  }
   const legacy = Array.isArray(d.listings) ? d.listings : [];
   const s = {
     v: SCHEMA, apps: Array.isArray(d.apps) ? d.apps : [],
@@ -128,6 +135,10 @@ function migrate(d) {
     b.contacts = (Array.isArray(b.contacts) ? b.contacts : []).filter((c) => c && typeof c === 'object').map((c) => Object.assign({ id: uid(), name: '', title: '', email: '', link: '', note: '' }, c));
     if (typeof b.contact === 'string' && b.contact.trim() && !b.contacts.length) b.contacts.push({ id: uid(), name: b.contact.trim(), title: '', email: '', link: '', note: 'Moved from the old Contact field' });
     delete b.contact;
+    /* A track guessed when a job came from Chrome follows the current rules until you pick one (the Amazon data-center
+       job was saved as SWE before facilities roles were recognised). */
+    if (b.trackAuto === undefined && /with the Chrome extension/.test(b.notes || '')) b.trackAuto = true;
+    if (b.trackAuto) b.track = inferTrack(b.role);
     if (typeof b.score !== 'number' && typeof b.matchScore === 'number') b.score = b.matchScore;
     delete b.matchScore;
     if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
@@ -136,7 +147,8 @@ function migrate(d) {
   if (ds.onboarded === undefined && (s.apps.length || legacy.length)) s.settings.onboarded = true;
   return s;
 }
-function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {} }; }
+function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {},
+  degreeHidden: (Array.isArray(d.degreeHidden) ? d.degreeHidden : []).filter((x) => x && x.company).map((x) => Object.assign({}, x, { url: safeUrl(x.url) })) }; }
 const userData = () => ({ v: SCHEMA, apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, settings: S.settings, ui: Object.assign({}, S.ui, { q: '' }) });
 const listingKey = (l) => urlKey(l.url) || ('k:' + norm(l.company) + '|' + norm(l.role));
 
@@ -272,6 +284,45 @@ if (bc) bc.onmessage = async (e) => {
   if (e.data.lrev > F.lrev) applyFeed(await Store.latestFeed());
 };
 window.addEventListener('storage', (e) => { if (e.key !== KEY || !e.newValue || Store.mode === 'file') return; try { applyExternal(JSON.parse(e.newValue), 'Updated from another tab'); } catch (_) { /* ignore */ } });
+/* Jobs added from Chrome or by hand get a listing priority from the same raw facts and the same formula as feed
+   listings (skills found in the posting, degree, H-1B record, sponsorship wording, freshness, location). */
+function factScore(a, f) {
+  const l = Object.assign({ company: a.company, role: a.role, track: a.track || '', location: a.location, posted: a.posted, source: 'extension' }, f);
+  return C.score(l, scoringSettings(), iso(TODAY));
+}
+function applyFacts(a, f) {
+  const sc = factScore(a, f);
+  a.score = sc.total; a.facts = Object.assign({}, f, { matched: sc.matched, missing: sc.missing, flags: sc.flags });
+  if (f.noSponsor && a.sponsor === 'unknown') a.sponsor = 'no'; else if (f.friendly && a.sponsor === 'unknown') a.sponsor = 'yes';
+}
+/* Once per visit: open jobs with no priority yet (added from Chrome or by hand before this existed) whose posting
+   text the tracker has saved. */
+/* Sponsorship on an application follows its analysis (corrected reading) unless you set it yourself. */
+function syncSponsorFromKit() {
+  let n = 0;
+  for (const a of S.apps) {
+    const k = kitOf(a); if (!k || !k.fitIn || !k.fitIn.sponsorship) continue;
+    const sp = C.authStatus(k.fitIn.sponsorship);
+    const want = ['sponsors', 'cpt_opt_ok'].includes(sp) ? 'yes' : ['no_sponsorship', 'citizens_only', 'clearance_required'].includes(sp) ? 'no' : 'unknown';
+    if (a.sponsorFrom === 'analysis' && a.sponsor !== want) { a.sponsor = want; n++; }
+    else if (!a.sponsorFrom && a.sponsor === 'no' && sp === 'auth_required') { a.sponsor = 'unknown'; a.sponsorFrom = 'analysis'; n++; } // the old misreading
+  }
+  return n;
+}
+let factsDone = false;
+async function backfillFacts() {
+  if (S && Store.mode === 'file' && syncSponsorFromKit()) { save(); render(); }
+  if (factsDone || Store.mode !== 'file' || !S) return; factsDone = true;
+  const todo = S.apps.filter((a) => typeof a.score !== 'number' && !CLOSED.includes(a.status));
+  if (!todo.length) return;
+  try {
+    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo.map((a) => ({ key: listingKey(a), company: a.company })) }) });
+    if (!r.ok) return;
+    const got = (await r.json()).facts || {}; let n = 0;
+    for (const a of todo) { const f = got[listingKey(a)]; if (f) { applyFacts(a, f); n++; } }
+    if (n) { save(); render(); }
+  } catch (_) { /* offline: next visit */ }
+}
 /* Jobs sent from the Chrome extension wait on the server until this page adds them (one step, with Undo). */
 let clipping = false;
 async function ingestClips() {
@@ -286,10 +337,11 @@ async function ingestClips() {
       if (findDup(c.company, c.role, c.url)) { skipped.push(c.id); continue; }
       if (!added.length) checkpoint();
       const d = (c.at || '').slice(0, 10) || iso(TODAY);
-      const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
+      const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), trackAuto: !c.track || c.track === inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
         sponsor: c.sponsor || 'unknown', source: c.source || '', notes: [c.source ? `Added from ${c.source} with the Chrome extension.` : 'Added with the Chrome extension.', c.pay ? `Pay: ${c.pay}.` : '', c.workMode ? `Work mode: ${c.workMode}.` : '', c.notes].filter(Boolean).join(' '),
         history: [{ s: 'saved', d }] });
       if (c.status === 'applied') setStatus(a, 'applied');
+      if (c.facts) applyFacts(a, c.facts);
       S.apps.push(a); added.push(a);
     }
     if (added.length) {
@@ -362,14 +414,49 @@ function findDup(company, role, url, exceptId) {
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
 const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null };
+/* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
+   to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
+function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
+/* Listing scores read the Profile: skills you can claim, and countries outside the U.S. where you can already work. */
+function scoringSettings() {
+  const ps = profileSkills(), wc = HOOKS.workCountries ? HOOKS.workCountries() : '';
+  return ps || wc ? Object.assign({}, S.settings, ps ? { mySkills: ps } : {}, wc ? { workCountries: wc } : {}) : S.settings;
+}
 function scored() {
-  const key = UI.scoredRev + '|' + iso(TODAY) + '|' + JSON.stringify(S.settings) + '|' + S.apps.length + '|' + S.dismissed.length + '|' + S.manualListings.length;
+  const st = scoringSettings();
+  const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
+  const key = UI.scoredRev + '|' + KIT_REV + '|' + (S.settings.degreeAllow || []).length + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
-  const dis = new Set(S.dismissed), today = iso(TODAY);
-  const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role)))).map((l) => {
-    const sc = C.score(l, S.settings, today);
-    return Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup: findDup(l.company, l.role, l.url) });
+  /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
+  for (const a of S.apps) if (a.facts && !CLOSED.includes(a.status)) { const t = factScore(a, a.facts).total; if (t !== a.score) a.score = t; }
+  const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
+  /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
+  UI.degreeHidden = 0; UI.degreeHiddenList = [];
+  const allow = new Set(S.settings.degreeAllow || []);
+  const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
+    .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l) => {
+    const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
+    if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
+    const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, priority: sc.total, kind: 'priority' });
+    /* Analyzed: the Fit from your Profile replaces the rough listing priority in rings, groups and order. */
+    const v = HOOKS.verdictOf ? HOOKS.verdictOf(out) : null;
+    if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict });
+    return out;
   });
+  /* The same company and role posted more than once (one per city, or a feed duplicate) is one decision: keep the
+     best-scored copy, list every place on it, and dismiss them together. */
+  const best = new Map();
+  for (const l of list) { const k = norm(l.company) + '|' + normStrict(l.role); const b = best.get(k); if (!b || l.total > b.total) best.set(k, l); }
+  for (const l of list) {
+    const k = norm(l.company) + '|' + normStrict(l.role), b = best.get(k); if (b === l) continue;
+    b.twins = [...(b.twins || []), listingKey(l)];
+    const locs = (x) => (Array.isArray(x.locations) && x.locations.length ? x.locations : x.location ? [x.location] : []);
+    b.locations = [...new Set([...locs(b), ...locs(l)])];
+    l.merged = true;
+  }
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].merged) list.splice(i, 1);
+  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
@@ -377,7 +464,12 @@ const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor 
 /* Listing priority label (Apply now / Tailor first / Low priority). An analyzed posting that fails an eligibility check
    (studio.js computes it from your Profile) is "Not eligible", whatever its priority score. */
 const eligOf = (x) => (HOOKS.verdictOf ? HOOKS.verdictOf(x) : null);
-const action = (l) => { const v = eligOf(l); return v && v.verdict === 'blocked' ? ['blocked', 'Not eligible'] : C.action(l, S.settings); };
+/* Fit (analyzed) is judged on its absolute bands; listing priority relative to today's listings (top / bottom share). */
+const action = (l) => {
+  const v = eligOf(l); if (v && v.verdict === 'blocked') return ['blocked', 'Not eligible'];
+  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Low priority'] : ['tailor', 'Tailor first'];
+  return C.action(l, S.settings, UI.cut);
+};
 /* Search: every word must appear somewhere in the item (any order), case and punctuation ignored, so
    "dallas tx", "python", "c++" and "data engineer" all work. */
 const sNorm = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
@@ -394,7 +486,7 @@ const quietDays = (a) => -daysFrom(maxDate(lastDate(a), a.followedUp));
 const snoozed = (a) => a.snoozeUntil && daysFrom(a.snoozeUntil) > 0;
 function staleApps() { const sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= sd); }
 function followUps() { const fu = +S.settings.followUpDays || 14, sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= fu && quietDays(a) < sd); }
-const band = (s) => s >= (+S.settings.topScore || 75) ? 'b1' : s >= (+S.settings.minScore || 55) ? 'b2' : 'b3';
+const band = (s, kind) => { const c = kind === 'fit' || !UI.cut ? { top: +S.settings.topScore || 75, low: +S.settings.minScore || 55 } : UI.cut; return s >= c.top ? 'b1' : s >= c.low ? 'b2' : 'b3'; };
 const resumeFor = (l) => (S.settings.resumes || DEFAULTS.resumes)[l.t || l.track] || 'SWE';
 const appliedOn = (d) => S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && h.d === d)).length;
 function weekStart() { const s = new Date(TODAY); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
@@ -419,7 +511,8 @@ function queueList() {
 }
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
 /* Applications › List stage filter. */
-const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status)], todo: ['To apply', (a) => a.status === 'saved'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status)], closed: ['Closed', (a) => CLOSED.includes(a.status)], all: ['All', () => true] };
+/* One vocabulary on every page: Open = To apply + In progress (the sidebar badge); Sent = ever submitted, closed ones included (Results, Insights). */
+const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Sent and still open'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
 const filtersOn = () => !!(S.ui.q || S.ui.track || S.ui.sponsor);
 const upcomingRounds = (a) => (a.rounds || []).filter((r) => parse(r.date) && daysFrom(r.date) >= 0).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 
@@ -431,14 +524,20 @@ const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v =
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
-const ring = (n) => `<span class="ring sm ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100 (what to look at first; not your fit)"><span>${n}</span></span>`;
+const ring = (n, kind) => kind === 'fit'
+  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}</span></span>`
+  /* Priority is an estimate from the listing alone: a plain outlined circle, so it never looks like a Fit at a glance. */
+  : `<span class="ring sm pri ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate from the listing alone, before analysis (not your fit)" aria-label="Priority ${n}, estimate"><span>${n}</span></span>`;
+/* The score an application shows: its Fit once analyzed, else the listing priority it got. */
+const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
 /* ---------- views ---------- */
 const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
   table: ['Applications', () => 'Select a company to edit; select a column to sort'],
-  inbox: ['New listings', () => 'Ranked by priority: freshness, role fit, skills and sponsorship signals. Select one to see why.'],
+  insights: ['Insights', () => 'Pipeline, pace and what is working, from your own applications'],
+  inbox: ['New listings', () => 'Ranked by your rules · plain circle = estimate, blue ring = Fit · select a row to see why'],
   settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
@@ -450,17 +549,17 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
-let KIT = {};
-async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) KIT = await r.json(); } catch (_) { /* offline: rows just show no progress */ } }
+let KIT = {}, KIT_REV = 0;
+async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } } catch (_) { /* offline: rows just show no progress */ } }
 const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.role })] || null;
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
   const k = kitOf(x);
-  if (!k || !k.analyzed) return ['Prepare', 'overview', 'Analyze the posting, then build the resume'];
-  if (!k.resume) return ['Resume', 'resume', 'Build the resume for this job'];
+  if (!k || !k.analyzed) return ['Analyze', 'overview', 'Analyze the posting, then build the resume'];
+  if (!k.resume) return ['Write resume', 'resume', 'Build the resume for this job'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
 }
 function kitLine(x, always) {
@@ -469,7 +568,7 @@ function kitLine(x, always) {
   const st = [['Analyzed', k.analyzed], [k.resume === 'ai' ? 'Tailored resume' : k.resume ? 'Master resume' : 'Resume', !!k.resume], ['Letter', !!k.letter]];
   return `<span class="kit" title="Application kit: ${st.map(([l, on]) => `${l} ${on ? 'done' : 'not yet'}`).join(', ')}">${st.map(([l, on]) => `<i class="${on ? 'on' : ''}">${l}</i>`).join('')}</span>`;
 }
-const savedBadge = (a) => typeof a.score === 'number' ? `<span class="ring sm ${band(a.score)}" style="--p:${a.score}" title="Listing priority ${a.score} when saved"><span>${a.score}</span></span>` : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
+const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 1 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
@@ -513,17 +612,20 @@ R.dashboard = () => {
   const todo = items.length ? `<ul class="todo">${shown.map((i) => `<li class="${urg(i)}"><span class="kind">${i.kind}</span><button class="what" type="button" data-peek="a:${i.a.id}" aria-controls="peek"><b>${esc(i.a.company)}</b><span>${esc(i.text)} · ${esc(i.a.role)}</span></button>${attActs(i)}</li>`).join('')}</ul>
     ${items.length > 5 ? `<div class="panel-foot"><button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button></div>` : ''}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
   const topS = +S.settings.topScore || 75;
-  const best = visibleListings().filter((l) => !l.dup && l.total >= topS);
+  const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
+  /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
+  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
+  const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
   const qli = (x) => x.kind === 'app'
-    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)} · ${x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`}</span></button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${x.l.isNew ? '<span class="new-t">New</span> · ' : ''}${esc(x.l.role)}${x.l.deadline ? ' · ' + dlTag(x.l.deadline) : ''}</span></button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
+    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
+    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
   /* Exactly one filled button on the dashboard: the first thing in today's queue. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x, i) => i ? qli(x) : qli(x).replace(/class="btn sm( tint)?"/, 'class="btn sm primary"')).join('')}</ul>
     <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue →</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved →</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority →</a></div>`
     : `<p class="empty">Nothing queued. Save listings you want to apply to, or check New listings after the next refresh.</p>`;
-  const fst = [['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
+  const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
   const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
   const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
   const start = weekStart(); start.setDate(start.getDate() - 49);
@@ -553,9 +655,24 @@ R.dashboard = () => {
   </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved →</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   const showTrack = replied >= 5;
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
-  const attPanel = items.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>next 7 days · follow up after ${S.settings.followUpDays} quiet days</small></h2>${todo}</section>`
+  /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
+  const tidy = [...(HOOKS.todo ? HOOKS.todo() : [])];
+  const staleKeys = Object.keys(KIT).filter((k) => KIT[k].stale);
+  if (staleKeys.length) {
+    /* One link per job, named by company and the start of the role ("Qualcomm · Deep Learning…") so repeats are told apart. */
+    const who = staleKeys.map((k) => { const a = S.apps.find((x) => listingKey(x) === k), l = !a && scored().find((x) => listingKey(x) === k), id = a ? a.id : l ? (l.dup ? l.dup.id : l.id) : null, x = a || l;
+      if (!id) return ''; const same = staleKeys.filter((k2) => { const y = S.apps.find((z) => listingKey(z) === k2) || scored().find((z) => listingKey(z) === k2); return y && y.company === x.company; }).length;
+      const role = String(x.role || '').replace(/^(FY\d+\s*)?Intern(ship)?\s*[-–]\s*/i, '');
+      return `<a href="${jobHref(id, 'analyze')}">${esc(x.company)}${same > 1 ? ' · ' + esc(role.length > 22 ? role.slice(0, 21) + '…' : role) : ''}</a>`; }).filter(Boolean);
+    tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
+      btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
+  }
+  const quietN = cleanupLists().quiet.length;
+  if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${QUIET_DAYS}+ days. Closing the ones you have given up on keeps your reply rates honest.`, action: 'cleanup', label: 'Clean up' });
+  const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
+  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
     : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
-  if (!A.length) return `<div class="dashwrap">${strip}<div class="dash">
+  if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
     <section class="panel a-att"><h2>Get started</h2><ol class="start-l">
       <li><b>Check your Profile.</b> It is the only source of facts for scores, eligibility and resumes. <a href="#profile">Open Profile →</a></li>
@@ -564,14 +681,224 @@ R.dashboard = () => {
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
   ${strip}
-  <div class="dash">
-    <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · deadlines first, then saved, then new</small></h2>${topPanel}</section>
+  <div class="dash v2">
+    <section class="panel a-top"><h2>Today’s queue <small>${plural(picks.length, 'pick')} · <span class="legend"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>estimate</span> · deadlines first, then saved, then new</small></h2>${topPanel}</section>
     ${attPanel}
-    <section class="panel a-pipe"><h2>Pipeline <small>n = ${applied}</small>${rates}</h2><div class="funnel">${funnel}</div>${showTrack ? '' : `<p class="empty">By-track breakdown appears after 5 replies (now ${replied}).</p>`}</section>
-    ${showTrack ? `<section class="panel a-track"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>` : ''}
-    <section class="panel chart a-week"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
+    ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
+      const out = [['waiting', appliedA.filter((a) => a.status === 'applied').length, 'Applied, no reply yet'], ['moved on', appliedA.filter((a) => ['oa', 'interview', 'offer'].some((x) => reached(a, x))).length, 'Reached an assessment, interview or offer'],
+        ['rejected', appliedA.filter((a) => reached(a, 'rejected')).length, 'Rejected after applying'], ['offers', appliedA.filter((a) => reached(a, 'offer')).length, 'Offers']];
+      return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
+      <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="panel-foot"><a class="btn sm plain" href="#insights">Pace, tracks and what is working →</a></div></section>`; })()}
   </div></div>`;
 };
+/* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
+R.insights = () => {
+  const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
+  if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application.</p></div>`;
+  const replied = appliedA.filter((a) => ['oa', 'interview', 'offer', 'rejected'].some((s) => reached(a, s))).length;
+  const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
+  const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
+  const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
+  const adv = appliedA.filter((a) => ['oa', 'interview', 'offer'].some((s) => reached(a, s))).length;
+  const pct = (n, d) => d ? Math.round(n / d * 100) + '%' : '—';
+  const start = weekStart(); start.setDate(start.getDate() - 49);
+  const wk = Array.from({ length: 8 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0 }; });
+  for (const a of A) { const h = a.history.find((x) => x.s === 'applied'); const d = parse(h ? h.d : a.applied); if (!d) continue; const i = Math.floor((d - start) / (7 * 864e5)); if (i >= 0 && i < 8) wk[i].c++; }
+  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0) };
+  const segs = [['saved', 'Saved'], ['active', 'In progress'], ['closed', 'Closed']];
+  const tcol = { saved: 'var(--line-strong)', active: 'var(--tint)', closed: 'var(--fill-2)' };
+  const tmax = Math.max(1, ...TRACKS.map((t) => A.filter((a) => a.track === t).length));
+  const trows = TRACKS.map((t) => {
+    const at = A.filter((a) => a.track === t); const c = { saved: at.filter((a) => a.status === 'saved').length, active: at.filter((a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status)).length, closed: at.filter((a) => CLOSED.includes(a.status)).length };
+    return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
+  }).join('');
+  return `<div class="ins-page">
+    <section class="panel"><h2>Pipeline <small>${applied} sent · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
+    <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
+    ${insightsPanel()}
+    ${agreementPanel()}
+    <section class="panel"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>
+  </div>`;
+};
+
+/* ---------- listings left out for degree level: a spot check ----------
+   The degree tags come from the feed (Simplify) and can be wrong ("Bachelor's" on a posting that says "Bachelor's or
+   higher"), so every hidden listing can be opened, shown in New listings, or saved anyway. */
+function degreeHiddenAll() {
+  const seen = new Set(), out = [];
+  for (const l of [...(UI.degreeHiddenList || []), ...(F.degreeHidden || [])]) {
+    const k = listingKey(l); if (seen.has(k) || findDup(l.company, l.role, l.url)) continue; seen.add(k);
+    out.push(Object.assign({ inFeed: (UI.degreeHiddenList || []).includes(l) }, l));
+  }
+  return out.sort((a, b) => (b.posted || '').localeCompare(a.posted || ''));
+}
+function showDegreeHidden() {
+  const L = degreeHiddenAll(), deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
+  const row = (l, i) => `<li class="dh-row"><div class="dh-main"><b>${esc(l.company)}</b> <span>${esc(l.role)}</span>
+      <div class="sub">${(C.degreesOf(l) || []).map((d) => `<span class="chip tag">${esc(d)}</span>`).join(' ')}${[l.location || (l.locations || [])[0] || '', l.posted ? ago(l.posted) : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}</div></div>
+    <div class="dh-acts">${l.url ? `<a class="btn sm ghost" href="${esc(l.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ''}${l.inFeed ? `<button class="btn sm" type="button" data-dh-show="${i}">Show in listings</button>` : `<button class="btn sm" type="button" data-dh-save="${i}">Save anyway</button>`}</div></li>`;
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Hidden for degree level <small class="sub">${L.length}</small></h2>
+    <p class="sub">These name only degree levels other than ${deg ? `the ${esc(deg)}'s you are pursuing` : 'yours'} (for example Bachelor's only), so they are left out of New listings. The tags come from the job feed and can be wrong: open a few postings, and if one also accepts ${deg ? esc(deg) + "'s" : 'your degree'} students, show or save it.</p>
+    ${L.length ? `<ul class="dh-list">${L.map(row).join('')}</ul>` : '<p class="empty">Nothing is hidden right now.</p>'}
+    <div class="mfoot"><button class="btn primary" type="button" data-close>Done</button></div></div>`, 'tbd');
+  UI.dhList = L;
+  const first = $('#dlg [data-close]'); if (first) first.focus();
+}
+document.addEventListener('click', (e) => {
+  const sh = e.target.closest('#dlg [data-dh-show]'), sv = e.target.closest('#dlg [data-dh-save]');
+  if (!sh && !sv) return;
+  const l = (UI.dhList || [])[+(sh || sv).dataset[sh ? 'dhShow' : 'dhSave']]; if (!l) return;
+  checkpoint(true);
+  if (sh) { S.settings.degreeAllow = [...new Set([...(S.settings.degreeAllow || []), listingKey(l)])]; UI.scoredRev++; save(); $('#dlg').close(); render(); return toast(`${l.company} is back in New listings`, true); }
+  const a = blankApp({ company: l.company, role: l.role, track: inferTrack(l.role), location: l.location || '', url: safeUrl(l.url), posted: l.posted || '', source: 'simplify',
+    notes: `Saved although the feed lists it for ${(C.degreesOf(l) || []).join(' / ')} students; check that the posting accepts your degree.`, history: [{ s: 'saved', d: iso(TODAY) }] });
+  S.apps.push(a); UI.scoredRev++; save(); $('#dlg').close(); render(); toast(`${l.company} saved to Applications`, true);
+});
+/* ---------- data cleanup: keep the counts honest ----------
+   1) Applied with no reply for 30+ days (and not snoozed): close as "No response" in one step, with Undo.
+   2) Open applications without any score: no posting text was saved, so they cannot be scored; link to their job page. */
+const QUIET_DAYS = 30;
+function cleanupLists() {
+  const REPLY = ['oa', 'interview', 'offer', 'rejected'];
+  /* Counted from the day you applied (a follow-up is your move, not a reply), as on the Insights page. */
+  const since = (a) => { const h = a.history.find((x) => x.s === 'applied'); const d = h ? h.d : a.applied; return d ? -daysFrom(d) : 0; };
+  const quiet = S.apps.filter((a) => a.status === 'applied' && !REPLY.some((r) => reached(a, r)) && since(a) >= QUIET_DAYS).sort((a, b) => since(b) - since(a));
+  const unscored = S.apps.filter((a) => !CLOSED.includes(a.status) && !appScore(a));
+  return { quiet, unscored, since };
+}
+function showCleanup() {
+  const { quiet, unscored, since } = cleanupLists();
+  const q = quiet.map((a) => `<li class="dh-row"><label class="dh-main cl-pick"><input type="checkbox" data-cl="${esc(a.id)}" ${snoozed(a) ? '' : 'checked'}> <span><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><span class="sub"> · applied ${since(a)} days ago${(a.followLog || []).length ? ` · followed up ${esc(fmt(a.followedUp))}` : ''}${snoozed(a) ? ` · you chose to keep it until ${esc(fmt(a.snoozeUntil))}` : ''}</span></span></label></li>`).join('');
+  const u = unscored.map((a) => `<li class="dh-row"><div class="dh-main"><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><div class="sub">${esc(LABEL[a.status])}${a.source === 'notion' ? ' · imported from Notion' : ''}</div></div>
+      <div class="dh-acts"><a class="btn sm" href="${jobHref(a.id)}" data-close-dlg>Add the description →</a></div></li>`).join('');
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Clean up your data</h2>
+    <p class="sub">Rates on the Insights page count every open application. Long-quiet ones and ones with no posting saved make them less reliable. Nothing changes until you press a button, and Undo works.</p>
+    <section><h3>No reply for ${QUIET_DAYS}+ days <small class="sub">${quiet.length}</small></h3>
+      ${quiet.length ? `<p class="sub">Close them as “No response”. Most employers that have not answered in a month will not. They stay in Closed and still count in your rates; reopen one any time from its ⋯ menu.</p>
+      <ul class="dh-list">${q}</ul><div class="row"><button class="btn sm" type="button" data-cl-all>Select all</button><button class="btn sm" type="button" data-cl-none>Select none</button><button class="btn primary sm" type="button" data-cl-close>Close selected as No response</button></div>` : '<p class="empty">None.</p>'}</section>
+    <section><h3>Open, with no score <small class="sub">${unscored.length}</small></h3>
+      ${unscored.length ? `<p class="sub">No posting text is saved for these, so neither a priority nor a Fit can be computed. Open each and paste the description (or analyze it if the link still works).</p><ul class="dh-list">${u}</ul>` : '<p class="empty">None: every open application has a score.</p>'}</section>
+    <div class="mfoot"><button class="btn" type="button" data-close>Done</button></div></div>`, 'tbd');
+  const f = $('#dlg [data-close]'); if (f) f.focus();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target; if (!t.closest || !t.closest('#dlg')) return;
+  if (t.closest('[data-close-dlg]')) { $('#dlg').close(); return; }
+  if (t.closest('[data-cl-all]') || t.closest('[data-cl-none]')) { const on = !!t.closest('[data-cl-all]'); $$('#dlg [data-cl]').forEach((c) => { c.checked = on; }); return; }
+  if (t.closest('[data-cl-close]')) {
+    const ids = $$('#dlg [data-cl]').filter((c) => c.checked).map((c) => c.dataset.cl); if (!ids.length) return toast('Nothing selected');
+    checkpoint(); let n = 0;
+    for (const a of S.apps) if (ids.includes(a.id) && a.status === 'applied') { setStatus(a, 'ghosted'); n++; }
+    save(); $('#dlg').close(); render(); toast(`${plural(n, 'application')} closed as No response`, true);
+  }
+});
+/* ---------- what is working (descriptive, from your own applications) ---------- */
+/* true / false only when the tracker holds a resume for the job; unknown otherwise (many early resumes were made outside it). */
+/* The studio index stores the resume kind as text: 'ai' (tailored by Claude for this posting) or 'base' (master). */
+const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? k.resume === 'ai' : null; };
+function insightTips(I0) {
+  const T = I0.total, tips = [], lev = (k) => I0.levers.find((x) => x.key === k) || { groups: [] }, grp = (k, g) => lev(k).groups.find((x) => x.k === g);
+  /* What the advice can point at depends on what you already do: tailoring you do every time is not the gap. */
+  const tl0 = grp('resume', 'tailored'), ms0 = grp('resume', 'master'), tN = tl0 ? tl0.n : 0, rN = tN + (ms0 ? ms0.n : 0);
+  const mostlyTailored = rN >= 5 && tN / rN >= 0.8;
+  const applied = S.apps.filter((a) => (a.history || []).some((h) => h.s === 'applied')).map((a) => eligOf(a)).filter((v) => v && v.total !== null);
+  const weak = applied.filter((v) => v.verdict === 'blocked' || v.total < 60).length;
+  const levers = [!grp('referral', 'ref') ? 'referrals (none logged yet)' : '', applied.length >= 5 && weak ? `aiming at stronger fits (${weak} of your ${applied.length} analyzed applications have Fit under 60 or fail a requirement)` : '', 'applying in the first days after posting'].filter(Boolean);
+  if (T.n >= 20 && T.adv === 0) tips.push(['bad', mostlyTailored
+    ? `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}, though ${tN} of ${rN} resumes in the tracker were tailored to the posting, so tailoring alone is not the gap. Levers left: ${levers.join('; ')}.`
+    : `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills, and work on ${levers.join('; ')}.`]);
+  else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} applications reached an assessment or interview. Fewer, better-targeted applications usually beat volume: ${levers.join('; ')}.`]);
+  if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
+  const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
+  if (T.n >= 10 && (!tl || tl.n < 5) && ms && ms.n >= 5) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
+  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often, more than chance would explain.`]);
+  /* Differences in reply rate are reported with their test: "not distinguishable yet" is a finding, not silence. */
+  const e = grp('speed', 'early'), l = grp('speed', 'late'), sp = lev('speed').replyTest;
+  if (e && l && e.repRate !== null && l.repRate !== null && sp && !lev('speed').lead) tips.push(['info', sp.p < 0.05
+    ? `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply vs ${Math.round(l.repRate * 100)}% later. Keep applying early.`
+    : `Early vs late applying: ${Math.round(e.repRate * 100)}% vs ${Math.round(l.repRate * 100)}% replies, but with ${e.n} and ${l.n} applications that gap could still be chance.`]);
+  if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`, 'cleanup']);
+  return tips;
+}
+function insightsPanel() {
+  const I0 = C.outcomeInsights(S.apps, { tailoredOf, today: iso(TODAY) }), T = I0.total;
+  if (T.n < 10) return '';
+  const pc = (x) => x === null ? '—' : Math.round(x * 100) + '%';
+  /* A rate with its 95% range: "30% (17–48)". The range is what a group this size can tell you. */
+  const pci = (x, ci) => x === null ? '—' : `${Math.round(x * 100)}%<span class="ci"> (${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)})</span>`;
+  const tips = insightTips(I0);
+  const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pci(g.repRate, g.repCI)}</td><td class="n">${pci(g.advRate, g.advCI)}</td></tr>`).join('')).join('');
+  return `<section class="panel a-ins"><h2>What is working <small>from your ${T.n} sent applications</small></h2>
+    <div class="outcomes ins-stats" role="list">${[[T.n, 'sent'], [T.rep, `replied${T.n ? ` · ${Math.round(T.rep / T.n * 100)}%` : ''}`], [T.adv, `assessment or interview${T.n ? ` · ${Math.round(T.adv / T.n * 100)}%` : ''}`], [I0.waiting, 'waiting'], ...(I0.replies >= 3 ? [[I0.medianReplyDays, `days to a reply (median of ${I0.replies})`]] : [])].map(([n, l], i) => `<div role="listitem" class="${i === 2 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>${I0.replyDatePlaceholders ? `<p class="sub">${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing.</p>` : ''}
+    ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
+    <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="hint">Descriptive, not a prediction; rates show from ${I0.minGroup} applications per group. “Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
+}
+/* ---------- does the listing priority point at the right jobs? ----------
+   Checked on the jobs that have both numbers: the priority (from the feed or the clipped page) and the Fit (from the
+   full posting and your Profile). Facts for analyzed jobs that never got a priority are read once per visit, kept in
+   memory only, and never change the job. */
+let agreeFacts = null, agreeLoading = false, agreeWait = 0, agreeTries = 0, agreeRev = -1;
+/* Every analyzed job, once: the saved application, else today's listing, else the analyzed posting on its own. */
+function agreementItems() {
+  const apps = new Map(S.apps.map((a) => [listingKey(a), a])), lists = new Map(scored().map((l) => [listingKey(l), l]));
+  return Object.keys(KIT).filter((k) => KIT[k].fitIn).map((key) => ({ key, a: apps.get(key), l: lists.get(key) }));
+}
+async function loadAgreementFacts() {
+  if (agreeFacts && agreeRev === KIT_REV) return;
+  if (agreeLoading || Store.mode !== 'file' || !S) return;
+  /* Wait for the Profile and the list of analyzed jobs; read again whenever that list changes (a new analysis). */
+  if (!(HOOKS.profileSkills && HOOKS.profileSkills()) || !KIT_REV) {          // Profile not loaded yet: try again shortly
+    if (!agreeWait && agreeTries++ < 25) agreeWait = setTimeout(() => { agreeWait = 0; if (route() === 'insights') render(); }, 400); // at most ~10 s
+    return;
+  }
+  const todo = agreementItems().filter((x) => !(x.a && x.a.facts) && !x.l);
+  if (!todo.length) { agreeFacts = {}; agreeRev = KIT_REV; return; }
+  agreeLoading = true; agreeRev = KIT_REV;
+  try {
+    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ withJob: true, items: todo.map((x) => ({ key: x.key, company: x.a ? x.a.company : '' })) }) });
+    const got = r.ok ? (await r.json()).facts || {} : {};
+    /* A server from before this check sends no company or role: read them from the saved job (local, once). */
+    await Promise.all(Object.keys(got).filter((k) => !got[k].role).map(async (k) => {
+      try { const j = (await (await fetch('api/job?key=' + encodeURIComponent(k))).json()).job || {}; got[k].company = j.company || ''; got[k].role = j.role || ''; } catch (_) { /* left out */ }
+    }));
+    agreeFacts = got;
+  } catch (_) { agreeFacts = {}; }
+  agreeLoading = false;
+  if (route() === 'insights') render();
+}
+function agreementPairs() {
+  const pairs = [];
+  for (const { key, a, l } of agreementItems()) {
+    const f = a && a.facts || (agreeFacts || {})[key];
+    const x = a || l || (f && f.role ? { url: /^https?:/.test(key) ? key : '', company: f.company, role: f.role, track: inferTrack(f.role) } : null);
+    if (!x) continue;
+    const v = eligOf(x); if (!v || v.total === null) continue;
+    const sc = a || !l ? (f ? factScore(x, f) : null) : l;
+    const pr = C.priorityNoTime(sc); if (pr === null) continue;
+    pairs.push({ priority: pr, fit: v.total, blocked: v.verdict === 'blocked' });
+  }
+  return pairs;
+}
+function agreementPanel() {
+  if (!agreeFacts || agreeRev !== KIT_REV) loadAgreementFacts();
+  const pairs = agreementPairs(), g = C.agreement(pairs);
+  /* A check on the scoring itself, not a decision for today: folded away so it does not compete with the results above. */
+  const head = `<summary><h2>Scoring check <small>does listing priority agree with Fit? · for tuning your settings</small></h2></summary>`;
+  if (!g.ci) return `<details class="panel a-agree">${head}<p class="sub">${!agreeFacts ? 'Reading your analyzed jobs…' : `Needs 10 analyzed jobs that also have a listing priority (now ${g.n}). Analyze a few more and this check appears.`}</p></details>`;
+  const blk = pairs.filter((p) => p.blocked).length;
+  const r2 = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2), chance = (g.top.q * g.top.q / g.n).toFixed(1);
+  const word = { strong: 'Strong agreement', moderate: 'Moderate agreement', weak: 'Weak agreement', unclear: 'No clear agreement' }[g.strength];
+  const use = g.strength === 'strong' ? 'Priority is a good first sort; Fit still decides.'
+    : g.strength === 'moderate' ? 'Priority is a reasonable first sort, but check the Fit before you tailor.'
+    : 'Treat priority as “worth analyzing”, not “worth applying”: analyze a posting before you spend time on it.';
+  return `<details class="panel a-agree">${head}
+    <p class="ins-sum"><b>${word}</b> · Spearman ρ <b class="mono">${r2(g.rho)}</b> <span class="ci">(95% range ${r2(g.ci[0])} to ${r2(g.ci[1])})</span> · n = <b class="mono">${g.n}</b></p>
+    <p>Of the <b class="mono">${g.top.q}</b> jobs priority ranks highest, <b class="mono">${g.top.hit}</b> are also in the top ${g.top.q} by Fit (chance alone: about ${chance}).${blk ? ` <b class="mono">${blk}</b> of all ${g.n} turned out not eligible once the full posting was read (sponsorship, citizenship or degree), which a listing cannot show.` : ''}</p>
+    <p class="hint">${use} Priority sees only the listing (title, skills named, date, place, sponsor signals); Fit reads the whole posting against your Profile, so it is the better number when you have it.</p></details>`;
+}
+
 function attentionItems() {
   const items = [];
   for (const a of S.apps) {
@@ -631,7 +958,7 @@ R.board = () => {
   const A = filtered(); const cols = ['saved', 'applied', 'oa', 'interview', 'offer', 'closed'];
   if (!S.apps.length) return emptyState();
   const nA = A.filter((a) => !CLOSED.includes(a.status)).length;
-  return `<div class="toolbar" style="margin-bottom:10px"><span class="grow">${plural(nA, 'active application')}</span>${layoutCtl('board')}</div><div class="board">${cols.map((s) => {
+  return `<div class="toolbar" style="margin-bottom:10px"><span class="grow">${plural(nA, 'open application')}</span>${layoutCtl('board')}</div><div class="board">${cols.map((s) => {
     const items = A.filter((a) => s === 'closed' ? CLOSED.includes(a.status) : a.status === s).sort(colSort(s));
     const name = s === 'closed' ? 'Closed' : LABEL[s];
     if (s === 'closed' && !S.ui.closedOpen) return `<section class="col collapsed s-closed" data-drop="closed" aria-label="Closed, ${items.length} applications, collapsed"><h2><span class="dot"></span>Closed<span class="count">${items.length}</span></h2><button class="colbtn" type="button" data-action="closed-toggle">Show</button></section>`;
@@ -681,7 +1008,7 @@ const STAGE_SECS = { open: ['todo', 'active'], todo: ['todo'], active: ['active'
 function sortVal(a, key) {
   switch (key) {
     case 'status': return ORDER[a.status]; case 'action': return nextAction(a).r * 10 - a.priority; case 'sponsor': return ({ yes: 0, no: 1, unknown: 2 })[a.sponsor];
-    case 'score': return typeof a.score === 'number' ? -a.score : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
+    case 'score': return appScore(a) ? -appScore(a).n : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
     case 'closed': return lastDate(a) || ''; case 'resume': return (a.resume || resumeFor(a)).toLowerCase(); default: return String(a[key] || '').toLowerCase();
   }
 }
@@ -699,12 +1026,18 @@ const resumeCell = (a) => {
 };
 const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}</span></td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
+/* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
+   The first cell (company and role) and the actions cell need no label. */
+function cellLabels(tr, cols) {
+  let i = -1;
+  return tr.replace(/<td(?=[\s>])/g, (m) => { i++; const c = cols[i]; return i && c && c[0] ? `<td data-label="${c[1]}"` : m; });
+}
 function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}">${coCell(a)}
-      <td class="sc-c">${typeof a.score === 'number' ? ring(a.score) : '<span class="na-s">—</span>'}</td>
-      <td class="dt">${n === null ? '<span class="na-s">not listed</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
+      <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
+      <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
@@ -719,7 +1052,7 @@ function rowFor(k, a) {
 R.table = () => {
   if (!S.apps.length) return emptyState();
   const all = filtered(), stage = STAGE_F[S.ui.stage] ? S.ui.stage : 'open';
-  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show stage">${Object.entries(STAGE_F).map(([k, [l, f]]) => `<button type="button" data-stage="${k}" aria-pressed="${k === stage}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
+  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show stage">${Object.entries(STAGE_F).map(([k, [l, f, tip]]) => `<button type="button" data-stage="${k}" aria-pressed="${k === stage}" title="${tip}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
     <span class="grow"></span><button class="btn sm ghost" type="button" data-action="export-csv">Export CSV</button>${layoutCtl('table')}</div>`;
   const secs = STAGE_SECS[stage], single = secs.length === 1;
   return bar + `<div class="tsecs">${secs.map((k) => {
@@ -728,7 +1061,7 @@ R.table = () => {
     const head = `<button class="tsec-h" type="button" data-tsec="${k}" aria-expanded="${open}" ${single ? 'disabled' : ''}><span class="tsec-t">${T.title}</span><span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>${single ? '' : '<span class="car" aria-hidden="true">›</span>'}</button>`;
     if (!open) return `<section class="tsec s-${k}" aria-label="${T.title}">${head}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
-      <tbody>${shown.map((a) => rowFor(k, a)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
+      <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
     return `<section class="tsec s-${k}" aria-label="${T.title}">${head}${table}</section>`;
   }).join('')}</div>`;
@@ -745,8 +1078,10 @@ function sponsorRecords(l) {
 function evidence(l) {
   const rec = sponsorRecords(l);
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No H-1B record found for this employer' : '');
-  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : f === 'No sponsorship' ? 'v-no' : 'tag'}">${esc(f)}${f === 'No sponsorship' && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
-  return h || fl ? `<div class="ev"><span>${esc(h)}</span>${fl}</div>` : '';
+  const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
+  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
+  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Data check imports the Department of Labor’s newer H-1B filings."' : '';
+  return h || fl ? `<div class="ev"><span${stale}>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {
   const m = l.matched || [], x = l.missing || [];
@@ -768,7 +1103,8 @@ function fetchSummary() {
 function fetchSummaryDone(f) {
   const at = new Date(f.at), hrs = +S.settings.fetchHours || 2, next = new Date(at.getTime() + hrs * 3600e3);
   const t = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `Refreshed ${t(at)}${at.toDateString() !== new Date().toDateString() ? ' ' + fmt(iso(at)) : ''}${f.new ? ` · ${f.new} new` : ''}${f.removed ? ` · ${f.removed} closed or expired removed` : ''} · next about ${t(next)}${f.error ? ` · <span class="due hot">last refresh failed: ${esc(f.error)}</span>` : ''}`;
+  /* Short on the page; the details (removed listings, the next refresh) in the tooltip. */
+  return `<span title="${esc(`Refreshed ${t(at)}${f.removed ? ` · ${f.removed} closed or expired removed` : ''} · next refresh about ${t(next)}`)}">Updated ${t(at)}${at.toDateString() !== new Date().toDateString() ? ' ' + fmt(iso(at)) : ''}</span>${f.new ? ` · ${f.new} new` : ''}${f.error ? ` · <span class="due hot">last refresh failed: ${esc(f.error)}</span>` : ''}`;
 }
 let refreshing = false;
 /* Open applications matching the listing filters. Saved jobs leave New listings, so without this a filter such as
@@ -783,6 +1119,7 @@ function appsMatchingFilters() {
     .sort((x, y) => FLOW.indexOf(x.status) - FLOW.indexOf(y.status) || (x.company || '').localeCompare(y.company || ''));
 }
 R.inbox = () => {
+  UI.abarShown = false;
   const t = (S.ui.q || '').toLowerCase().trim();
   let L = scored();
   const hidden = S.settings.hideNoSponsor ? L.filter((l) => l.sponsor === 'no').length : 0;
@@ -803,7 +1140,7 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
+    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''}${degreeHiddenAll().length ? ` · <button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button>` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button>
       ${exN ? `<details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details>` : ''}</p>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''} <span aria-hidden="true">▾</span></button>`}</div>`;
@@ -815,10 +1152,10 @@ R.inbox = () => {
   const rest = L;
   const fOn = filtersOn();
   const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
-    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && l.total >= minS), true],
-    ['top', 'Top priority', `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && l.total >= topS), true],
-    ['more', 'Worth a look', `priority ${minS}–${topS - 1}`, rest.filter((l) => !gone(l) && !l.isNew && l.total >= minS && l.total < topS), false],
-    ['low', 'Lower priority', `below ${minS}`, rest.filter((l) => !gone(l) && l.total < minS), false],
+    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
+    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now'), true],
+    ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
+    ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
   const vis = [];
   const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
@@ -827,7 +1164,7 @@ R.inbox = () => {
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
     return `<section class="lsec" aria-label="${esc(title)}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>
-      ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
+      ${isOpen && ['new', 'top'].includes(k) ? analyzeBar(items) : ''}${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}</div>`;
   UI.visibleIds = vis.map((l) => l.id);
   const n = UI.selected.size;
@@ -844,6 +1181,18 @@ R.inbox = () => {
    and a "More" menu with everything else. Clicking the row opens the preview panel (no hover-only buttons). */
 const jobHref = (id, step) => `#job/${esc(encodeURIComponent(id))}${step && step !== 'overview' ? '/' + step : ''}`;
 const moreBtn = (ref, name) => `<button class="btn sm ghost icon more-btn" type="button" data-rowmenu="${esc(ref)}" aria-haspopup="menu" aria-label="More actions for ${esc(name)}" title="More actions"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg></button>`;
+/* Copy to the clipboard. The async Clipboard API can be refused (no permission, an embedded browser, a page without
+   focus); then a hidden textarea and the older copy command do it. Resolves on success, rejects if both fail. */
+function copyText(text) {
+  const legacy = () => new Promise((ok, no) => {
+    const t = document.createElement('textarea'); t.value = String(text); t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    const back = document.activeElement; document.body.appendChild(t); t.select();
+    let done = false; try { done = document.execCommand('copy'); } catch (_) { done = false; }
+    t.remove(); if (back && back.focus) back.focus({ preventScroll: true });
+    if (done) ok(); else no(new Error('copy refused'));
+  });
+  return navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(String(text)).catch(legacy) : legacy();
+}
 const acts = (primary, ref, name) => `<span class="lacts"><span class="s-main">${primary}</span>${moreBtn(ref, name)}</span>`;
 /* The one main action for a row or the preview panel. */
 function primaryFor(ref, cls = 'btn sm') {
@@ -857,6 +1206,14 @@ const peekCls = (ref) => UI.peek === ref ? ' peeking' : '';
 /* List rows (DESIGN.md §6): company · role, then at most two facts that change what you do.
    Everything else (resume version, skills, H-1B, kit progress, "add if true") lives in the preview pane. */
 const firstLoc = (s) => { const locs = (s || '').split('; ').filter(Boolean); return locs.length ? locs[0] + (locs.length > 1 ? ` +${locs.length - 1}` : '') : ''; };
+/* U.S. or not, with the same rules as fetcher.is_us (display only; the refresh filter is unchanged). */
+const US_STATE = /,\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b/;
+const NON_US = /\b(Canada|Ontario|Toronto|Vancouver|Montreal|Quebec|UK|United Kingdom|London|England|Ireland|Dublin|Germany|Berlin|Munich|France|Paris|India|Bangalore|Bengaluru|Hyderabad|China|Shanghai|Beijing|Japan|Tokyo|Singapore|Taiwan|Taipei|Israel|Tel Aviv|Mexico|Brazil|Australia|Sydney|Netherlands|Amsterdam|Spain|Poland|Switzerland|Zurich|Korea|Seoul|Hong Kong)\b/;
+const isUSLoc = (x) => US_STATE.test(x) || !NON_US.test(x);
+const locsOf = (l) => (Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location || '').split('; ')).filter(Boolean);
+const usFirst = (l) => { const ls = locsOf(l); return ls.slice().sort((a, b) => isUSLoc(b) - isUSLoc(a)).join('; '); };
+/* Every place is in another country (C.foreignOnly, the rule the priority and Fit use): the countries, else null. */
+const outsideUS = (l) => l.abroad !== undefined ? l.abroad : C.foreignOnly(locsOf(l));
 /* A saved or in-progress application shown among listings (search results). */
 function srow(a) {
   const ref = 'a:' + a.id;
@@ -870,6 +1227,34 @@ function srow(a) {
     ${acts(primaryFor(ref), ref, a.company)}
   </article>`;
 }
+/* Decision columns (New listings): fit and work authorization, the two things that decide "apply or skip" for a
+   student who needs CPT now and sponsorship later. Display only: the listing score and filters are unchanged. */
+function fitCol(l) {
+  const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
+  const sk = l.source === 'simplify' && !l.textRead ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
+  const d = Array.isArray(l.degrees) ? l.degrees : [];
+  /* Second line: what decides it. A degree warning when there is one (listings for other degrees are hidden, so
+     "Master's listed" said nothing); otherwise the skills you lack, or the ones you have. */
+  const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
+  const miss = l.missing || [], has = l.matched || [];
+  const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
+  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
+}
+function visaCol(l) {
+  const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
+  const ab = outsideUS(l), where = ab ? ab.join(' / ') : '';
+  const say = ab ? (l.permit === false ? ['pos', `Can work in ${where}`, 'Profile lists this country as one where you can already work']
+      : ['warn', `Needs a ${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
+    : l.sponsor === 'no' && l.optExcluded ? ['neg', 'CPT/OPT not accepted', 'The posting turns away CPT/OPT candidates']
+      : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
+      : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']
+      : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
+        : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
+  const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
+    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+  const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
+  return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
+}
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {
   const [ak] = action(l);
@@ -877,34 +1262,59 @@ function decisive(l) {
   if (ak === 'blocked') return `<span class="neg" title="${esc(((eligOf(l) || {}).blockers || []).join('; '))}">Not eligible</span>`;
   const n = daysFrom(l.deadline);
   if (n !== null && n <= 7) return dlTag(l.deadline);
-  if ((l.flags || []).includes('No sponsorship')) return '<span class="neg">No sponsorship</span>';
   return '';
+}
+/* Listing priority sees only the listing and agrees only loosely with Fit (Insights), so the top of a group is worth
+   reading in full. One click analyzes the unanalyzed ones (about $0.002 each through the API). */
+const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== false && !l.permit && !(kitOf(l) || {}).analyzed;
+function analyzeBar(items) {
+  if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
+  const todo = items.filter(canAnalyze).slice(0, 8); if (!todo.length) return '';
+  const first = !UI.abarShown; UI.abarShown = true;
+  return `<div class="lsec-tools">${first ? '<span class="sub">Priority reads only the listing. Fit reads the full posting against your Profile.</span>' : '<span></span>'}<button class="btn sm" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? 'it' : 'these ' + todo.length}`} · about $${(todo.length * 0.002).toFixed(3)}</button></div>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(l.location))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
-    ${ring(l.total)}
+    ${ring(l.total, l.kind)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
-      <span class="l1"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
-      <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span>
+      <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
+      <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts(l.dup ? primaryFor(ref) : primaryFor('l:' + l.id), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and compute the Fit (about $0.002)" ${UI.analyzing ? 'disabled' : ''}>Analyze</button>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
+/* Row menus (macOS style): the decision first, then ways to look at the job, then edits, then the way out.
+   Groups are split by a divider; short hints only where the label alone is ambiguous. */
 function menuFor(ref) {
   const [k, id] = ref.split(':');
-  if (k === 'l') return [{ value: 'peek', label: 'Quick view' }, { value: 'job', label: 'Open job page', hint: 'analyze · resume · letter' }, { value: 'posting', label: 'Open the posting ↗' },
-    { value: 'applied', label: 'I already applied', hint: 'adds it as Applied today' }, { value: 'dismiss', label: 'Not interested…', sep: true }];
+  if (k === 'l') {
+    const l = scored().find((x) => x.id === id) || {};
+    return [
+      { value: 'save', label: 'Save to Applications' },
+      { value: 'applied', label: 'Mark as applied today' },
+      ...(canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? [{ value: 'analyze', label: 'Analyze the posting', hint: 'about $0.002' }] : []),
+      { value: 'peek', label: 'Quick view', sep: true },
+      { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' },
+      ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
+      { value: 'dismiss', label: 'Not interested', more: true, sep: true, quiet: true }];
+  }
   const a = S.apps.find((x) => x.id === id); if (!a) return [];
-  const it = [{ value: 'peek', label: 'Quick view' }, { value: 'job', label: 'Open job page', hint: 'analyze · resume · letter' }, ...(safeUrl(a.url) ? [{ value: 'posting', label: 'Open the posting ↗' }] : [])];
-  if (a.status === 'saved') it.push({ value: 'applied-app', label: 'Mark as applied today' });
-  it.push({ value: 'edit', label: 'Edit details…', hint: 'dates, notes, contacts' });
+  const closed = CLOSED.includes(a.status), url = safeUrl(a.url);
+  const it = [];
+  if (a.status === 'saved') { const [nl] = nextStep(a); it.push({ value: 'next', label: nl }, { value: 'applied-app', label: 'Mark as applied today' }); }
+  else if (!closed) { it.push({ value: 'stage', label: 'Move to stage', more: true }); it.push({ value: 'followup', label: 'Log a follow-up today', hint: (a.followLog || []).length ? `${a.followLog.length} so far` : '' }); }
+  else it.push({ value: 'reopen', label: 'Reopen', hint: 'back to ' + (reached(a, 'applied') ? 'Applied' : 'Saved') });
+  it.push({ value: 'peek', label: 'Quick view', sep: true }, { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' });
+  if (url) it.push({ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' });
+  it.push({ value: 'edit', label: 'Edit details…', hint: 'dates, notes, contacts', sep: true });
   const fromListing = a.listingId || scored().some((l) => l.dup && l.dup.id === a.id);
-  if (a.status === 'saved' && fromListing) it.push({ value: 'unsave', label: 'Unsave', hint: 'back to New listings', sep: true });
-  if (a.status === 'saved') it.push({ value: 'skip', label: 'Not applying', hint: 'moves to Closed', sep: !fromListing });
+  if (a.status === 'saved' && fromListing) it.push({ value: 'unsave', label: 'Unsave', hint: 'back to New listings', sep: true, quiet: true });
+  if (a.status === 'saved') it.push({ value: 'skip', label: 'Not applying', hint: 'moves to Closed', sep: !fromListing, quiet: true });
+  else if (!closed) it.push({ value: 'close', label: 'Close', more: true, sep: true, quiet: true });
   return it;
 }
 function runMenu(ref, v, anchor) {
@@ -914,10 +1324,18 @@ function runMenu(ref, v, anchor) {
   if (v === 'job') { location.hash = jobHref(a ? a.id : id).slice(1); return; }
   if (v === 'posting') { if (url) window.open(url, '_blank', 'noopener'); return; }
   if (v === 'applied') return trackListings([id], 'applied');
-  if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r));
+  if (v === 'save') return trackListings([id], 'saved');
+  if (v === 'analyze') return runAnalyze([id]);
+  if (v === 'copy') { if (url) copyText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
+  if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r), { align: 'right' });
   if (!a) return;
   if (v === 'applied-app') { checkpoint(); setStatus(a, 'applied'); a.snoozeUntil = ''; save(); render(); const n = appliedOn(iso(TODAY)), g = +S.settings.dailyGoal || 3; return toast(`${a.company} marked Applied · ${n}/${g} today`, true); }
   if (v === 'edit') return openDrawer(a.id);
+  if (v === 'next') { const [, step] = nextStep(a); location.hash = jobHref(a.id, step).slice(1); return; }
+  if (v === 'followup') { checkpoint(); logFollowUp(a, iso(TODAY)); save(); render(); return toast(`${a.company}: follow-up logged`, true); }
+  if (v === 'stage') return menuAt(anchor, 'Move to', FLOW.filter((s2) => s2 !== a.status && s2 !== 'saved').map((s2) => ({ value: s2, label: LABEL[s2] })), (s2) => { checkpoint(); moveTo(a, s2); save(); render(); toast(`${a.company} → ${LABEL[s2]}`, true); }, { align: 'right' });
+  if (v === 'close') return menuAt(anchor, 'Close as', CLOSE_REASONS.filter(([c]) => c !== 'missed').map(([c, l, h]) => ({ value: c, label: l, hint: h })), (c) => { checkpoint(); setStatus(a, c); save(); render(); toast(`${a.company} closed · ${LABEL[c]}`, true); }, { align: 'right' });
+  if (v === 'reopen') { checkpoint(); setStatus(a, reached(a, 'applied') ? 'applied' : 'saved'); save(); render(); return toast(`${a.company} reopened`, true); }
   if (v === 'unsave') return unsave(a);
   if (v === 'skip') { checkpoint(); setStatus(a, 'withdrawn'); a.notes = ((a.notes || '') + ` Decided not to apply on ${fmt(iso(TODAY))}.`).trim(); save(); render(); return toast(`${a.company}: not applying · moved to Closed`, true); }
 }
@@ -982,7 +1400,13 @@ function renderPeek() {
   const secondary = a ? (a.status === 'saved' ? `<button class="btn sm" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn sm" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn sm" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
   const steps = [['Analyze', k.analyzed ? 'done' : ''], ['Resume', k.resume === 'ai' || k.resumeExported ? 'done' : k.resume ? 'part' : ''], ['Cover letter', k.letter === 'ai' || k.letterExported ? 'done' : k.letter ? 'part' : ''], ['Applied', a && reached(a, 'applied') ? 'done' : '']];
-  const parts = l ? `<div class="pk-parts">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}${l.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${l.pen}</span></div>` : ''}</div>` : '';
+  /* Display only (the score itself is unchanged): round the parts with largest remainders so the shown points add up to
+     the shown total, hide zero-weight parts (degree level is a filter, not points), and name a cap when one applies. */
+  const shownPts = (ps) => { const fl = ps.map((v) => Math.floor(v)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
+    ps.map((v, i) => [v - fl[i], i]).sort((u, w) => w[0] - u[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } }); return fl; };
+  const partsOf = (x) => { const pts = shownPts(x.parts.map((p) => p.pts)), sum = pts.reduce((t, v) => t + v, 0), capped = typeof x.total === 'number' && sum - (x.pen || 0) > x.total;
+    return `<div class="pk-parts">${x.parts.map((p, i) => { if (!p.max) return ''; const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${pts[i]}/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}${capped ? `<div class="fp"><span class="fp-l" title="${x.sponsor === 'no' || x.permit ? 'Listings that will not sponsor have a maximum score (Settings › Scoring)' : 'The total has a maximum for this listing'}">${x.sponsor === 'no' || x.permit ? 'No-sponsor cap' : 'Cap'}</span><span></span><span class="num fp-n neg">max ${x.total}</span></div>` : ''}</div>`; };
+  const parts = l ? partsOf(l) : '';
   const an = k.analyzed ? peekAnalysis(key) : null, A = an && an.job && an.job.analysis;
   const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and a fit score.</p>`
     : !A ? `<p class="sub">${an && an.loading ? 'Loading…' : 'Analysis not available.'}</p>`
@@ -996,10 +1420,10 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
     <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '✓' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
-    <section class="pk-sec"><h3>${l ? `Listing priority ${l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : `<p class="sub">Added by hand, so there is no listing score.</p>`}</section>
+    <section class="pk-sec"><h3>${l ? `Listing priority ${l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
-    <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous · <span class="kbd">Esc</span> close</p>`;
+    <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;
 }
 
@@ -1018,7 +1442,7 @@ R.settings = () => {
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l]) => `<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
   <section class="panel" id="s-search"><h2>Job search</h2>
-    <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${plural(mine.size, 'skill')} ticked for scoring.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
+    <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
@@ -1029,8 +1453,10 @@ R.settings = () => {
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
     <div class="grid2">
-      ${numField('p-top', 'Apply-now threshold', 'topScore', 1, 100, '“Apply now” and Top priority start here.')}
-      ${numField('p-min', 'Lower-match cutoff', 'minScore', 0, 99, 'Listings below this go to the collapsed “Lower priority” group and are labelled Low priority. Nothing is hidden.')}
+      ${numField('p-tshare', '“Apply now”: top share of listings (%)', 'topShare', 1, 50, 'Relative to today’s eligible listings, because listing priorities bunch together. With fewer than 10 listings the Fit bands below are used.')}
+      ${numField('p-lshare', '“Low priority”: bottom share (%)', 'lowShare', 0, 50, 'These go to the collapsed “Lower priority” group. Nothing is hidden.')}
+      ${numField('p-top', 'Strong fit from (analyzed jobs)', 'topScore', 1, 100, 'An analyzed job’s Fit at or above this, with nothing to confirm, is “Apply now”.')}
+      ${numField('p-min', 'Weak fit below (analyzed jobs)', 'minScore', 0, 99, 'An analyzed job’s Fit below this is “Low priority”.')}
       ${numField('p-pen', 'No-sponsorship penalty (points)', 'noSponsorPenalty', 0, 100, 'Subtracted when a posting says it will not sponsor.')}
       ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'The recency points halve every this many days.')}
     </div>
@@ -1086,7 +1512,7 @@ function previewList() {
   return `<ol class="prev">${L.map((l, i) => {
     const was = UI.baseline.get(l.id); const d = was === undefined ? null : was - i;
     const mv = d === null ? '<span class="mv up">new</span>' : d > 0 ? `<span class="mv up">↑${d}</span>` : d < 0 ? `<span class="mv down">↓${-d}</span>` : '<span class="mv same">–</span>';
-    return `<li><span class="rk">${i + 1}</span>${ring(l.total)}<span><b>${esc(l.company)}</b> <span class="sub" style="display:inline">${esc(l.role)}</span></span>${mv}</li>`;
+    return `<li><span class="rk">${i + 1}</span>${ring(l.total, l.kind)}<span><b>${esc(l.company)}</b> <span class="sub" style="display:inline">${esc(l.role)}</span></span>${mv}</li>`;
   }).join('')}</ol>`;
 }
 function calibration() {
@@ -1131,10 +1557,10 @@ function render() {
   $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
-  /* Badges count only what needs you: items due soon, active applications, and "Apply now" picks. */
+  /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
   const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.toggle('hot', id === '#nDash' && n > 0); };
-  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, plural(nAct, 'active application')); badge('#nInbox', nNow, `${nNow} “Apply now” pick${nNow === 1 ? '' : 's'}`);
+  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
   $('#view').innerHTML = R[v]();
@@ -1144,7 +1570,7 @@ function render() {
   else if (lastHash !== null) window.scrollTo(0, 0);
   lastHash = h;
   if (v === 'settings' && Store.mode === 'file') loadBackups();
-  if (v === 'dashboard') fitChart();
+  if (v === 'insights') fitChart();
   for (const f of HOOKS.afterRender) f(v);
   if (!['inbox', 'dashboard'].includes(v)) UI.peek = null;
   if (v !== 'inbox') UI.justSaved.clear();
@@ -1189,7 +1615,8 @@ $('#toast').addEventListener('focusin', () => clearTimeout(toast.t)); $('#toast'
 let menuPick = null;
 function showMenu(x, y, title, items, onPick) {
   const m = $('#menu');
-  m.innerHTML = `${title ? `<div class="mt">${esc(title)}</div>` : ''}${items.map((it, i) => `<button type="button" data-mi="${i}" class="${it.sep ? 'sep' : ''}">${esc(it.label)}${it.hint ? `<span class="sub" style="margin-left:auto;font-size:12px">${esc(it.hint)}</span>` : ''}</button>`).join('')}`;
+  const head = title && typeof title === 'object' ? `<div class="mt"><b>${esc(title.title)}</b>${title.sub ? `<span>${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
+  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
   menuPick = (i) => { m.close(); onPick(items[i].value); };
   m.style.left = '0px'; m.style.top = '0px';
   m.showModal();
@@ -1198,7 +1625,10 @@ function showMenu(x, y, title, items, onPick) {
   m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
   const first = m.querySelector('button'); if (first) first.focus();
 }
-function menuAt(el, title, items, onPick) { const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, title, items, onPick); }
+function menuAt(el, title, items, onPick, opt) {
+  const r = el.getBoundingClientRect(); showMenu(r.left, r.bottom + 4, title, items, onPick);
+  if (opt && opt.align === 'right') { const m = $('#menu'), w = m.getBoundingClientRect().width; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; }
+}
 $('#menu').addEventListener('click', (e) => { const b = e.target.closest('[data-mi]'); if (b) return menuPick(+b.dataset.mi); if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#menu').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
@@ -1220,8 +1650,9 @@ function showHelp() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Keyboard shortcuts</h2><dl class="keys">
     <dt>${k(MOD, 'K')}</dt><dd>Search applications, listings, settings and actions · ${k('>')} actions only · ${k('Tab')} change scope · ${k(MOD, 'Enter')} open the posting</dd>
     <dt>${k('N')}</dt><dd>New application</dd><dt>${k('/')}</dt><dd>Search (same as ${MOD} K)</dd><dt>${k(MOD, 'F')}</dt><dd>Filter the current list</dd>
-    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
+    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
     <dt>${k('J')} ${k('K')}</dt><dd>Next / previous job while the preview panel is open</dd>
+    <dt>${k('S')} ${k('X')}</dt><dd>In New listings with a preview open: save it, or mark it not interested, and open the next one</dd>
     <dt>${k('Shift', '←', '→')}</dt><dd>Move the focused card to the previous or next stage</dd>
     <dt>${k('Enter')}</dt><dd>Open the focused card</dd><dt>${k(MOD, 'Z')}</dt><dd>Undo (up to 30 steps)</dd>
     <dt>${k('Esc')}</dt><dd>Close a dialog, the edit panel or the preview; leave Select mode</dd><dt>${k('?')}</dt><dd>Show this list</dd></dl>
@@ -1287,7 +1718,7 @@ function openDrawer(id, prefill) {
   const f = (k, l, type = 'text', cls = '', extra = '') => `<label class="field ${cls}"><span>${l}</span><input id="f-${k}" type="${type}" value="${esc(a[k])}" ${extra}></label>`;
   const nR = (a.rounds || []).length, nC = (a.contacts || []).length, fuOn = !!(a.followedUp || a.snoozeUntil);
   $('#drawer').innerHTML = `<form id="appForm" style="display:contents" novalidate>
-    <div class="dhead"><div><h2 id="dTitle">${id ? esc(a.company) : 'New application'}</h2>${id ? `<div class="sub">${esc(a.role)}</div>` : ''}</div><button class="btn ghost sm" type="button" data-action="close">Close</button></div>
+    <div class="dhead"><div><h2 id="dTitle">${id ? esc(a.company) : 'New application'}</h2>${id ? `<div class="sub">${esc(a.role)}</div>` : ''}</div></div>
     <div id="formErr" class="err" hidden role="alert"></div>
     <div class="dgrid">
       ${f('company', 'Company *', 'text', '', 'required autocomplete="off"')}${f('role', 'Role *', 'text', '', 'required autocomplete="off"')}
@@ -1329,15 +1760,22 @@ function dateIssues(hist) {
   if (hist.some((h) => daysFrom(h.d) > 0)) out.push('A status date is in the future.');
   return out;
 }
-function formError(html) { const e = $('#formErr'); e.innerHTML = html; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }
+/* A form error names the fields it is about: they get aria-invalid and a red outline, and focus moves to the first one. */
+function formError(html, fields) {
+  const e = $('#formErr'); e.innerHTML = html; e.hidden = false; e.setAttribute('role', 'alert');
+  $$('#drawer [aria-invalid]').forEach((x) => { x.removeAttribute('aria-invalid'); if (x.getAttribute('aria-describedby') === 'formErr') x.removeAttribute('aria-describedby'); });
+  const els = (fields || []).map((k) => $('#f-' + k)).filter(Boolean);
+  els.forEach((x) => { x.setAttribute('aria-invalid', 'true'); x.setAttribute('aria-describedby', 'formErr'); x.addEventListener('input', () => x.removeAttribute('aria-invalid'), { once: true }); });
+  if (els[0]) els[0].focus(); else e.scrollIntoView({ block: 'nearest' });
+}
 const subRows = (sel, keys) => $$(sel).map((li) => { const o = { id: li.dataset.round || li.dataset.contact }; for (const k of keys) { const el = li.querySelector(`[data-k="${k}"]`); o[k] = (el.value || '').trim(); } return o; });
 function submitForm(e) {
   e.preventDefault();
   const g = (k) => ($('#f-' + k).value || '').trim();
-  if (!g('company') || !g('role')) return formError('Add a company and a role to save.');
+  if (!g('company') || !g('role')) return formError(!g('company') && !g('role') ? 'Add a company and a role to save.' : !g('company') ? 'Add a company to save.' : 'Add a role to save.', ['company', 'role'].filter((k) => !g(k)));
   const rawUrl = g('url'), url = safeUrl(rawUrl);
-  if (rawUrl && !url) return formError('The posting link must start with http:// or https://.');
-  for (const k of ['deadline', 'applied', 'nextDate', 'followedUp', 'snoozeUntil']) if (g(k) && !parse(g(k))) return formError('Use a valid date.');
+  if (rawUrl && !url) return formError('The posting link must start with http:// or https://.', ['url']);
+  for (const k of ['deadline', 'applied', 'nextDate', 'followedUp', 'snoozeUntil']) if (g(k) && !parse(g(k))) return formError('Use a valid date.', [k]);
   const rounds = subRows('#rounds li', ['date', 'time', 'kind', 'with', 'notes']).filter((r) => r.date || r.with || r.notes);
   const contacts = subRows('#contacts li', ['name', 'title', 'email', 'link', 'note']).filter((c) => c.name || c.email || c.link || c.note).map((c) => Object.assign(c, { link: safeUrl(c.link) }));
   if (rounds.some((r) => r.date && !parse(r.date))) return formError('Use a valid date for each interview round.');
@@ -1359,7 +1797,9 @@ function submitForm(e) {
   if (isNew) { a = blankApp(Object.assign({}, UI.prefill || {})); S.apps.push(a); }
   UI.prefill = null;
   if (CLOSED.includes(origStatus) && !CLOSED.includes(st)) a.keepOpen = true;
+  const trackBefore = a.track;
   for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
+  if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
   a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
@@ -1454,12 +1894,27 @@ function trackListings(ids, status) {
   toast(added.length > 1 ? `${added.length} listings saved to Applications${over}` : status === 'applied' ? `${added[0]} added to Applications as Applied today · ${appliedOn(iso(TODAY))}/${+S.settings.dailyGoal || 3} today` : `${added[0]} saved to Applications › Saved${over}`, true, ['#board', 'Show']);
   notifyCheck();
 }
+async function runAnalyze(ids) {
+  if (UI.analyzing || !HOOKS.analyzeListings) return;
+  const L = scored(), ls = ids.map((id) => L.find((x) => x.id === id)).filter(Boolean);
+  if (!ls.length) return;
+  UI.analyzing = true; render();
+  try { await HOOKS.analyzeListings(ls); } finally { UI.analyzing = false; render(); }
+}
+/* Analyses whose posting text changed: the job is a saved application or a listing; either carries what the call needs. */
+async function reanalyzeKeys(keys) {
+  if (UI.analyzing || !HOOKS.analyzeListings) return;
+  const L = scored(), jobs = keys.map((k) => S.apps.find((a) => listingKey(a) === k) || L.find((l) => listingKey(l) === k)).filter(Boolean);
+  if (!jobs.length) return;
+  UI.analyzing = true; render();
+  try { await HOOKS.analyzeListings(jobs); } finally { UI.analyzing = false; render(); }
+}
 function dismissListings(ids, reason) {
   const L = scored(); let n = 0, name = '';
   checkpoint();
   for (const id of ids) {
     const l = L.find((x) => x.id === id); if (!l) continue; const k = listingKey(l);
-    if (!S.dismissed.includes(k)) S.dismissed.push(k);
+    for (const kk of [k, ...(l.twins || [])]) if (!S.dismissed.includes(kk)) S.dismissed.push(kk);
     S.dismissLog.push({ id: uid(), key: k, company: l.company, role: l.role, track: l.t, score: l.total, reason: reason || '', d: iso(TODAY) });
     UI.selected.delete(id); UI.expanded.delete(id); n++; name = l.company;
   }
@@ -1531,7 +1986,8 @@ document.addEventListener('click', (e) => {
   const go1 = t.closest('[data-goto]'); if (go1) { UI.expanded.add(go1.dataset.goto); return; }
   const pkx = t.closest('[data-pkclose]'); if (pkx) return closePeek();
   const pk = t.closest('[data-peek]'); if (pk) return UI.peek === pk.dataset.peek ? closePeek(false) : openPeek(pk.dataset.peek);
-  const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const name = (ref[0] === 'l' ? (scored().find((x) => x.id === ref.slice(2)) || {}) : (S.apps.find((x) => x.id === ref.slice(2)) || {})).company || ''; return menuAt(rm2, name, UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it, (v) => runMenu(ref, v, rm2)); }
+  const ssrc = t.closest('[data-skillsrc]'); if (ssrc) { checkpoint(true); S.settings.skillsSource = ssrc.dataset.skillsrc === 'manual' ? 'manual' : 'profile'; UI.scoredRev++; save(); render(); return toast(S.settings.skillsSource === 'manual' ? 'Listing scores use the skills you tick' : 'Listing scores read your Profile skills', true); }
+  const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const x = (ref[0] === 'l' ? (scored().find((y) => y.id === ref.slice(2)) || {}) : (S.apps.find((y) => y.id === ref.slice(2)) || {})); let items = UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it; if (items[0] && items[0].sep) items = [Object.assign({}, items[0], { sep: false }), ...items.slice(1)]; return menuAt(rm2, { title: x.company || '', sub: x.role || '' }, items, (v) => runMenu(ref, v, rm2), { align: 'right' }); }
   const pkm = t.closest('[data-pkm]'); if (pkm && UI.peek) return runMenu(UI.peek, pkm.dataset.pkm, pkm);
   const ptg = t.closest('[data-picktoggle]'); if (ptg) { pickToggle(ptg.dataset.picktoggle, !UI.selected.has(ptg.dataset.picktoggle), e.shiftKey); return; }
   /* The logo goes to the Dashboard. Already there: back to the top instead (a same-hash link would do nothing).
@@ -1566,6 +2022,8 @@ document.addEventListener('click', (e) => {
   const sf = t.closest('[data-stage]'); if (sf) { S.ui.stage = sf.dataset.stage; save(); render(); const b = $(`[data-stage="${sf.dataset.stage}"]`); if (b) b.focus(); return; }
   const ts = t.closest('[data-tsec]'); if (ts) { const k = ts.dataset.tsec; S.ui.tsec = Object.assign({}, S.ui.tsec, { [k]: ts.getAttribute('aria-expanded') !== 'true' }); save(); render(); const b = $(`[data-tsec="${k}"]`); if (b) b.focus(); return; }
   const tr = t.closest('[data-trackl]'); if (tr) return trackListings([tr.dataset.trackl], 'saved');
+  const am = t.closest('[data-analyze-many]'); if (am) return runAnalyze(am.dataset.analyzeMany.split(','));
+  const ra = t.closest('[data-reanalyze]'); if (ra) return reanalyzeKeys(ra.dataset.reanalyze.split('\n'));
   const dl = t.closest('[data-dismissl]'); if (dl) { const lid = dl.dataset.dismissl; return menuAt(dl, 'Why not interested?', dismissItems(), (r) => { dismissListings([lid], r); location.hash = '#inbox'; }); }
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }
   const gl = t.closest('[data-goal]'); if (gl) { UI.editGoal = gl.dataset.goal; render(); const i = $('#g-' + gl.dataset.goal); if (i) { i.focus(); i.select(); } return; }
@@ -1576,7 +2034,7 @@ document.addEventListener('click', (e) => {
     if (k === 'show-saved') { S.ui.stage = 'todo'; S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); return go('table'); }
     if (k === 'pick-import') { $('#fileImport').value = ''; return $('#fileImport').click(); }
     if (k === 'pick-restore') { $('#fileRestore').value = ''; return $('#fileRestore').click(); }
-    if (k === 'copy-data') { const j = JSON.stringify(userData(), null, 2); const io = $('#io'); io.value = j; io.select(); try { navigator.clipboard.writeText(j).then(() => toast('Copied to clipboard'), () => toast('The data is in the box. Copy it and keep it somewhere safe.')); } catch (_) { toast('The data is in the box. Copy it and keep it somewhere safe.'); } return; }
+    if (k === 'copy-data') { const j = JSON.stringify(userData(), null, 2); const io = $('#io'); io.value = j; io.select(); try { copyText(j).then(() => toast('Copied to clipboard'), () => toast('The data is in the box. Copy it and keep it somewhere safe.')); } catch (_) { toast('The data is in the box. Copy it and keep it somewhere safe.'); } return; }
     if (k === 'add') return openDrawer(null);
     if (k === 'palette') return showPalette();
     if (k === 'help') return showHelp();
@@ -1614,15 +2072,17 @@ document.addEventListener('click', (e) => {
     if (k === 'load-samples') { checkpoint(); const n = addSamples(); save(); render(); return toast(n ? `Added ${n} example items` : 'Example data is already loaded', !!n); }
     if (k === 'undismiss') { checkpoint(); S.dismissed = []; UI.scoredRev++; save(); render(); return toast('Dismissed listings are shown again', true); }
     if (k === 'skills-reset') { checkpoint(true); S.settings.mySkills = DEFAULTS.mySkills.slice(); save(); render(); return toast('Skills reset to the starting list', true); }
-    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
+    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
     if (k === 'clear-all') {
       if (act.dataset.armed) { checkpoint(true); S.apps = []; S.manualListings = []; S.dismissed = []; S.dismissLog = []; UI.scoredRev++; save(true); render(); return toast('All applications cleared. A backup was saved first.', true); }
       act.dataset.armed = '1'; act.textContent = 'Click again to clear all'; setTimeout(() => { if (act.isConnected) { delete act.dataset.armed; act.textContent = 'Clear all data'; } }, 3000); return;
     }
     if (k === 'refresh') return startRefresh();
+    if (k === 'degree-hidden') return showDegreeHidden();
+    if (k === 'cleanup') return showCleanup();
     if (k === 'export') return doExport();
     if (k === 'export-csv') return csvExport();
-    if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { navigator.clipboard.writeText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
+    if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { copyText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
     if (k === 'notify-test') { try { new Notification('Internship Tracker', { body: 'Notifications are working.', icon: $('link[rel=icon]').href }); } catch (_) { toast('The browser did not show the notification.'); } return; }
     if (k === 'import') { try { importText($('#io').value); } catch (err) { toast('Could not read that. Check it is valid JSON or CSV.'); } return; }
     if (k === 'restore') { try { const d = JSON.parse($('#io').value); if (!d || !Array.isArray(d.apps)) throw new Error('no apps'); restoreFrom(d, 'Restored from export'); } catch (err) { toast('Restore needs a JSON export from this tracker.'); } return; }
@@ -1716,6 +2176,7 @@ document.addEventListener('change', (e) => {
 let qT; $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.ui.q = e.target.value; save(); render(); }, 150); });
 let gPrefix = 0;
 document.addEventListener('keydown', (e) => {
+  if (!(e.target instanceof Element)) return; // events sent to the document itself carry no element to act on
   if (dlg.open || $('#menu').open || (window.IATPalette && window.IATPalette.isOpen)) return; // native dialogs handle Esc and focus
   const open = !$('#drawer').hidden;
   if (open) {
@@ -1734,6 +2195,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && UI.select && !inText) { e.preventDefault(); UI.select = false; UI.selected.clear(); return render(); }
   if (e.target.closest('input,textarea,select')) return;
   if ((UI.peek || docked()) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'j' || e.key === 'k')) { e.preventDefault(); return peekStep(e.key === 'j' ? 1 : -1); }
+  /* Triage in the preview: S saves, X marks not interested; either way the next listing opens. */
+  if (UI.peek && UI.peek.startsWith('l:') && route() === 'inbox' && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'x')) {
+    e.preventDefault(); const id = UI.peek.slice(2);
+    const refs = $$('[data-peek]').map((b) => b.dataset.peek).filter((r, i, arr) => arr.indexOf(r) === i), i = refs.indexOf(UI.peek), next = refs[i + 1] || refs[i - 1];
+    if (e.key === 's') trackListings([id], 'saved'); else dismissListings([id], '');
+    if (next && next !== UI.peek) { openPeek(next); const row = $(`.lrow[data-ref="${CSS.escape(next)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } else closePeek();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const c = e.target.closest('.card');
@@ -1745,7 +2214,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return openDrawer(o.dataset.open); } }
   if (gPrefix && Date.now() - gPrefix < 1200) {
-    const dest = { d: 'dashboard', a: appsView(), b: 'board', t: 'table', l: 'inbox', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
+    const dest = { d: 'dashboard', i: 'insights', a: appsView(), b: 'board', t: 'table', l: 'inbox', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
     if (dest) { e.preventDefault(); return go(dest); }
   }
   if (e.key === 'g' || e.key === 'G') { gPrefix = Date.now(); return; }
@@ -1775,7 +2244,7 @@ document.addEventListener('drop', (e) => {
   showMenu(e.clientX, e.clientY, `Close ${a.company} as…`, CLOSE_REASONS.map(([value, label, hint]) => ({ value, label, hint })), move);
 });
 window.addEventListener('hashchange', () => { closeDrawer(); render(); });
-let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'dashboard') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });
+let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'insights') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });
 function tick() { const n = new Date(); n.setHours(0, 0, 0, 0); if (+n !== +TODAY) { TODAY = n; takeDailySnapshot(); UI.cache = null; if ($('#drawer').hidden) render(); } notifyCheck(); }
 setInterval(tick, 60000);
 setInterval(() => { if (!document.hidden) checkRemote(); }, 90000);
@@ -1787,8 +2256,8 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 /* ---------- internals for studio.js ---------- */
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
-  R, VIEWS, HOOKS, UI, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, loadKit, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
+  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {
@@ -1817,6 +2286,7 @@ window.IAT = {
   if (!S.settings.onboarded && !S.apps.length) showOnboarding(1);
   notifyCheck();
   ingestClips();
+  backfillFacts();
   window.__iat = { get S() { return S; }, get F() { return F; }, Store }; // for debugging in the console
 })();
 })();

@@ -112,3 +112,30 @@ Every token has a dark value (§4). Dark uses lighter separators instead of shad
 - Use the full mark in the sidebar (28px) and as the touch icon; the simplified mark for favicons and the 16/32px extension icons.
 - Keep clear space of 1/8 of the size. Never recolor the stops, add a gradient, or put text inside.
 - The mark is the only place the brand blue appears as a large fill.
+
+## 10. Reference alignment — Apple DESIGN.md (Nov 7, 2026)
+
+Source: `docs/reference/apple-DESIGN.md` (VoltAgent/awesome-design-md). Applied as tokens at the top of `apple.css` and a final "Reference alignment" layer at its end. Where Apple's marketing site and a desktop tool disagree, the tool wins:
+
+| Area | Taken from the Apple reference | Kept from this system (and why) |
+|---|---|---|
+| Color | Single Action Blue `#0066CC` (fill, links, outline buttons); `#2997FF` on dark; `#0071E3` 2px solid focus ring; hairline `#E0E0E0`; dark = `#000000` canvas + `#272729` / `#2A2A2C` tiles, `#CCCCCC` secondary text | Status colors (red / orange / green / indigo) — they carry meaning, not decoration |
+| Depth | No shadow on cards or panels: 1px `rgba(0,0,0,.08)` hairline. Shadow only on floating layers (menus, palette, drawer, dialogs) | Backdrop blur on the sidebar, menus and palette |
+| Shape | Radii 8 (controls) · 11 (rows, board cards, menus) · 18 (panels, sheets, dialogs) · capsule (all buttons, segmented controls, search, toast) | — |
+| Type | Weights 400 / 600 only; headlines 600, h1 tracking −0.374px | Body 13px, not Apple.com's 17px: this is a dense desktop tool (macOS body size), not a reading page |
+| Buttons | Primary = filled blue pill; every other button = outline "secondary pill"; `.ghost` / `.plain` stay text-only; `.tint` stays a tinted fill; press `scale(.95)` | One filled primary per view |
+| Tables (Documents) | Status as one text line in `--muted` with the key fact in `--ink` 600; facts joined by middots; download links as Action Blue text, not chips | Orange "edited since" — it asks for action |
+| Lists (New listings) | One row = job · fit · work authorization, aligned like Mail's columns; two text lines per column, no chips; color only on facts that change the decision (red No sponsorship, orange Outside the U.S. / Bachelor's only, green CPT/OPT friendly) | Score ring stays first: it orders the list; the columns explain the decision |
+| Not adopted | Black global nav bar, full-bleed alternating tiles, 56px hero headlines, product-photo shadow | Marketing-page patterns that would cost density (see §1 "Avoid") |
+
+## 11. Counts vocabulary (Dec 11, 2026)
+
+Every count uses one of these words, so the same number never changes name between pages:
+
+| Word | Means | Where |
+|---|---|---|
+| **Open** | To apply + In progress (not closed) | Applications sidebar badge, board header, the Open tab |
+| **To apply** | Saved, not sent yet | Dashboard "To apply", the To apply tab |
+| **In progress** | Sent and still open (Applied, Assessment, Interviewing, Offer) | The In progress tab |
+| **Sent** | Ever submitted, closed ones included | Dashboard Results, Insights pipeline and summary |
+| **Top priority** | Listings in today's top band | New listings sidebar badge and section |

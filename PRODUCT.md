@@ -23,7 +23,7 @@ A replacement for a messy Notion database: one calm, fast place that ranks new l
 Opened many times a day for a few minutes at a time; long sessions only when tailoring a resume. Light and dark mode. Desktop-first; the phone layout is a fallback.
 
 ## Capabilities and Constraints
-- Pages: Dashboard, Applications (kanban board + list), New listings, Documents, Profile, Settings, ⌘K search palette.
+- Pages: Dashboard, Insights, Applications (kanban board + list), New listings, Documents, Profile, Settings, ⌘K search palette.
 - Must keep every feature and every existing keyboard shortcut.
 - Scoring logic, ranking semantics and Claude prompts do not change without the owner's approval.
 - No heavy dependencies; prefer the platform (CSS, native elements).

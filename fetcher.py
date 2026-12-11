@@ -37,6 +37,7 @@ import math
 import os
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -56,12 +57,15 @@ H1B_LABEL = "FY2023"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) internship-tracker/1.0 (personal use)"
 TERM = "Summer 2027"
 # Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
-DEFAULT_WEIGHTS = {"fit": 30, "skills": 25, "sponsor": 20, "recency": 15, "degree": 5, "location": 5}
+DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
 DEFAULT_PLACES = ["TX", "Remote"]
 NO_SPONSOR_PENALTY = 20
-NO_SPONSOR_CAP = 40  # a posting that will not sponsor never ranks above this (core.js DEFAULTS.noSponsorCap)
-RECENCY_HALF_LIFE = 5
+NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sponsor (core.js DEFAULTS.noSponsorCap)
+INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
+INTERN_NO_SPONSOR_CAP = 70
+RECENCY_HALF_LIFE = 7
+UNKNOWN_SKILLS = 0.35  # listing skills value when the posting names none of the catalog skills (mirrors core.js)
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
 # Skills you can truthfully claim (from Experience_Details.md). The page lets you edit
@@ -91,13 +95,19 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
     "C/C++": r"c\+\+", "JavaScript": r"javascript", "TypeScript": r"typescript", "React": r"\breact\b",
     "Scala": r"\bscala\b", "Rust": r"\brust\b", "R": r"\bR\b(?![&\-/'])", "LLMs": r"\bllms?\b|large language model|generative ai|genai",
     "Prompt engineering": r"prompt engineering|prompting", "Databases": r"relational database|postgres|mysql|sql server|database",
+    # added Dec 2026: common in SWE / ML postings and missing before
+    "Computer vision": r"computer vision|image (recognition|processing|segmentation)|\bopencv\b", "Reinforcement learning": r"reinforcement learning|\brlhf\b",
+    "CUDA": r"\bcuda\b", "Go": r"\bGolang\b|\bGo\b(?=\s*[,/)]|\s+(?:or|and)\b)", "Swift": r"\bswift(ui)?\b", "Kotlin": r"\bkotlin\b",
+    "Android": r"\bandroid\b", "iOS": r"\bios\b", "Node.js": r"node\.?js", "REST APIs": r"\brest(ful)?\s+(apis?|services|web services)\b",
+    "NoSQL": r"nosql|mongodb|dynamodb|cassandra|\bredis\b", "MATLAB": r"\bmatlab\b", "Bash": r"\bbash\b|shell script", "CI/CD": r"ci/cd|continuous integration|github actions|jenkins",
+    "Data structures": r"data structures", "Time series": r"time[- ]series", "Clustering": r"\bclustering\b", "HTML/CSS": r"\bhtml5?\b|\bcss3?\b", ".NET": r"(?<![a-z])\.net\b|asp\.net",
 }
-CASE_SENSITIVE = {"R"}
+CASE_SENSITIVE = {"R", "Go"}
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
 
-CITIZEN = re.compile(r"(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship", re.I)
+CITIZEN = re.compile(r"(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship|\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b", re.I)
 CLEARANCE = re.compile(r"(active|current|obtain|maintain|eligib\w*\s+(for|to obtain))\W+(\w+\W+){0,3}(security|secret|top secret|ts/sci)\s+clearance|(secret|top secret|ts/sci|security)\s+clearance\s+(is\s+)?required", re.I)
-NO_SPONSOR = re.compile(r"(not|unable to|cannot|can't|won't|will not|does not|do not|is not able to)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|\bno\s+(visa\s+)?sponsorship|authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship", re.I)
+NO_SPONSOR = re.compile(r"(not|unable to|cannot|can't|won't|will not|does not|do not|is not able to)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|not\s+eligible\s+for\s+(\w+\s+){0,2}sponsorship|\bdo(es)?\s+not\s+(currently\s+)?sponsor\b|\bno\s+(visa\s+)?sponsorship|authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship", re.I)
 FRIENDLY = re.compile(r"\b(CPT|OPT)\b|\bF-1\b|(?i:international students\s+(are\s+)?(welcome|eligible|encouraged))|(?i:(will|can|able to)\s+sponsor\b)|(?i:sponsorship\s+(is\s+)?available)")
 # "Candidates on CPT or OPT are not eligible", "This role does not accept OPT candidates". Mirrors OPT_EXCLUDED in core.js.
 OPT_EXCLUDED = re.compile(r"\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b", re.I)
@@ -740,14 +750,39 @@ def find_deadline(text, today=None):
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
 
 
+_HOST_SLOTS, _HOST_LOCK = {}, threading.Lock()
+
+
+def _slot(url):
+    """At most two requests at a time per site: Workday answers 429 (Too Many Requests) to eight at once."""
+    host = urllib.parse.urlparse(url).netloc.lower().split(".", 1)[-1]
+    with _HOST_LOCK:
+        return _HOST_SLOTS.setdefault(host, threading.BoundedSemaphore(2))
+
+
 def _api(url, headers=None):
-    """GET an ATS API; a 404/410 means the posting was removed."""
-    try:
-        return http_get(url, headers, timeout=15)[2]
-    except urllib.error.HTTPError as e:
-        if e.code in (404, 410):
-            raise PostingClosed(f"HTTP {e.code}")
-        raise
+    """GET an ATS API; a 404/410 means the posting was removed. A 429 is retried twice after a pause."""
+    for attempt in range(3):
+        try:
+            with _slot(url):
+                return http_get(url, headers, timeout=15)[2]
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                raise PostingClosed(f"HTTP {e.code}")
+            if e.code == 429 and attempt < 2:
+                time.sleep(3 * (attempt + 1))
+                continue
+            raise
+
+
+_ASHBY = {}
+
+
+def _ashby_board(org):
+    """All open jobs of an Ashby board in one call (cached for this run)."""
+    if org not in _ASHBY:
+        _ASHBY[org] = json.loads(_api(f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(org)}?includeCompensation=true")).get("jobs") or []
+    return _ASHBY[org]
 
 
 def posting_text(url):
@@ -773,6 +808,45 @@ def posting_text(url):
         if re.match(r"^(job-boards|boards)(\.eu)?\.greenhouse\.io$", host) and len(parts) >= 3 and parts[1] == "jobs":
             b = _api(f"https://boards-api.greenhouse.io/v1/boards/{parts[0]}/jobs/{parts[2]}")
             return strip_html(html.unescape(json.loads(b).get("content", "")))
+        if host.endswith(".eightfold.ai"):  # <tenant>.eightfold.ai/careers/job/<id> or /careers?pid=<id>
+            q = urllib.parse.parse_qs(u.query)
+            pid = (q.get("pid") or [""])[0] or (parts[2] if len(parts) >= 3 and parts[:2] == ["careers", "job"] else "")
+            if pid.isdigit():
+                tenant = host.split(".")[0]
+                for api in (f"https://{u.netloc}/api/apply/v2/jobs/{pid}?domain={tenant}.com&hl=en",
+                            f"https://{u.netloc}/api/pcsx/position_details?position_id={pid}&domain={tenant}.com&hl=en"):
+                    try:
+                        j = json.loads(_api(api, {"Accept": "application/json"}))
+                    except Exception:
+                        continue
+                    d = j.get("data") if isinstance(j.get("data"), dict) else j
+                    desc = d.get("job_description") or d.get("jobDescription") or ""
+                    if desc:
+                        loc = d.get("location") or ", ".join(d.get("locations") or [])
+                        return " ".join(x for x in [d.get("name") or d.get("posting_name") or "", loc if isinstance(loc, str) else "", strip_html(html.unescape(desc))] if x)
+        if host == "jobs.ashbyhq.com" and len(parts) >= 2:  # jobs.ashbyhq.com/<org>/<job id>[/application]
+            job = next((j for j in _ashby_board(parts[0]) if str(j.get("id")) == parts[1]), None)
+            if job is None:
+                raise PostingClosed("Ashby board no longer lists it")
+            comp = (job.get("compensation") or {}).get("compensationTierSummary") or ""
+            return " ".join(x for x in [job.get("title", ""), job.get("location", ""), job.get("descriptionPlain") or strip_html(job.get("descriptionHtml", "")), comp] if x)
+        m = re.search(r"/sites/([^/]+)/job/(\d+)", u.path)
+        if host.endswith("oraclecloud.com") and m:  # Oracle Recruiting Cloud (HCM)
+            q = f"expand=all&onlyData=true&finder=ById;Id=%22{m.group(2)}%22,siteNumber={urllib.parse.quote(m.group(1))}"
+            items = json.loads(_api(f"https://{u.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?{q}", {"Accept": "application/json"})).get("items") or []
+            if not items:
+                raise PostingClosed("Oracle has no posting")
+            it = items[0]
+            return " ".join(strip_html(it.get(k) or "") for k in ("Title", "ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr", "CorporateDescriptionStr"))
+        if host.endswith(".bamboohr.com") and len(parts) >= 2 and parts[0] == "careers":
+            j = json.loads(_api(f"https://{u.netloc}/careers/{parts[1]}/detail", {"Accept": "application/json"}))
+            op = ((j.get("result") or {}).get("jobOpening")) or {}
+            if not op:
+                raise PostingClosed("BambooHR has no posting")
+            return " ".join([op.get("jobOpeningName") or "", strip_html(op.get("description") or "")])
+        if host == "apply.workable.com" and len(parts) >= 3 and parts[1] == "j":
+            j = json.loads(_api(f"https://apply.workable.com/api/v2/accounts/{parts[0]}/jobs/{parts[2]}", {"Accept": "application/json"}))
+            return " ".join(strip_html(j.get(k) or "") for k in ("title", "description", "requirements", "benefits"))
         if host == "jobs.lever.co" and len(parts) >= 2:
             j = json.loads(_api(f"https://api.lever.co/v0/postings/{parts[0]}/{parts[1]}"))
             return " ".join([j.get("descriptionPlain", ""), *[strip_html(x.get("content", "")) for x in j.get("lists", [])], j.get("additionalPlain", "")])
@@ -781,16 +855,56 @@ def posting_text(url):
     except Exception:
         pass
     try:
-        _, _, b = http_get(url, {"Accept": "text/html"}, timeout=15, public_only=True)
+        with _slot(url):
+            _, _, b = http_get(url, {"Accept": "text/html"}, timeout=15, public_only=True)
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
             raise PostingClosed(f"HTTP {e.code}")
         raise
-    text = strip_html(b.decode("utf-8", "replace"))[:80000]
+    page = b.decode("utf-8", "replace")
+    text = strip_html(page)[:80000]
+    # iCIMS career sites (jobs.<company>.com/jobs/<id>?icims=1) show the posting inside an iframe: read the iframe.
+    m = re.search(r'<iframe[^>]+id=["\']icims_content_iframe["\'][^>]+src=["\']([^"\']+)', page) or re.search(r'src=["\'](https?://[^"\']*icims\.com/jobs/[^"\']+)', page)
+    if m and posting_junk(text):
+        src = html.unescape(m.group(1))
+        src = src if "in_iframe=1" in src else src + ("&" if "?" in src else "?") + "in_iframe=1"
+        try:
+            with _slot(src):
+                _, _, b2 = http_get(src, {"Accept": "text/html"}, timeout=15, public_only=True)
+            inner = strip_html(b2.decode("utf-8", "replace"))[:80000]
+            if not posting_junk(inner):
+                text = inner
+        except Exception:
+            pass
     # Closed-job pages are short; a long page that merely mentions "no longer available" somewhere is not.
     if len(text) < 12000 and CLOSED_TEXT.search(text):
         raise PostingClosed("Page says the job is closed")
     return text
+
+
+# Words a job description uses and a careers site's menus and sign-up boxes do not ("intern", "skills" and
+# "experience" appear on both, so they do not count).
+JOB_WORDS = re.compile(r"\b(responsibilit\w*|qualifications?|requirements?|you will|you'll|what you('ll)? (do|bring|need|will)|about the (role|team|job|position)|minimum|preferred|pursuing|degree in|we are looking for|ideal candidate|job description|key duties|duties|nice to have|bonus points|must have|in this role|the role|internship program)\b", re.I)
+
+
+def posting_junk(text, code_only=False):
+    """Why a fetched page is not a job description, or "" when it reads like one. Some career sites (Eightfold, Phenom)
+    send their theme settings or style sheets as the page, and that must never pass for the posting.
+    code_only: only that test (for text already saved, which may be short after cleaning)."""
+    t = (text or "").strip()
+    if not t:
+        return "no text"
+    if len(t) < 200 and not code_only:
+        return "almost no readable text"
+    sample = t[:6000]
+    code = sum(sample.count(c) for c in '{}";:') / len(sample)
+    words = sample.split()
+    prose = sum(1 for w in words if re.fullmatch(r"[A-Za-z][A-Za-z'’\-]*[.,;:!?)]?", w)) / max(1, len(words))
+    if code > 0.06 or prose < 0.55:
+        return "the page sent its site code, not the job description"
+    if not code_only and not JOB_WORDS.search(t):
+        return "no job description found on the page"
+    return ""
 
 
 def analyze_text(url):
@@ -801,8 +915,9 @@ def analyze_text(url):
         return {"read": False, "closed": True, "why": str(e), "at": today}
     except Exception as e:
         return {"read": False, "error": str(e)[:120], "at": today}
-    if len(text) < 200:
-        return {"read": False, "error": "Posting text not readable", "at": today}
+    junk = posting_junk(text)
+    if junk:
+        return {"read": False, "error": "Posting text not readable: " + junk, "at": today}
     return {
         "read": True,
         "citizen": bool(CITIZEN.search(text)),
@@ -831,9 +946,9 @@ def infer_track(title, category=""):
         return "Other"
     if re.search(r"analyst|analytics|insights", t, re.I):
         return "DA"
-    if re.search(r"data scien|machine learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
+    if re.search(r"data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
         return "DS"
-    if re.search(r"hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer", t, re.I):
+    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
         return "Other"
     if re.search(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer", t, re.I):
         return "SWE"
@@ -863,6 +978,9 @@ def region_ok(locations, regions):
         if pat and any(re.search(pat, l) for l in locs):
             return True
     return False
+
+
+KNOWN_DEGREES = {"Associate", "Bachelor's", "Master's", "PhD", "MBA"}
 
 
 def filters_of(settings):
@@ -904,11 +1022,24 @@ def settings_of(s):
         "places": s["places"] if isinstance(s.get("places"), list) else DEFAULT_PLACES,
         "mySkills": s["mySkills"] if isinstance(s.get("mySkills"), list) else DEFAULT_MY_SKILLS,
         "noSponsorPenalty": max(0.0, _num(s.get("noSponsorPenalty"), NO_SPONSOR_PENALTY)),
+        "internNoSponsorPenalty": max(0.0, _num(s.get("internNoSponsorPenalty"), INTERN_NO_SPONSOR_PENALTY)),
         "recencyHalfLife": max(0.5, _num(s.get("recencyHalfLife"), RECENCY_HALF_LIFE)),
+        "workCountries": work_countries_of(s.get("workCountries")),
     }
 
 
+# Titles only undergraduates can hold ("Sophomore Intern", a UK "Placement Student" year). Mirrors core.js UNDERGRAD_ONLY.
+UNDERGRAD_ONLY = re.compile(r"\b(freshm[ae]n|sophomores?|undergrad(?:uate)?s? only|undergraduate (?:students?|interns?|internship)|placement (?:student|year)|industrial placement|year[- ]in[- ]industry|high school)\b", re.I)
+
+
 def degrees_of(l):
+    got = _degrees_listed(l)
+    if not any(d in KNOWN_DEGREES for d in got) and UNDERGRAD_ONLY.search(l.get("role") or ""):
+        return ["Bachelor's"]
+    return got
+
+
+def _degrees_listed(l):
     if isinstance(l.get("degrees"), list):
         return l["degrees"]
     s, out = l.get("degree") or "", []
@@ -938,11 +1069,65 @@ def sponsor_of(l):
     return "unknown"
 
 
+# Country of a job location (mirrors COUNTRIES / countryOf / foreignOnly in core.js, checked by tests/test_parity.py).
+COUNTRIES = [
+    ("United Kingdom", re.compile(r"\b(united kingdom|u\.?k\.?|england|scotland|wales|london|manchester|cambridge, uk|darlington)\b", re.I)),
+    ("Canada", re.compile(r"\bcanada\b|toronto|vancouver|montr[eé]al|waterloo|markham|ottawa|calgary|winnipeg", re.I)),
+    ("Ireland", re.compile(r"\bireland\b", re.I)), ("Germany", re.compile(r"\bgermany\b|berlin|munich|m[üu]nchen|frankfurt|hamburg", re.I)),
+    ("France", re.compile(r"\bfrance\b|\bparis\b", re.I)), ("Netherlands", re.compile(r"netherlands|amsterdam|eindhoven|veldhoven", re.I)),
+    ("Switzerland", re.compile(r"switzerland|z[üu]rich|geneva|lausanne", re.I)), ("Spain", re.compile(r"\bspain\b|madrid|barcelona", re.I)),
+    ("Poland", re.compile(r"\bpoland\b|warsaw|krak[oó]w", re.I)), ("Sweden", re.compile(r"\bsweden\b|stockholm", re.I)),
+    ("Denmark", re.compile(r"denmark|copenhagen", re.I)), ("Italy", re.compile(r"\bitaly\b|\bmilan\b|\brome\b", re.I)),
+    ("Japan", re.compile(r"\bjapan\b|tokyo|osaka|kyoto|yokohama", re.I)), ("Taiwan", re.compile(r"taiwan|taipei|hsinchu|taichung|kaohsiung|tainan", re.I)),
+    ("China", re.compile(r"\bchina\b|shanghai|beijing|shenzhen|hangzhou", re.I)), ("Hong Kong", re.compile(r"hong kong", re.I)),
+    ("India", re.compile(r"\bindia\b|bangalore|bengaluru|hyderabad|pune|chennai|mumbai", re.I)), ("Singapore", re.compile(r"singapore", re.I)),
+    ("South Korea", re.compile(r"\bkorea\b|seoul", re.I)), ("Israel", re.compile(r"israel|tel aviv|haifa", re.I)),
+    ("Mexico", re.compile(r"\bmexico\b|guadalajara|monterrey", re.I)), ("Brazil", re.compile(r"brazil|s[aã]o paulo", re.I)),
+    ("Australia", re.compile(r"australia|sydney|melbourne", re.I)),
+]
+CA_PROVINCE = re.compile(r",\s*(ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\b")
+US_STATE_CODE = re.compile(r",\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY])\b")
+US_WORDS = re.compile(r"united states|\bu\.?s\.?a?\b|new mexico|remote\b(?!.*\b(uk|canada|india|europe|emea|apac)\b)", re.I)
+
+
+def country_of(place):
+    x = str(place or "")
+    if CA_PROVINCE.search(x):
+        return "Canada"
+    if US_STATE_CODE.search(x) or re.search(r"new mexico", x, re.I):
+        return "United States"
+    for c, r in COUNTRIES:
+        if r.search(x):
+            return c
+    return "United States" if US_WORDS.search(x) else None
+
+
+def foreign_only(places):
+    """All of a job's places are outside the U.S. (each naming its country): the countries, else None."""
+    ps = [p for p in (places or []) if p]
+    if not ps:
+        return None
+    cs = [country_of(p) for p in ps]
+    if any(not c or c == "United States" for c in cs):
+        return None
+    return list(dict.fromkeys(cs))
+
+
+def work_countries_of(v):
+    items = v if isinstance(v, list) else re.split(r"[,;]", str(v or ""))
+    return [str(x).strip().lower() for x in items if str(x).strip()]
+
+
+def listing_is_internship(l):
+    """Simplify's feed lists internships only; others count when the title says so. Mirrors core.js listingIsInternship."""
+    return l.get("source") == "simplify" or bool(re.search(r"\bintern(ship)?s?\b|\bco-?op\b", str(l.get("role") or ""), re.I))
+
+
 def components(l, settings=None, today=None):
     """Component values in [0, 1]. Same rules as components() in core.js."""
     s = settings_of(settings)
     today = today or now_local().date()
-    track = l.get("track") or infer_track(l.get("role"), l.get("category", ""))
+    track = infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"]  # as core.js trackOf
     fit = 0.4 if track == "Quant" else 0.1 if track == "Other" else (1.0 if track in s["targets"] else 0.4)
     if SENIOR.search(l.get("role") or ""):
         fit *= 0.5
@@ -950,14 +1135,15 @@ def components(l, settings=None, today=None):
     mine = set(s["mySkills"])
     matched = [k for k in found if k in mine]
     missing = [k for k in found if k not in mine]
-    skills = (len(matched) + 1) / (len(found) + 2) if found else 0.5
+    skills = (len(matched) + 0.5) / (len(found) + 1) if found else UNKNOWN_SKILLS  # mirrors core.js
     sp = sponsor_of(l)
     sponsor = sponsor_evidence(l)
     if sp == "yes" or l.get("friendly"):
         sponsor = max(sponsor, 0.9)
     no_sponsor = sp == "no"
+    hard = no_sponsor and (bool(l.get("optExcluded")) or not listing_is_internship(l))
     if no_sponsor:
-        sponsor = 0.0
+        sponsor = 0.0 if hard else 0.15
     try:
         age = max(0, (today - dt.date.fromisoformat(l.get("posted"))).days)
     except (TypeError, ValueError):
@@ -970,10 +1156,15 @@ def components(l, settings=None, today=None):
     locs = [str(x).lower() for x in locs]
     hit = any(p in x or (p == "tx" and "texas" in x) for x in locs for p in places)
     location = 1.0 if hit else 0.5
+    # Outside the U.S.: CPT/OPT do not apply, so it needs a local work permit unless your Profile lists the country.
+    abroad = foreign_only(l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else []))
+    permit = bool(abroad) and not any(c.lower() in s["workCountries"] for c in abroad)
+    if abroad:
+        sponsor = min(sponsor, 0.15) if permit else 1.0
     return {
-        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor,
-        "friendly": (not no_sponsor) and (sp == "yes" or bool(l.get("friendly"))),
-        "penalty": s["noSponsorPenalty"] if no_sponsor else 0,
+        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor, "hard": hard, "abroad": abroad, "permit": permit,
+        "friendly": (not no_sponsor) and not abroad and (sp == "yes" or bool(l.get("friendly"))),
+        "penalty": s["noSponsorPenalty"] if hard else s["internNoSponsorPenalty"] if (no_sponsor or permit) else 0,
         "v": {"fit": fit, "skills": skills, "sponsor": sponsor, "recency": recency, "degree": degree, "location": location},
     }
 
@@ -992,7 +1183,7 @@ def score_parts(l, settings=None, today=None):
     total = 0.0
     for p in parts:
         total += p["pts"]
-    c["total"] = max(0, min(NO_SPONSOR_CAP if c["noSponsor"] else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
+    c["total"] = max(0, min(NO_SPONSOR_CAP if c["hard"] else INTERN_NO_SPONSOR_CAP if (c["noSponsor"] or c["permit"]) else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
     c["parts"] = parts
     return c
 
@@ -1059,6 +1250,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
     lca = LCA(log)
     now = now_local()
     excluded = {}
+    degree_hidden = []  # kept so the page can show what the degree gate left out, for a spot check
 
     def drop(reason):
         excluded[reason] = excluded.get(reason, 0) + 1
@@ -1077,9 +1269,14 @@ def refresh(user, listings_state=None, log=print, progress=None):
         if not region_ok(it.get("locations"), flt["regions"]):
             drop("Outside the US" if not flt["regions"] else "Outside your regions")
             continue
-        degrees = it.get("degrees") or []
+        # Only real degree levels count: a tag like "Incomplete" (degree unknown) never hides a listing.
+        degrees = [d for d in (it.get("degrees") or []) if d in KNOWN_DEGREES]
+        if not degrees and UNDERGRAD_ONLY.search(it.get("title") or ""):
+            degrees = ["Bachelor's"]  # "Sophomore Intern", "Placement Student": undergraduates only
         if degrees and not (flt["degrees"] & set(degrees)):
-            drop("PhD/MBA only" if flt["degrees"] == {"Bachelor's", "Master's"} else "Degree level not yours")
+            degree_hidden.append({"company": it.get("company_name") or "", "role": it.get("title") or "", "url": it.get("url") or "", "degrees": list(degrees),
+                                  "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})
+            drop("Bachelor's only" if set(degrees) <= {"Bachelor's", "Associate"} else "PhD/MBA only" if set(degrees) <= {"PhD", "MBA"} else "Degree level not yours")
             continue
         if it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I):
             drop("Citizenship or clearance required")
@@ -1112,6 +1309,10 @@ def refresh(user, listings_state=None, log=print, progress=None):
     # New postings first, then a once-a-day recheck so closed postings drop out.
     new = [it for it, _ in pre if it["id"] not in cache]
     stale = [it for it, _ in pre if it["id"] in cache and (cache[it["id"]].get("at") or "") < today]
+    # A read that failed for a passing reason (429, timeout) is tried again on the next refresh, up to 3 times a day.
+    retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today and not cache[it["id"]].get("read")
+             and not cache[it["id"]].get("closed") and (cache[it["id"]].get("tries") or 1) < 3]
+    stale += retry
     todo = (new + stale)[:MAX_TEXT_READS]
     if todo:
         progress("Reading postings", 0, len(todo))
@@ -1123,6 +1324,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
+                if not res.get("read") and not res.get("closed"):
+                    res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
                 cache[it["id"]] = res
     keep_ids = {it["id"] for it, _ in pre}
     cache = {k: v for k, v in cache.items() if k in keep_ids}
@@ -1183,7 +1386,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
             "excluded": excluded, "textRead": read, "h1b": h1b_label() if h1b.counts else None, "lca": lca_meta().get("label") if lca.counts else None, "error": None,
             "usingCache": bool(feed_meta.get("usingCache"))}
     info["deadlines"] = sum(1 for l in out if l["deadline"])
-    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines}
+    degree_hidden.sort(key=lambda x: x["posted"], reverse=True)
+    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "degreeHidden": degree_hidden[:200]}
 
 
 def tracked_keys(user):
@@ -1237,6 +1441,7 @@ def apply(user, listings_state, result):
         "liveChecked": result.get("liveChecked") or {},
         # Deadlines found in the postings of saved applications; the page fills an empty deadline, never overwrites yours.
         "savedDeadlines": result.get("savedDeadlines") or {},
+        "degreeHidden": result.get("degreeHidden") or [],  # left out for degree level; shown on request for a spot check
     }
 
 

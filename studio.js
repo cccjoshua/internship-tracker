@@ -62,9 +62,9 @@ function blankProfile() {
     v: 1, basics: { name: '', email: '', phone: '', location: '', linkedin: '', github: '', website: '' },
     preferences: { headline: '', jobTypes: ['Internship'], terms: 'Summer 2027', regions: ['United States'], workMode: 'any', industries: '', companySize: '', compensation: '',
       /* Facts about you start unknown (null / ''), never pre-filled: the fit score treats unknown as "to confirm". */
-      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, authStatement: '' },
+      availability: '', graduation: '', degreePursuing: '', degreesHeld: [], yearsExperience: '', needsSponsorship: null, cptOpt: null, usCitizen: null, stemOpt: null, workCountries: '', authStatement: '' },
     education: [], experience: [], projects: [], leadership: [], skills: [], notYet: [], certifications: [], languages: '', additional: [],
-    resumeRules: [], tracks: Object.fromEntries(TRACKS.map((t) => [t, { leadWith: '' }])), openQuestions: [], resumeFileName: 'Resume_[Company]', resumeActivities: 'auto',
+    resumeRules: [], tracks: Object.fromEntries(TRACKS.map((t) => [t, { leadWith: '' }])), openQuestions: [], resumeFileName: 'Resume_[Company]', resumeActivities: 'auto', resumeGpa: 'show',
     coverLetter: { samples: [], availability: '', signoff: 'Sincerely,', signature: '', rules: [] }, coverLetterFileName: '',
   };
 }
@@ -330,7 +330,10 @@ function rProfile() {
     <fieldset class="field tri-set"><legend>Work authorization <span class="hint">used only for eligibility checks, never guessed from your name, school or nationality</span></legend>
       ${tri('preferences.needsSponsorship', 'Will you need visa sponsorship now or in the future?', pr.needsSponsorship)}
       ${tri('preferences.cptOpt', 'Will you work this internship on CPT or OPT?', pr.cptOpt)}
-      ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}</fieldset>
+      ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}
+      ${tri('preferences.stemOpt', 'Is your degree STEM-designated (STEM OPT, up to 3 years)?', pr.stemOpt)}
+      ${fld('preferences.workCountries', 'Countries outside the U.S. where you can already work', { cls: 'full', ph: 'e.g. Taiwan (citizenship or a work permit you hold); leave empty if none' })}
+      <p class="hint full">An F-1 student on CPT or OPT is legally authorized to work in the U.S.: a posting that only asks for work authorization is met. CPT and OPT cover U.S. work only, so a job in another country not listed above is marked “needs a work permit”. Only CPT/OPT not accepted, citizenship or clearance block an internship; “no sponsorship now or in the future” is a return-offer risk.</p></fieldset>
     ${fld('preferences.authStatement', 'How I answer authorization questions', { area: true, cls: 'full', ph: 'For application forms; never printed on the resume' })}`)}
 
   ${['education', 'experience', 'projects', 'leadership'].map((k) => sec(k, ENTRY[k].title, plural(p[k].length, 'entry', 'entries'), `<div class="pf-entries">${p[k].map((e, i) => entryCard(k, e, i, p[k].length)).join('') || '<p class="empty">Nothing yet.</p>'}</div>
@@ -340,7 +343,11 @@ function rProfile() {
     <div class="field"><span>Skill lines on the resume</span><div class="pf-skills">${p.skills.map((s, i) => `<div class="pf-sk"><input type="text" data-pf="skills.${i}.label" value="${esc(s.label)}" placeholder="Label" aria-label="Skill line label"><input type="text" data-pf="skills.${i}.value" value="${esc(s.value)}" placeholder="Comma-separated skills" aria-label="Skills">
       <button class="btn icon sm ghost" type="button" data-pfa="mvs:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost danger" type="button" data-pfa="dels:${i}" aria-label="Remove line">${IC.x}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" type="button" data-pfa="adds">+ Skill line</button></div></div>
-    <div class="field"><span>Skills the listing scorer looks for ${I.eff(true)} <span class="hint">${mine.size} of ${C.SKILL_NAMES.length} · same list as Settings</span></span><div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>
+    ${(() => { const fromP = S.skillsSource !== 'manual', ps = C.profileCatalogSkills(p, S) || [];
+      return fromP ? `<div class="field"><span>Skills the listing scorer looks for <span class="hint">${ps.length} of ${C.SKILL_NAMES.length} · read from the skill lines and entries above, the same skills the per-job fit uses</span></span>
+        <div class="ev">${ps.map((k) => `<span class="chip tag">${esc(k)}</span>`).join('') || '<span class="sub">None yet: add skill lines above.</span>'}</div>
+        <span class="hint">Add a skill to a skill line or an entry’s tech to count it. <button type="button" class="linkbtn" data-skillsrc="manual">Tick them by hand instead</button></span></div>`
+      : `<div class="field"><span>Skills the listing scorer looks for ${I.eff(true)} <span class="hint">${mine.size} of ${C.SKILL_NAMES.length} · ticked by hand · <button type="button" class="linkbtn" data-skillsrc="profile">Read them from this Profile</button></span></span><div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>`; })()}
     ${fld('notYet', 'Do not claim', { area: true, type: 'lines', rows: 4, hint: 'one per line · never counted as a match and Claude is told not to use them', cls: 'full' })}
     <div class="dgrid">${fld('certifications', 'Certifications', { area: true, type: 'lines', hint: 'one per line' })}${fld('languages', 'Spoken languages')}</div>
     ${fld('additional', 'Additional lines', { area: true, type: 'lines', hint: 'one per line, e.g. military service', cls: 'full' })}`)}
@@ -349,6 +356,8 @@ function rProfile() {
     ${fld('resumeRules', 'Standing rules', { area: true, type: 'lines', rows: 5, hint: 'one per line', cls: 'full' })}
     <label class="field"><span>Leadership &amp; Activities on the resume</span><select data-pf="resumeActivities">${[['auto', 'Only when it fits and helps (recommended)'], ['always', 'Always include (1–2 entries)'], ['never', 'Never include']].map(([v, l]) => `<option value="${v}" ${(p.resumeActivities || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="hint">For SWE and data internships, recruiters weigh experience, projects and skills far more. With “only when it fits”, this section is the first thing dropped to keep one page.</span></label>
+    <label class="field"><span>GPA on resumes</span><select data-pf="resumeGpa">${[['show', 'Show when 3.0 or higher (Rice CCD guide)'], ['hide', 'Hide on every resume']].map(([v, l]) => `<option value="${v}" ${(p.resumeGpa || 'show') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="hint">Hide keeps GPA and class rank off new and tailored resumes and out of what Claude sees. Your GPA stays in Profile › Education for application forms.</span></label>
     <div class="field"><span>Lead with, per track</span><div class="pf-tracks">${TRACKS.map((t) => `<label class="field"><span>${t} · ${I.TRACK_NAME[t]}</span><textarea rows="2" data-pf="tracks.${t}.leadWith">${esc((p.tracks[t] || {}).leadWith)}</textarea></label>`).join('')}</div></div>
     ${fld('openQuestions', 'Open questions to resolve', { area: true, type: 'lines', rows: 3, hint: 'notes for yourself; not sent to Claude', cls: 'full' })}`)}
 
@@ -404,7 +413,7 @@ function profileAction(a, el) {
   else if (k === 'adds2') { p.coverLetter.samples.push(''); P.focus = `[data-pf="coverLetter.samples.${p.coverLetter.samples.length - 1}"]`; }
   else if (k === 'dels2') { if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Click again to remove'; return; } p.coverLetter.samples.splice(+r[0], 1); }
   else if (k === 'mvs') mv(p.skills, +r[0], +r[1]);
-  else if (k === 'md') { const t = profileMarkdown(p); navigator.clipboard.writeText(t).then(() => I.toast('Profile copied as Markdown'), () => I.toast('Copy failed')); return; }
+  else if (k === 'md') { const t = profileMarkdown(p); I.copyText(t).then(() => I.toast('Profile copied as Markdown'), () => I.toast('Copy failed')); return; }
   else if (k === 'json') { download('profile.json', JSON.stringify(p, null, 2), 'application/json'); return; }
   else if (k === 'pick') { $('#pfFile').value = ''; $('#pfFile').click(); return; }
   else return;
@@ -425,7 +434,7 @@ function resolveJob(id) {
   const b = app || l, url = (app && app.url) || (l && l.url) || '';
   return { id, app, l, company: b.company, role: b.role, url, location: (app && app.location) || (l && l.location) || '',
     locations: l ? (l.locations && l.locations.length ? l.locations : [l.location]) : [app.location].filter(Boolean),
-    track: (app && app.track) || (l && TRACKS.includes(l.t) && l.t) || I.inferTrack(b.role) || 'SWE', h1b: l ? l.h1b : null, lca: l ? l.lca : null, l0: l,
+    track: (app && app.track) || (l && TRACKS.includes(l.t) && l.t) || C.inferTrack(b.role), // 'Other' when it is none of yours (was: SWE by default) h1b: l ? l.h1b : null, lca: l ? l.lca : null, l0: l,
     deadline: (app && app.deadline) || (l && l.deadline) || '', posted: (l && l.posted) || (app && app.posted) || '', key: I.listingKey({ url, company: b.company, role: b.role }) };
 }
 const curId = () => decodeURIComponent((location.hash.split('/')[1] || ''));
@@ -503,10 +512,12 @@ function applyBold(m, J) {
   m.bold = terms; return true;
 }
 /* Same rule as resume_export.bold_segments: the first two terms (in priority order) found in the text, first occurrence. */
-function boldHtml(text, m, limit = 2) {
-  const terms = m && m.boldKeywords !== false ? (m.bold || []) : [], t = String(text || ''), spans = [];
+function boldHtml(text, m, limit = 2, metric = false) {
+  const terms = m && m.boldKeywords !== false ? (m.bold || []) : [], t = String(text || '');
+  /* The bullet's key number (resume_export.metric_span) is bolded too and does not count against the keyword limit. */
+  const ms = metric && m && m.boldMetrics !== false ? C.metricSpan(t) : null, spans = ms ? [ms] : [];
   for (const term of terms) {
-    if (spans.length >= limit) break;
+    if (spans.length - (ms ? 1 : 0) >= limit) break;
     const r = new RegExp('(?<![A-Za-z0-9])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9+#])', 'i').exec(t);
     if (r && !spans.some(([a, b]) => r.index < b && a < r.index + r[0].length)) spans.push([r.index, r.index + r[0].length]);
   }
@@ -516,7 +527,11 @@ function boldHtml(text, m, limit = 2) {
   return out + esc(t.slice(i));
 }
 const dates = (e) => [e.start, e.end].filter(Boolean).join(' – ');
-function contactLine(b) { return [b.location, b.phone, b.email, b.linkedin, b.github, b.website].filter(Boolean).join(' | '); }
+/* Header contact line. A link given twice (GitHub also entered as Website) appears once. */
+function contactLine(b) {
+  const key = (x) => String(x).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, ''), seen = new Set();
+  return [b.location, b.phone, b.email, b.linkedin, b.github, b.website].filter((x) => x && String(x).trim() && !seen.has(key(x)) && seen.add(key(x))).join(' | ');
+}
 function baseResume(p, track) {
   /* Everything goes in, but extras start hidden (toggle them on in the editor) so the base resume starts close to one page. */
   const LIMIT = { experience: [6, 2], projects: [4, 3], leadership: [1, 1] }, SHOWN = { experience: 3, projects: 3, leadership: 2 };
@@ -546,14 +561,17 @@ function fromAI(r, p) {
   }
   const m = { v: RESUME_V, font: (ST.model && ST.model.font) || 'serif', size: (ST.model && ST.model.size) || 10.5, header: { name: p.basics.name, contact: contactLine(p.basics) }, sections };
   if (ST.model && ST.model.boldKeywords === false) m.boldKeywords = false;
-  /* A GPA of 3.0 or higher is always shown, as its own line (Rice CCD guide; many employers screen on it). Clear the
-     GPA field in Profile › Education to keep it off every resume. */
+  if (ST.model && ST.model.boldMetrics === false) m.boldMetrics = false;
+  /* A GPA of 3.0 or higher is shown as its own line (Rice CCD guide), unless Profile › Resume rules › GPA is set to
+     Hide: then no GPA or rank line is written on any resume. */
+  const hideGpa = p.resumeGpa === 'hide';
   const edu = sections.find((x) => x.key === 'education');
   for (const e of (edu && edu.entries) || []) {
     const pe = (p.education || []).find((x) => x.org && String(e.title || '').toLowerCase().startsWith(String(x.org).toLowerCase())), g = pe && String(pe.gpa || '').trim();
     const val = g && parseFloat(g), scale = g && parseFloat((/\/\s*([\d.]+)/.exec(g) || [])[1] || '4');
     e.lines = (e.lines || []).flatMap((l) => String(l).split(/\s+\|\s+/)).map((l) => l.trim()).filter(Boolean);
-    if (val && val / scale >= 0.75 && !e.lines.some((l) => /^GPA\b/i.test(l))) e.lines.unshift('GPA: ' + g);
+    if (hideGpa) e.lines = e.lines.filter((l) => !/\bGPA\b|\bRank \d+\s*\/\s*\d+/i.test(l));
+    else if (val && val / scale >= 0.75 && !e.lines.some((l) => /^GPA\b/i.test(l))) e.lines.unshift('GPA: ' + g);
   }
   normResume(m); return m;
 }
@@ -572,7 +590,9 @@ function draftText(m) {
       out.push('### ' + [e.title, e.loc, e.date].filter(Boolean).join(' | '));
       if (e.subtitle || e.subdate) out.push('_' + [e.subtitle, e.subdate].filter(Boolean).join(' | ') + '_');
       for (const l of e.lines || []) out.push(l);
-      for (const b of e.bullets || []) if (!b.hidden && b.text) out.push(`- ${b.src ? '(' + b.src + ') ' : ''}${b.text}`);
+      /* A bullet the current Profile no longer backs (a fact edited or removed since it was written) is marked, so an
+         update never carries an old claim forward. */
+      for (const b of e.bullets || []) if (!b.hidden && b.text) { const iss = factIssues(b); out.push(`- ${b.src ? '(' + b.src + ') ' : ''}${b.text}${iss.length ? ` [NOT BACKED by the current Profile: ${iss.join('; ')}]` : ''}`); }
     }
   }
   return out.join('\n');
@@ -587,16 +607,22 @@ function resumeText(m) {
   return out.filter(Boolean).join('\n');
 }
 function pointText(id) {
-  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text;
+  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k]) { if (e.id === id) return entryFacts(e); for (const x of e.points) if (x.id === id) return x.confirm ? null : x.text; }
   return null;
 }
-/* The cited points plus their entry's own facts (tech, team, context), for the truth check. */
-function sourceText(src) {
+/* What a citation can back, for the truth check (mirrors profile_points in ai.py): a cited point plus its entry's own
+   facts (title, dates, team, tech), or a cited entry id (e.g. "rice") with those facts. Letters may also state the
+   availability and graduation date from Profile without citing an entry. */
+const ENTRY_FACTS = ['title', 'name', 'org', 'degree', 'location', 'start', 'end', 'team', 'context', 'tech', 'coursework'];
+const entryFacts = (e) => ENTRY_FACTS.map((k) => e[k]).filter(Boolean).join(' | ');
+function sourceText(src, standing) {
   const ids = String(src || '').split(',').map((x) => x.trim()).filter(Boolean), out = [];
-  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k] || []) for (const x of e.points || []) {
-    if (ids.indexOf(x.id) < 0 || x.confirm) continue;
-    out.push(x.text, e.tech || '', e.team || '', e.context || '');
+  /* A hidden entry is left off new resumes, but its facts are still true: a page that cites it is backed. */
+  for (const k of ['education', 'experience', 'projects', 'leadership']) for (const e of P.data[k] || []) {
+    if (ids.indexOf(e.id) >= 0) out.push(entryFacts(e));
+    for (const x of e.points || []) if (ids.indexOf(x.id) >= 0 && !x.confirm) out.push(x.text, entryFacts(e));
   }
+  if (standing) { const pr = P.data.preferences || {}, cl = P.data.coverLetter || {}; out.push(pr.availability, cl.availability, pr.graduation); }
   return out.filter(Boolean).join('\n');
 }
 /* Issues the token-free check finds in a bullet whose sources exist: numbers, tools or "Led" verbs that the cited facts do not support. */
@@ -612,9 +638,10 @@ const needsCheck = (b) => (!!b.unverified && (b.gen === undefined || b.gen === b
 const SENT = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((x) => x.trim()).filter(Boolean);
 function paraIssues(p) {
   if (!P.data || !p || !p.text) return [];
-  const src = sourceText(p.src), S = C.skillSet(P.data, I.S.settings), out = [];
+  const src = sourceText(p.src, true), S = C.skillSet(P.data, I.S.settings), out = [];
+  const posting = ((JOB && JOBS.get(JOB.key)) || {}).job ? JOBS.get(JOB.key).job.text || '' : '';
   for (const sent of SENT(p.text)) {
-    const iss = src ? C.factCheck(sent, src, S) : (/\d/.test(sent) || C.SKILL_NAMES.some((n) => n.length > 2 && new RegExp('(^|[^a-z0-9+#])' + n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9+#])').test(sent.toLowerCase())) ? ['States a fact with no Profile source'] : []);
+    const iss = src ? C.factCheck(sent, src, S, posting) : (/\d/.test(sent) || C.SKILL_NAMES.some((n) => n.length > 2 && new RegExp('(^|[^a-z0-9+#])' + n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9+#])').test(sent.toLowerCase())) ? ['States a fact with no Profile source'] : []);
     for (const x of iss) if (!out.includes(x)) out.push(x);
   }
   return out;
@@ -631,7 +658,7 @@ function paper(m, size) {
   if (ST.fit && ST.fit.render) return svgPages(ST.fit);
   const sz = size || m.size || 10.5;
   const ent = (e) => { const r1 = e.loc || e.date, r2 = e.loc ? [e.date, e.subdate].filter(Boolean).join(' – ') : e.subdate;
-    return `<div class="rp-e"><div class="rp-r"><b>${esc(e.title)}</b><i>${esc(r1)}</i></div>${e.subtitle || r2 ? `<div class="rp-r"><i>${esc(e.subtitle)}</i><i>${esc(r2)}</i></div>` : ''}${(e.lines || []).length ? `<ul>${e.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${(e.bullets || []).filter((b) => !b.hidden && b.text).length ? `<ul>${e.bullets.filter((b) => !b.hidden && b.text).map((b) => `<li>${boldHtml(b.text, m)}</li>`).join('')}</ul>` : ''}</div>`; };
+    return `<div class="rp-e"><div class="rp-r"><b>${esc(e.title)}</b><i>${esc(r1)}</i></div>${e.subtitle || r2 ? `<div class="rp-r"><i>${esc(e.subtitle)}</i><i>${esc(r2)}</i></div>` : ''}${(e.lines || []).length ? `<ul>${e.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${(e.bullets || []).filter((b) => !b.hidden && b.text).length ? `<ul>${e.bullets.filter((b) => !b.hidden && b.text).map((b) => `<li>${boldHtml(b.text, m, 2, true)}</li>`).join('')}</ul>` : ''}</div>`; };
   const body = m.sections.filter((s) => !s.hidden).map((s) => {
     const inner = s.kind === 'summary' ? `<div>${boldHtml(s.text, m)}</div>` : s.kind === 'skills' ? (s.lines || []).filter((l) => !l.hidden && l.value).map((l) => `<div><b>${esc(l.label)}:</b> ${esc(l.value)}</div>`).join('')
       : s.kind === 'list' ? (s.items || []).map((x) => `<div>${esc(x)}</div>`).join('') : (s.entries || []).filter((e) => !e.hidden).map(ent).join('');
@@ -758,7 +785,7 @@ function kwPanel(compact) {
   const SOFT = (k) => k.kind === 'soft' || k.kind === 'credential';
   const txt = resumeText(ST.model), all = a.keywords || [];
   const ks = C.keywordScore(txt, all.filter((k) => !SOFT(k))), soft = C.keywordScore(txt, all.filter(SOFT)), Sk = C.skillSet(P.data, I.S.settings);
-  const can = ks.miss.filter((k) => C.hasSkill(k.term, Sk)), cannot = ks.miss.filter((k) => !C.hasSkill(k.term, Sk));
+  const can = ks.miss.filter((k) => C.claimable(k.term, Sk)), cannot = ks.miss.filter((k) => !C.claimable(k.term, Sk));
   const softChips = [...soft.hit.map((k) => `<span class="chip v-yes">${esc(k.term)}</span>`), ...soft.miss.map((k) => `<span class="chip">${esc(k.term)}</span>`)].join('');
   return `${compact ? '' : `<div class="kw-head"><span class="ring sm ${I.band(ks.score)}" style="--p:${ks.score}"><span>${ks.score}</span></span><div><b>Keyword coverage ${ks.score}%</b><div class="sub">${ks.hit.length} of ${ks.hit.length + ks.miss.length} technical keywords from the posting appear in this resume, weighted by importance. Wording only: it does not change your fit, and it is not any employer’s ATS score</div></div></div>`}
     ${can.length ? `<div class="kw-l"><span class="sk-l">In your profile, not on this resume</span>${can.map((k) => `<span class="chip kw-can" title="Importance ${k.importance}">${esc(k.term)}</span>`).join('')}</div>` : ''}
@@ -770,7 +797,7 @@ function kwPanel(compact) {
 }
 
 /* ---------- job page ---------- */
-const STATUS_TXT = { sponsors: ['Sponsors visas', 'v-yes'], cpt_opt_ok: ['CPT / OPT welcome', 'v-yes'], not_stated: ['Not stated', 'v-unknown'], no_sponsorship: ['No sponsorship', 'v-no'], citizens_only: ['U.S. citizens only', 'v-no'], clearance_required: ['Clearance required', 'v-no'] };
+const STATUS_TXT = { auth_required: ['U.S. work authorization · CPT/OPT counts', 'v-yes'], sponsors: ['Sponsors visas', 'v-yes'], cpt_opt_ok: ['CPT / OPT welcome', 'v-yes'], not_stated: ['Not stated', 'v-unknown'], no_sponsorship: ['No future sponsorship', 'v-no'], citizens_only: ['U.S. citizens only', 'v-no'], clearance_required: ['Clearance required', 'v-no'] };
 const quote = (q) => q ? `<q class="ev-q">${esc(q)}</q>` : '';
 function factsPanel(J, a, job) {
   if (!a) {
@@ -784,7 +811,7 @@ function factsPanel(J, a, job) {
           : '<p class="empty">This application was added by hand, so no posting facts are stored yet.</p>'}
       <p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p></section>`;
   }
-  const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[sp.status] || STATUS_TXT.not_stated;
+  const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
   const Sk = C.skillSet(P.data, I.S.settings);
   const row = (k, v, ev) => v ? `<dt>${k}</dt><dd>${v}${quote(ev)}</dd>` : '';
   const grad = au.gradText || [au.gradFrom, au.gradTo].filter(Boolean).join(' – ');
@@ -798,11 +825,19 @@ function factsPanel(J, a, job) {
       ${row('Deadline', tm.deadline ? esc(I.fmt(tm.deadline)) : '')}
       ${row('Location', esc([lc.workMode !== 'unknown' ? lc.workMode : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
       ${row('Pay', esc(a.pay))}
-      <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
+      <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
     </dl>
-    ${(a.redFlags || []).length ? `<div class="notice warn"><span><b>Watch out:</b> ${a.redFlags.map(esc).join(' · ')}</span></div>` : ''}
+    ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
-    <div class="kw-l"><span class="sk-l">Keywords</span>${(a.keywords || []).map((k) => `<span class="chip ${C.hasSkill(k.term, Sk) ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${C.hasSkill(k.term, Sk) ? ' · in your profile' : ''}">${esc(k.term)}</span>`).join('')}</div>
+    ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value</summary><p class="sub">${a.about ? esc(a.about) + ' ' : ''}<i>Used by the resume and the cover letter.</i></p><ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${(() => {
+      /* Most important first; yours marked; the first 12 shown, the rest one click away (a wall of 25 pills hid the point). */
+      const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1));
+      const chip = (k) => { const have = !!C.claimable(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
+      const mine = kw.filter((k) => C.claimable(k.term, Sk)).length;
+      return kw.length ? `<div class="kw-block"><div class="kw-l"><span class="sk-l">Keywords <span class="hint">${mine} of ${kw.length} in your Profile · most important first</span></span>${kw.slice(0, 12).map(chip).join('')}</div>
+        ${kw.length > 12 ? `<details class="kw-more"><summary>${kw.length - 12} more keywords</summary><div class="kw-l">${kw.slice(12).map(chip).join('')}</div></details>` : ''}</div>` : '';
+    })()}
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
       <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
 }
@@ -828,7 +863,7 @@ function matchPanel(J, a) {
   const DT = { work: 'Shown in a job: full credit', project: 'Shown in a project: 90% credit', listed: 'Only listed in Skills or coursework: 70% credit. Add a confirmed point that shows you using it to raise this.' };
   const chips = (xs, cls) => xs.map((x) => { const d = depth.get(x); return `<span class="chip ${cls}${inferred.has(x) ? ' inferred' : ''}${d === 'listed' ? ' listed' : ''}" title="${inferred.has(x) ? `Inferred from ${esc((f.skills.inferred.find((y) => y.term === x) || {}).from || '')} · half credit` : esc(DT[d] || '')}">${esc(x)}${inferred.has(x) ? ' ~' : d === 'listed' ? ' ◦' : d === 'project' ? ' ▪' : ''}</span>`; }).join('');
   return `<section class="panel jb-match"><h2>Candidate fit <small>your Profile vs. this posting · computed here, no tokens</small></h2>
-    <div class="kw-head">${fitRing(f)}<div><b>${f.verdict === 'blocked' ? `Not eligible${f.rawTotal !== null ? ` · background fit ${f.rawTotal} (not counted)` : ''}` : f.total === null ? 'Not enough information to score' : `Fit ${f.total} of 100`}</b><div class="sub">Assessed ${Math.round(f.coverage * 100)}% of the weight; components marked n/a are left out, not counted as gaps. This is not an employer’s ATS score or a chance of an offer.</div></div></div>
+    <p class="sub fit-how">How the ${f.total === null ? 'fit would be' : f.verdict === 'blocked' ? `background fit (${f.rawTotal === null ? 'n/a' : f.rawTotal}, not counted)` : `fit of ${f.total}`} is made up. Assessed ${Math.round(f.coverage * 100)}% of the weight; parts marked n/a are left out, not counted as gaps. Not an employer’s ATS score or a chance of an offer.</p>
     ${eligibilityList(f)}
     <div class="fps">${f.parts.map(bar).join('')}</div>
     <div class="kw-l"><span class="sk-l">Required</span>${chips(f.skills.reqHit, 'v-yes')}${chips(f.skills.reqMiss, 'miss')}${!f.skills.reqHit.length && !f.skills.reqMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
@@ -882,10 +917,13 @@ function fitRing(f) {
   if (f.total === null) return `<span class="ring none" title="Not enough information"><span>—</span></span>`;
   return `<span class="ring ${I.band(f.total)}" style="--p:${f.total}" title="Fit ${f.total} of 100"><span>${f.total}</span></span>`;
 }
-const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], na: ['na', '–', 'Not required'] };
+const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], risk: ['warn', '!', 'Risk'], na: ['na', '–', 'Not required'] };
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
-  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${e.evidence ? `<q>${esc(e.evidence)}</q>` : ''}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
+  /* The posting's words: shown where a check fails or needs you; folded away where it is met, and never repeated. */
+  const seenEv = new Set();
+  const ev = (e) => { if (!e.evidence || seenEv.has(e.evidence)) return ''; seenEv.add(e.evidence); return e.status === 'meets' ? `<details class="el-q"><summary>Posting says</summary><q>${esc(e.evidence)}</q></details>` : `<q>${esc(e.evidence)}</q>`; };
+  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${ev(e)}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
 }
 function staleBanner(job) {
   if (!job || job.analysisState !== 'stale') return '';
@@ -911,26 +949,60 @@ function verdict(J, a, f) {
   const dl = (a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '') && a.timing.deadline) || J.deadline;
   const days = dl ? I.daysFrom(dl) : null;
   const part = (k) => f.parts.find((p) => p.k === k) || { v: null, note: '' };
-  const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'] };
-  const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, ELIG_GOTO[e.key]]);
-  const sk = part('skills'); items.push([sk.v === null ? 'warn' : sk.v >= 0.8 ? 'ok' : 'warn', `Skills: ${sk.note}`, sk.v !== null && sk.v < 0.8 ? ['sec:skills', 'Profile › Skills'] : null]);
+  const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'], workpermit: ['fld:preferences.workCountries', 'Countries you can work in'] };
+  const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown' || e.status === 'risk').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, e.status === 'risk' ? null : ELIG_GOTO[e.key]]);
+  const sk = part('skills'), miss = (f.skills && f.skills.reqMiss) || [];
+  /* Judged on what is missing, not on the value alone: a posting that lists one skill you have is fine, it is just thin evidence. */
+  const optMiss = (f.skills && f.skills.optMiss) || [], skOk = sk.v !== null && (sk.v >= 0.8 || (!miss.length && optMiss.length <= 1));
+  items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
-    : f.verdict === 'check' && f.total >= 55 ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
+    : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
+    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Fit ${f.total} · outside the U.S.: needs a local work permit` : `Fit ${f.total} · eligible, with a sponsorship risk to weigh`)
       : f.total >= 75 ? 'Strong fit · worth applying' : f.total >= 55 ? 'Reasonable fit · tailor the resume to close gaps' : 'Weak fit · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
   const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your master resume']
     : !isTailored() ? ['resume', 'Next: tailor the resume', 'your draft is the master resume, not tailored to this posting']
       : !LT.model ? ['letter', 'Next: cover letter', 'optional · or go straight to Apply'] : ['apply', 'Next: apply', 'download your kit and submit'];
   const blocked = f.verdict === 'blocked';
+  /* Not enough information: say what is missing and offer the step that fixes it, instead of a dead end. */
+  const insufficient = !blocked && f.total === null;
+  let fix = '';
+  const job = (JOBS.get(J.key) || {}).job || {};
+  if (insufficient && job.analysisState === 'stale') fix = '<p class="sub">The posting text changed since this analysis. Re-analyze it (above) first: the new text may have what was missing.</p>';
+  else if (insufficient) {
+    const tl = (job.text || '').length;
+    const noProfileSkills = /Profile lists no skills/.test(sk.note || ''), noPostingSkills = /posting lists no concrete skills/.test(sk.note || '');
+    const unknown = f.parts.filter((p) => !p.known).map((p) => p.label.toLowerCase());
+    const why = noProfileSkills ? 'Your Profile has no skills yet, so nothing can be compared.'
+      : noPostingSkills ? `The saved posting text${tl ? ` (${tl.toLocaleString('en-US')} characters)` : ''} names no concrete skills or requirements. It may have been cut before the qualifications.`
+        : `Only ${Math.round(f.coverage * 100)}% of the score could be assessed (${unknown.join(', ')} unknown).`;
+    fix = `<p class="sub">${esc(why)}</p><div class="row vd-fix">${noProfileSkills ? '<button type="button" class="btn sm primary" data-goto="sec:skills">Add skills to your Profile</button>'
+      : `<button type="button" class="btn sm primary" data-jb="paste">Paste the full description</button><button type="button" class="btn sm" data-jb="reanalyze" title="Reads the posting page again, then analyzes (about $0.002)">Re-read and analyze</button>${J.url ? `<a class="btn sm ghost" href="${esc(I.safeUrl(J.url))}" target="_blank" rel="noopener">Open the posting ↗</a>` : ''}`}</div>`;
+  }
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
     ${fitRing(f)}
-    <div class="vd-body"><b>${head}</b>${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
+    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
       <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} →</button>` : ''}</li>`).join('')}</ul></div>
-    <div class="vd-next">${blocked
+    <div class="vd-next">${afterApply(J, id) || (blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway →</a>`
-      : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`}</div></section>`;
+      : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
+        : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
+        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`)}</div></section>`;
+}
+/* Once you have applied, the next step is about the application (follow up, a referral, the interview), not about
+   writing more documents for it. Closed applications get no call to action. */
+function afterApply(J, id) {
+  const a = J.app; if (!a || a.status === 'saved') return '';
+  const on = ((a.history || []).find((h) => h.s === 'applied') || {}).d || a.applied || '';
+  if (I.CLOSED.includes(a.status)) return `<span class="sub">${esc(I.LABEL[a.status] || a.status)}${on ? ` · applied ${esc(I.fmt(on))}` : ''}</span>`;
+  const fu = +I.S.settings.followUpDays || 14, d = on ? I.parse(on) : null;
+  const follow = d ? (() => { const x = new Date(d); x.setDate(x.getDate() + fu); return I.iso(x); })() : '';
+  const what = a.status === 'applied'
+    ? `Applied ${esc(I.fmt(on))}${follow ? ` · follow up ${I.daysFrom(follow) <= 0 ? '<b>now</b>' : 'on ' + esc(I.fmt(follow))}` : ''}${(a.contacts || []).length ? '' : ' · no contact logged yet: a referral is the strongest lever left'}`
+    : `${esc(I.LABEL[a.status] || a.status)}${a.nextText ? ` · next: ${esc(a.nextText)}${a.nextDate ? ' (' + esc(I.fmt(a.nextDate)) + ')' : ''}` : ''}`;
+  return `<button class="btn primary" type="button" data-open="${esc(a.id)}">${a.status === 'applied' ? 'Log a follow-up or contact' : 'Update the next step'}</button><a class="linkbtn" href="#job/${id}/apply">Your application kit →</a><span class="sub">${what}</span>`;
 }
 function pasteBox() {
   return ST.paste ? `<section class="panel"><h2>Paste the job description <small>use this when the posting page cannot be read, or to analyze a newer version</small></h2>
@@ -947,7 +1019,7 @@ function rsEditor(m) {
     const issues = factIssues(b).filter((x) => ok || x !== 'No Profile fact is cited');
     const open = ST.rw && ST.rw.id === b.id;
     return `<li class="rb${b.hidden ? ' off' : ''}" data-bid="${b.id}"><textarea class="auto" rows="1" data-rs="${p}.text" aria-label="Bullet">${esc(b.text)}</textarea>
-      <div class="rb-acts">${ok ? `<button type="button" class="src ok" data-goto="pt:${esc(srcs[0])}" title="${esc(srcs.map((x) => x + ': ' + pointText(x)).join('\n'))}&#10;Click to open it in your Profile">✓ ${esc(srcs.join(', '))}</button>` : `<span class="src no" title="No profile source: check this bullet is true">⚠ no source</span>`}${issues.length ? `<span class="src no fc" title="${esc(issues.join('\n'))}">⚠ ${esc(issues[0])}${issues.length > 1 ? ` +${issues.length - 1}` : ''}</span>` : ''}<span class="grow"></span>
+      <div class="rb-acts">${ok ? `<button type="button" class="src ok" data-goto="pt:${esc(srcs[0])}" title="${esc(srcs.map((x) => x + ': ' + pointText(x)).join('\n'))}&#10;Click to open it in your Profile">✓ ${srcs.length > 1 ? srcs.length + ' source facts' : 'Source fact'}</button>` : `<span class="src no" title="No profile source: check this bullet is true">⚠ no source</span>`}${issues.length ? `<span class="src no fc" title="${esc(issues.join('\n'))}">⚠ ${esc(issues[0])}${issues.length > 1 ? ` +${issues.length - 1}` : ''}</span>` : ''}<span class="grow"></span>
         <button class="btn sm ghost${open ? ' on' : ''}" type="button" data-rsa="rw:${b.id}" title="Rewrite this bullet with Claude">Rewrite</button>
         <button class="btn icon sm ghost" type="button" data-rsa="mvb:${si}:${ei}:${bi}:-1" aria-label="Move up" ${bi ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost" type="button" data-rsa="mvb:${si}:${ei}:${bi}:1" aria-label="Move down" ${bi < n - 1 ? '' : 'disabled'}>${IC.down}</button>
         <button class="btn icon sm ghost" type="button" data-rsa="hideb:${si}:${ei}:${bi}" aria-label="${b.hidden ? 'Show' : 'Hide'}" title="${b.hidden ? 'Show' : 'Hide'} on the resume">${b.hidden ? IC.eyeOff : IC.eye}</button>
@@ -966,7 +1038,7 @@ function rsEditor(m) {
   return `<div class="rs-ed">
     <div class="rs-hd">${t('header.name', m.header.name, 'b', 'Name')}${t('header.contact', m.header.contact, '', 'Contact line')}
       <div class="row"><label class="field inline"><span>Font</span><select data-rs="font"><option value="serif" ${m.font !== 'sans' ? 'selected' : ''}>Times New Roman</option><option value="sans" ${m.font === 'sans' ? 'selected' : ''}>Arial</option></select></label>
-        <label class="field inline"><span>Size</span><select data-rs="size" data-rst="num">${[11, 10.5, 10, 9.5].map((x) => `<option value="${x}" ${+m.size === x ? 'selected' : ''}>${x} pt</option>`).join('')}</select></label><label class="switch" title="Posting keywords that appear in your bullets are set in bold"><input type="checkbox" data-rs="boldKeywords" data-rst="bool" ${m.boldKeywords !== false ? 'checked' : ''}> Bold posting keywords</label><span class="sub">Export shrinks to fit one page, never below 10 pt.</span></div></div>
+        <label class="field inline"><span>Size</span><select data-rs="size" data-rst="num">${[11, 10.5, 10, 9.5].map((x) => `<option value="${x}" ${+m.size === x ? 'selected' : ''}>${x} pt</option>`).join('')}</select></label><label class="switch" title="Posting keywords that appear in your bullets are set in bold"><input type="checkbox" data-rs="boldKeywords" data-rst="bool" ${m.boldKeywords !== false ? 'checked' : ''}> Bold posting keywords</label><label class="switch" title="Each bullet's key number (10+ pipelines, from 78% to 80%) is set in bold so results stand out"><input type="checkbox" data-rs="boldMetrics" data-rst="bool" ${m.boldMetrics !== false ? 'checked' : ''}> Bold key numbers</label><span class="sub">Export shrinks to fit one page, never below 10 pt.</span></div></div>
     ${m.sections.map((s, si) => { const open = ST.sec[s.id] !== false; return `<details class="rs-sec${s.hidden ? ' off' : ''}" data-sid="${s.id}" ${open ? 'open' : ''}><summary><b>${esc(s.title)}</b><span class="cnt">${s.kind === 'entries' ? plural((s.entries || []).length, 'entry', 'entries') : ''}${(() => { const h = (s.entries || []).reduce((n2, e) => n2 + (e.hidden ? 1 : 0) + (e.bullets || []).filter((b) => b.hidden).length, 0); return h ? ` · <span class="warn-t">${h} hidden</span>` : ''; })()}</span></summary>
       <div class="rs-sbody"><div class="row rs-shead">${t(`sections.${si}.title`, s.title, 'b', 'Section title')}<span class="grow"></span><button class="btn sm ghost" type="button" data-rsa="hides:${si}">${s.hidden ? 'Show section' : 'Hide section'}</button><button class="btn sm ghost" type="button" aria-label="Move up" data-rsa="mvs:${si}:-1" ${si ? '' : 'disabled'}>${IC.up}</button><button class="btn sm ghost" type="button" aria-label="Move down" data-rsa="mvs:${si}:1" ${si < m.sections.length - 1 ? '' : 'disabled'}>${IC.down}</button></div>${secBody(s, si)}</div></details>`; }).join('')}</div>`;
 }
@@ -1016,7 +1088,7 @@ function rsScore(m, J) {
   if (!m) return null;
   const st = JOBS.get((J || JOB || {}).key) || {}, a = st.job && st.job.analysis;
   const flagged = []; for (const s of m.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) flagged.push(b.id);
-  return C.resumeScore(m, { analysis: a || null, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, layout: m === ST.model && ST.fit ? ST.fit : null, flagged });
+  return C.resumeScore(m, { analysis: a || null, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, layout: m === ST.model && ST.fit ? ST.fit : null, flagged, unbackedSkills: skillIssues(m).length });
 }
 const RS_BAND = (t) => t === null ? '' : t >= 85 ? 'Strong' : t >= 70 ? 'Good, a few fixes' : t >= 55 ? 'Needs work' : 'Weak';
 function fixRef(f) {
@@ -1039,22 +1111,39 @@ function scorePanel() {
     ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${r.fixes.length} fix${r.fixes.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${fixRef(f)}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
 }
 
+/* Technical Skills items that nothing in your Profile backs (Claude may add a fair-sounding skill: it is still a claim). */
+function skillIssues(model) {
+  if (!P.data || !model) return [];
+  const out = [];
+  for (const sc of model.sections || []) if (sc.kind === 'skills' && !sc.hidden) for (const l of sc.lines || []) if (!l.hidden) for (const x of C.unsupportedSkills(l.value, P.data, I.S.settings)) out.push({ l, x });
+  return out;
+}
+/* Claims on a page that the Profile does not back as it is now (a fact edited or removed after the page was written). */
+const staleIds = (m) => (m && m.sections ? m.sections.flatMap((s) => (s.entries || []).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).map((b) => b.id))) : []);
+const staleCount = (m) => (m && m.sections ? m.sections.reduce((c, s) => c + (s.entries || []).reduce((n, e) => n + (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).length, 0), 0) + skillIssues(m).length : 0);
+const staleTag = (m, sent) => { const n = P.data ? staleCount(m) : 0; return n ? `<span class="warn-t" title="${sent ? 'The version you sent states' : 'This page states'} ${n === 1 ? 'something' : n + ' things'} your Profile does not back now (a fact was edited or removed). ${sent ? 'Be ready to explain it in an interview, and fix the current version before reusing it.' : 'Open it to see what to fix.'}">${plural(n, 'claim')} not in your Profile now</span>` : ''; };
+/* Everything to check before sending: bullets whose facts do not back them, and unbacked skills. */
+const checkCount = (model) => (model ? model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0) + skillIssues(model).length : 0);
 /* Bullets to check, each with what is wrong and buttons to the bullet and to the Profile fact behind it. */
 function checkList() {
-  const items = [];
+  const items = [], sk = skillIssues(ST.model);
   for (const s of ST.model.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) items.push({ b, e, s });
-  if (!items.length) return '';
-  return `<div class="notice warn fix"><div class="fix-b"><b>${plural(items.length, 'bullet needs', 'bullets need')} checking before you send this</b><span class="sub">Each states something (a number, a tool, a “led”) that its Profile facts don’t show. If the bullet is wrong, edit it. If it is true, add the missing fact to your Profile so it is backed up.</span>
+  if (!items.length && !sk.length) return '';
+  const n = items.length + sk.length;
+  return `<div class="notice warn fix"><div class="fix-b"><b>${plural(n, 'item needs', 'items need')} checking before you send this</b><span class="sub">Each states something (a number, a tool, a “led”) that its Profile facts don’t show. If the bullet is wrong, edit it. If it is true, add the missing fact to your Profile so it is backed up.</span>
     <ul class="fixlist">${items.map(({ b, e }) => { const iss = factIssues(b), src = String(b.src || '').split(',').map((x) => x.trim()).find((x) => findPoint(x)), pe = profileEntryOf(e);
       return `<li><span class="fix-w"><b>${esc((e.title || '').split(',')[0])}</b><span class="fix-t">${esc(b.text)}</span><span class="sub warn-t">${esc(iss.length ? iss.join(' · ') : !b.src ? 'No Profile fact is cited' : src ? 'Claude could not fully match this to its source when writing it. Compare it with the source fact; if it is true, press “It’s true”' : 'Its cited fact is unconfirmed or no longer in your Profile')}</span></span>
-        <span class="fix-a">${!iss.length && src && b.unverified ? `<button class="btn sm" type="button" data-rsa="okb:${esc(b.id)}">It’s true</button>` : ''}<button class="btn sm${!iss.length && src ? ' ghost' : ''}" type="button" data-goto="bul:${esc(b.id)}">Edit bullet</button>${src ? `<button class="btn sm ghost" type="button" data-goto="pt:${esc(src)}">Source fact</button>` : ''}${pe ? `<button class="btn sm ghost" type="button" data-goto="fact:${esc(pe.id)}">+ Fact in ${esc(entryName(secOfEntry(pe), pe))}</button>` : ''}</span></li>`; }).join('')}</ul></div></div>`;
+        <span class="fix-a">${!iss.length && src && b.unverified ? `<button class="btn sm" type="button" data-rsa="okb:${esc(b.id)}">It’s true</button>` : ''}<button class="btn sm${!iss.length && src ? ' ghost' : ''}" type="button" data-goto="bul:${esc(b.id)}">Edit bullet</button>${src ? `<button class="btn sm ghost" type="button" data-goto="pt:${esc(src)}">Source fact</button>` : ''}${pe ? `<button class="btn sm ghost" type="button" data-goto="fact:${esc(pe.id)}">+ Fact in ${esc(entryName(secOfEntry(pe), pe))}</button>` : ''}</span></li>`; }).join('')}${sk.map(({ l, x }) => `<li><span class="fix-w"><b>Technical Skills</b><span class="fix-t">${esc(l.label)}: … ${esc(x)} …</span><span class="sub warn-t">Nothing in your Profile backs “${esc(x)}”. If you have it, add it to Profile › Skills or to the entry where you used it; if not, take it off this line.</span></span>
+        <span class="fix-a"><button class="btn sm" type="button" data-goto="rskills">Edit skills</button><button class="btn sm ghost" type="button" data-goto="sec:skills">Profile › Skills</button></span></li>`).join('')}</ul></div></div>`;
 }
 function studioPanel(J, st) {
   const doc = st.resume, a = st.job && st.job.analysis;
   const profChars = P.data ? JSON.stringify(P.data).length * 0.55 : 12000;
   const eT = est('tailor', profChars / 3.6 + 2200 + (AI.status && AI.status.config.includePosting ? 1600 : 0), 2600);
-  const busy = ST.busy === 'tailor', canTailor = ready('tailor') && a && !ST.busy;
-  const why = !ready('tailor') ? notReadyTip('tailor') : !a ? 'Analyze the posting first (step 1)' : '';
+  /* Tailoring reads the posting again when it is old and analyzes it when it is new or changed (server: fresh_posting), so
+     it needs no separate Analyze click; only a missing Claude setup for analysis blocks it. */
+  const busy = ST.busy === 'tailor', canTailor = ready('tailor') && (a || ready('analyze')) && !ST.busy;
+  const why = !ready('tailor') ? notReadyTip('tailor') : !a && !ready('analyze') ? 'Analyze the posting first (step 1)' : '';
   if (!ST.model) {
     return `<section class="panel rs-start" id="studio"><h2>Build the resume for this job</h2>
       ${!P.data || !P.data.basics.name ? '<div class="notice warn"><span>Your Profile is empty, and it is the only source of facts. <a href="#profile">Fill it in first →</a></span></div>' : ''}
@@ -1068,7 +1157,7 @@ function studioPanel(J, st) {
           <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
       </div></section>${stepNav(J, 'overview', [])}`;
   }
-  const n = ST.notes, unv = ST.model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0);
+  const n = ST.notes, unv = checkCount(ST.model);
   const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : `<span class="chip tag">Master resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
   /* Edit on the left, the page on the right (always in view). The left side does one thing at a time:
      Edit the page, Review it (score, checks, Claude's notes), or Ask Claude. Narrow screens add a Page tab. */
@@ -1079,8 +1168,16 @@ function studioPanel(J, st) {
   return `<section class="panel rs v3" id="studio">
     <header class="rs-head">
       <div class="rs-status"><div class="row">${origin}<span id="rsState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${readiness(doc, J)}</div>
-      <div class="rs-actions">${versionsSel(doc)}<button class="btn sm ghost" type="button" data-jb="version">Save version</button><button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your master resume (this draft is kept as a version)">Reset to master</button>
-        ${isTailored() || !a ? `<button class="btn sm${isTailored() ? '' : ' primary'}" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'} title="${esc(why || costLabel('tailor', eT).replace(/<[^>]+>/g, ''))}">${busy ? `Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : isTailored() ? 'Update for this posting' : 'Tailor with Claude'}</button>` : ''}</div>
+      ${(() => {
+        /* One main action; the rest under More. Once the job is applied, the version you sent is frozen, so updating
+           this page is a deliberate choice (a new draft), not the main button. */
+        const sent = !!submittedOf(doc);
+        const tb = (cls, label) => `<button class="btn sm${cls}" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'} title="${esc(why || costLabel('tailor', eT).replace(/<[^>]+>/g, ''))}">${busy ? `Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : label}</button>`;
+        const main = !sent && (isTailored() || !a) ? tb(isTailored() ? '' : ' primary', isTailored() ? 'Update for this posting' : 'Tailor with Claude') : '';
+        return `<div class="rs-actions">${main}<details class="rs-more"><summary class="btn sm ghost">More</summary><div class="rs-menu" role="group" aria-label="More resume actions">
+          ${sent && (isTailored() || !a) ? tb(' ghost', 'Update for this posting (new draft)') : ''}${versionsSel(doc)}<button class="btn sm ghost" type="button" data-jb="version">Save version</button>
+          <button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your master resume (this draft is kept as a version)">Reset to master</button></div></details></div>`;
+      })()}
     </header>
     ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your master resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
       <div class="tn-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>` : ''}
@@ -1088,7 +1185,7 @@ function studioPanel(J, st) {
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>
         <div class="rs-pane" id="rsp-edit" role="tabpanel" aria-labelledby="rst-edit" ${pane === 'edit' ? '' : 'hidden'}>
-          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'bullet') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review →</button>` : ''}
+          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'item') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review →</button>` : ''}
           <div class="rs-editw" id="rsEditW">${rsEditor(ST.model)}</div>
         </div>
         <div class="rs-pane" id="rsp-review" role="tabpanel" aria-labelledby="rst-review" ${pane === 'review' ? '' : 'hidden'}>
@@ -1149,22 +1246,22 @@ const ymLong = (ym) => { const m = /^(\d{4})-(\d{2})/.exec(ym || ''); return m ?
 function applyPanel(J, st, appliedOn) {
   const p = P.data || normProfile(null), pr = p.preferences, b = p.basics, a = st.job && st.job.analysis, id = esc(encodeURIComponent(J.id));
   const rs = ST.model ? rsScore(ST.model, J) : null, rIssues = rs && rs.total !== null && rs.total < 80 ? rs.fixes.length : 0;
-  const unv = ST.model ? ST.model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((x) => needsCheck(x) && !x.hidden).length, 0), 0) : 0;
+  const unv = checkCount(ST.model);
   const ks = a && ST.model ? C.keywordScore(resumeText(ST.model), a.keywords || []).score : null;
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
   const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? '!' : '✓') : '○'}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
     <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make} →</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
-  const rWarn = [unv ? `${plural(unv, 'bullet needs', 'bullets need')} checking <button type="button" class="linkbtn" data-goto="bul:${esc(firstUnv)}">Show me →</button>` : '',
+  const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me →</button>` : '',
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them →</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it →</a>` : ''].filter(Boolean);
-  const answers = [['Work authorization', pr.authStatement], ['Will you need sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
+  const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
     ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">✓</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'} · ${pages(ST.fit)}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   const exp = experienceAnswers(J);
@@ -1249,7 +1346,8 @@ function checksBox(items, title) {
   return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">Rice CCD guide · free</span></summary>
     <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? '✓' : '!'}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
-const CLICHE = /i am writing to (express|apply)|passionate|perfect fit|esteemed|to whom it may concern|dream (company|job)/i;
+/* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
+const CLICHE = /i am writing to (express|apply)|passionate|perfect fit|esteemed|to whom it may concern|dream (company|job)|thrilled|excited to apply|leverag(e|ing) my|fast-paced|dynamic (team|environment)|cutting-edge|unique blend|proven track record|hit the ground running|aligns? perfectly|i am confident that|\bdelve|tapestry|team player|detail-oriented|—/i;
 function letterChecks(m, f, company) {
   const paras = (m.paragraphs || []).filter((x) => !x.hidden).map((x) => (typeof x === 'string' ? x : x.text) || '').filter((x) => x.trim()), all = paras.join(' ');
   const words = all.split(/\s+/).filter(Boolean).length;
@@ -1266,7 +1364,7 @@ function letterChecks(m, f, company) {
     { ok: !sents.length || iStart / sents.length <= 0.4, t: `${iStart} of ${sents.length} sentences start with “I”`, tip: 'Vary sentence structure instead of starting each sentence with “I”.' },
     { ok: /interview|discuss|conversation|speak with|talk with|meet/i.test(last), t: /interview|discuss|conversation|speak with|talk with|meet/i.test(last) ? 'Asks for a conversation or interview' : 'Closing doesn’t mention an interview', tip: 'Indicate your desire and availability for an interview.' },
     { ok: words >= 200 && words <= 420, t: `${words} words`, tip: 'About 250–380 words fits one page comfortably.' },
-    { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? 'Contains a stock phrase' : 'No stock phrases', tip: 'Replace phrases like “passionate” or “perfect fit” with specifics.' },
+    { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? `Stock or machine-sounding phrase: “${(CLICHE.exec(all) || [''])[0]}”` : 'No stock phrases', tip: 'Replace it with something specific to this team or a fact from your experience.' },
   ];
 }
 
@@ -1355,7 +1453,7 @@ function ltRwPanel(p) {
 function letterPanel(J, st) {
   const a = st.job && st.job.analysis, doc = st.letter;
   const id = esc(encodeURIComponent(J.id));
-  if (!a) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1 →</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
+  if (!a && !ready('analyze')) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1 →</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
   if (!LT.model) return `<section class="panel rs-start"><h2>Write the cover letter <small>optional</small></h2><p class="sub">One page, same header and font as your resume. Many internship applications don’t ask for one; skip this step if this one doesn’t.</p>
     ${ST.model ? '' : `<div class="notice"><span>Tip: build the resume first. The letter then reuses its strongest points, so both tell the same story. <a href="#job/${id}/resume">Go to the resume →</a></span></div>`}${letterForm(J)}</section>${stepNav(J, 'resume', [['apply', false, 'Skip to Apply']])}`;
   const n = LT.notes;
@@ -1378,13 +1476,15 @@ async function writeLetter() {
     if (LT.model) await letterVersion('Before rewriting', 'you', J, LT.model);
     const r = await api('POST', 'api/ai/cover', Object.assign(meta(J), { track: J.track, recipient: fm.to, why: fm.why, emphasis: fm.emph.join('; '), availability: fm.avail, instructions: fm.ins, resumeText: ST.model && ST.key === J.key ? resumeText(ST.model) : '' }));
     AI.status = r.status; const x = r.result;
+    { const st2 = JOBS.get(J.key); if (r.job && st2) { st2.job = r.job; if (J.app && r.job.analysis) syncApp(J.app, r.job.analysis); } }
+    if (x.posting && (x.posting.analyzed || x.posting.changed)) I.loadKit();
     const letter = Object.assign(blankLetter(J), { font: (ST.model && ST.model.font) || 'serif', recipient: x.recipientLines, re: x.reLine, salutation: x.salutation, closing: x.closing || 'Sincerely,',
       paragraphs: (x.paragraphs || []).map((p) => ({ id: sid(), text: p.text, src: p.source, unverified: p.unverified, issues: p.issues || [], generic: !!p.generic })) });
     const model = (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : '');
     const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost };
     await letterVersion(`Claude · ${model}`, 'ai', J, letter, notes);
     if ((JOB && JOB.key === J.key)) { LT.model = letter; LT.notes = notes; LT.showForm = false; letterFit(); }
-    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`} · ${usedText(r.usage)}`);
+    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)} · ${usedText(r.usage)}`);
   } catch (e) { I.toast(e.message); } finally { LT.busy = false; I.render(); }
 }
 async function letterAction(k, el) {
@@ -1395,7 +1495,7 @@ async function letterAction(k, el) {
   if (a === 'blank') { LT.model = blankLetter(J); LT.notes = null; await letterVersion('Template', 'base'); letterFit(); I.render(); return; }
   if (a === 'version') { await letterVersion('Saved by you', 'you'); I.render(); return I.toast('Version saved'); }
   if (a === 'review') return markReviewed('letter');
-  if (a === 'copy') return navigator.clipboard.writeText(letterText(m)).then(() => I.toast('Letter text copied'), () => I.toast('Copy failed'));
+  if (a === 'copy') return I.copyText(letterText(m)).then(() => I.toast('Letter text copied'), () => I.toast('Copy failed'));
   if (a === 'docx' || a === 'pdf') return exportDoc(letterExport(m), a, (P.data.coverLetterFileName || (P.data.resumeFileName || 'Resume_[Company]').replace(/Resume/, 'Cover_Letter')), null, 'letter');
   if (a === 'rw') { LT.rw = LT.rw && LT.rw.id === r[0] ? null : { id: r[0], mode: 'specific', options: null }; return rerenderKeepFocus(); }
   if (a === 'rwm') { LT.rw.mode = r[0]; LT.rw.custom = ($('#ltRwCustom') || {}).value || ''; return rerenderKeepFocus(); }
@@ -1435,10 +1535,21 @@ async function analyze(pasted, refetch) {
 /* Fill empty application fields from the analysis (never overwrite what you entered). */
 function syncApp(app, a) {
   let ch = false;
-  const sp = (a.sponsorship || {}).status;
-  if (app.sponsor === 'unknown' && sp && sp !== 'not_stated') { app.sponsor = sp === 'sponsors' || sp === 'cpt_opt_ok' ? 'yes' : 'no'; ch = true; }
+  /* The analysis's reading (corrected for "legally authorized to work in the U.S.", which CPT/OPT meets). A value the
+     analysis set is kept in step with it; a value you chose yourself is never overwritten. */
+  const sp = C.authStatus(a.sponsorship || {});
+  const want = ['sponsors', 'cpt_opt_ok'].includes(sp) ? 'yes' : ['no_sponsorship', 'citizens_only', 'clearance_required'].includes(sp) ? 'no' : 'unknown';
+  if ((app.sponsor === 'unknown' || app.sponsorFrom === 'analysis') && app.sponsor !== want && (want !== 'unknown' || app.sponsorFrom === 'analysis')) { app.sponsor = want; app.sponsorFrom = 'analysis'; ch = true; }
+  // Set to "no" by the old misreading of the plain authorization sentence (before the analysis value was tracked).
+  if (app.sponsor === 'no' && !app.sponsorFrom && sp === 'auth_required') { app.sponsor = 'unknown'; app.sponsorFrom = 'analysis'; ch = true; }
   if (!app.deadline && a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '')) { app.deadline = a.timing.deadline; ch = true; }
   if (ch) I.save();
+}
+/* What the server did to the posting before writing (fresh_posting), for the toast: " · posting changed, re-analyzed". */
+function postingNote(p) {
+  if (!p) return '';
+  if (p.note) return ' · ' + p.note;
+  return p.changed ? ' · the posting changed: re-read and re-analyzed' : p.analyzed ? ' · posting analyzed first' : p.reread ? ' · posting re-read, unchanged' : '';
 }
 /* One Claude call that writes or revises the resume for job J. revise: apply one request to the current draft and keep the rest. */
 /* Once a page exists (this job's draft, or a Claude-tailored base for the track), tailoring UPDATES that page: Claude keeps
@@ -1457,18 +1568,22 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const r = await api('POST', 'api/ai/tailor', Object.assign(meta(J), { track, instructions, baseline, revise: !!revise, update }));
     AI.status = r.status;
     /* Bound to J: if you opened another job meanwhile, the result is saved to this job and that editor is not touched. */
+    /* The server read the posting again if it was old and re-analyzed it if it changed: use that record from here on. */
+    if (r.job && st) { st.job = r.job; if (J.app && r.job.analysis) syncApp(J.app, r.job.analysis); }
+    const pst = postingNote(r.result.posting);
+    if (r.result.posting && (r.result.posting.analyzed || r.result.posting.changed)) I.loadKit();
     const model = fromAI(r.result, P.data);
-    if (cur) { model.font = cur.font || model.font; model.size = cur.size || model.size; if (cur.boldKeywords === false) model.boldKeywords = false; }
+    if (cur) { model.font = cur.font || model.font; model.size = cur.size || model.size; if (cur.boldKeywords === false) model.boldKeywords = false; if (cur.boldMetrics === false) model.boldMetrics = false; }
     const kws = (st.job && st.job.analysis && st.job.analysis.keywords) || [];
     model.bold = boldTerms(model, kws, r.result.keywordsUsed, (st.job && st.job.analysis && st.job.analysis.requiredSkills) || []);
     const trimmed = await fitOnePage(model, kws);
     const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track };
     if (revise) notes.request = instructions.trim();
     await saveVersion(`Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' + (instructions ? ': ' + instructions.slice(0, 32) : '') : fresh && cur ? ' · rebuilt from Profile' : instructions ? ' · ' + instructions.slice(0, 40) : ''}`, 'ai', J, model, notes);
-    const unv = model.sections.reduce((n, s) => n + (s.entries || []).reduce((m, e) => m + e.bullets.filter((b) => needsCheck(b)).length, 0), 0);
+    const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} bullet${unv > 1 ? 's' : ''} to check` : ''}`);
+    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
   } catch (e) { I.toast(e.message); }
   finally { ST.busy = ''; ST.busyKey = null; I.render(); }
 }
@@ -1655,7 +1770,7 @@ async function jobAction(k) {
   if (k === 'fit1') { const A = st.job && st.job.analysis; const h = await fitOnePage(ST.model, A && A.keywords); ST.trimmed = h; scheduleSave(); I.render(); return I.toast(h.length ? `Hid ${h.length} item${h.length > 1 ? 's' : ''} so it fits one page at ${COMFORT_PT} pt` : ST.fit && ST.fit.pages > 1 ? 'Still over one page: shorten some bullets by hand' : ST.fit && ST.fit.size < COMFORT_PT ? 'Nothing left to hide safely: shorten a bullet by hand' : 'Already fits one page'); }
   if (k === 'trim-ok') { ST.trimmed = null; return I.render(); }
   if (k === 'docx' || k === 'pdf') return exportAs(k);
-  if (k === 'copy') { const t = resumeText(ST.model); return navigator.clipboard.writeText(t).then(() => I.toast('Resume text copied'), () => I.toast('Copy failed')); }
+  if (k === 'copy') { const t = resumeText(ST.model); return I.copyText(t).then(() => I.toast('Resume text copied'), () => I.toast('Copy failed')); }
   return st;
 }
 
@@ -1680,13 +1795,20 @@ function dataChecks() {
     if (app && ['applied', 'oa', 'interview', 'offer'].includes(app.status) && !d.submittedAt) add('warn', 'Resumes', `${r.company}: applied, but no “Submitted” resume is recorded, so you can’t tell what the employer has`, `<button class="btn xs" type="button" data-freeze="${esc(r.key)}" title="Only if the current page is what you sent">Current page is what I sent</button>`);
     if (d.editedSinceSubmit && app && ['oa', 'interview'].includes(app.status)) add('warn', 'Resumes', `${r.company}: you have an ${app.status === 'oa' ? 'assessment' : 'interview'}, and the resume changed after you sent it. Prepare from the submitted version`, `<button class="btn xs" type="button" data-dl="resumesent:pdf:${esc(r.key)}">Download sent .pdf</button>`);
   }
+  // Cleanup: long-quiet applications and open ones that cannot be scored
+  if (I.cleanupLists) {
+    const c = I.cleanupLists();
+    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} applied with no reply for 30+ days: close them as No response so your rates stay honest`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
+    if (c.unscored.length) add('info', 'Applications', `${plural(c.unscored.length, 'open application')} with no posting text saved, so no score`, '<button class="btn xs" type="button" data-action="cleanup">Review…</button>');
+  }
   // Profile
   if (P.data) {
     const n = toConfirm(P.data).length; if (n) add('warn', 'Profile', `${plural(n, 'point')} not confirmed: Claude can’t use them`, '<button class="btn xs" type="button" data-goto="sec:basics">Review them</button>');
     const Sk = C.skillSet(P.data, {}), no = new Set((P.data.notYet || []).flatMap(C.splitTerms).map(C.nk));
-    const bad = (S.settings.mySkills || []).filter((x) => no.has(C.nk(x)));
+    const manual = S.settings.skillsSource === 'manual'; // with Profile skills, the scorer and the Profile cannot disagree
+    const bad = manual ? (S.settings.mySkills || []).filter((x) => no.has(C.nk(x))) : [];
     if (bad.length) add('err', 'Profile', `Ticked for listing scores but on your Do not claim list: ${bad.join(', ')}`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
-    const unshown = (S.settings.mySkills || []).filter((x) => !C.hasSkill(x, Sk));
+    const unshown = manual ? (S.settings.mySkills || []).filter((x) => !C.claimable(x, Sk)) : [];
     if (unshown.length) add('info', 'Profile', `Ticked for listing scores but not in any Profile skill line or job: ${unshown.join(', ')}. Add them to a skill line if true, or untick them`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
   }
   // Listings feed
@@ -1731,6 +1853,13 @@ function lcaField(m) {
       <p class="sub">Counted: certified H-1B Labor Condition Applications in computer and math occupations (software, data, analytics: SOC 15-xxxx) in the 12 months up to the newest decision date. An LCA is filed before every H-1B petition, so it shows an employer sponsoring these roles now. It is not an approved visa and includes transfers and extensions, and a posting’s own words about sponsorship always override it.</p></details></div>`;
 }
 /* ---------- settings: Claude API ---------- */
+function autoField(u) {
+  const a = (u.byTask || {}).analyze, each = a && a.calls ? a.cost / a.calls : 0.002, lim = autoLimit(), L = autoLog(), on = !!I.S.settings.autoAnalyze;
+  return `<div class="field"><span>Analyze top new listings automatically <span class="hint">off by default · ${prov('analyze') === 'pro' ? 'runs on Claude Pro (no API cost, shares your Pro limits, about a minute each)' : 'uses the API (analysis task)'}</span></span>
+    <label class="switch"><input type="checkbox" data-auto-an ${on ? 'checked' : ''}> Each day, analyze the highest-ranked new listings that are not analyzed yet</label>
+    <label class="field auto-n"><span>Listings per day <span class="hint">1–20</span></span><input type="number" min="1" max="20" step="1" data-auto-n value="${lim}"></label>
+    <span class="hint">${prov('analyze') === 'pro' ? '' : `About ${money(each)} each${a && a.calls ? ` (your average over ${a.calls} analyses)` : ''}, so at most about ${money(each * lim * 30)} a month; the monthly budget above still applies to every call. `}Why: listing priority sees only the title and a few signals and often disagrees with Fit (see Insights), so the jobs at the top are worth reading in full. Skips listings with a hard block, unreadable text, or already analyzed.${on && L.keys.length ? ` Today: ${L.keys.length} of ${lim} done (${money(L.cost || 0)}).` : ''}</span></div>`;
+}
 function rSettings() {
   const st = AI.status;
   if (!st) return `<section class="panel" id="s-claude"><h2>Claude API</h2><p class="empty">Start the local server (python3 server.py) to use Claude features.</p></section>`;
@@ -1760,6 +1889,7 @@ function rSettings() {
       <label class="field"><span>Cover letter model</span>${sel('cover')}<span class="hint">about $0.03 per letter on Sonnet</span></label>
       <label class="field"><span>Bullet and paragraph rewrite model</span>${sel('rewrite')}</label>
       <label class="field"><span>Monthly budget (USD)</span><input type="number" min="0" max="1000" step="1" data-ai-budget value="${budget}"><span class="hint">checked before every API call: this month’s recorded cost + calls in progress + the new call’s worst case (full output limit) must fit. This app’s own limit, not an Anthropic billing cap; costs are estimates from the price table. 0 means no limit.</span></label></div>
+    ${autoField(u)}
     <label class="switch"><input type="checkbox" data-ai-post ${c.includePosting ? 'checked' : ''}> Send a trimmed posting excerpt when tailoring (better wording, ~1.5K more input tokens)</label>
     <div class="field"><span>This month <span class="hint">${esc(u.month)} · estimated from token counts and list prices</span></span>
       <div class="share"><span class="prog ${pct >= 90 ? '' : 'done'}"><span style="width:${pct}%"></span></span>${money(u.spend)} of ${budget ? money(budget) : 'no limit'}</div>
@@ -1832,6 +1962,8 @@ document.addEventListener('change', (e) => {
   if (t.hasAttribute('data-ai-budget')) return aiConfig({ monthlyBudget: +t.value || 0 }, 'Budget saved');
   if (t.hasAttribute('data-ai-post')) return aiConfig({ includePosting: t.checked }, 'Saved');
   if (t.dataset.aiProv) return aiConfig({ providers: { [t.dataset.aiProv]: t.value } }, t.value === 'pro' ? 'This task now runs on your Claude Pro plan' : 'This task now runs on the API');
+  if (t.hasAttribute('data-auto-an')) { I.S.settings.autoAnalyze = t.checked; AUTO.triedThisVisit = false; I.save(); I.render(); return I.toast(t.checked ? `Auto-analysis on: up to ${autoLimit()} listings a day` : 'Auto-analysis off'); }
+  if (t.hasAttribute('data-auto-n')) { I.S.settings.autoAnalyzePerDay = Math.max(1, Math.min(20, Math.round(+t.value || 5))); I.save(); return; }
   if (t.hasAttribute('data-ai-fallback')) return aiConfig({ fallback: t.checked }, t.checked ? 'API fallback on' : 'API fallback off');
   if (t.id === 'h1bFile' && t.files && t.files[0]) {
     const f = t.files[0]; I.toast(`Reading ${f.name}…`);
@@ -1863,7 +1995,7 @@ document.addEventListener('click', async (e) => {
   const vd = t.closest('[data-vdiff]'); if (vd) { e.preventDefault(); const v = ((JOBS.get(JOB.key) || {}).resume.versions || []).find((x) => x.id === vd.dataset.vdiff); if (v) I.dlg.innerHTML = diffDialog(v); return; }
   const vr = t.closest('[data-vrestore]'); if (vr) { e.preventDefault(); const sel = $('#rsVer'); I.dlg.close(); if (sel) { sel.value = vr.dataset.vrestore; sel.dispatchEvent(new Event('change', { bubbles: true })); } return; }
   const gt = t.closest('[data-goto]'); if (gt) { e.preventDefault(); if (gt.hasAttribute('data-close') && I.dlg && I.dlg.open) I.dlg.close(); return goTo(gt.dataset.goto); }
-  const jc = t.closest('[data-jcopy]'); if (jc) { e.preventDefault(); return navigator.clipboard.writeText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; setTimeout(() => { jc.textContent = 'Copy'; }, 1400); }, () => I.toast('Copy failed')); }
+  const jc = t.closest('[data-jcopy]'); if (jc) { e.preventDefault(); return I.copyText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; setTimeout(() => { jc.textContent = 'Copy'; }, 1400); }, () => I.toast('Copy failed')); }
   const rsa = t.closest('[data-rsa]'); if (rsa) { e.preventDefault(); return rsAction(rsa.dataset.rsa, rsa); }
   const lt = t.closest('[data-lt]'); if (lt) { e.preventDefault(); return letterAction(lt.dataset.lt, lt); }
   const sum = t.closest('.pf-entry > summary'); if (sum) { const d = sum.parentElement; P.open = Object.assign({}, P.open, { [d.dataset.eid]: !d.open }); return; }
@@ -1896,23 +2028,26 @@ function rDocs() {
   if (!DOCS.list) { loadDocs(); return '<div class="panel"><p class="empty">Loading…</p></div>'; }
   const q = DOCS.q.toLowerCase().trim();
   /* Needs you: changed after you sent it, or never exported while the job is still open. */
-  const needs = (r) => ['resume', 'letter'].some((k) => r[k] && (r[k].editedSinceSubmit || (!r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved')));
+  /* Needs you: changed after you sent it, never exported while the job is still open, or a draft that states something
+     your Profile no longer backs. */
+  const needs = (r) => ['resume', 'letter'].some((k) => r[k] && (r[k].editedSinceSubmit || (!r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved'))) || !!(r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
   const rows = DOCS.list.filter((r) => (DOCS.kind === 'all' || (DOCS.kind === 'needs' ? needs(r) : r[DOCS.kind])) && (!q || (r.company + ' ' + r.role).toLowerCase().includes(q)));
   const nR = DOCS.list.filter((r) => r.resume).length, nL = DOCS.list.filter((r) => r.letter).length;
   const cell = (r, kind) => {
-    const d = r[kind]; if (!d) return `<td class="dc-c"><span class="na-s">—</span></td>`;
-    const tag = kind === 'resume' ? (d.tailored ? '<span class="chip v-yes">Tailored</span>' : '<span class="chip tag">Master</span>') : (d.tailored ? '<span class="chip v-yes">Written with Claude</span>' : '<span class="chip tag">Draft</span>');
-    const subd = d.submittedAt ? `<span class="chip v-yes">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t na-s">edited since</span>' : ''}` : '';
-    const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null }) : null;
-    const scs = sc && sc.total !== null ? `<span class="na-s" title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c"><div class="dc-st">${subd}${scs}</div>${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume') + ' (current)')}${d.submittedModel ? `<div class="dlpair sm" role="group" aria-label="Download the submitted ${kind}"><span class="dlp-l" aria-hidden="true">${IC.dl} sent</span><button type="button" data-dl="${kind}sent:docx:${esc(r.key)}">.docx</button><button type="button" data-dl="${kind}sent:pdf:${esc(r.key)}">.pdf</button></div>` : ''}</td>`;
-    return `<td class="dc-c"><div class="dc-st">${tag}${scs}<span class="na-s">${d.exported ? 'exported ' + when(d.exportedAt) : d.exportedBefore ? `<span class="warn-t">edited since export</span> · ${when(d.updatedAt)}` : 'not exported · edited ' + when(d.updatedAt)}${d.reviewed ? ' · reviewed' : ''}</span></div>
-      ${dlPair(`${kind}:%:${r.key}`, r.company + ' ' + (kind === 'letter' ? 'cover letter' : 'resume'))}</td>`;
+    const d = r[kind]; if (!d) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><span class="na-s">—</span></td>`;
+    /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
+    const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
+    const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
+    const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
+    const scs = sc && sc.total !== null ? `<span title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
+    if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
+    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
+      <div class="dc-dl">${dlMenu(kind, r, false)}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
   const row = (r) => {
     const id = I.jobIdForKey(r.key), app = I.appForKey(r.key);
-    return `<tr><td class="co"><b>${esc(r.company)}</b><span class="sub2">${esc(r.role)}</span></td><td>${app ? I.stChip(app.status) : '<span class="na-s">Not saved</span>'}</td>${cell(r, 'resume')}${cell(r, 'letter')}
+    return `<tr><td class="co"><b>${esc(r.company)}</b><span class="sub2">${esc(r.role)}</span></td><td class="dc-app" data-label="Application">${app ? I.stChip(app.status) : '<span class="na-s">Not saved</span>'}</td>${cell(r, 'resume')}${cell(r, 'letter')}
       <td class="acts-c">${id ? `<a class="btn sm" href="#job/${esc(encodeURIComponent(id))}/resume">Open</a>` : '<span class="na-s" title="The listing is no longer in your feed">Listing gone</span>'}</td></tr>`;
   };
   const groups = {}; rows.forEach((r) => { const t = trackOf(r); (groups[t] = groups[t] || []).push(r); });
@@ -1926,7 +2061,7 @@ function rDocs() {
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;
-    const st = on ? `<span class="chip v-yes">Tailored by Claude</span><span class="sub">${esc(when(d.updatedAt))}${d.notes && d.notes.model ? ' · ' + esc(d.notes.model) : ''}</span>` : `<span class="sub">${esc(lead(t))}</span>`;
+    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Tailored</b> · ${esc(when(d.updatedAt))}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
         : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${t}</button>`;
@@ -1934,7 +2069,7 @@ function rDocs() {
   };
   const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Base resumes <small>the starting point for every job resume in a track</small></h2>
     <ul class="dbase-l">${targets.map(tbRow).join('')}</ul>
-    <p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></section>` : '';
+    <details class="why tb-why"><summary>How base resumes work</summary><p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></details></section>` : '';
   const nN = DOCS.list.filter(needs).length;
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
   return `${base}<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
@@ -2035,21 +2170,29 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-tb
 document.addEventListener('input', (e) => { if (e.target.id === 'tbIns') TB.rev = e.target.value; });
 document.addEventListener('submit', (e) => { if (e.target.id === 'tbForm') { e.preventDefault(); tbSend(); } });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'tbIns' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); tbSend(); } });
+/* Documents rows: one Download menu per cell instead of up to four links (the version you sent first, when there is one). */
+const dlMenu = (kind, r, sent) => {
+  const what = kind === 'letter' ? 'cover letter' : 'resume', k = esc(r.key);
+  const item = (ref, label, hint) => `<button class="btn sm ghost" type="button" data-dl="${ref}" title="${esc(hint)}">${label}</button>`;
+  return `<details class="rs-more dl-menu"><summary class="btn sm ghost" aria-label="Download the ${what} for ${esc(r.company)}">${IC.dl} Download</summary><div class="rs-menu" role="group" aria-label="Download ${what}">
+    ${sent ? `<span class="dl-h">The version you sent</span>${item(`${kind}sent:docx:${k}`, 'Word (.docx)', 'The exact file you submitted')}${item(`${kind}sent:pdf:${k}`, 'PDF', 'The exact file you submitted')}<span class="dl-h">Current version</span>` : ''}
+    ${item(`${kind}:docx:${k}`, 'Word (.docx)', 'For most application forms')}${item(`${kind}:pdf:${k}`, 'PDF', 'For email and portals that prefer it')}</div></details>`;
+};
 const dlPair = (ref, label) => `<div class="dlpair" role="group" aria-label="Download ${esc(label)}"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-dl="${esc(ref.replace('%', 'docx'))}" title="Word document, for most application forms">.docx</button><button type="button" data-dl="${esc(ref.replace('%', 'pdf'))}" title="PDF, for email and portals that prefer it">.pdf</button></div>`;
 async function docDownload(kind, fmt, key) {
-  let model, label;
+  let model, label, suffix = '';
   if (kind === 'base') {
     model = masterFor(key); const keep = ST.fit; await fitOnePage(model, []); ST.fit = keep; label = key;
   } else if (kind.endsWith('sent')) {
     kind = kind.slice(0, -4); const r = (DOCS.list || []).find((x) => x.key === key); if (!r || !r[kind] || !r[kind].submittedModel) return;
-    model = kind === 'letter' ? letterExport(r[kind].submittedModel) : r[kind].submittedModel; label = r.company + '_submitted';
+    model = kind === 'letter' ? letterExport(r[kind].submittedModel) : r[kind].submittedModel; label = r.company; suffix = '_submitted'; // as on the job page
   } else {
     const r = (DOCS.list || []).find((x) => x.key === key); if (!r || !r[kind]) return;
     model = kind === 'letter' ? letterExport(r[kind].current) : r[kind].current; label = r.company;
     if (kind === 'resume') { model = I.clone(model); normResume(model); }
   }
   const tpl = kind === 'letter' ? (P.data.coverLetterFileName || (P.data.resumeFileName || 'Resume_[Company]').replace(/Resume/, 'Cover_Letter')) : P.data.resumeFileName;
-  const name = (tpl || 'Resume_[Company]').replace('[Company]', label.replace(/[^A-Za-z0-9]+/g, '')) || 'Document';
+  const name = ((tpl || 'Resume_[Company]').replace('[Company]', label.replace(/[^A-Za-z0-9]+/g, '')) || 'Document') + suffix;
   try {
     const res = await fetch('api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resume: model, format: fmt, filename: name }) });
     if (!res.ok) { let m = 'Export failed'; try { m = (await res.json()).error; } catch (_) { /* ignore */ } throw new Error(m); }
@@ -2076,6 +2219,11 @@ I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel;
+/* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
+I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
+/* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
+I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
+I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
   const k = I.kitOf(x); if (!k || !k.fitIn || !P.data) return null;
@@ -2108,6 +2256,88 @@ I.HOOKS.afterRender.push((v) => {
   if (v !== 'profile') rProfile.scrolled = false;
   applyGoto();
 });
+/* ---------- analyze listings from New listings (one or a few, one call each) ---------- */
+I.HOOKS.aiReady = () => aiReady();
+I.HOOKS.analyzeListings = async (ls) => {
+  let n = 0, cost = 0; const failed = []; let stop = '';
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i];
+    I.toast(`Analyzing ${ls.length > 1 ? `${i + 1} of ${ls.length}: ` : ''}${l.company}…`);
+    try {
+      const r = await api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } failed.push(l.company); }
+  }
+  await I.loadKit();
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · could not read ${failed.join(', ')} (open it to paste the text)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+};
+
+/* ---------- housekeeping for the dashboard ----------
+   Documents and base resumes that state something the Profile does not back now. Read from the server at most every
+   two minutes (the Documents page keeps its own fresh copy). */
+const TODO = { list: null, loading: false, at: 0 };
+I.HOOKS.todo = () => {
+  if (!P.data || !P.server) return [];
+  if (!TODO.loading && (!TODO.list || Date.now() - TODO.at > 120000)) {
+    TODO.loading = true;
+    api('GET', 'api/studio/docs').then((l) => { TODO.list = l || []; }).catch(() => { TODO.list = TODO.list || []; })
+      .finally(() => { TODO.loading = false; TODO.at = Date.now(); if (I.route() === 'dashboard') I.render(); });
+  }
+  const out = [], L = TODO.list || [];
+  const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
+  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
+  const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
+  const names = (rs) => rs.slice(0, 3).map((r) => r.company).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
+  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
+  if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
+  if (sent.length) out.push({ tone: 'info', text: `${plural(sent.length, 'sent resume')} (${names(sent)}) state facts you have since changed. Be ready to explain them in an interview.`, href: '#docs', label: 'See which' });
+  return out;
+};
+
+/* Menus built on <details> (resume More): close when you click elsewhere or press Escape. */
+document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rs-more[open]')) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.rs-more[open]')) { d.open = false; d.querySelector('summary').focus(); } });
+
+/* ---------- optional: analyze the top new listings automatically ----------
+   Off unless you turn it on (it spends API money). Once per day and page visit, the highest-ranked listings that are not
+   analyzed yet, whose text the tracker could read and that have no hard block, are analyzed one at a time, up to your
+   daily limit. The monthly budget is still checked by the server before every call; a budget stop ends the run. */
+const AUTO = { running: false, triedThisVisit: false };
+const autoLimit = () => Math.max(1, Math.min(20, +I.S.settings.autoAnalyzePerDay || 5));
+function autoLog() {
+  const today = I.iso(new Date()), L = I.S.settings.autoAnalyzeLog;
+  return L && L.d === today ? L : { d: today, keys: [], cost: 0 };
+}
+function autoCandidates() {
+  const done = new Set(autoLog().keys);
+  /* Jobs outside the U.S. need a local work permit (CPT/OPT do not apply): skipped unless Profile lists that country. */
+  const mine = String((P.data && P.data.preferences && P.data.preferences.workCountries) || '').toLowerCase();
+  const reachable = (l) => { const f = C.foreignOnly(l.locations && l.locations.length ? l.locations : [l.location]); return !f || f.some((c) => mine.includes(c.toLowerCase())); };
+  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed && reachable(l))
+    .sort((a, b) => b.total - a.total);
+}
+async function autoAnalyze() {
+  if (AUTO.running || AUTO.triedThisVisit || !I.S || !I.S.settings.autoAnalyze || !aiReady() || I.Store.mode !== 'file') return;
+  AUTO.triedThisVisit = true;
+  const log = autoLog(), left = autoLimit() - log.keys.length; if (left <= 0) return;
+  const todo = autoCandidates().slice(0, left); if (!todo.length) return;
+  AUTO.running = true; let n = 0, cost = 0, stop = '';
+  for (const l of todo) {
+    if (ST.busy) break;                                   // you started something yourself: leave the rest for next visit
+    const key = I.listingKey(l);
+    log.keys.push(key); I.S.settings.autoAnalyzeLog = log; I.save();
+    try {
+      const r = await api('POST', 'api/ai/analyze', { key, company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } /* unreadable posting: counted as tried */ }
+  }
+  log.cost = +(((log.cost || 0) + cost).toFixed(4)); I.S.settings.autoAnalyzeLog = log; I.save();
+  AUTO.running = false;
+  if (n) { await I.loadKit(); I.render(); }
+  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). Their Fit now ranks them.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
+}
+I.HOOKS.afterRender.push((v) => { if (['inbox', 'dashboard'].includes(v) && I.S && I.S.settings.autoAnalyze && !AUTO.triedThisVisit) setTimeout(autoAnalyze, 1500); });
+
 /* Revise box: keep the typed request across re-renders, fill it from an idea, send with the button or ⌘↵ / Ctrl+↵. */
 function sendRevise() {
   const J = JOB, i = $('#rvIns'); if (!J || !i) return;

@@ -31,12 +31,12 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 ## Highlights
 
 - **Find:** a scheduled refresh of 17,000+ public SimplifyJobs listings, filtered by your Profile (term, U.S. region, degree level, target fields, no citizenship-only roles). **[Tracker Clipper](extension/README.md)**, a Chrome extension, adds a posting from LinkedIn, Workday, Greenhouse, Lever, Ashby or any career site in one click.
-- **Rank without AI:** a 0–100 listing priority from weights you set (role fit 30, skill overlap 25, sponsorship evidence 20, recency 15, degree 5, location 5), with a per-component breakdown. The same formula runs in the browser and the terminal and is parity-tested.
+- **Rank without AI:** a 0–100 listing priority from weights you set (skill overlap 35, recency 25, role fit 20, location 10, sponsorship evidence 10; degree level is a filter, not a score), with a per-component breakdown. The same formula runs in the browser and the terminal and is parity-tested.
 - **Sponsorship evidence from public data:** USCIS H-1B approvals and Department of Labor LCA filings in software and data occupations, matched to employer legal names. A posting's own "no sponsorship" wording always wins.
 - **Decide:** Claude reads the current posting once and returns structured requirements with quotes; the app then checks **eligibility** (degree, graduation window, CPT/OPT, sponsorship, citizenship) separately from **fit**, so "not eligible" is never hidden behind a good score.
 - **Prepare:** resume tailoring that writes only from confirmed Profile facts, cites the fact behind every bullet, flags numbers or tools the facts do not support, keeps versions, fits one page and exports `.docx`/`.pdf` from one layout engine. Cover letters are checked sentence by sentence.
 - **Track:** board and list, deadlines, interviews, follow-ups, a calendar feed, a Data check for missing or contradictory records, and the exact resume you sent frozen as "Submitted".
-- **Cheap and private:** every Claude call is a button you press, with a cost estimate and a monthly budget. In the author's own use, 41 calls (23 analyses, 17 tailorings, 1 letter) cost about $0.12 in API fees. Data stays in `data/` on your machine.
+- **Cheap and private:** every Claude call is a button you press, with a cost estimate and a monthly budget. In the author's own use (Dec 2026), 136 calls (83 analyses, 49 tailorings, 3 letters, 1 page reading) cost about $0.22 in API fees; 51 of them ran on a Claude Pro plan at no API cost. Data stays in `data/` on your machine.
 
 | | |
 |---|---|
@@ -45,11 +45,11 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Resume review: score, checks and Claude's notes](docs/screenshots/resume-review.png) |
 | ![Applications board](docs/screenshots/applications-board.png) | ![Tracker Clipper](docs/screenshots/clipper.png) |
 
-*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional.*
+*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional. Regenerate them on a Mac with `npm run screenshots`.*
 
 ## How it was built
 
-I designed the product, wrote the requirements, chose the filtering rules and scoring weights, and review and test every change in daily use (40 applications tracked so far). The code was written with **Claude Code** as an AI pair programmer. Design notes: [PRODUCT.md](PRODUCT.md) (goals and constraints) and [DESIGN.md](DESIGN.md) (the macOS-style design system).
+I designed the product, wrote the requirements, chose the filtering rules and scoring weights, and review and test every change in daily use (75 applications tracked so far). The code was written with **Claude Code** as an AI pair programmer. Design notes: [PRODUCT.md](PRODUCT.md) (goals and constraints) and [DESIGN.md](DESIGN.md) (the macOS-style design system).
 
 ## What it does
 

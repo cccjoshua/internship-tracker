@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +41,11 @@ class Classification(unittest.TestCase):
         self.assertTrue(fetcher.NO_SPONSOR.search("We are unable to sponsor visas for this role."))
         self.assertTrue(fetcher.NO_SPONSOR.search("Candidates must be authorized to work without visa sponsorship."))
         self.assertFalse(fetcher.NO_SPONSOR.search("We sponsor visas for qualified candidates."))
+        self.assertTrue(fetcher.NO_SPONSOR.search("This position is not eligible for visa sponsorship."))
+        self.assertTrue(fetcher.NO_SPONSOR.search("We do not sponsor at this time."))
+        self.assertFalse(fetcher.NO_SPONSOR.search("We do sponsor H-1B visas."))
+        self.assertTrue(fetcher.CITIZEN.search("Due to ITAR, candidates must be U.S. persons."))
+        self.assertFalse(fetcher.CITIZEN.search("Experience with export pipelines for U.S. customers."))
         self.assertTrue(fetcher.FRIENDLY.search("Students on F-1 OPT are welcome."))
         self.assertFalse(fetcher.FRIENDLY.search("We value optimism."))
 
@@ -120,12 +126,18 @@ class Scoring(unittest.TestCase):
     def test_no_sponsor_penalty_and_recency(self):
         l = self.listing(noSponsor=True)
         c = fetcher.score_parts(l, {}, self.TODAY)
-        self.assertEqual(c["penalty"], 20)
-        self.assertEqual(c["v"]["sponsor"], 0)
-        self.assertEqual(fetcher.score_parts(l, {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
-        old = fetcher.score_parts(self.listing(posted="2026-10-23"), {}, self.TODAY)["v"]["recency"]
+        intern = fetcher.listing_is_internship(l)
+        self.assertEqual(c["penalty"], 8 if intern else 20)  # an internship is still workable on CPT
+        self.assertEqual(c["v"]["sponsor"], 0.15 if intern else 0)
+        x = fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {}, self.TODAY)
+        self.assertEqual(x["penalty"], 20)
+        self.assertEqual(x["v"]["sponsor"], 0)
+        self.assertLessEqual(x["total"], fetcher.NO_SPONSOR_CAP)
+        self.assertEqual(fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
+        old = fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 5}, self.TODAY)["v"]["recency"]
         self.assertAlmostEqual(old, 0.5)
         self.assertAlmostEqual(fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 10}, self.TODAY)["v"]["recency"], 0.5 ** 0.5)
+        self.assertEqual(fetcher.RECENCY_HALF_LIFE, 7)  # scoring v2 default
 
     def test_degree_rules(self):
         d = lambda **kw: fetcher.components(self.listing(**kw), {}, self.TODAY)["v"]["degree"]
@@ -212,6 +224,16 @@ class Refresh(unittest.TestCase):
         self.assertEqual(out["fetch"]["excluded"]["Dismissed"], 1)
         self.assertNotIn("listings", user)  # your data is never changed
 
+    def test_degree_gate_keeps_what_it_hid_for_a_spot_check(self):
+        feed = [feed_item(1), feed_item(2, degrees=["Bachelor's"], title="SWE Intern"), feed_item(3, degrees=["PhD"]), feed_item(4, degrees=["Incomplete"])]
+        res = self.run_refresh(feed, user={"settings": {"degreeLevels": ["Master's"]}})
+        self.assertEqual(sorted(l["company"] for l in res["listings"]), ["Company 1", "Company 4"])  # "Incomplete" = unknown: kept
+        self.assertEqual(sorted(x["company"] for x in res["degreeHidden"]), ["Company 2", "Company 3"])
+        self.assertEqual(res["fetch"]["excluded"]["Bachelor's only"], 1)
+        self.assertEqual(res["fetch"]["excluded"]["PhD/MBA only"], 1)
+        out = fetcher.apply({}, {}, res)
+        self.assertEqual(len(out["degreeHidden"]), 2)  # carried into listings.json for the page
+
     def test_saved_applications_closed_and_keep_open(self):
         url = "https://jobs.lever.co/acme/123"
         user = {"apps": [
@@ -268,3 +290,70 @@ class StripHtml(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AtsReaders(unittest.TestCase):
+    """Script-rendered boards are read through their public JSON APIs (answers mocked here)."""
+
+    def setUp(self):
+        self._api, self.calls, self._chk = fetcher._api, [], fetcher.check_public_url
+        fetcher.check_public_url = lambda u: None  # no DNS in tests
+        fetcher._ASHBY.clear()
+
+    def tearDown(self):
+        fetcher._api, fetcher.check_public_url = self._api, self._chk
+
+    def mock(self, answers):
+        def fake(url, headers=None):
+            self.calls.append(url)
+            for k, v in answers.items():
+                if k in url:
+                    return json.dumps(v).encode()
+            raise fetcher.PostingClosed("HTTP 404")
+        fetcher._api = fake
+
+    def test_ashby_board_api(self):
+        self.mock({"posting-api/job-board/persona.ai": {"jobs": [{"id": "2a13", "title": "RL Engineer Intern", "location": "Houston, TX", "descriptionPlain": "Train policies with PyTorch and reinforcement learning. " * 10}]}})
+        t = fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/2a13/application?embed=true")
+        self.assertIn("reinforcement learning", t)
+        fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/2a13")
+        self.assertEqual(sum("job-board" in c for c in self.calls), 1)  # one call per board and run
+        with self.assertRaises(fetcher.PostingClosed):
+            fetcher.posting_text("https://jobs.ashbyhq.com/persona.ai/gone")
+
+    def test_oracle_bamboohr_workable_apis(self):
+        self.mock({"recruitingCEJobRequisitionDetails": {"items": [{"Title": "Data Intern", "ExternalDescriptionStr": "<p>Build SQL reports</p>", "ExternalQualificationsStr": "<li>Python</li>"}]},
+                   "careers/26/detail": {"result": {"jobOpening": {"jobOpeningName": "ML Intern", "description": "<p>Use scikit-learn</p>"}}},
+                   "api/v2/accounts/acme/jobs/AB12": {"title": "SWE Intern", "description": "<p>Write Go services</p>", "requirements": "<p>Kubernetes</p>"}})
+        t = fetcher.posting_text("https://cva.fa.us1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3/job/10361")
+        self.assertIn("Build SQL reports", t); self.assertIn("Python", t)
+        self.assertIn("siteNumber=CX_3", self.calls[-1]); self.assertIn("Id=%2210361%22", self.calls[-1])
+        self.assertIn("scikit-learn", fetcher.posting_text("https://acquiredata.bamboohr.com/careers/26/"))
+        self.assertIn("Kubernetes", fetcher.posting_text("https://apply.workable.com/acme/j/AB12/"))
+
+    def test_429_is_retried(self):
+        n = {"i": 0}
+        def get(url, headers=None, timeout=20, public_only=False):
+            n["i"] += 1
+            if n["i"] < 3:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            return 200, {}, b"ok"
+        orig, sl = fetcher.http_get, fetcher.time.sleep
+        fetcher.http_get, fetcher.time.sleep = get, lambda s: None
+        try:
+            self.assertEqual(self._api("https://x.wd1.myworkdayjobs.com/wday/cxs/x/y/job/z"), b"ok")
+            self.assertEqual(n["i"], 3)
+        finally:
+            fetcher.http_get, fetcher.time.sleep = orig, sl
+
+
+class ScoringV3(unittest.TestCase):
+    def test_hardware_disciplines_and_undergrad_titles(self):
+        import fetcher as f
+        self.assertEqual(f.infer_track("Optical Engineer Intern"), "Other")
+        self.assertEqual(f.infer_track("Device Engineering Intern"), "Other")
+        self.assertEqual(f.infer_track("Reinforcement Learning Engineer Intern"), "DS")
+        self.assertEqual(f.infer_track("Software Engineer Intern"), "SWE")
+        self.assertEqual(f.degrees_of({"role": "CUNY Sophomore Intern", "degrees": []}), ["Bachelor's"])
+        self.assertEqual(f.degrees_of({"role": "Placement Student Intern", "degrees": ["Master's"]}), ["Master's"])
+        self.assertEqual(f.components({"source": "simplify", "role": "Software Engineer Intern", "skillsFound": []})["v"]["skills"], f.UNKNOWN_SKILLS)

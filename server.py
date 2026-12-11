@@ -211,8 +211,11 @@ def with_profile_filters(user):
         settings["regions"] = list(pref["regions"])
     deg = {"Bachelor": "Bachelor's", "Master": "Master's", "PhD": "PhD", "MBA": "MBA"}
     if pref.get("degreePursuing") and not settings.get("degreeLevels"):
-        levels = {deg.get(pref["degreePursuing"], pref["degreePursuing"])} | {deg.get(d, d) for d in pref.get("degreesHeld") or []}
-        settings["degreeLevels"] = sorted(levels | {"Bachelor's", "Master's"} if "Master's" in levels else levels)
+        # Only the degree you are pursuing: an internship for Bachelor's students only is not open to a Master's
+        # student, even one who holds a Bachelor's. Listings that name no degree stay.
+        settings["degreeLevels"] = [deg.get(pref["degreePursuing"], pref["degreePursuing"])]
+    if pref.get("workCountries"):
+        settings["workCountries"] = pref["workCountries"]  # jobs abroad you can already work in need no permit
     return dict(user or {}, settings=settings)
 
 
@@ -518,7 +521,9 @@ def save_profile(data, base):
         if cur:
             d = os.path.join(BACKUPS, "profile")
             os.makedirs(d, exist_ok=True)
-            names = sorted(n for n in os.listdir(d) if n.endswith(".json"))
+            # Only the automatic copies (profile-YYYY-MM-DD-HHMMSS.json): a hand-named copy such as
+            # profile-before-claude-2026-12-08.json is kept, never parsed or rotated out.
+            names = sorted(n for n in os.listdir(d) if re.fullmatch(r"profile-\d{4}-\d{2}-\d{2}-\d{6}\.json", n))
             stamp = dt.datetime.now()
             last = names[-1] if names else ""
             if not last or stamp - dt.datetime.strptime(last[8:-5], "%Y-%m-%d-%H%M%S") >= BACKUP_EVERY:
@@ -622,7 +627,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _clip(self, method, path):
         """Returns True when handled."""
-        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip")}
+        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
         if (method, path) not in ext | page:
             return False
@@ -646,6 +651,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 n = clips.ack(b.get("added") or [], saved) + clips.ack(b.get("skipped") or [])
                 n += clips.ack(b.get("ids") or [], saved)  # older pages
                 return self._json(200, {"removed": n}) or True
+            if path == "/api/clip/extract":
+                # The extension sends the page's readable text when its own rules are unsure; Claude fills the form.
+                if not ai.status().get("configured"):
+                    return self._json(412, {"error": "Claude is not set up in the tracker."}) or True
+                fields, row = ai.extract_page(str(b.get("url") or "")[:2000], str(b.get("text") or "")[:20000])
+                return self._json(200, {"fields": fields, "cost": row.get("cost", 0)}) or True
             state = load_state() or {}
             if path == "/api/clip/check":
                 url = clips.canonical_url(b.get("url") or "")
@@ -668,10 +679,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     print("clip text not stored:", e)
                 if b.get("analyze") and ai.status().get("configured"):
                     threading.Thread(target=self._analyze_clip, args=(meta,), daemon=True).start()
+            elif b.get("fetchText") and c["url"]:
+                # Added from a link (right-click menu): read the posting from its address in the background, then
+                # analyze it if asked. A page behind a sign-in (LinkedIn) may not be readable; the job is saved anyway.
+                meta = {"key": c["key"], "company": c["company"], "role": c["role"], "url": c["url"]}
+                threading.Thread(target=self._fetch_clip, args=(meta, bool(b.get("analyze")) and bool(ai.status().get("configured"))), daemon=True).start()
             host = self.headers.get("Host") or "127.0.0.1:8765"
             return self._json(200, {"ok": True, "clip": {k: c[k] for k in ("id", "company", "role", "track", "status", "sponsor", "url")}, "open": f"http://{host}/#job/{c['id']}"}) or True
         except ai.AIError as e:
             return self._json(e.code, {"error": str(e)}) or True
+
+    @staticmethod
+    def _fetch_clip(meta, analyze):
+        try:
+            ai.ensure_text(meta)
+            if analyze:
+                ai.analyze(meta)
+        except Exception as e:
+            print("clip text from link not read:", e)
 
     @staticmethod
     def _analyze_clip(meta):
@@ -843,7 +868,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result, row = ai.tailor(job_meta(b), profile, track, lead, str(b.get("instructions") or ""), profile.get("resumeRules") or [],
                                         str(profile.get("resumeActivities") or "auto"), str(b.get("baseline") or "")[:9000], bool(b.get("revise")),
                                         bool(b.get("update")))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path == "/api/ai/rewrite":
                 result, row = ai.rewrite(job_meta(b), str(b.get("bullet") or ""), [str(x) for x in b.get("sources") or []][:8],
                                          [str(x) for x in b.get("keywords") or []], str(b.get("instruction") or ""), str(b.get("context") or ""),
@@ -855,7 +881,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise ai.AIError("Fill in your Profile first: it is the only source of facts for the letter.", 409)
                 g = lambda k: str(b.get(k) or "")
                 result, row = ai.cover(job_meta(b), profile, g("track") or "SWE", g("resumeText"), g("recipient"), g("why"), g("emphasis"), g("availability"), g("instructions"))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path == "/api/base":
                 track = str(b.get("track") or "")
                 if track not in ai.TRACK_BRIEF or not isinstance(b.get("resume"), dict):
@@ -875,7 +902,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result, row = ai.base_tailor(profile, track, lead, str(b.get("instructions") or ""), profile.get("resumeRules") or [],
                                              str(profile.get("resumeActivities") or "auto"), str(b.get("baseline") or "")[:9000], bool(b.get("revise")),
                                         bool(b.get("update")))
-                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
+                job = result.pop("_job", None)
+                return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
             if path in ("/api/resume", "/api/letter"):
                 if not isinstance(b.get("resume"), dict):
                     raise ai.AIError("Expected a document object.")
@@ -931,6 +959,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self._clip("POST", self._path()) or self._studio("POST", self._path()):
             return
+        if self._path() == "/api/facts":
+            # Jobs added from Chrome or by hand: the same raw facts a feed listing carries (skills found in the saved
+            # posting text, degree levels, H-1B record, sponsorship wording), so the page can give them a priority.
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            b = self._body(64 * 1024)
+            out = {}
+            for it in (b.get("items") or [])[:300]:
+                key = str((it or {}).get("key") or "")
+                rec = ai.load_job(key) if key else None
+                if rec and len(rec.get("text") or "") >= 200:
+                    out[key] = clips.facts(str(it.get("company") or rec.get("company") or ""), rec.get("text"), rec.get("analysis"))
+                    if b.get("withJob"):  # analyzed jobs no longer in the feed: who and what, for the Insights check
+                        out[key].update(company=str(rec.get("company") or "")[:120], role=str(rec.get("role") or "")[:200])
+            return self._json(200, {"facts": out})
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():
