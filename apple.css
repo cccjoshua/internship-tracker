@@ -1107,10 +1107,11 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .lmain .lc .neg{color:var(--bad);font-weight:600}
 .lmain .lc .pos{color:var(--good);font-weight:600}
 .lmain .lc-job .l1{font-size:13px}
-@container (min-width: 760px){
+/* Columns only when the job column keeps room for company + role (an open preview pane folds the row to two lines). */
+@container (min-width: 900px){
   .lrow .lmain{grid-template-columns:minmax(0,1.8fr) minmax(140px,.75fr) minmax(170px,.9fr);column-gap:24px}
 }
-@container (max-width: 759.98px){
+@container (max-width: 899.98px){
   .lmain .lc-fit,.lmain .lc-visa{flex-direction:row;flex-wrap:nowrap;gap:0}
   .lmain .lc-fit .lc1,.lmain .lc-visa .lc1{flex:0 1 auto}
   .lmain .lc-fit .lc2::before,.lmain .lc-visa .lc2::before{content:"·" / "";margin:0 5px;color:var(--faint)}
@@ -1344,3 +1345,15 @@ details.panel[open]>summary{margin-bottom:8px}
 /* Targets at least 24 by 24 px (WCAG 2.5.8): the goal counters and the preview zoom segments. */
 .strip .sv{min-width:24px;min-height:24px;display:inline-flex;align-items:baseline;justify-content:center;line-height:24px}
 .rs-seg button{min-height:24px}
+
+/* ---- Launch polish (Dec 11, 2026) ---- */
+/* Score rings never stretch or squash inside flex rows (the job page's 56px ring rendered 47×56). */
+.ring{flex:none;aspect-ratio:1;align-self:center}
+/* New listings: every row reserves the same action column, so Fit and Work authorization line up whether or not a row has
+   an Analyze button. */
+@media (min-width:761px){
+  .lrow{grid-template-columns:40px minmax(0,1fr) 184px}
+  .lrow .lacts{justify-content:end}
+}
+/* Invalid form fields (set with the error message): a red outline instead of a banner alone. */
+.drawer [aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}

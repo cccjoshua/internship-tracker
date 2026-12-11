@@ -1074,8 +1074,9 @@ function evidence(l) {
   const rec = sponsorRecords(l);
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No H-1B record found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
-  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have saved or active applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
-  return h || fl ? `<div class="ev"><span>${esc(h)}</span>${fl}</div>` : '';
+  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
+  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Data check imports the Department of Labor’s newer H-1B filings."' : '';
+  return h || fl ? `<div class="ev"><span${stale}>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {
   const m = l.matched || [], x = l.missing || [];
@@ -1245,7 +1246,7 @@ function visaCol(l) {
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
-    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
 }
@@ -1394,7 +1395,12 @@ function renderPeek() {
   const secondary = a ? (a.status === 'saved' ? `<button class="btn sm" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn sm" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn sm" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
   const steps = [['Analyze', k.analyzed ? 'done' : ''], ['Resume', k.resume === 'ai' || k.resumeExported ? 'done' : k.resume ? 'part' : ''], ['Cover letter', k.letter === 'ai' || k.letterExported ? 'done' : k.letter ? 'part' : ''], ['Applied', a && reached(a, 'applied') ? 'done' : '']];
-  const partsOf = (x) => `<div class="pk-parts">${x.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}</div>`;
+  /* Display only (the score itself is unchanged): round the parts with largest remainders so the shown points add up to
+     the shown total, hide zero-weight parts (degree level is a filter, not points), and name a cap when one applies. */
+  const shownPts = (ps) => { const fl = ps.map((v) => Math.floor(v)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
+    ps.map((v, i) => [v - fl[i], i]).sort((u, w) => w[0] - u[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } }); return fl; };
+  const partsOf = (x) => { const pts = shownPts(x.parts.map((p) => p.pts)), sum = pts.reduce((t, v) => t + v, 0), capped = typeof x.total === 'number' && sum - (x.pen || 0) > x.total;
+    return `<div class="pk-parts">${x.parts.map((p, i) => { if (!p.max) return ''; const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${pts[i]}/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}${capped ? `<div class="fp"><span class="fp-l">Capped for sponsorship</span><span></span><span class="num fp-n neg">max ${x.total}</span></div>` : ''}</div>`; };
   const parts = l ? partsOf(l) : '';
   const an = k.analyzed ? peekAnalysis(key) : null, A = an && an.job && an.job.analysis;
   const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and a fit score.</p>`
@@ -1749,15 +1755,22 @@ function dateIssues(hist) {
   if (hist.some((h) => daysFrom(h.d) > 0)) out.push('A status date is in the future.');
   return out;
 }
-function formError(html) { const e = $('#formErr'); e.innerHTML = html; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }
+/* A form error names the fields it is about: they get aria-invalid and a red outline, and focus moves to the first one. */
+function formError(html, fields) {
+  const e = $('#formErr'); e.innerHTML = html; e.hidden = false; e.setAttribute('role', 'alert');
+  $$('#drawer [aria-invalid]').forEach((x) => { x.removeAttribute('aria-invalid'); if (x.getAttribute('aria-describedby') === 'formErr') x.removeAttribute('aria-describedby'); });
+  const els = (fields || []).map((k) => $('#f-' + k)).filter(Boolean);
+  els.forEach((x) => { x.setAttribute('aria-invalid', 'true'); x.setAttribute('aria-describedby', 'formErr'); x.addEventListener('input', () => x.removeAttribute('aria-invalid'), { once: true }); });
+  if (els[0]) els[0].focus(); else e.scrollIntoView({ block: 'nearest' });
+}
 const subRows = (sel, keys) => $$(sel).map((li) => { const o = { id: li.dataset.round || li.dataset.contact }; for (const k of keys) { const el = li.querySelector(`[data-k="${k}"]`); o[k] = (el.value || '').trim(); } return o; });
 function submitForm(e) {
   e.preventDefault();
   const g = (k) => ($('#f-' + k).value || '').trim();
-  if (!g('company') || !g('role')) return formError('Add a company and a role to save.');
+  if (!g('company') || !g('role')) return formError(!g('company') && !g('role') ? 'Add a company and a role to save.' : !g('company') ? 'Add a company to save.' : 'Add a role to save.', ['company', 'role'].filter((k) => !g(k)));
   const rawUrl = g('url'), url = safeUrl(rawUrl);
-  if (rawUrl && !url) return formError('The posting link must start with http:// or https://.');
-  for (const k of ['deadline', 'applied', 'nextDate', 'followedUp', 'snoozeUntil']) if (g(k) && !parse(g(k))) return formError('Use a valid date.');
+  if (rawUrl && !url) return formError('The posting link must start with http:// or https://.', ['url']);
+  for (const k of ['deadline', 'applied', 'nextDate', 'followedUp', 'snoozeUntil']) if (g(k) && !parse(g(k))) return formError('Use a valid date.', [k]);
   const rounds = subRows('#rounds li', ['date', 'time', 'kind', 'with', 'notes']).filter((r) => r.date || r.with || r.notes);
   const contacts = subRows('#contacts li', ['name', 'title', 'email', 'link', 'note']).filter((c) => c.name || c.email || c.link || c.note).map((c) => Object.assign(c, { link: safeUrl(c.link) }));
   if (rounds.some((r) => r.date && !parse(r.date))) return formError('Use a valid date for each interview round.');
