@@ -6,6 +6,17 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.10.0 · Consistency pass and offers (Dec 12, 2026)
+A strict page-by-page audit against Apple's HIG and DESIGN.md, at 1440, 1024 and 390 wide in light and dark. Every rule is in DESIGN.md §12.
+- **One look per control.** The header *Add application* is the same filled button on every page that shows it (it used to step down to tinted on some), with a plus glyph; on a phone it is a plain plus icon like the other header icons. Search, the track and sponsorship pop-ups and the View menu share one height, fill and shape; the listings search placeholder is no longer cut off.
+- **Glyphs.** Navigation links end in `›` and back links start with `‹`; menu paths read "Settings › Claude API"; the View menu and disclosure rows use real chevrons instead of `▾`, `▶` and `▼`. Buttons no longer carry arrows.
+- **Rows never carry a filled button.** The first queue item's Analyze is tinted like the rest, and Save / Analyze size to their label instead of 132 px pills.
+- **Dashboard numbers** use one stat cell in the pace strip and in Results (caption, number, one line of context).
+- **Colour.** "Tomorrow" and "in 2 days" are orange, not red; red is kept for due today, overdue and blocked. Light-mode orange is now `#AD5200`, which reads as orange beside red and still passes 4.5:1. Sidebar counts stay grey.
+- **Smaller fixes.** The current job step is a tinted fill instead of an outline ring; the list's Status pop-up has the standard chevron and no stray lines; page subtitles are one short sentence (the Fit / estimate legend moved next to the listings count) and are hidden on a phone; phone list cards keep every value in the value column.
+- **Pay and offers.** Applications have a Pay field (shown from the posting when you have not entered one), on board cards from Interviewing on, beside the role in the list and in CSV import/export. *Insights › Offers* compares offers side by side: pay, location, path after the internship and the date you have to answer.
+- Tests: the end-to-end flow finds the listings search by its new placeholder; all unit, backend and browser tests pass.
+
 ## 0.9.0 · For F-1 students: the path after the internship (Dec 11, 2026)
 For international students the question after "can I do this internship?" is "can I stay?". This release adds what decides that answer, and the paperwork around it.
 - **Path after the internship.** Every employer gets a line on the job page and in the preview: *Blocked*, *Unlikely*, *Possible*, *Strong* or *Unknown*, with the reasons (posting wording, E-Verify, sponsorship records, the H-1B cap). A new strategy setting in *Job search*, "Path to stay", keeps Unlikely and Blocked listings out of today's queue and Top priority; "Experience first" (the default) shows them.

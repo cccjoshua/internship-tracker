@@ -131,7 +131,7 @@ def apps():
             nextText="Follow up with the recruiter", nextDate=iso(1)),
         app(3, "Copperline Telecom", "Data Engineer Intern", "DE", "oa", [("saved", -20), ("applied", -18), ("oa", -4)], location="Plano, TX",
             nextText="Finish the online assessment", nextDate=iso(2)),
-        app(4, "Juniper Atlas", "Data Science Intern", "DS", "interview", [("saved", -30), ("applied", -28), ("interview", -2)], location="Austin, TX",
+        app(4, "Juniper Atlas", "Data Science Intern", "DS", "interview", [("saved", -30), ("applied", -28), ("interview", -2)], location="Austin, TX", pay="$46/hr",
             rounds=[{"id": "r1", "d": iso(3), "t": "10:00", "type": "Technical", "who": "", "notes": ""}]),
         app(5, "Ridgeway Insurance", "Business Intelligence Intern", "BIE", "rejected", [("saved", -40), ("applied", -38), ("rejected", -10)], location="Dallas, TX"),
         app(6, "Sable Creek Games", "Backend Engineer Intern", "SWE", "applied", [("saved", -9), ("applied", -7)], location="Remote (US)"),

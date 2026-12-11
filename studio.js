@@ -40,7 +40,7 @@ const ccOK = () => { const c = AI.status && AI.status.claudeCode; return !!(c &&
 const ready = (task) => !!(AI.status && AI.status.stub) || (prov(task) === 'pro' ? (ccOK() || (AI.status.config.fallback && aiReady())) : aiReady());
 const usesPro = (task) => prov(task) === 'pro' && ccOK();
 function costLabel(task, e) { return usesPro(task) ? `${esc(modelName(task))} · Claude Pro · no API cost` : `${esc(modelName(task))} · ≈ ${money(e)}`; }
-const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed in with your Claude plan (Settings → Claude API)' : 'Add an API key in Settings → Claude API';
+const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed in with your Claude plan (Settings › Claude API)' : 'Add an API key in Settings › Claude API';
 /* Toast text for a finished call: what it cost, or that Claude Pro did it. */
 function usedText(u) {
   if (!u) return '';
@@ -213,7 +213,7 @@ function questionTarget(q) {
 }
 function questionList(qs, closeDialog) {
   return `<div class="notice fix"><div class="fix-b"><b>Claude needs ${qs.length > 1 ? 'these facts' : 'this fact'} from you</b><span class="sub">Write the answer in your Profile so the next update can use it. Each button opens the right entry with a new fact ready to type.</span>
-    <ul class="fixlist">${qs.map((q) => { const { text, en, alt } = questionTarget(q); return `<li><span class="fix-w"><span class="fix-t">${esc(text)}</span></span><span class="fix-a">${en ? `<button class="btn sm" type="button" data-goto="fact:${esc(en.e.id)}" ${closeDialog ? 'data-close' : ''}>Answer in ${esc(entryName(en.k, en.e))} →</button>` : `<button class="btn sm ghost" type="button" data-goto="${alt[0]}" ${closeDialog ? 'data-close' : ''}>Answer in ${esc(alt[1])} →</button>`}</span></li>`; }).join('')}</ul></div></div>`;
+    <ul class="fixlist">${qs.map((q) => { const { text, en, alt } = questionTarget(q); return `<li><span class="fix-w"><span class="fix-t">${esc(text)}</span></span><span class="fix-a">${en ? `<button class="btn sm" type="button" data-goto="fact:${esc(en.e.id)}" ${closeDialog ? 'data-close' : ''}>Answer in ${esc(entryName(en.k, en.e))}</button>` : `<button class="btn sm ghost" type="button" data-goto="${alt[0]}" ${closeDialog ? 'data-close' : ''}>Answer in ${esc(alt[1])} ›</button>`}</span></li>`; }).join('')}</ul></div></div>`;
 }
 const cssq = (x) => (window.CSS && CSS.escape ? CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
 function goTo(target) {
@@ -908,7 +908,7 @@ function matchPanel(J, a) {
     <div class="fps">${f.parts.map(bar).join('')}</div>
     <div class="kw-l"><span class="sk-l">Required</span>${chips(f.skills.reqHit, 'v-yes')}${chips(f.skills.reqMiss, 'miss')}${!f.skills.reqHit.length && !f.skills.reqMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
     <div class="kw-l"><span class="sk-l">Preferred</span>${chips(f.skills.optHit, 'v-yes')}${chips(f.skills.optMiss, 'miss')}${!f.skills.optHit.length && !f.skills.optMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
-    <p class="sub">Credit follows the evidence in your Profile: shown in a job 100% · ▪ shown in a project 90% · ◦ only listed 70%${inferred.size ? ' · ~ inferred from a related skill 50% (confirm before you claim it)' : ''}. ${[...depth.values()].includes('listed') ? '<button type="button" class="linkbtn" data-goto="sec:projects">Show a listed skill in a project →</button>' : ''}</p>
+    <p class="sub">Credit follows the evidence in your Profile: shown in a job 100% · ▪ shown in a project 90% · ◦ only listed 70%${inferred.size ? ' · ~ inferred from a related skill 50% (confirm before you claim it)' : ''}. ${[...depth.values()].includes('listed') ? '<button type="button" class="linkbtn" data-goto="sec:projects">Show a listed skill in a project ›</button>' : ''}</p>
     ${f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}</section>`;
 }
 /* Where this draft stands: written by Claude or you, reviewed by you, exported (this exact content), applied. */
@@ -981,7 +981,7 @@ function stepHero(J) {
   return `<section class="panel step-hero"><div class="sh-main"><h2>Analyze the posting</h2>
       <p class="sub">Claude reads the posting once. Everything after this step uses the result, and fit and eligibility are computed here for free.</p>
       <ul class="gets">${gets.map(([b, t]) => `<li><b>${b}</b><span>${t}</span></li>`).join('')}</ul></div>
-    <div class="sh-act">${act}<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/resume">Skip to the resume →</a></div></section>`;
+    <div class="sh-act">${act}<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/resume">Skip to the resume ›</a></div></section>`;
 }
 const isTailored = () => !!(ST.notes && ST.notes.model);
 /* After analysis: the decision in one place, and the next step. */
@@ -1024,12 +1024,12 @@ function verdict(J, a, f) {
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
     ${fitRing(f)}
     <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
-      <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} →</button>` : ''}</li>`).join('')}</ul></div>
+      <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} ›</button>` : ''}</li>`).join('')}</ul></div>
     <div class="vd-next">${afterApply(J, id) || (blocked
-      ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway →</a>`
-      : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
-        : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway →</a>`
-        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]} →</a><span class="sub">${next[2]}</span>`)}</div></section>`;
+      ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway ›</a>`
+      : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway ›</a>`
+        : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway ›</a>`
+        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]}</a><span class="sub">${next[2]}</span>`)}</div></section>`;
 }
 /* Once you have applied, the next step is about the application (follow up, a referral, the interview), not about
    writing more documents for it. Closed applications get no call to action. */
@@ -1042,7 +1042,7 @@ function afterApply(J, id) {
   const what = a.status === 'applied'
     ? `Applied ${esc(I.fmt(on))}${follow ? ` · follow up ${I.daysFrom(follow) <= 0 ? '<b>now</b>' : 'on ' + esc(I.fmt(follow))}` : ''}${(a.contacts || []).length ? '' : ' · no contact logged yet: a referral is the strongest lever left'}`
     : `${esc(I.LABEL[a.status] || a.status)}${a.nextText ? ` · next: ${esc(a.nextText)}${a.nextDate ? ' (' + esc(I.fmt(a.nextDate)) + ')' : ''}` : ''}`;
-  return `<button class="btn primary" type="button" data-open="${esc(a.id)}">${a.status === 'applied' ? 'Log a follow-up or contact' : 'Update the next step'}</button><a class="linkbtn" href="#job/${id}/apply">Your application kit →</a><span class="sub">${what}</span>`;
+  return `<button class="btn primary" type="button" data-open="${esc(a.id)}">${a.status === 'applied' ? 'Log a follow-up or contact' : 'Update the next step'}</button><a class="linkbtn" href="#job/${id}/apply">Your application kit ›</a><span class="sub">${what}</span>`;
 }
 function pasteBox() {
   return ST.paste ? `<section class="panel"><h2>Paste the job description <small>use this when the posting page cannot be read, or to analyze a newer version</small></h2>
@@ -1121,7 +1121,7 @@ function versionsSel(doc) {
 }
 function stepNav(J, prev, next) {
   const id = esc(encodeURIComponent(J.id)), L = { overview: 'Analyze', resume: 'Resume', letter: 'Cover letter', apply: 'Apply' };
-  return `<nav class="stepnav" aria-label="Previous and next step">${prev ? `<a class="btn ghost" href="#job/${id}/${prev}">← ${L[prev]}</a>` : ''}<span class="grow"></span>${next.map(([k, primary, label]) => `<a class="btn${primary ? ' primary' : ''}" href="#job/${id}/${k}">${label || 'Next: ' + L[k]} →</a>`).join('')}</nav>`;
+  return `<nav class="stepnav" aria-label="Previous and next step">${prev ? `<a class="btn ghost" href="#job/${id}/${prev}">‹ ${L[prev]}</a>` : ''}<span class="grow"></span>${next.map(([k, primary, label]) => `<a class="btn${primary ? ' primary' : ''}" href="#job/${id}/${k}">${label || 'Next: ' + L[k]}</a>`).join('')}</nav>`;
 }
 /* ---------- resume score (core.resumeScore) and its panel ---------- */
 function rsScore(m, J) {
@@ -1133,11 +1133,11 @@ function rsScore(m, J) {
 const RS_BAND = (t) => t === null ? '' : t >= 85 ? 'Strong' : t >= 70 ? 'Good, a few fixes' : t >= 55 ? 'Needs work' : 'Weak';
 function fixRef(f) {
   const r = f.ref || {};
-  if (r.bullet) return `<button type="button" class="linkbtn" data-goto="bul:${esc(r.bullet)}">Go to the bullet →</button>`;
-  if (r.action === 'fit1') return `<button type="button" class="linkbtn" data-jb="fit1">Fix it for me →</button>`;
-  if (r.goto === 'skills') return `<button type="button" class="linkbtn" data-goto="rskills">Open Technical Skills →</button>`;
-  if (r.entry && ST.model) { for (const sc of ST.model.sections) for (const e of sc.entries || []) if (e.id === r.entry && (e.bullets || [])[0]) return `<button type="button" class="linkbtn" data-goto="bul:${esc(e.bullets[0].id)}">Go to the entry →</button>`; }
-  if (r.goto === 'basics') return `<button type="button" class="linkbtn" data-goto="fld:basics.linkedin">Profile › Basics →</button>`;
+  if (r.bullet) return `<button type="button" class="linkbtn" data-goto="bul:${esc(r.bullet)}">Go to the bullet ›</button>`;
+  if (r.action === 'fit1') return `<button type="button" class="linkbtn" data-jb="fit1">Fix it for me ›</button>`;
+  if (r.goto === 'skills') return `<button type="button" class="linkbtn" data-goto="rskills">Open Technical Skills ›</button>`;
+  if (r.entry && ST.model) { for (const sc of ST.model.sections) for (const e of sc.entries || []) if (e.id === r.entry && (e.bullets || [])[0]) return `<button type="button" class="linkbtn" data-goto="bul:${esc(e.bullets[0].id)}">Go to the entry ›</button>`; }
+  if (r.goto === 'basics') return `<button type="button" class="linkbtn" data-goto="fld:basics.linkedin">Profile › Basics</button>`;
   return '';
 }
 function scorePanel() {
@@ -1186,12 +1186,12 @@ function studioPanel(J, st) {
   const why = !ready('tailor') ? notReadyTip('tailor') : !a && !ready('analyze') ? 'Analyze the posting first (step 1)' : '';
   if (!ST.model) {
     return `<section class="panel rs-start" id="studio"><h2>Build the resume for this job</h2>
-      ${!P.data || !P.data.basics.name ? '<div class="notice warn"><span>Your Profile is empty, and it is the only source of facts. <a href="#profile">Fill it in first →</a></span></div>' : ''}
+      ${!P.data || !P.data.basics.name ? '<div class="notice warn"><span>Your Profile is empty, and it is the only source of facts. <a href="#profile">Fill it in first ›</a></span></div>' : ''}
       <div class="choices">
         <div class="choice rec"><div class="ch-h"><b>Tailor with Claude</b><span class="chip v-yes">Recommended</span></div>
           <p>Writes from your Profile’s confirmed facts only, covers this posting’s keywords where they are true, and follows your ${esc(J.track)} playbook. Every bullet shows its source.</p>
           <div class="ch-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div>
-          ${!a ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}">Go to step 1 →</a>` : ''}</div>
+          ${!a ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}">Go to step 1 ›</a>` : ''}</div>
         <div class="choice"><div class="ch-h"><b>Start from your master resume</b><span class="chip tag">Free</span></div>
           <p>Your Profile’s resume bullets, ordered for ${esc(J.track)} and fitted to one page. Instant; you edit it yourself. You can still tailor it with Claude later.</p>
           <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
@@ -1225,7 +1225,7 @@ function studioPanel(J, st) {
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>
         <div class="rs-pane" id="rsp-edit" role="tabpanel" aria-labelledby="rst-edit" ${pane === 'edit' ? '' : 'hidden'}>
-          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'item') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review →</button>` : ''}
+          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'item') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review ›</button>` : ''}
           <div class="rs-editw" id="rsEditW">${rsEditor(ST.model)}</div>
         </div>
         <div class="rs-pane" id="rsp-review" role="tabpanel" aria-labelledby="rst-review" ${pane === 'review' ? '' : 'hidden'}>
@@ -1291,11 +1291,11 @@ function applyPanel(J, st, appliedOn) {
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
   const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? '!' : '✓') : '○'}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
-    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make} →</a>`}</div></div>`;
+    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
-  const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me →</button>` : '',
-    rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them →</a>` : '',
-    a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it →</a>` : ''].filter(Boolean);
+  const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
+    rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
+    a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
     ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
   /* F-1 answers the forms keep asking, from Settings › Work authorization. Truthful by construction: the internship is
@@ -1490,7 +1490,7 @@ function letterForm(J) {
     <div class="row"><button class="btn primary" type="button" data-lt="write" ${ready('cover') && !LT.busy ? '' : 'disabled'}>${LT.busy ? `Writing… (about ${usesPro('cover') ? '1 min' : '20–40 s'})` : `${LT.model ? 'Rewrite the letter' : 'Write with Claude'}`}</button>
       <span class="sub">${costLabel('cover', e)} · uses your Profile${(cl.samples || []).length ? ` and the style of ${plural(cl.samples.length, 'past letter')}` : ''}${ST.model ? ' and this job’s resume' : ''}</span>
       <span class="grow"></span>${LT.model ? '' : '<button class="btn ghost" type="button" data-lt="blank">Start from a template · free</button>'}</div>
-    ${(cl.samples || []).length ? '' : '<p class="sub">Tip: add one or two of your past letters in <a href="#profile/cover">Profile → Cover letters</a> so drafts sound like you.</p>'}</div>`;
+    ${(cl.samples || []).length ? '' : '<p class="sub">Tip: add one or two of your past letters in <a href="#profile/cover">Profile › Cover letters</a> so drafts sound like you.</p>'}</div>`;
 }
 function letterEditor(m) {
   const t = (path, val, cls = '', ph = '') => `<input type="text" class="${cls}" data-lt-p="${path}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
@@ -1518,9 +1518,9 @@ function ltRwPanel(p) {
 function letterPanel(J, st) {
   const a = st.job && st.job.analysis, doc = st.letter;
   const id = esc(encodeURIComponent(J.id));
-  if (!a && !ready('analyze')) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1 →</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
+  if (!a && !ready('analyze')) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
   if (!LT.model) return `<section class="panel rs-start"><h2>Write the cover letter <small>optional</small></h2><p class="sub">One page, same header and font as your resume. Many internship applications don’t ask for one; skip this step if this one doesn’t.</p>
-    ${ST.model ? '' : `<div class="notice"><span>Tip: build the resume first. The letter then reuses its strongest points, so both tell the same story. <a href="#job/${id}/resume">Go to the resume →</a></span></div>`}${letterForm(J)}</section>${stepNav(J, 'resume', [['apply', false, 'Skip to Apply']])}`;
+    ${ST.model ? '' : `<div class="notice"><span>Tip: build the resume first. The letter then reuses its strongest points, so both tell the same story. <a href="#job/${id}/resume">Go to the resume ›</a></span></div>`}${letterForm(J)}</section>${stepNav(J, 'resume', [['apply', false, 'Skip to Apply']])}`;
   const n = LT.notes;
   const lorigin = n && n.model ? `<span class="chip v-yes">Written with Claude</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : '<span class="chip tag">Draft</span>';
   return `<section class="panel rs"><div class="rs-top"><div class="rs-origin"><div class="row">${lorigin}<span id="ltState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${lifecycle(doc, 'letter', J)}</div>
@@ -1674,7 +1674,7 @@ async function tailor() {
   I.openDialog(`<form class="mbody" id="tlForm" method="dialog"><h2 id="dlgTitle">${page ? 'Update' : 'Tailor'} the resume for ${esc(J.company)}</h2>
     <p class="empty">${page ? `Claude edits ${mine ? 'the page you have now' : `your ${esc(J.track)} base resume`}: it keeps the sections, entries and wording, and changes only what makes it fit this posting better (true keywords, a stronger point, skill order). Every change is listed afterwards.` : 'Claude writes from your Profile only (confirmed points), targets this posting’s keywords and follows your resume rules.'} ${mine ? 'Your current page is kept as a version.' : ''}</p>
     <div class="grid2"><label class="field"><span>Track</span><select id="tlTrack">${trackOpts}</select><span class="hint">sets the lead-with order from your Profile</span></label>
-      <label class="field"><span>Model</span><input type="text" readonly value="${esc(modelName('tailor'))}"><span class="hint">change in Settings → Claude API</span></label></div>
+      <label class="field"><span>Model</span><input type="text" readonly value="${esc(modelName('tailor'))}"><span class="hint">change in Settings › Claude API</span></label></div>
     <label class="field"><span>Instructions for this version <span class="hint">optional</span></span><textarea id="tlIns" rows="3" placeholder="e.g. Lead with the tracker project; keep the TrailUp project off"></textarea></label>
     <label class="switch"><input type="checkbox" id="tlPost" ${cfg.includePosting ? 'checked' : ''}> Include a trimmed posting excerpt (better wording, about 1.5K more input tokens)</label>
     ${page ? '<label class="switch"><input type="checkbox" id="tlFresh"> Start over: rebuild the page from my Profile instead of editing it</label>' : ''}
@@ -2139,7 +2139,7 @@ function rDocs() {
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
   return `${base}<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
       <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${DOCS.kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
-      <span class="hint">File names follow Profile → Basics</span></div>
+      <span class="hint">File names follow Profile › Basics</span></div>
     ${DOCS.list.length ? (rows.length ? `<div class="dgrps">${tables}</div>` : '<div class="panel"><p class="empty">Nothing matches.</p></div>')
       : `<div class="panel" style="align-items:flex-start"><h2>No job documents yet</h2><p class="empty">Open a job from New listings or Applications, then build its resume (step 2) or cover letter (step 3). Every draft shows up here, grouped by track, with one-click downloads.</p><div class="row"><a class="btn tint" href="#inbox">Go to New listings</a></div></div>`}`;
 }

@@ -1542,6 +1542,8 @@ def studio_index():
             if a and analysis_state(rec) != "stale":
                 # Just what the page needs to check eligibility on the listing rows (no posting text).
                 out[rec["key"]]["fitIn"] = {k: a.get(k) for k in ("audience", "sponsorship", "location", "requiredSkills", "preferredSkills", "redFlags")}
+                if isinstance(a.get("pay"), str) and a["pay"].strip():
+                    out[rec["key"]]["pay"] = a["pay"].strip()[:80]  # as written in the posting; shown when the application has no pay of its own
     for kind, folder in DOC_DIRS.items():
         for f in sorted(glob.glob(_p(folder, "*.json"))):
             d = _read(f, None)

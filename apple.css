@@ -1608,3 +1608,136 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 .lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked,
 tr.peeking,tr.peeking td,.card.peeking{box-shadow:none;background:transparent;outline:none}
 @media (hover:hover){.lrow.peeking:hover,.tmatch li.peeking:hover,.todo li.peeking:hover,tr.peeking:hover td{background:var(--row-hover)}}
+
+/* ======================================================================================================
+   Consistency pass (Dec 12, 2026) — one look per control, on every page. See DESIGN.md §12.
+   ====================================================================================================== */
+
+/* 1. Header "Add application": the same filled button on every page that shows it (Dashboard, Applications,
+      New listings). It no longer steps down to tinted on some pages; rows never carry a filled button, so it
+      stays the only filled button in those views. */
+body:has(#view .btn.primary) #addBtn,
+body:has(#view .btn.primary) #addBtn:hover{background:var(--accent);color:#fff;filter:none}
+#addBtn{display:inline-flex;align-items:center;gap:6px}
+#addBtn .ico{width:12px;height:12px;flex:none}
+
+/* 2. Toolbar: search, pop-up buttons and the view menu share one height (30), one fill and one shape. */
+.tools{align-items:center}
+.tools #q,.tools select{height:30px;min-height:30px;box-sizing:border-box;border:0;border-radius:999px;
+  background-color:var(--fill);box-shadow:none;font-size:13px}
+.tools select{padding:0 30px 0 12px;color:var(--ink)}
+.tools #q{width:280px;padding-top:0;padding-bottom:0}
+.tools select:hover,.tools #q:hover{background-color:color-mix(in srgb,var(--fill) 100%,var(--line) 40%)}
+.tools #q:focus,.tools select:focus{background-color:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+.lbar [data-action="view-menu"],.segctl,.stagef{min-height:30px}
+.btn .chev,.chev{display:inline-block;width:10px;height:10px;flex:none;vertical-align:-1px}
+.btn .chev{margin-left:4px;opacity:.8}
+
+/* 3. Row actions are compact and never filled: Save / Analyze size to their label, with a shared minimum
+      width so a column of them still lines up. */
+.tmatch li .lacts .s-main .btn,.todo li .lacts .s-main .btn{min-width:76px}
+.tmatch li .lacts .s-main .btn.primary{background:var(--sel);color:var(--btn2-text)}
+
+/* 4. One stat component. The Dashboard pace strip and Results use the same cell: a caption, a 22 pt number,
+      then one line of context, in equal columns separated by hairlines. */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:12px 0;align-items:stretch}
+.strip .si{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;
+  column-gap:10px;row-gap:2px;padding:0 18px;border-left:.5px solid var(--line)}
+.strip .si:first-child{border-left:0}
+.strip .sk{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.strip .sv{grid-column:1;font-size:22px;line-height:28px;min-height:28px;font-weight:600;align-items:baseline;padding:0}
+.strip .sv span{font-size:15px}
+.strip .meter{grid-column:2;align-self:center;width:auto;max-width:96px}
+.strip .ss{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.strip .si>.ss:nth-child(2){grid-row:2;align-self:center;line-height:28px} /* "Nothing due" when there is no number */
+.strip form{grid-column:1/-1}
+.outcomes{gap:0;margin:2px 0 0}
+.outcomes>div{background:none;border-radius:0;padding:4px 16px;border-left:.5px solid var(--line)}
+.outcomes>div:first-child{border-left:0;padding-left:0}
+.outcomes b{line-height:28px}
+@media (max-width:1100px){
+  .strip{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+  .strip .si:nth-child(3){border-left:0}
+}
+@media (max-width:640px){
+  .outcomes{row-gap:12px}
+  .outcomes>div:nth-child(3){border-left:0;padding-left:0}
+}
+
+/* 5. Sidebar counts are always secondary grey (Mail, Reminders): urgency is shown on the Dashboard itself. */
+.nav .n.hot{color:var(--muted);font-weight:400;background:none}
+
+/* 6. Job steps: the current step is a tinted fill, not an outline ring (DESIGN.md §6). */
+.jsteps a[aria-current]{box-shadow:var(--card-shadow);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+
+/* 7. Status pop-up in the Applications list: no inset shadow lines; a fill appears under the pointer. */
+.stwrap .stsel{box-shadow:none;background-color:transparent;border:0}
+.stwrap .stsel:hover{background-color:var(--fill)}
+.stwrap .stsel:focus-visible{background-color:var(--fill)}
+
+/* 8. Phone header: four identical 44 pt icon buttons; Add is the same plain icon in the accent colour,
+      not a filled circle. Page subtitles are hidden on a phone (the tab bar and title say where you are). */
+@media (max-width:760px){
+  #addBtn,body:has(#view .btn.primary) #addBtn{width:44px;height:44px;border-radius:50%;background:transparent;color:var(--accent-text);gap:0}
+  #addBtn:hover,body:has(#view .btn.primary) #addBtn:hover{background:var(--fill)}
+  #addBtn::before{content:none}
+  #addBtn .ico{width:18px;height:18px}
+  #addBtn .lbl-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .top:has(#addBtn:not([hidden])) .titlebar{padding-right:184px}
+  .titlebar .sub{display:none}
+  .tools #q{width:auto}
+}
+
+/* 9. Navigation links end in a chevron (›), never an arrow; back links start with ‹. */
+.crumb{display:inline-flex;align-items:center;gap:2px}
+/* Disclosure rows use one chevron everywhere (the drawer sections' "›", rotated when open), never the
+   browser's ▶ / ▼ triangles. */
+details.why>summary,details.pf-todo>summary{list-style:none;display:flex;align-items:baseline;gap:6px;cursor:pointer}
+details.why>summary::-webkit-details-marker,details.pf-todo>summary::-webkit-details-marker{display:none}
+details.why>summary::before,details.pf-todo>summary::before{content:"›";flex:none;display:inline-block;width:10px;color:var(--faint);
+  font-weight:600;transition:transform .15s var(--ease)}
+details.why[open]>summary::before,details.pf-todo[open]>summary::before{transform:rotate(90deg)}
+.el-q>summary::after{content:"\00a0›"}
+.el-q[open]>summary::after{content:"\00a0›";display:inline-block;transform:rotate(90deg)}
+/* Strip numbers sit at the start of their cell; legends keep a little air between their marks */
+.strip .sv{justify-content:flex-start;min-width:0}
+.legend{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.legend i+*,.legend i{margin-left:2px}
+.inbox-head .legend{color:var(--muted);font-size:12px;gap:4px}
+.inbox-head .legend .lg-pri{margin-left:8px}
+@media (prefers-reduced-motion:reduce){details.why>summary::before,details.pf-todo>summary::before{transition:none}}
+/* Pay and offers (Dec 12, 2026) */
+.pay{font-variant-numeric:tabular-nums}
+.card .meta .pay{color:var(--ink);font-weight:500}
+.tscroll{overflow-x:auto}
+.offer-t{border-collapse:collapse}
+.offer-t th{text-align:left;color:var(--muted);font-weight:500;border-bottom:.5px solid var(--line)}
+.offer-t td{vertical-align:top;border-bottom:.5px solid var(--line);font-size:13px}
+.offer-t tbody tr:last-child td{border-bottom:0}
+.offer-t tbody tr{cursor:pointer}
+.offer-t .co button{all:unset;cursor:pointer;font-weight:600;color:var(--ink)}
+.offer-t .co button:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px;border-radius:4px}
+.offer-t .sub2,.offer-t .na-s{display:block;color:var(--muted);font-size:12px}
+.path-t{font-weight:600}
+.path-t.path-strong,.path-t.path-possible{color:var(--good)}
+.path-t.path-unlikely,.path-t.path-blocked{color:var(--warn)}
+.path-t.path-unknown{color:var(--muted);font-weight:400}
+/* Status pop-up uses the same up/down chevron as every other pop-up button (not a ▼ triangle). */
+.stwrap select.stsel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12' fill='none' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 4.5 4 1.5l3 3M1 7.5l3 3 3-3'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right 4px center!important;background-size:7px 11px!important;padding-right:18px}
+/* Light-mode orange that reads as orange, not red, and still passes 4.5:1 on white and on grey cards (4.72:1).
+   Red stays for overdue and blocked; orange for due within 3 days and "needs a next step". */
+:root{--warn:#AD5200}
+/* Disclosure summaries flow as one line of text (the chevron sits inline), so long hints wrap under the title */
+details.why>summary,details.pf-todo>summary{display:block}
+details.why>summary::before,details.pf-todo>summary::before{margin-right:6px;text-align:center}
+/* Settings / Profile pane titles: the caption sits right under the title */
+.sbody>.panel>h2{line-height:1.25}
+.sbody>.panel>h2 small{margin-top:4px;line-height:1.35}
+/* Phone list cards: label column fixed, every value (including two-line ones such as Next action) in the value column */
+@media (max-width:760px){
+  .tsec td[data-label]{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:6px;row-gap:1px;align-items:baseline}
+  .tsec td[data-label]::before{grid-column:1;grid-row:1 / span 3}
+  .tsec td[data-label]>*{grid-column:2;max-width:none;display:block}
+  .tsec td[data-label]:not(:has(*:not(:empty))):empty,.tsec td[data-label]:empty{display:none}
+}

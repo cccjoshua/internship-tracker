@@ -20,8 +20,10 @@ const daysFrom = (s) => { const p = parse(s); return p ? Math.round((p - TODAY) 
 const fmt = (s) => { const p = parse(s); if (!p) return '—'; const o = { month: 'short', day: 'numeric' }; if (p.getFullYear() !== TODAY.getFullYear()) o.year = 'numeric'; return p.toLocaleDateString('en-US', o); };
 const maxDate = (x, y) => (!y || (x && x > y)) ? x : y;
 const ago = (s) => { const n = -daysFrom(s); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
+/* Disclosure glyphs (DESIGN.md §12): a pull-down ends in a chevron, never a ▾ character. */
+const CHEV_DOWN = '<svg class="chev" aria-hidden="true" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.75 5 6.25l2.5-2.5"/></svg>';
 const dueText = (n) => n < 0 ? `${-n}d overdue` : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
-const dueCls = (n) => n <= 1 ? 'hot' : n <= 3 ? 'soon' : '';
+const dueCls = (n) => n <= 0 ? 'hot' : n <= 3 ? 'soon' : ''; // red = due today or overdue; orange = within 3 days (DESIGN.md §4)
 const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
 
 /* ---------- links ---------- */
@@ -46,9 +48,11 @@ const DISMISS_REASONS = [['location', 'Location doesn’t work'], ['skills', 'Sk
 const DISMISS_LABEL = Object.fromEntries(DISMISS_REASONS);
 const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', 'Withdrawn', 'You stepped back'], ['ghosted', 'No response', 'Silent for weeks'], ['missed', 'Missed deadline', 'Saved but not submitted'], ['expired', 'Posting closed', 'The job was taken down']];
 
+/* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
+function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
-  return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
+  return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
     nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
 }
 /* Follow-ups are logged separately from stage history so they never change the application's stage. */
@@ -338,7 +342,7 @@ async function ingestClips() {
       if (!added.length) checkpoint();
       const d = (c.at || '').slice(0, 10) || iso(TODAY);
       const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), trackAuto: !c.track || c.track === inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
-        sponsor: c.sponsor || 'unknown', source: c.source || '', notes: [c.source ? `Added from ${c.source} with the Chrome extension.` : 'Added with the Chrome extension.', c.pay ? `Pay: ${c.pay}.` : '', c.workMode ? `Work mode: ${c.workMode}.` : '', c.notes].filter(Boolean).join(' '),
+        sponsor: c.sponsor || 'unknown', source: c.source || '', pay: String(c.pay || '').slice(0, 80), notes: [c.source ? `Added from ${c.source} with the Chrome extension.` : 'Added with the Chrome extension.', c.pay ? `Pay: ${c.pay}.` : '', c.workMode ? `Work mode: ${c.workMode}.` : '', c.notes].filter(Boolean).join(' '),
         history: [{ s: 'saved', d }] });
       if (c.status === 'applied') setStatus(a, 'applied');
       if (c.facts) applyFacts(a, c.facts);
@@ -540,11 +544,11 @@ const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { 
 /* ---------- views ---------- */
 const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
-  board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
-  table: ['Applications', () => 'Select a company to edit; select a column to sort'],
+  board: ['Applications', () => 'Drag a card to change its stage'],
+  table: ['Applications', () => 'Select a row to edit it, or a column to sort'],
   insights: ['Insights', () => 'Pipeline, pace and what is working, from your own applications'],
-  inbox: ['New listings', () => 'Ranked by your rules · plain circle = estimate, blue ring = Fit · select a row to see why'],
-  settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
+  inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
+  settings: ['Settings', () => 'Changes are saved right away. Undo with ' + MOD + 'Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
 function backCrumb() {
@@ -576,7 +580,7 @@ function kitLine(x, always) {
 }
 const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
-const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 1 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
+const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 0 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
 const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app="${a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button>`;
 /* ---------- employer checks (E-Verify you confirmed on USCIS's search; H-1B cap) ---------- */
@@ -671,9 +675,9 @@ R.dashboard = () => {
     ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
     : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
-  /* Exactly one filled button on the dashboard: the first thing in today's queue. */
-  const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x, i) => i ? qli(x) : qli(x).replace(/class="btn sm( tint)?"/, 'class="btn sm primary"')).join('')}</ul>
-    <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue →</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved →</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority →</a></div>`
+  /* Row actions are never filled (DESIGN.md §6); the queue order already puts the next action first. */
+  const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x) => qli(x)).join('')}</ul>
+    <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue ›</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
     : `<p class="empty">Nothing queued. Save listings you want to apply to, or check New listings after the next refresh.</p>`;
   const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
   const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
@@ -702,7 +706,7 @@ R.dashboard = () => {
     <div class="si"><span class="sk">This week</span>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `${goalBtn('weekly', wDone, wG)}${meter(wDone, wG)}<span class="ss">${wDone >= wG ? 'Weekly goal met' : `${wG - wDone} to go`}</span>`}</div>
     <div class="si"><span class="sk">Needs you</span>${due3.length ? `<button class="sv mono" type="button" data-action="attn-focus" aria-label="${due3.length} need you, show them">${due3.length}</button><span class="ss">${overdue ? `<span class="due hot">${overdue} overdue</span>` : 'within 3 days'}</span>` : '<span class="ss">Nothing due within 3 days</span>'}</div>
     <div class="si"><span class="sk">To apply</span>${toApply ? `<button class="sv mono" type="button" data-action="show-saved" aria-label="${toApply} saved to apply, review">${toApply}</button><span class="ss">saved</span>` : '<span class="ss">None saved</span>'}</div>
-  </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved →</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
+  </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   const showTrack = replied >= 5;
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
@@ -726,8 +730,8 @@ R.dashboard = () => {
   if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
     <section class="panel a-att"><h2>Get started</h2><ol class="start-l">
-      <li><b>Check your Profile.</b> It is the only source of facts for scores, eligibility and resumes. <a href="#profile">Open Profile →</a></li>
-      <li><b>Save a few listings.</b> New listings ranks jobs for your target roles. <a href="#inbox">Browse listings →</a></li>
+      <li><b>Check your Profile.</b> It is the only source of facts for scores, eligibility and resumes. <a href="#profile">Open Profile ›</a></li>
+      <li><b>Save a few listings.</b> New listings ranks jobs for your target roles. <a href="#inbox">Browse listings ›</a></li>
       <li><b>Prepare, then apply.</b> Each saved job gets an analysis, a tailored resume and a cover letter.</li></ol>
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
@@ -740,10 +744,23 @@ R.dashboard = () => {
         ['rejected', appliedA.filter((a) => reached(a, 'rejected')).length, 'Rejected after applying'], ['offers', appliedA.filter((a) => reached(a, 'offer')).length, 'Offers']];
       return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
       <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="panel-foot"><a class="btn sm plain" href="#insights">Pace, tracks and what is working →</a></div></section>`; })()}
+      <div class="panel-foot"><a class="btn sm plain" href="#insights">Pace, tracks and what is working ›</a></div></section>`; })()}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
+/* Offers side by side (only when there is at least one): pay, place, what the employer means for staying after
+   the internship, and when you have to answer. Select a company to edit it. */
+function offerCompare() {
+  const O = S.apps.filter((a) => a.status === 'offer');
+  if (!O.length) return '';
+  const path = (a) => { const p = C.pathOf ? C.pathOf(a, empOf(a.company)) : null; return p ? `<span class="path-t path-${p.level}" title="${esc(p.reasons.join(' · '))}">${esc(p.label)}</span>` : '<span class="na-s">—</span>'; };
+  const ans = (a) => a.nextDate ? `<span class="${dueCls(daysFrom(a.nextDate)) ? 'due ' + dueCls(daysFrom(a.nextDate)) : ''}">${fmt(a.nextDate)}</span><span class="na-s">${esc(a.nextText || '')}</span>` : '<span class="na-s">Add a next step with the reply date</span>';
+  return `<section class="panel offers"><h2>Offers <small>${plural(O.length, 'offer')} · side by side</small></h2>
+    <div class="tscroll"><table class="calib offer-t"><thead><tr><th scope="col">Company · Role</th><th scope="col">Pay</th><th scope="col">Location</th><th scope="col">After the internship</th><th scope="col">Answer by</th></tr></thead>
+    <tbody>${O.map((a) => `<tr data-open="${a.id}"><td class="co"><button type="button" data-open="${a.id}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}</span></td>
+      <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}</td>
+      <td>${esc(a.location) || '<span class="na-s">—</span>'}</td><td>${path(a)}</td><td class="dt">${ans(a)}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
   if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application.</p></div>`;
@@ -765,6 +782,7 @@ R.insights = () => {
     return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
   }).join('');
   return `<div class="ins-page">
+    ${offerCompare()}
     <section class="panel"><h2>Pipeline <small>${applied} sent · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
     <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
     ${insightsPanel()}
@@ -822,7 +840,7 @@ function showCleanup() {
   const { quiet, unscored, since } = cleanupLists();
   const q = quiet.map((a) => `<li class="dh-row"><label class="dh-main cl-pick"><input type="checkbox" data-cl="${esc(a.id)}" ${snoozed(a) ? '' : 'checked'}> <span><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><span class="sub"> · applied ${since(a)} days ago${(a.followLog || []).length ? ` · followed up ${esc(fmt(a.followedUp))}` : ''}${snoozed(a) ? ` · you chose to keep it until ${esc(fmt(a.snoozeUntil))}` : ''}</span></span></label></li>`).join('');
   const u = unscored.map((a) => `<li class="dh-row"><div class="dh-main"><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><div class="sub">${esc(LABEL[a.status])}${a.source === 'notion' ? ' · imported from Notion' : ''}</div></div>
-      <div class="dh-acts"><a class="btn sm" href="${jobHref(a.id)}" data-close-dlg>Add the description →</a></div></li>`).join('');
+      <div class="dh-acts"><a class="btn sm" href="${jobHref(a.id)}" data-close-dlg>Add the description</a></div></li>`).join('');
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Clean up your data</h2>
     <p class="sub">Rates on the Insights page count every open application. Long-quiet ones and ones with no posting saved make them less reliable. Nothing changes until you press a button, and Undo works.</p>
     <section><h3>No reply for ${QUIET_DAYS}+ days <small class="sub">${quiet.length}</small></h3>
@@ -988,6 +1006,7 @@ function card(a) {
   const r = !CLOSED.includes(a.status) && upcomingRounds(a)[0];
   if (r) meta += `<span class="rd">◆ ${esc(r.kind)} · ${fmt(r.date)}${r.time ? ' ' + esc(r.time) : ''}</span>`;
   if (a.nextText) meta += `<span class="next">→ ${esc(a.nextText)}${a.nextDate ? ' · ' + fmt(a.nextDate) : ''}</span>`;
+  if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = `<span class="pay" title="${a.pay ? 'Pay you entered' : 'Pay as the posting states it'}">${esc(payOf(a))}</span>` + meta;
   return `<li class="card ${urgency(a)}" draggable="true" data-id="${a.id}" data-open="${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
     <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${prio(a.priority)}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
@@ -1076,7 +1095,7 @@ const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
   return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span style="color:var(--faint)">${esc(resumeFor(a))} base</span>`}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? `<span class="pay"> · ${esc(payOf(a))}</span>` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -1089,7 +1108,7 @@ function rowFor(k, a) {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}">${coCell(a)}
       <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
-      <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 3 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
+      <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
@@ -1195,11 +1214,11 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
+    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g legend" title="The number is the score that orders the list"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>estimate</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
-    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''} <span aria-hidden="true">▾</span></button>`}</div>`;
+    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
-  const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications →</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
+  const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications ›</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
   if (!L.length && A.length) return head + `<div style="margin-top:12px">${appsSec}<p class="empty" style="margin:12px 4px">No new listings match. Only the applications above do.</p></div>`;
   if (!L.length) return head + `<div class="panel" style="margin-top:12px"><p class="empty">${filtersOn() ? `Nothing matches${S.ui.q ? ` “${esc(S.ui.q.trim())}”` : ''}. Search looks at company, role, location, track, skills and sponsorship; every word has to match.` : 'No listings yet. Refresh now, or widen the window in Settings › Job search.'}</p>${filtersOn() ? '<div class="row"><button class="btn sm" type="button" data-action="clear-filters">Clear search and filters</button></div>' : '<div class="row"><button class="btn sm tint" type="button" data-action="refresh">Refresh now</button><a class="btn sm" href="#settings/search">Job search settings</a></div>'}</div>`;
   const topS = +S.settings.topScore || 75, minS = +S.settings.minScore || 55, open = S.ui.sec || {};
@@ -1229,7 +1248,7 @@ R.inbox = () => {
     <span class="selsep" aria-hidden="true"></span>
     <button class="btn sm tint" type="button" data-action="sel-track" ${n ? '' : 'disabled'}>Save${n ? ' ' + n : ''}</button><button class="btn sm" type="button" data-action="sel-dismiss" ${n ? '' : 'disabled'}>Not interested…</button><button class="btn sm ghost" type="button" data-action="select-mode">Done</button></div>` : '';
   const nTracked = fOn ? 0 : rest.filter((l) => gone(l)).length;
-  const trackedNote = nTracked ? `<p class="tracked-note">${plural(nTracked, 'listing is', 'listings are')} already in your Applications and not shown here. <a href="#${appsView()}">Open Applications →</a></p>` : '';
+  const trackedNote = nTracked ? `<p class="tracked-note">${plural(nTracked, 'listing is', 'listings are')} already in your Applications and not shown here. <a href="#${appsView()}">Open Applications ›</a></p>` : '';
   return head + body + trackedNote + selbar;
 };
 /* Rows share one shape: title / next step / facts on the left; on the right exactly one primary action
@@ -1254,7 +1273,7 @@ function primaryFor(ref, cls = 'btn sm') {
   const [k, id] = ref.split(':');
   if (k === 'l') return `<button class="${cls}" type="button" data-trackl="${esc(id)}" title="Save to your applications. Undo is available.">Save</button>`;
   const a = S.apps.find((x) => x.id === id); if (!a) return '';
-  if (a.status === 'saved') { const [nl, step, tip] = nextStep(a); return `<a class="${cls} tint" href="${jobHref(a.id, step)}" title="${esc(tip)}">${nl} →</a>`; }
+  if (a.status === 'saved') { const [nl, step, tip] = nextStep(a); return `<a class="${cls} tint" href="${jobHref(a.id, step)}" title="${esc(tip)}">${nl}</a>`; }
   return `<a class="${cls}" href="${jobHref(a.id)}" title="Job page: analysis, resume and cover letter">Open</a>`;
 }
 const peekCls = (ref) => UI.peek === ref ? ' peeking' : '';
@@ -1547,7 +1566,7 @@ R.settings = () => {
   <section class="panel" id="s-calendar"><h2>Calendar</h2>
     ${Store.mode === 'file' ? `<p class="empty">Deadlines of saved applications, next steps and interview rounds, as a calendar your calendar app can subscribe to. It updates on its own while the tracker is running.</p>
     <div class="field"><span>Subscription address</span><div class="copy"><input id="calUrl" type="text" readonly value="${esc(calUrl)}" aria-label="Calendar subscription address"><button class="btn" type="button" data-action="copy-cal">Copy</button></div>
-    <span class="hint">Apple Calendar: File → New Calendar Subscription, paste the address. Google Calendar cannot reach your Mac, so download the file and import it instead.</span></div>
+    <span class="hint">Apple Calendar: File › New Calendar Subscription, paste the address. Google Calendar cannot reach your Mac, so download the file and import it instead.</span></div>
     <div class="row"><a class="btn" href="calendar.ics?download=1" download="internship-tracker.ics">Download .ics file</a></div>`
       : '<p class="empty">The calendar is served by the local server. Start it with <span class="kbd">python3 server.py</span> to subscribe or download.</p>'}</section>
 
@@ -1617,14 +1636,14 @@ function render() {
   $('#navApps').setAttribute('href', '#' + appsView());
   $('#viewTitle').textContent = VIEWS[v][0];
   const crumb = VIEWS[v][2] ? VIEWS[v][2]() : null, ce = $('#viewCrumb');
-  if (ce) { ce.hidden = !crumb; if (crumb) { ce.href = crumb[0]; ce.textContent = '← ' + crumb[1]; } }
+  if (ce) { ce.hidden = !crumb; if (crumb) { ce.href = crumb[0]; ce.textContent = '‹ ' + crumb[1]; } }
   document.title = VIEWS[v][0] + ' · Internship Tracker';
   $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
   /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
   const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
-  const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.toggle('hot', id === '#nDash' && n > 0); };
+  const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
   badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
@@ -1641,7 +1660,7 @@ function render() {
   if (v !== 'inbox') UI.justSaved.clear();
   renderPeek();
   spyToc();
-  $('#q').placeholder = v === 'inbox' ? 'Search company, role, location, skill' : 'Search company, role, notes';
+  $('#q').placeholder = v === 'inbox' ? 'Search listings' : 'Search applications';
   if (v !== 'settings') UI.baseline = null;
   if (v !== lastView && lastView !== null) window.scrollTo(0, 0);
   if (v !== lastView && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rail')) $('#view').focus({ preventScroll: true });
@@ -1817,7 +1836,7 @@ function openDrawer(id, prefill) {
       <label class="field"><span>Track</span><select id="f-track">${opts([['', '—'], ...TRACKS.map((t) => [t, t + ' · ' + TRACK_NAME[t]])], a.track)}</select></label>
       <label class="field"><span>Priority</span><select id="f-priority">${opts([['3', 'High'], ['2', 'Medium'], ['1', 'Low']], String(a.priority))}</select></label>
       <label class="field"><span>Visa sponsorship</span><select id="f-sponsor">${opts([['unknown', 'Unknown'], ['yes', 'Sponsors'], ['no', 'Does not sponsor']], a.sponsor)}</select></label>
-      ${f('location', 'Location')}
+      ${f('location', 'Location')}${f('pay', 'Pay', 'text', '', `placeholder="${esc((kitOf(a) || {}).pay || 'e.g. $40/hr')}" autocomplete="off"`)}
       ${f('url', 'Posting link', 'url', 'full', 'placeholder="https://"')}
       ${f('resume', 'Resume version', 'text', 'full', `placeholder="${esc(resumeFor(a))} (base)"`)}
     </div>
@@ -1888,7 +1907,7 @@ function submitForm(e) {
   UI.prefill = null;
   if (CLOSED.includes(origStatus) && !CLOSED.includes(st)) a.keepOpen = true;
   const trackBefore = a.track;
-  for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
+  for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'pay', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
   if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
   a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
@@ -1924,13 +1943,13 @@ function importText(txt) {
   } else {
     const rows = parseCSV(txt); if (rows.length < 2) return toast('The CSV needs a header row and at least one row.');
     const h = rows.shift().map((x) => x.trim().toLowerCase().replace(/^﻿/, '')); const col = (...n) => h.findIndex((x) => n.includes(x));
-    const ix = { company: col('company', 'company name', 'name', 'organization'), role: col('role', 'position', 'title', 'job title', 'job'), status: col('status', 'stage'), location: col('location', 'city'), url: col('url', 'link', 'apply link', 'job link', 'posting'), deadline: col('deadline', 'due', 'due date'), applied: col('applied', 'date applied', 'applied date', 'applied on'), notes: col('notes', 'note'), track: col('track', 'category', 'type'), sponsor: col('sponsor', 'sponsorship', 'visa', 'visa sponsorship'), nextText: col('next step'), nextDate: col('next step date'), resume: col('resume', 'resume version') };
+    const ix = { company: col('company', 'company name', 'name', 'organization'), role: col('role', 'position', 'title', 'job title', 'job'), status: col('status', 'stage'), location: col('location', 'city'), pay: col('pay', 'salary', 'compensation', 'wage', 'hourly rate'), url: col('url', 'link', 'apply link', 'job link', 'posting'), deadline: col('deadline', 'due', 'due date'), applied: col('applied', 'date applied', 'applied date', 'applied on'), notes: col('notes', 'note'), track: col('track', 'category', 'type'), sponsor: col('sponsor', 'sponsorship', 'visa', 'visa sponsorship'), nextText: col('next step'), nextDate: col('next step date'), resume: col('resume', 'resume version') };
     if (ix.company < 0) return toast('The CSV needs a Company column.');
     checkpoint();
     for (const r of rows) {
       const v = (k) => ix[k] >= 0 ? (r[ix[k]] || '').trim() : ''; if (!v('company')) continue;
       const st = normStatus(v('status')), role = v('role'), sp = v('sponsor').toLowerCase(), applied = normDate(v('applied'));
-      const a = blankApp({ company: v('company'), role, location: v('location'), url: safeUrl(v('url')), deadline: normDate(v('deadline')), applied, notes: v('notes'), nextText: v('nextText'), nextDate: normDate(v('nextDate')), resume: v('resume'),
+      const a = blankApp({ company: v('company'), role, location: v('location'), pay: v('pay'), url: safeUrl(v('url')), deadline: normDate(v('deadline')), applied, notes: v('notes'), nextText: v('nextText'), nextDate: normDate(v('nextDate')), resume: v('resume'),
         track: TRACKS.includes(v('track').toUpperCase()) ? v('track').toUpperCase() : inferTrack(role), sponsor: /^(y|yes|true|sponsors)/.test(sp) ? 'yes' : /^(n|no|false|does not)/.test(sp) ? 'no' : 'unknown',
         status: st, history: [{ s: 'saved', d: applied || iso(TODAY) }] });
       if (st !== 'saved') a.history.push({ s: st, d: applied || iso(TODAY) });
@@ -1953,7 +1972,7 @@ function doExport() {
   toast('Exported. The file is in your Downloads folder.');
 }
 function csvExport() {
-  const cols = [['Company', 'company'], ['Role', 'role'], ['Track', 'track'], ['Status', (a) => LABEL[a.status]], ['Priority', (a) => ['', 'Low', 'Medium', 'High'][a.priority]], ['Location', 'location'], ['Link', 'url'], ['Deadline', 'deadline'], ['Applied', 'applied'], ['Next step', 'nextText'], ['Next step date', 'nextDate'], ['Followed up', 'followedUp'], ['Visa', (a) => SPONSOR[a.sponsor]], ['Resume', 'resume'], ['Match score', (a) => a.score ?? ''], ['Interview rounds', (a) => (a.rounds || []).length], ['Notes', 'notes']];
+  const cols = [['Company', 'company'], ['Role', 'role'], ['Track', 'track'], ['Status', (a) => LABEL[a.status]], ['Priority', (a) => ['', 'Low', 'Medium', 'High'][a.priority]], ['Location', 'location'], ['Pay', (a) => payOf(a)], ['Link', 'url'], ['Deadline', 'deadline'], ['Applied', 'applied'], ['Next step', 'nextText'], ['Next step date', 'nextDate'], ['Followed up', 'followedUp'], ['Visa', (a) => SPONSOR[a.sponsor]], ['Resume', 'resume'], ['Match score', (a) => a.score ?? ''], ['Interview rounds', (a) => (a.rounds || []).length], ['Notes', 'notes']];
   const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const lines = [cols.map((c) => c[0]).join(','), ...S.apps.map((a) => cols.map(([, k]) => cell(typeof k === 'function' ? k(a) : a[k])).join(','))];
   download(`internship-applications-${iso(TODAY)}.csv`, '﻿' + lines.join('\r\n'), 'text/csv');

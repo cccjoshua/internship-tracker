@@ -20,7 +20,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#stubBanner').isVisible(), 'stub banner is shown');
 
   // 1. search and filter
-  const search = p.getByPlaceholder(/Search company, role, loc/);
+  const search = p.getByPlaceholder('Search listings');
   await search.fill('mesa');
   await p.waitForTimeout(400);
   const rows = await p.locator('article.lrow').count();

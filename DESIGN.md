@@ -139,3 +139,22 @@ Every count uses one of these words, so the same number never changes name betwe
 | **In progress** | Sent and still open (Applied, Assessment, Interviewing, Offer) | The In progress tab |
 | **Sent** | Ever submitted, closed ones included | Dashboard Results, Insights pipeline and summary |
 | **Top priority** | Listings in today's top band | New listings sidebar badge and section |
+
+## 12. Consistency rules (Dec 12, 2026)
+
+From a page-by-page audit at 1440, 1024 and 390 wide, light and dark. Each rule replaces a place where the same thing looked different on different pages.
+
+| Rule | Before | Now |
+|---|---|---|
+| **Header Add** is the same filled button wherever it appears (Dashboard, Applications, New listings), with a plus glyph. On a phone it is a plain 44 pt plus icon in the accent colour, like the other three header icons | Filled on some pages, tinted on others; a filled circle on the phone beside plain icons | One style; rows never carry a filled button, so it stays the only filled button in those views |
+| **Toolbar controls** (search, pop-up buttons, view menu) share one height (30), one grey fill and the capsule shape | Grey capsule search beside white bordered pop-ups; the listings placeholder was cut off | Same fill and shape; placeholders are short ("Search listings", "Search applications") |
+| **Glyphs.** Text links that navigate end in `›`; back links start with `‹`; menu paths use `›` ("Settings › Claude API"); pull-downs end in a chevron icon; disclosure rows use the rotating `›`. Buttons carry no arrow | `→`, `←`, `▾`, `▶/▼` mixed | One set. `→` stays only where it means a change of state ("Company → Applied") and before a card's next step |
+| **Row actions** are tinted, sized to their label (76 px minimum so a column lines up) | The first queue row was filled; every Save was a 132 px pill | Compact and never filled (§6) |
+| **Stat cells.** The Dashboard pace strip and Results use one cell: caption, 22 pt number, one line of context, equal columns split by hairlines | A sentence-like strip ("Needs you 2 within 3 days") above grey number tiles | One component in both places |
+| **Due colours.** Red = due today or overdue (and blocked); orange = within 3 days or needs a next step. Light-mode orange is `#AD5200` (4.72:1 on grey cards) so it no longer reads as red | "Tomorrow" was red; `#C93400` looked red beside `#D70015` | Two colours you can tell apart |
+| **Sidebar counts** are always secondary grey | Dashboard count turned orange on other pages and grey when selected | Grey, like Mail; urgency lives on the Dashboard |
+| **Current job step** is a tinted fill | 2 px blue outline ring | Tinted fill (§6) |
+| **Pop-up buttons** all use the up/down chevron, including the Status pop-up in the list | ▼ triangle with stray inset lines | Same control everywhere |
+| **Page subtitles** are one short sentence; legends sit next to what they explain (New listings' status line); subtitles are hidden on a phone | "plain circle = estimate, blue ring = Fit · select a row to see why" | "Ranked by your own rules. Select a row to see why." |
+
+**Pay and offers.** Each application has a **Pay** field (text, as written: "$46/hr"). When it is empty, the pay from Claude's reading of the posting is shown instead, labelled as such, and never written back. Pay appears on board cards from Interviewing on, beside the role in the list, in CSV import/export, and in **Insights › Offers**, a side-by-side table (pay, location, path after the internship, answer-by date) shown only when you hold at least one offer.
