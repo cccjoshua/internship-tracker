@@ -1590,8 +1590,6 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
   .todo li:hover,.todo li.peeking:hover,
   tbody tr:hover td{background:var(--row-hover)}
 }
-.lrow.peeking,.tmatch li.peeking,.todo li.peeking{box-shadow:inset 3px 0 0 var(--accent)}
-.lrow.picked{box-shadow:inset 3px 0 0 var(--accent)}
 /* Section header: the batch Analyze button sits in the header row, left of the disclosure chevron */
 .lsec-hrow{position:relative}
 .lsec-hrow.has-ab>.lsec-h{padding-right:170px}
@@ -1603,6 +1601,10 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 .lrow .an-btn{transition:opacity .12s var(--ease)}
 @media (hover:hover) and (pointer:fine){
   .lrow .an-btn{opacity:0}
-  .lrow:hover .an-btn,.lrow:focus-within .an-btn,.lrow.peeking .an-btn,.lrow .an-btn:focus-visible{opacity:1}
+  .lrow:hover .an-btn,.lrow .an-btn:focus-visible{opacity:1}
 }
 .lsec-hrow.has-ab>.lsec-h .car{position:absolute;right:14px;top:50%;margin:-8px 0 0}
+/* No mark is left on a row after viewing it, on any page: rows only respond to the pointer */
+.lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked,
+tr.peeking,tr.peeking td,.card.peeking{box-shadow:none;background:transparent;outline:none}
+@media (hover:hover){.lrow.peeking:hover,.tmatch li.peeking:hover,.todo li.peeking:hover,tr.peeking:hover td{background:var(--row-hover)}}
