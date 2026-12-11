@@ -45,7 +45,7 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Resume review: score, checks and Claude's notes](docs/screenshots/resume-review.png) |
 | ![Applications board](docs/screenshots/applications-board.png) | ![Tracker Clipper](docs/screenshots/clipper.png) |
 
-*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional.*
+*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional. Regenerate them on a Mac with `npm run screenshots`.*
 
 ## How it was built
 

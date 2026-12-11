@@ -6,6 +6,16 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.8.0 · Launch polish (Dec 11, 2026)
+A full review of every view (desktop, phone, light and dark) and the fixes it called for.
+- **One vocabulary for counts:** Open (To apply + In progress), Sent (ever submitted), Top priority. The same number keeps the same name on the sidebar, Applications, Results and Insights; the stage tabs explain themselves on hover (DESIGN.md §11).
+- **Score breakdowns add up:** the parts are rounded so they sum to the total shown (an 81 used to list parts adding to 82), zero-weight parts are hidden, and a cap is named when one applies. The scoring itself is unchanged.
+- **Bugs:** the job page's score ring rendered as a 47×56 oval; New listings columns shifted when a row had no Analyze button; an open preview pane squeezed rows into truncated columns (rows now fold to two lines); form errors name and focus the field (aria-invalid) instead of a banner alone.
+- **Design tokens:** one blue in light mode, corner radii reduced from 14 values to 4 (6 / 8 / 11 / 18 + capsule), seven type sizes with no half pixels, and three button levels (filled primary, tinted secondary, plain). The header "Add application" steps down to secondary when a page has its own primary action, so each view has one filled button. Secondary buttons pass 4.5:1 in light and dark.
+- **Calmer copy and colour:** Insights shows stat tiles and one card per observation instead of red paragraphs (p-values stay in the By lever table); shorter page subtitles; "Fit unknown" and "Weak fit" in grey, red kept for what is due or blocked; base resumes show one "Tailored" line (model in the tooltip); the new-application sheet has one Cancel; Results sits beside the queue on the dashboard.
+- **Phone:** Applications rows become labelled cards, the stage filter scrolls on one line, filters sit side by side, Insights joins the tab bar and Profile moves to a header icon.
+- **Screenshots:** `npm run screenshots` regenerates the README images from the demo data.
+
 ## 0.7.5 · Clipper 1.4.0: visa wording and deadlines (Dec 11, 2026)
 - **Work authorization read right:** "not eligible for visa sponsorship" and "we do not sponsor" are now caught (they were missed, in the clipper and in the feed's scoring); "U.S. persons" under ITAR/export control counts as citizens-only; "citizen or permanent resident" is labelled as such; a lower-case "opt out" is no longer read as OPT.
 - **Deadlines from the posting text** in more forms: "Applications close 1/31/27", "Deadline: 15 January 2027", "Priority deadline: Nov 1" (next occurrence). A listing expiry used as the deadline is noted as such.

@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js tests/search.test.js && python3 -m unittest discover -s tests",
     "test:e2e": "tests/e2e/run.sh",
-    "demo": "python3 scripts/make_demo_data.py demo-data && IAT_AI_STUB=1 python3 server.py --data demo-data --no-fetch --port 8766"
+    "demo": "python3 scripts/make_demo_data.py demo-data && IAT_AI_STUB=1 python3 server.py --data demo-data --no-fetch --port 8766",
+    "screenshots": "python3 scripts/make_demo_data.py demo-data && (IAT_AI_STUB=1 python3 server.py --data demo-data --no-fetch --no-browser --port 8767 & echo $! > demo-data/.pid) && sleep 2 && node scripts/screenshots.js; kill $(cat demo-data/.pid)"
   },
   "devDependencies": {
     "playwright": "1.56.1"
