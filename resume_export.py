@@ -96,7 +96,7 @@ BOLD_PER_LINE = 2  # more than two bold terms in one bullet reads as keyword stu
 # The key number of a bullet, bolded like a strong one-page resume does ("**10+ Python-based ETL pipelines**",
 # "**from 78% to 80%**", "**2nd place out of 110 clubs**") so a recruiter skimming for seconds sees the evidence first.
 # One per bullet: a "from X to Y" change first, else a percentage, else a "10+" / "$" figure, else the largest count
-# with the words it counts. Numbers in parentheses (parameters, asides) and bare years are left plain.
+# with the words it counts (a team size ranks last: it is context, not output). Numbers in parentheses and bare years stay plain.
 # Mirrors core.js metricSpan; tests/test_resume_layout.py keeps them identical.
 METRIC_STOP = {"and", "or", "with", "for", "to", "in", "of", "on", "at", "by", "from", "using", "across", "into", "that", "which", "the", "a",
                "an", "per", "each", "than", "while", "within", "over", "under", "via", "as", "is", "are", "was", "were", "out", "including", "such", "every", "all", "about", "around", "between", "through", "after", "before", "when", "so", "because", "since", "until"}
@@ -133,7 +133,8 @@ def metric_span(text):
         for w in words:
             end = text.index(w, end) + len(w)
         val = float(re.match(r"\d[\d,]*(?:\.\d+)?", num.lstrip("$")).group().replace(",", ""))
-        rank = (3 if suf == "%" else 2 if suf == "+" or num.startswith("$") else 1, val)
+        team = re.fullmatch(r"-(person|people|member)s?", hy, re.I) or (words and re.fullmatch(r"(person|people|members?)", words[0], re.I))
+        rank = (0 if team else 3 if suf == "%" else 2 if suf == "+" or num.startswith("$") else 1, val)  # a team size is context, not output
         if best is None or rank > best[0]:
             best = (rank, m.start(), end)
     return (best[1], best[2]) if best else None

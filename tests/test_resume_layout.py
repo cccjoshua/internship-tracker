@@ -99,11 +99,12 @@ class KeyNumbers(unittest.TestCase):
              "Led a four-person team classifying 2,000+ Taiwanese court judgments into four ranges",
              "Built an MCP tool using a Bloom filter (8,192 bits, 6 hashes) to skip commands",
              "Developed three BPM workflow forms for external B2B clients in a 7-person team using C#",
+             "Developed 3 BPM workflow forms for external B2B clients in a 7-person team using C#",
              "Wrote 5 tasks for the course's 220-task agent benchmark, each with 10 use cases", "Top 6 out of 30+ teams",
              "Built a platform in 2026 that refreshes 17,000+ listings every 2 hours", "Reduced report time by 40%",
              "Saved $12,000 in annual costs", "Trained a PyTorch TextCNN on Doc2Vec embeddings",
              "Redesigned tools so the agent finishes in 1–2 tool calls (813 output tokens)", "Sep 2023 – Jun 2024 capstone"]
-    WANT = ["10+ Python-based ETL pipelines", "from 78% to 80%", "2,000+ Taiwanese court judgments", None, "7-person team", "220-task agent benchmark",
+    WANT = ["10+ Python-based ETL pipelines", "from 78% to 80%", "2,000+ Taiwanese court judgments", None, "7-person team", "3 BPM workflow forms", "220-task agent benchmark",
             "30+ teams", "17,000+ listings", "40%", "$12,000", None, "1–2 tool calls", None]
 
     def test_python(self):

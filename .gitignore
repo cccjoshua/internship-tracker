@@ -24,3 +24,10 @@ test-results/
 
 # impeccable local reports
 .impeccable/
+
+# Local design tooling installed for other AI assistants (third-party, includes binaries) and copied reference docs
+.github/agents/
+.github/hooks/
+.github/skills/
+docs/reference/
+_to_delete/

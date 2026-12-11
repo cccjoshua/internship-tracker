@@ -915,6 +915,13 @@
       checks.push([1, !long.length, long.length ? `${long.length} skill${long.length > 1 ? 's are phrases' : ' is a phrase'}: “${long[0].slice(0, 40)}”` : 'Skills are tools, not phrases', 'Name the tool or method in a few words; let a bullet describe what you did with it', { goto: 'skills' }]);
       checks.push([1, items.length <= 30, `${items.length} skills listed`, 'Over 30 skills reads as a keyword dump: keep the ones this posting asks for and you can discuss', { goto: 'skills' }]);
     }
+    /* Course codes ("COMP 580") mean nothing to a recruiter outside the school: name the course instead. */
+    { const code = /\b(?:COMP|CS|CSE|CSIE|ELEC|ECE|EE|STAT|MATH|DSCI|DATA|INFO)\s?\d{3}[A-Z]?\b/.exec(lines.filter(Boolean).join(' ')); // the page text in its own case
+      checks.push([1, !code, code ? `Course code “${code[0]}” on the page` : 'Courses named, not coded', 'Write the course name (e.g., “Data Visualization”) instead of its code', null]); }
+    /* The header lists each contact item once (a GitHub link also entered as Website used to appear twice). */
+    { const parts = String((m && m.header && m.header.contact) || '').split('|').map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '')).filter(Boolean);
+      const dup = parts.find((x, i) => parts.indexOf(x) !== i);
+      checks.push([1, !dup, dup ? `Header repeats “${dup}”` : 'Header lists each link once', 'Remove the repeated item from the header (Profile › Basics: GitHub and Website hold the same link)', { goto: 'basics' }]); }
     const contact = String((m && m.header && m.header.contact) || '');
     checks.push([1, /linkedin/i.test(contact), 'LinkedIn in the header', 'Add your LinkedIn URL in Profile › Basics', { goto: 'basics' }]);
     const ix = (k) => secs.findIndex((x) => x.key === k || x.kind === k), ex = ix('experience'), sk = ix('skills');
@@ -958,7 +965,8 @@
       if (!suf && !hy && !words.length && num[0] !== '$') continue;
       let end = m.index + num.length + suf.length + hy.length;
       for (const w of words) end = t.indexOf(w, end) + w.length;
-      const val = parseFloat(num.replace(/[$,]/g, '')) || 0, rank = [suf === '%' ? 3 : suf === '+' || num[0] === '$' ? 2 : 1, val];
+      const team = /^-(person|people|member)s?$/i.test(hy) || (words.length && /^(person|people|members?)$/i.test(words[0]));
+      const val = parseFloat(num.replace(/[$,]/g, '')) || 0, rank = [team ? 0 : suf === '%' ? 3 : suf === '+' || num[0] === '$' ? 2 : 1, val]; // a team size is context, not output
       if (!best || rank[0] > best.rank[0] || (rank[0] === best.rank[0] && rank[1] > best.rank[1])) best = { rank, s: m.index, e: end };
     }
     return best ? [best.s, best.e] : null;

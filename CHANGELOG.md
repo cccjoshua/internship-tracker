@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.7.4 · Course names, clean headers, key numbers (Dec 11, 2026)
+- **Course names, not codes:** tailoring writes "Probabilistic Algorithms and Data Structures, Rice University", never "COMP 580"; the resume score flags any course code left on a page. Profile, base resumes and the standing rules were updated.
+- **Header links once:** a link entered as both GitHub and Website appeared twice in every base resume's header. The contact line now drops repeats, the 5 base resumes were repaired, and the resume score flags a repeated item.
+- **Key-number bolding:** a team size ("7-person team") now ranks below what was produced ("3 BPM workflow forms").
+- README and case study show the current scoring weights and usage (136 Claude calls, about $0.22).
+
 ## 0.7.3 · Accessibility and Apple HIG audit (Dec 11, 2026)
 Every view audited in light and dark mode (contrast from computed colours, target sizes, labels, names, landmarks, 200% zoom).
 - "Posting says" links were 4.28:1 (light) and 4.14:1 (dark); now pass 4.5:1 in both.

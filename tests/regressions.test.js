@@ -225,3 +225,14 @@ test('#sample-style counts as digits: "three" in a fact backs "3", a wrong numbe
   const m = { header: { contact: 'linkedin' }, sections: [{ kind: 'entries', key: 'experience', title: 'X', entries: [{ id: 'e', title: 'Co', date: 'Feb 2025 – Apr 2025', bullets: [{ id: 'b', text: 'Developed three BPM workflow forms for external B2B clients using C# and .NET' }] }] }] };
   assert.match(C.resumeScore(m, {}).fixes.map((f) => f.text).join(' | '), /“three” as a digit \(3\)/);
 });
+
+test('#course-names and header: course codes and a repeated header link are flagged; Python and core.js bold the same key numbers', () => {
+  const page = (sub, contact) => ({ header: { contact }, sections: [{ kind: 'entries', key: 'projects', title: 'Projects', entries: [{ id: 'e', title: 'Bloom', subtitle: sub, date: 'Sep 2026 – Dec 2026', bullets: [{ id: 'b', text: 'Built an MCP tool that skips repeated shell commands on an unchanged workspace' }, { id: 'c', text: 'Reported a negative result: added 10.6% input tokens per case at equal accuracy' }] }] }] });
+  const bad = C.resumeScore(page('Rice COMP 580 | 2-Person Team', 'a@b.edu | github.com/x | https://github.com/x/'), {}).fixes.map((f) => f.text).join(' | ');
+  assert.match(bad, /course name/);
+  assert.match(bad, /Remove the repeated item from the header/);
+  const good = C.resumeScore(page('Probabilistic Algorithms and Data Structures, Rice University', 'a@b.edu | github.com/x'), {}).fixes.map((f) => f.text).join(' | ');
+  assert.doesNotMatch(good, /course name|repeated item/);
+  const t = 'Developed 3 BPM workflow forms for external B2B clients in a 7-person team using C#';
+  const s = C.metricSpan(t); assert.equal(t.slice(s[0], s[1]), '3 BPM workflow forms');
+});

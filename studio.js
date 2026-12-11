@@ -527,7 +527,11 @@ function boldHtml(text, m, limit = 2, metric = false) {
   return out + esc(t.slice(i));
 }
 const dates = (e) => [e.start, e.end].filter(Boolean).join(' – ');
-function contactLine(b) { return [b.location, b.phone, b.email, b.linkedin, b.github, b.website].filter(Boolean).join(' | '); }
+/* Header contact line. A link given twice (GitHub also entered as Website) appears once. */
+function contactLine(b) {
+  const key = (x) => String(x).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, ''), seen = new Set();
+  return [b.location, b.phone, b.email, b.linkedin, b.github, b.website].filter((x) => x && String(x).trim() && !seen.has(key(x)) && seen.add(key(x))).join(' | ');
+}
 function baseResume(p, track) {
   /* Everything goes in, but extras start hidden (toggle them on in the editor) so the base resume starts close to one page. */
   const LIMIT = { experience: [6, 2], projects: [4, 3], leadership: [1, 1] }, SHOWN = { experience: 3, projects: 3, leadership: 2 };
