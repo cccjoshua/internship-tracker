@@ -1259,6 +1259,19 @@ function applyPanel(J, st, appliedOn) {
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it →</a>` : ''].filter(Boolean);
   const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
     ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
+  /* F-1 answers the forms keep asking, from Settings › Work authorization. Truthful by construction: the internship is
+     on CPT (no sponsorship now), the future needs one. Shown only for an F-1 status with a program end date. */
+  const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
+  if (wa.status === 'F-1' && wa.programEnd && pr.usCitizen !== true) {
+    const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+    const f1 = [['U.S. citizen or permanent resident?', 'No'], ['Current immigration status', 'F-1 student'],
+      ['Sponsorship needed for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
+      ['Eligible for OPT after graduation?', `Yes: 12 months of OPT${wa.stem ? ', plus the 24-month STEM OPT extension with an E-Verify employer' : ''}.`],
+      ['Work authorization through (estimate)', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : ''],
+      ['One line for a recruiter', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`]].filter(([, v]) => v);
+    const at = answers.findIndex(([k]) => k === 'Graduation');
+    answers.splice(at < 0 ? answers.length : at, 0, ...f1);
+  }
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">✓</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}

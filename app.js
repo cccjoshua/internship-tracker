@@ -717,6 +717,7 @@ R.dashboard = () => {
     tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
       btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
   }
+  for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#settings/workauth', label: 'Timeline' });
   const quietN = cleanupLists().quiet.length;
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${QUIET_DAYS}+ days. Closing the ones you have given up on keeps your reply rates honest.`, action: 'cleanup', label: 'Clean up' });
   const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
@@ -1483,7 +1484,7 @@ function renderPeek() {
 }
 
 /* ---------- settings ---------- */
-const SECTIONS = [['search', 'Job search'], ['scoring', 'Scoring'], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders'], ['claude', 'Claude'], ['resumes', 'Resume versions'], ['calendar', 'Calendar'], ['health', 'Data check'], ['data', 'Your data'], ['appearance', 'Appearance']];
+const SECTIONS = [['search', 'Job search'], ['workauth', 'Work authorization'], ['scoring', 'Scoring'], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders'], ['claude', 'Claude'], ['resumes', 'Resume versions'], ['calendar', 'Calendar'], ['health', 'Data check'], ['data', 'Your data'], ['appearance', 'Appearance']];
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
   const st = S.settings;
@@ -1505,6 +1506,7 @@ R.settings = () => {
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
     <p class="empty">The refresh runs on your Mac with no AI calls. The Mac must be awake; a missed run happens within 5 minutes of waking.</p></section>
 
+  ${workAuthPane()}
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
@@ -1639,6 +1641,29 @@ function render() {
   lastView = v;
 }
 /* Settings are panes, one per category (like System Settings): the sidebar list picks the pane. */
+/* ---------- work authorization (F-1): your dates in, the windows and limits out ---------- */
+const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
+const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
+function workAuthPane() {
+  const wa = waOf(), pl = waPlan(), f1 = wa.status === 'F-1';
+  const row = (c, i) => `<li class="cpt-row" data-cpt="${i}"><label><span>From</span><input type="date" data-cpt-f="start" value="${esc(c.start || '')}"></label><label><span>To</span><input type="date" data-cpt-f="end" value="${esc(c.end || '')}"></label>
+    <label><span>Employer</span><input type="text" data-cpt-f="employer" value="${esc(c.employer || '')}" placeholder="e.g. Acme"></label><label class="switch"><input type="checkbox" data-cpt-f="full" ${c.full ? 'checked' : ''}> Full-time</label>
+    <button class="btn xs plain danger" type="button" data-cpt-del="${i}" aria-label="Remove this CPT period">Remove</button></li>`;
+  const st = { past: 'Done', now: 'Now', soon: 'Soon', later: '' };
+  const tl = pl.items.length ? `<ol class="wa-tl">${pl.items.map((it) => `<li class="wa-${it.state}"><div class="wa-when">${esc(fmt(it.from))}${it.to && it.key !== 'h1b' ? ' – ' + esc(fmt(it.to)) : ''}${it.est ? ' <span class="wa-est" title="Estimated from your program end date. Enter your OPT start date when you have it.">est.</span>' : ''}</div><div class="wa-what"><b>${esc(it.title)}</b>${st[it.state] ? ` <span class="wa-st">${st[it.state]}</span>` : ''}<span class="sub">${esc(it.detail)}</span></div></li>`).join('')}</ol>`
+    : '<p class="empty">Enter your program end date (on your I-20) to see your OPT window, STEM OPT and H-1B seasons.</p>';
+  return `<section class="panel" id="s-workauth"><h2>Work authorization <small>F-1 · dates from your I-20 and EAD</small></h2>
+    <div class="grid2"><label class="field"><span>Status</span><select data-wa="status"><option value="F-1"${f1 ? ' selected' : ''}>F-1 student</option><option value="Other"${f1 ? '' : ' selected'}>Not on F-1 (no timeline)</option></select></label>
+      <label class="field"><span>Program end date <span class="hint">on your I-20</span></span><input type="date" data-wa="programEnd" value="${esc(wa.programEnd)}"></label>
+      <label class="field"><span>OPT start date <span class="hint">once approved</span></span><input type="date" data-wa="optStart" value="${esc(wa.optStart)}"></label>
+      <label class="switch wa-stem"><input type="checkbox" data-wa="stem" ${wa.stem ? 'checked' : ''}> My degree is on the STEM list (24-month extension)</label></div>
+    ${f1 ? `<h3 class="sub-h">CPT used <small>${pl.cptFullMonths} months full-time · ${pl.cptPartMonths} part-time</small></h3>
+    <ul class="cpt-l">${(wa.cpt || []).map(row).join('')}</ul><button class="btn sm" type="button" data-cpt-add>Add a CPT period</button>
+    ${pl.alerts.map(([c, t]) => `<div class="notice ${c === 'bad' ? 'bad' : 'warn'}"><span>${esc(t)}</span></div>`).join('')}
+    <h3 class="sub-h">Your timeline</h3>${tl}` : ''}
+    <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></section>`;
+}
+function setWa(patch) { checkpoint(true); S.settings.workAuth = Object.assign(waOf(), patch); save(); render(); }
 function settingsPaneNow() { const sub = (location.hash.split('/')[1] || '').trim(); return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
 function applySettingsPane(k) {
   k = k || settingsPaneNow(); UI.setPane = k;
@@ -2204,6 +2229,8 @@ document.addEventListener('change', (e) => {
     const a = S.apps.find((x) => x.id === t.dataset.statusFor); if (!a) return; checkpoint(); moveTo(a, t.value); save(); render();
     if (t.classList.contains('move')) focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
   }
+  if (t.dataset.wa) { const k = t.dataset.wa; return setWa({ [k]: t.type === 'checkbox' ? t.checked : t.value }); }
+  if (t.dataset.cptF) { const i = +t.closest('[data-cpt]').dataset.cpt, cpt = (waOf().cpt || []).map((c) => Object.assign({}, c)); cpt[i] = Object.assign(cpt[i] || {}, { [t.dataset.cptF]: t.type === 'checkbox' ? t.checked : t.value }); return setWa({ cpt }); }
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
@@ -2332,6 +2359,8 @@ document.addEventListener('click', (e) => {
     window.open(EV_SEARCH, '_blank', 'noopener');
     return toast(`“${name}” copied. In the USCIS search: paste it into Business name first, then set Date Enrolled to Last 40 years. Try the legal name too (Lucid Motors is “Lucid USA, Inc.”).`);
   }
+  if (e.target.closest('[data-cpt-add]')) { setWa({ cpt: [...(waOf().cpt || []), { id: uid(), start: '', end: '', full: false, employer: '' }] }); const r = $$('.cpt-row'); if (r.length) r[r.length - 1].querySelector('input').focus(); return; }
+  const cd = e.target.closest('[data-cpt-del]'); if (cd) { const cpt = (waOf().cpt || []).filter((_, i) => i !== +cd.dataset.cptDel); setWa({ cpt }); return toast('CPT period removed', true); }
   const le = e.target.closest('[data-legal-edit]');
   if (le) { const fm = le.parentElement.querySelector('.emp-legal'); fm.hidden = false; le.hidden = true; fm.querySelector('input').focus(); return; }
   const lc = e.target.closest('[data-legal-cancel]');

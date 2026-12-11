@@ -464,3 +464,27 @@ test('path after the internship: posting wording, E-Verify, records and the cap 
   assert.equal(lv({}), 'unknown');
   assert.equal(C.pathOf(null), null);
 });
+
+test('work authorization plan: CPT limit, OPT and STEM OPT windows, H-1B seasons, reminders', () => {
+  const p = C.workAuthPlan({ status: 'F-1', programEnd: '2028-05-15', stem: true, cpt: [{ start: '2027-05-20', end: '2027-08-15', full: true }] }, '2026-12-11');
+  const by = (k) => p.items.find((i) => i.key === k);
+  assert.deepEqual([by('opt-window').from, by('opt-window').to], ['2028-02-15', '2028-07-14']);
+  assert.equal(by('opt').est, true);
+  assert.equal(by('stem').to, '2031-05-15');
+  assert.deepEqual(p.chances, [2028, 2029, 2030, 2031]);
+  assert.equal(p.alerts.length, 0);
+  assert.equal(p.cptFullMonths, 2.8); // 88 days, rounded down: never overstate time left
+  // a full year of full-time CPT ends OPT eligibility; nine months warns
+  assert.equal(C.workAuthPlan({ cpt: [{ start: '2026-01-01', end: '2026-12-31', full: true }] }, '2026-12-11').alerts[0][0], 'bad');
+  assert.equal(C.workAuthPlan({ cpt: [{ start: '2026-01-01', end: '2026-10-15', full: true }] }, '2026-12-11').alerts[0][0], 'warn');
+  assert.equal(C.workAuthPlan({ cpt: [{ start: '2026-01-01', end: '2026-12-31', full: false }] }, '2026-12-11').alerts.length, 0);
+  // inside the OPT window and in March: both are reminders
+  const m = C.workAuthPlan({ programEnd: '2028-05-15' }, '2028-03-10');
+  assert.ok(m.alerts.some((a) => /Apply for OPT: open now/.test(a[1])));
+  assert.equal(m.items.find((i) => i.key === 'h1b').state, 'now');
+  // an entered OPT start replaces the estimate; without STEM there is no extension
+  const o = C.workAuthPlan({ programEnd: '2028-05-15', optStart: '2028-06-01' }, '2026-12-11');
+  assert.equal(o.items.find((i) => i.key === 'opt').to, '2029-05-31');
+  assert.ok(!o.items.some((i) => i.key === 'stem'));
+  assert.deepEqual(C.workAuthPlan({ status: 'Other', programEnd: '2028-05-15' }, '2026-12-11').items, []);
+});

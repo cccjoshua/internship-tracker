@@ -1045,6 +1045,52 @@
     if (pos.length) return { level: 'possible', label: 'Possible path', reasons: many && f.everify !== 'yes' ? [...pos, 'Check E-Verify to be sure'] : pos };
     return { level: 'unknown', label: 'Path unknown', reasons: ['No sponsorship record found and E-Verify not checked'] };
   }
+  /* ---------- F-1 work authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) ----------
+     Rules from 8 CFR 214.2(f): 12+ months of full-time CPT ends OPT eligibility; OPT is filed from 90 days before to 60
+     days after the program end date; STEM OPT is filed up to 90 days before OPT ends, needs an E-Verify employer, and
+     adds 24 months; allowed unemployment is 90 days on OPT and 150 with STEM OPT. Dates you have not entered (OPT start)
+     are estimated and marked so. Your DSO has the final word. */
+  const isoOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  const isoAdd = (v, days, months) => { const d = new Date(v + 'T00:00:00Z'); if (months) d.setUTCMonth(d.getUTCMonth() + months); if (days) d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+  function workAuthPlan(wa, today) {
+    wa = wa || {};
+    const out = { items: [], alerts: [], cptFullMonths: 0, cptPartMonths: 0, chances: [], authEnd: '' };
+    if (wa.status && wa.status !== 'F-1') return out;
+    let full = 0, part = 0;
+    for (const c of wa.cpt || []) {
+      if (!c || !isoOk(c.start) || !isoOk(c.end) || c.end < c.start) continue;
+      const d = daysBetween(c.start, c.end) + 1;
+      if (c.full) full += d; else part += d;
+    }
+    out.cptFullMonths = Math.floor(full / 30.44 * 10) / 10; out.cptPartMonths = Math.floor(part / 30.44 * 10) / 10; out.cptFullDays = full;
+    if (full >= 365) out.alerts.push(['bad', `${out.cptFullMonths} months of full-time CPT: 12 months or more ends OPT eligibility. Talk to your DSO.`]);
+    else if (full >= 274) out.alerts.push(['warn', `${out.cptFullMonths} months of full-time CPT used. At 12 months you lose OPT eligibility.`]);
+    const end = wa.programEnd;
+    if (!isoOk(end)) return out;
+    const optStart = isoOk(wa.optStart) ? wa.optStart : '';
+    const optEnd = optStart ? (isoOk(wa.optEnd) ? wa.optEnd : isoAdd(optStart, -1, 12)) : isoAdd(end, 0, 12);
+    out.items.push({ key: 'opt-window', title: 'Apply for OPT', from: isoAdd(end, -90), to: isoAdd(end, 60), detail: 'Ask your DSO to recommend OPT in SEVIS, then file Form I-765: from 90 days before your program end date to 60 days after it.' });
+    out.items.push({ key: 'opt', title: 'Post-completion OPT', from: optStart || isoAdd(end, 1), to: optEnd, est: !optStart, detail: '12 months of work authorization; up to 90 days of unemployment in total.' });
+    let authEnd = optEnd;
+    if (wa.stem) {
+      authEnd = isoAdd(optEnd, 0, 24);
+      out.items.push({ key: 'stem-apply', title: 'Apply for the STEM OPT extension', from: isoAdd(optEnd, -90), to: optEnd, est: !optStart, detail: 'Up to 90 days before OPT ends. The employer must be enrolled in E-Verify and sign Form I-983.' });
+      out.items.push({ key: 'stem', title: 'STEM OPT extension', from: isoAdd(optEnd, 1), to: authEnd, est: !optStart, detail: '24 more months; 150 days of unemployment in total across OPT and STEM OPT.' });
+    }
+    out.authEnd = authEnd;
+    /* Each March an employer can register you for the H-1B lottery while you still have time to start by October 1
+       (cap-gap bridges OPT to October 1 once a petition is filed). */
+    const earliest = isoAdd(end, 0, -6), latest = isoAdd(authEnd, 0, -1);
+    for (let y = +end.slice(0, 4) - 1; y <= +authEnd.slice(0, 4); y++) { const m = `${y}-03-01`; if (m >= earliest && m <= latest) out.chances.push(y); }
+    if (out.chances.length) out.items.push({ key: 'h1b', title: `H-1B lottery: ${out.chances.length} March season${out.chances.length > 1 ? 's' : ''} (${out.chances.join(', ')})`, from: `${out.chances[0]}-03-01`, to: `${out.chances[out.chances.length - 1]}-03-31`, est: !optStart, detail: 'Your employer registers you in March; USCIS announces the dates. Since FY2027 the odds rise with the offered wage level. Cap-exempt employers (universities, affiliated nonprofits) skip the lottery.' });
+    const t = today || '';
+    for (const it of out.items) {
+      if (it.key === 'h1b') { const next = out.chances.find((y) => `${y}-03-31` >= t); it.state = next === undefined ? 'past' : t >= `${next}-03-01` ? 'now' : daysBetween(t, `${next}-03-01`) <= 45 ? 'soon' : 'later'; if (next !== undefined) it.next = `${next}-03-01`; continue; }
+      it.state = it.to < t ? 'past' : it.from <= t ? 'now' : daysBetween(t, it.from) <= 45 ? 'soon' : 'later';
+    }
+    for (const it of out.items) if ((it.state === 'now' || it.state === 'soon') && ['opt-window', 'stem-apply', 'h1b'].includes(it.key)) out.alerts.push(['warn', `${it.title}: ${it.state === 'now' ? 'open now, until ' + it.to : 'opens ' + (it.next || it.from)}`]);
+    return out;
+  }
   function companyLoad(apps) {
     const m = new Map();
     for (const a of apps || []) if (OPEN_STAGES.indexOf(a.status) >= 0) { const k = coKey(a.company); if (k) m.set(k, (m.get(k) || 0) + 1); }
@@ -1152,7 +1198,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });
