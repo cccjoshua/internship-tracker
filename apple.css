@@ -1181,7 +1181,8 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 /* Insights page */
 .ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .ins-page .a-ins{grid-column:auto}
-@media (max-width:760px){.nav .nav-ins{display:none}}
+/* Phone tab bar (five tabs): Home, Apps, Listings, Insights, Docs. Profile and Settings are icons in the header. */
+@media (max-width:760px){.nav a[data-nav="profile"]{display:none}}
 /* Completed-step check on the job page: white on the bright dark-mode green was 2.0:1; dark ink is 9:1 */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .jsteps a.done .sn,:root:not([data-theme="light"]) .pk-steps li.done .sn{color:#0B0B0C}}
 :root[data-theme="dark"] .jsteps a.done .sn,:root[data-theme="dark"] .pk-steps li.done .sn{color:#0B0B0C}
@@ -1400,4 +1401,35 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 @media (min-width:1081px){
   .dash.v2,.dash.v2:not(:has(.a-track)),.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "top more";grid-template-rows:auto 1fr}
   .dash.v2 .a-more{align-self:start}
+}
+
+/* ---- Phone layout ---- */
+@media (max-width:760px){
+  /* Stage filter: one row that scrolls sideways, not a two-line capsule. */
+  .stagef{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .stagef::-webkit-scrollbar{display:none}
+  .stagef button{flex:none;white-space:nowrap}
+  /* Filters side by side. */
+  .tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .tools #q{grid-column:1/-1}
+  .tools select{width:100%;min-width:0}
+  .tools #clearF{grid-column:1/-1}
+  /* Applications list: each row is a card with labelled facts, no sideways scrolling. */
+  .tsec .tablewrap{overflow:visible}
+  .tsec table,.tsec tbody,.tsec tr,.tsec td{display:block;width:auto}
+  .tsec thead{display:none}
+  .tsec table{min-width:0!important}
+  .tsec tr{position:relative;padding:12px 14px;border-top:.5px solid var(--line)}
+  .tsec tr:first-child{border-top:0}
+  .tsec td{padding:2px 0;border:0;text-align:left}
+  .tsec td.co{padding-right:96px}
+  .tsec td[data-label]{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+  .tsec td[data-label]::before{content:attr(data-label);flex:0 0 96px;font-size:12px;color:var(--muted)}
+  .tsec td[data-label]>*{display:inline;max-width:calc(100% - 102px);white-space:normal;overflow:visible;text-overflow:clip}
+  .tsec td[data-label] .na-s{color:var(--muted)}
+  .tsec td.sc-c{position:absolute;top:10px;right:14px;display:block}
+  .tsec td.sc-c::before{content:none}
+  .tsec td.sc-c>.ring{display:grid;max-width:none;width:38px;height:38px}
+  .tsec td.acts-c{padding-top:8px}
+  .tsec td.acts-c .lacts{justify-content:start}
 }

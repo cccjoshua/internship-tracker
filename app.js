@@ -1026,6 +1026,12 @@ const resumeCell = (a) => {
 };
 const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}</span></td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
+/* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
+   The first cell (company and role) and the actions cell need no label. */
+function cellLabels(tr, cols) {
+  let i = -1;
+  return tr.replace(/<td(?=[\s>])/g, (m) => { i++; const c = cols[i]; return i && c && c[0] ? `<td data-label="${c[1]}"` : m; });
+}
 function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
@@ -1055,7 +1061,7 @@ R.table = () => {
     const head = `<button class="tsec-h" type="button" data-tsec="${k}" aria-expanded="${open}" ${single ? 'disabled' : ''}><span class="tsec-t">${T.title}</span><span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>${single ? '' : '<span class="car" aria-hidden="true">›</span>'}</button>`;
     if (!open) return `<section class="tsec s-${k}" aria-label="${T.title}">${head}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
-      <tbody>${shown.map((a) => rowFor(k, a)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
+      <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
     return `<section class="tsec s-${k}" aria-label="${T.title}">${head}${table}</section>`;
   }).join('')}</div>`;
