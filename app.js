@@ -511,7 +511,8 @@ function queueList() {
 }
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
 /* Applications › List stage filter. */
-const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status)], todo: ['To apply', (a) => a.status === 'saved'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status)], closed: ['Closed', (a) => CLOSED.includes(a.status)], all: ['All', () => true] };
+/* One vocabulary on every page: Open = To apply + In progress (the sidebar badge); Sent = ever submitted, closed ones included (Results, Insights). */
+const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Sent and still open'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
 const filtersOn = () => !!(S.ui.q || S.ui.track || S.ui.sponsor);
 const upcomingRounds = (a) => (a.rounds || []).filter((r) => parse(r.date) && daysFrom(r.date) >= 0).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 
@@ -624,7 +625,7 @@ R.dashboard = () => {
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x, i) => i ? qli(x) : qli(x).replace(/class="btn sm( tint)?"/, 'class="btn sm primary"')).join('')}</ul>
     <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue →</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved →</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority →</a></div>`
     : `<p class="empty">Nothing queued. Save listings you want to apply to, or check New listings after the next refresh.</p>`;
-  const fst = [['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
+  const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
   const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
   const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
   const start = weekStart(); start.setDate(start.getDate() - 49);
@@ -696,7 +697,7 @@ R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
   if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application.</p></div>`;
   const replied = appliedA.filter((a) => ['oa', 'interview', 'offer', 'rejected'].some((s) => reached(a, s))).length;
-  const fst = [['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
+  const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
   const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
   const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
   const adv = appliedA.filter((a) => ['oa', 'interview', 'offer'].some((s) => reached(a, s))).length;
@@ -713,7 +714,7 @@ R.insights = () => {
     return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
   }).join('');
   return `<div class="ins-page">
-    <section class="panel"><h2>Pipeline <small>${applied} applied · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
+    <section class="panel"><h2>Pipeline <small>${applied} sent · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
     <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
     ${insightsPanel()}
     ${agreementPanel()}
@@ -830,7 +831,7 @@ function insightsPanel() {
   const tips = insightTips(I0);
   const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pci(g.repRate, g.repCI)}</td><td class="n">${pci(g.advRate, g.advCI)}</td></tr>`).join('')).join('');
   return `<section class="panel a-ins"><h2>What is working <small>your ${T.n} applications · descriptive, not a prediction · rates show from ${I0.minGroup} per group</small></h2>
-    <p class="ins-sum"><b class="mono">${T.n}</b> applied · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.replies >= 3 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days (n = ${I0.replies})` : I0.replies ? ` · reply times known for only ${I0.replies}` : ''}${I0.replyDatePlaceholders ? `<span class="sub"> · ${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing</span>` : ''}</p>
+    <p class="ins-sum"><b class="mono">${T.n}</b> sent · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.replies >= 3 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days (n = ${I0.replies})` : I0.replies ? ` · reply times known for only ${I0.replies}` : ''}${I0.replyDatePlaceholders ? `<span class="sub"> · ${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing</span>` : ''}</p>
     ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t, act]) => `<li class="${c}">${esc(t)}${act === 'cleanup' ? ' <button type="button" class="linkbtn" data-action="cleanup">Clean up →</button>' : ''}</li>`).join('')}</ul>` : ''}
     <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
@@ -958,7 +959,7 @@ R.board = () => {
   const A = filtered(); const cols = ['saved', 'applied', 'oa', 'interview', 'offer', 'closed'];
   if (!S.apps.length) return emptyState();
   const nA = A.filter((a) => !CLOSED.includes(a.status)).length;
-  return `<div class="toolbar" style="margin-bottom:10px"><span class="grow">${plural(nA, 'active application')}</span>${layoutCtl('board')}</div><div class="board">${cols.map((s) => {
+  return `<div class="toolbar" style="margin-bottom:10px"><span class="grow">${plural(nA, 'open application')}</span>${layoutCtl('board')}</div><div class="board">${cols.map((s) => {
     const items = A.filter((a) => s === 'closed' ? CLOSED.includes(a.status) : a.status === s).sort(colSort(s));
     const name = s === 'closed' ? 'Closed' : LABEL[s];
     if (s === 'closed' && !S.ui.closedOpen) return `<section class="col collapsed s-closed" data-drop="closed" aria-label="Closed, ${items.length} applications, collapsed"><h2><span class="dot"></span>Closed<span class="count">${items.length}</span></h2><button class="colbtn" type="button" data-action="closed-toggle">Show</button></section>`;
@@ -1046,7 +1047,7 @@ function rowFor(k, a) {
 R.table = () => {
   if (!S.apps.length) return emptyState();
   const all = filtered(), stage = STAGE_F[S.ui.stage] ? S.ui.stage : 'open';
-  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show stage">${Object.entries(STAGE_F).map(([k, [l, f]]) => `<button type="button" data-stage="${k}" aria-pressed="${k === stage}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
+  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show stage">${Object.entries(STAGE_F).map(([k, [l, f, tip]]) => `<button type="button" data-stage="${k}" aria-pressed="${k === stage}" title="${tip}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
     <span class="grow"></span><button class="btn sm ghost" type="button" data-action="export-csv">Export CSV</button>${layoutCtl('table')}</div>`;
   const secs = STAGE_SECS[stage], single = secs.length === 1;
   return bar + `<div class="tsecs">${secs.map((k) => {
@@ -1545,10 +1546,10 @@ function render() {
   $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
-  /* Badges count only what needs you: items due soon, active applications, and "Apply now" picks. */
+  /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
   const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.toggle('hot', id === '#nDash' && n > 0); };
-  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, plural(nAct, 'active application')); badge('#nInbox', nNow, `${nNow} “Apply now” pick${nNow === 1 ? '' : 's'}`);
+  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
   $('#view').innerHTML = R[v]();
