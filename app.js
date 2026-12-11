@@ -422,6 +422,12 @@ function scoringSettings() {
   const ps = profileSkills(), wc = HOOKS.workCountries ? HOOKS.workCountries() : '';
   return ps || wc ? Object.assign({}, S.settings, ps ? { mySkills: ps } : {}, wc ? { workCountries: wc } : {}) : S.settings;
 }
+/* An employer whose filings are under another name (Lucid Motors files as "Lucid USA, Inc."): the records you looked up
+   for its legal name replace the brand-name match, so the sponsorship evidence and the priority use them. */
+function withLegal(l) {
+  const f = (S.settings.employers || {})[C.employerKey(l.company)], sp = f && f.legal && f.sp;
+  return sp ? Object.assign({}, l, { h1b: sp.h1b, h1bApprox: sp.h1bApprox, lca: sp.lca, lcaAll: sp.lcaAll, lcaApprox: sp.lcaApprox, lcaLevels: sp.lcaLevels, legalName: f.legal }) : l;
+}
 function scored() {
   const st = scoringSettings();
   const deg = HOOKS.degreePursuing ? HOOKS.degreePursuing() : '';
@@ -434,8 +440,8 @@ function scored() {
   UI.degreeHidden = 0; UI.degreeHiddenList = [];
   const allow = new Set(S.settings.degreeAllow || []);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
-    .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l) => {
-    const sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l0) => {
+    const l = withLegal(l0), sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
     const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, priority: sc.total, kind: 'priority' });
@@ -586,13 +592,14 @@ function empTags(company) {
   return t;
 }
 const empTagsHtml = (company) => empTags(company).map(([c, l, tip]) => `<span class="emp-tag ${c}" title="${esc(tip)}">${esc(l)}</span>`).join('');
+const legalRecords = (sp) => [typeof sp.h1b === 'number' ? `${sp.h1b.toLocaleString('en-US')} H-1B approvals` : 'no H-1B approvals found', typeof sp.lca === 'number' ? `${sp.lca.toLocaleString('en-US')} tech H-1B filings` : ''].filter(Boolean).join(' · ');
 function setEmployer(company, patch) {
   const k = C.employerKey(company); if (!k) return;
   checkpoint(true);
   const m = Object.assign({}, S.settings.employers || {}), cur = Object.assign({}, m[k] || {}, { name: company });
   for (const [f, v] of Object.entries(patch)) { if (v) cur[f] = v; else delete cur[f]; }
   if (Object.keys(cur).some((x) => x !== 'name')) m[k] = cur; else delete m[k];
-  S.settings.employers = m; save(); render();
+  S.settings.employers = m; UI.scoredRev = (UI.scoredRev || 0) + 1; save(); render();
 }
 function employerChecks(company) {
   if (!company) return '';
@@ -603,8 +610,10 @@ function employerChecks(company) {
     : f.cap === 'likely' ? '<b class="pos">Likely cap-exempt</b> <span class="sub">· from the name; for-profit schools are not exempt</span>'
     : '<span class="sub">Lottery, unless it is a university, an affiliated nonprofit or a nonprofit research organization</span>';
   return `<section class="pk-sec emp-ck"><h3>Employer checks</h3>
+    <div class="emp-row"><span class="emp-l" title="The name the employer files under. H-1B, LCA and E-Verify records use it">Legal name</span><span class="emp-v">${f.legal ? `${esc(f.legal)}${f.sp ? `<span class="sub"> · ${esc(legalRecords(f.sp))}</span>` : ''}` : '<span class="sub">Same as listed</span>'}</span>
+      <span class="emp-a"><form class="emp-legal" data-legal-for="${co}" hidden><input type="text" name="legal" value="${esc(f.legal || '')}" placeholder="e.g. Lucid USA, Inc." aria-label="Legal name of ${co}" autocomplete="off"><button class="btn xs primary" type="submit">Look up</button><button class="btn xs plain" type="button" data-legal-cancel>Cancel</button></form><button class="btn xs plain" type="button" data-legal-edit>${f.legal ? 'Change' : 'Set legal name'}</button>${f.legal ? set('legal:', 'Clear') : ''}</span></div>
     <div class="emp-row"><span class="emp-l" title="The 24-month STEM OPT extension needs an employer enrolled in E-Verify">E-Verify</span><span class="emp-v">${ev}${f.everifyAt ? `<span class="sub"> · checked ${esc(fmt(f.everifyAt))}</span>` : ''}</span>
-      <span class="emp-a"><button class="btn xs" type="button" data-evcheck="${co}">Check on USCIS ↗</button>${f.everify !== 'yes' ? set('everify:yes', 'Enrolled') : ''}${f.everify !== 'no' ? set('everify:no', 'Not found') : ''}${f.everify ? set('everify:', 'Clear') : ''}</span></div>
+      <span class="emp-a"><button class="btn xs" type="button" data-evcheck="${esc(f.legal || company)}">Check on USCIS ↗</button>${f.everify !== 'yes' ? set('everify:yes', 'Enrolled') : ''}${f.everify !== 'no' ? set('everify:no', 'Not found') : ''}${f.everify ? set('everify:', 'Clear') : ''}</span></div>
     <div class="emp-row"><span class="emp-l" title="Universities, their affiliated nonprofits and nonprofit research organizations file H-1B petitions outside the lottery">H-1B cap</span><span class="emp-v">${cap}</span>
       <span class="emp-a">${f.cap !== 'exempt' ? set('cap:exempt', 'Exempt') : ''}${f.cap !== 'subject' ? set('cap:subject', 'Lottery') : ''}${f.capSource === 'you' ? set('cap:', 'Clear') : ''}</span></div>
     <p class="hint">In the USCIS search, type the name first, then set Date Enrolled to Last 40 years. Employers enroll under their legal name, so “not found” is not proof until you have tried it. Saved for every job at ${co}.</p></section>`;
@@ -1109,6 +1118,9 @@ function sponsorRecords(l) {
   const out = [], has = (v) => typeof v === 'number';
   if (has(l.lca)) out.push(`${Number(l.lca).toLocaleString('en-US')} tech H-1B filing${l.lca === 1 ? '' : 's'}${has(l.lcaAll) && l.lcaAll !== l.lca ? ` (${Number(l.lcaAll).toLocaleString('en-US')} in all jobs)` : ''} · DOL ${(F.fetch && F.fetch.lca) || 'last 12 months'}${l.lcaApprox ? ' · approximate name match' : ''}`);
   if (has(l.h1b)) out.push(`${Number(l.h1b).toLocaleString('en-US')} H-1B approvals · USCIS ${h1bLabel()}${l.h1bApprox ? ' · approximate name match' : ''}`);
+  const lv = C.wageLevelSummary(l.lcaLevels);
+  if (lv) out.push(lv.text);
+  if (out.length && l.legalName) out.push(`as ${l.legalName}`);
   return out;
 }
 function evidence(l) {
@@ -2313,11 +2325,28 @@ document.addEventListener('click', (e) => {
     window.open(EV_SEARCH, '_blank', 'noopener');
     return toast(`“${name}” copied. In the USCIS search: paste it into Business name first, then set Date Enrolled to Last 40 years. Try the legal name too (Lucid Motors is “Lucid USA, Inc.”).`);
   }
+  const le = e.target.closest('[data-legal-edit]');
+  if (le) { const fm = le.parentElement.querySelector('.emp-legal'); fm.hidden = false; le.hidden = true; fm.querySelector('input').focus(); return; }
+  const lc = e.target.closest('[data-legal-cancel]');
+  if (lc) { const fm = lc.closest('.emp-legal'); fm.hidden = true; fm.parentElement.querySelector('[data-legal-edit]').hidden = false; return; }
   const b = e.target.closest('[data-emp-set]'); if (!b) return;
   const [f, v] = b.dataset.empSet.split(':'), company = b.dataset.emp;
+  if (f === 'legal') { setEmployer(company, { legal: '', sp: '' }); return toast(`${company}: records use the listed name again`, true); }
   setEmployer(company, f === 'everify' ? { everify: v, everifyAt: v ? iso(TODAY) : '' } : { cap: v });
   const what = f === 'everify' ? (v === 'yes' ? 'enrolled in E-Verify' : v === 'no' ? 'not found in E-Verify' : 'E-Verify not checked') : (v === 'exempt' ? 'cap-exempt' : v === 'subject' ? 'in the H-1B lottery' : 'H-1B cap from the name');
   toast(`${company}: ${what}`, true);
+});
+
+document.addEventListener('submit', async (e) => {
+  const fm = e.target.closest('.emp-legal'); if (!fm) return;
+  e.preventDefault();
+  const company = fm.dataset.legalFor, legal = fm.querySelector('input').value.trim();
+  if (!legal) return fm.querySelector('input').focus();
+  const btn = fm.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Looking up…';
+  let sp = null;
+  try { const r = await fetch('api/sponsor?name=' + encodeURIComponent(legal)); if (r.ok) sp = await r.json(); } catch (err) { /* offline or file mode: keep the name, no records */ }
+  setEmployer(company, { legal, sp: sp ? { h1b: sp.h1b, h1bApprox: sp.h1bApprox, lca: sp.lca, lcaAll: sp.lcaAll, lcaApprox: sp.lcaApprox, lcaLevels: sp.lcaLevels, at: iso(TODAY) } : '' });
+  toast(sp ? `${company} → ${legal}: ${legalRecords(sp)}` : `${company} → ${legal} saved. Records will be looked up when the local server is running.`, true);
 });
 
 /* ---------- boot ---------- */

@@ -1449,3 +1449,10 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 .emp-tag.warn{color:var(--warn)}
 td.co .emp-tags{display:block;margin-top:2px}
 td.co .emp-tags .emp-tag:first-child{margin-left:0}
+
+/* Row actions size to their label (a fixed 96px column clipped "Write resume →" at 13px); every row's action column
+   is as wide as its widest label, so buttons still line up. */
+.tmatch li .lacts,.todo li .lacts{grid-template-columns:auto 32px;justify-content:end}
+.lacts .s-main .btn{width:auto;min-width:104px;white-space:nowrap}
+.tmatch li .lacts .s-main .btn,.todo li .lacts .s-main .btn{min-width:132px}
+.tmatch li{grid-template-columns:40px minmax(0,1fr) auto}

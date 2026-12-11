@@ -1011,7 +1011,16 @@
   function employerFacts(settings, company) {
     const k = employerKey(company), m = (settings && settings.employers) || {}, f = (k && m[k]) || {};
     const guess = f.cap ? '' : capExemptGuess(company);
-    return { key: k, everify: f.everify || '', everifyAt: f.everifyAt || '', cap: f.cap || (guess ? 'likely' : ''), capSource: f.cap ? 'you' : guess ? 'name' : '' };
+    return { key: k, everify: f.everify || '', everifyAt: f.everifyAt || '', cap: f.cap || (guess ? 'likely' : ''), capSource: f.cap ? 'you' : guess ? 'name' : '', legal: f.legal || '', sp: f.legal && f.sp ? f.sp : null };
+  }
+  /* H-1B filings by prevailing-wage level [I, II, III, IV]. Since FY2027 the cap selection gives Level I one entry and
+     Level IV four, so the usual level for an employer's tech roles says something about the odds for a new graduate. */
+  function wageLevelSummary(levels) {
+    if (!Array.isArray(levels)) return null;
+    const n = levels.reduce((t, v) => t + (+v || 0), 0); if (!n) return null;
+    let top = 0; for (let i = 1; i < 4; i++) if ((+levels[i] || 0) > (+levels[top] || 0)) top = i;
+    const roman = ['I', 'II', 'III', 'IV'][top], share = Math.round((+levels[top] || 0) / n * 100);
+    return { n, top: top + 1, share, text: `mostly wage Level ${roman} (${share}% of ${n.toLocaleString('en-US')} tech filings; Level ${roman} = ${top + 1} lottery ${top ? 'entries' : 'entry'})` };
   }
   function companyLoad(apps) {
     const m = new Map();
@@ -1120,7 +1129,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

@@ -575,8 +575,13 @@ def _lca_date(v):
     return ""
 
 
+WAGE_LEVELS = {"I": 1, "II": 2, "III": 3, "IV": 4, "LEVEL I": 1, "LEVEL II": 2, "LEVEL III": 3, "LEVEL IV": 4, "1": 1, "2": 2, "3": 3, "4": 4}
+
+
 def parse_lca(rows):
-    """Certified H-1B LCAs from a DOL LCA disclosure file: [[case number, employer, decision date, tech], ...]."""
+    """Certified H-1B LCAs from a DOL LCA disclosure file: [[case number, employer, decision date, tech, wage level], ...].
+    Wage level is the prevailing-wage level the offered wage was matched to (1-4; 0 when the file does not say). Since the
+    FY2027 cap season, H-1B selection is weighted by it (Level I one entry ... Level IV four)."""
     rows = iter(rows)
     header = None
     for r in rows:
@@ -593,7 +598,8 @@ def parse_lca(rows):
         raise ValueError("missing columns " + ", ".join(missing))
     ci, si, ei, di = (col[h] for h in need)
     vi, oi = col.get("VISA_CLASS"), col.get("SOC_CODE")
-    width = max(ci, si, ei, di, vi or 0, oi or 0)
+    wi = col.get("PW_WAGE_LEVEL", col.get("WAGE_LEVEL"))
+    width = max(ci, si, ei, di, vi or 0, oi or 0, wi or 0)
     out = []
     for r in rows:
         if len(r) <= width:
@@ -606,7 +612,8 @@ def parse_lca(rows):
         d = _lca_date(r[di])
         if not k or not d:
             continue
-        out.append([str(r[ci]).strip(), k, d, 1 if str(r[oi] if oi is not None else "").strip().startswith("15-") else 0])
+        out.append([str(r[ci]).strip(), k, d, 1 if str(r[oi] if oi is not None else "").strip().startswith("15-") else 0,
+                    WAGE_LEVELS.get(str(r[wi] if wi is not None else "").strip().upper(), 0)])
     if len(out) < 100:
         raise ValueError(f"only {len(out)} certified H-1B filings found; download a full quarterly LCA disclosure file")
     return out
@@ -636,9 +643,11 @@ def _rebuild_lca():
         return {}
     to = max(c[2] for c in cases.values())
     frm = (dt.date.fromisoformat(to) - dt.timedelta(days=LCA_WINDOW_DAYS - 1)).isoformat()
-    tech, every = {}, {}
+    tech, every, levels = {}, {}, {}
     n, first = 0, to
-    for _, k, d, t in cases.values():
+    for c in cases.values():
+        k, d, t = c[1], c[2], c[3]
+        lv = c[4] if len(c) > 4 else 0  # quarters imported before wage levels were kept have none
         if d < frm:
             continue
         n += 1
@@ -646,7 +655,9 @@ def _rebuild_lca():
         every[k] = every.get(k, 0) + 1
         if t:
             tech[k] = tech.get(k, 0) + 1
-    _write_json(os.path.join(CACHE, "lca_index.json"), {"tech": tech, "all": every})
+            if lv:
+                levels.setdefault(k, [0, 0, 0, 0])[lv - 1] += 1
+    _write_json(os.path.join(CACHE, "lca_index.json"), {"tech": tech, "all": every, "levels": levels})
     span = first  # the earliest filing kept: later than frm until four quarters are imported
     label = f"{dt.date.fromisoformat(span):%b %Y} – {dt.date.fromisoformat(to):%b %Y}"
     meta = {"label": label, "from": span, "to": to, "files": files, "filings": n, "techFilings": sum(tech.values()),
@@ -685,8 +696,20 @@ class LCA(EmployerIndex):
     def __init__(self, log=None):
         idx = _read_json(os.path.join(CACHE, "lca_index.json")) or {}
         self.all = idx.get("all") or {}
+        self.levels = idx.get("levels") or {}
         self.counts = {k: idx.get("tech", {}).get(k, 0) for k in self.all}  # every filer, so 0 is a real zero
         self._ready()
+
+    def lookup_levels(self, company):
+        """Tech filings per wage level [I, II, III, IV] for the employer, or None (no match or no levels in the data)."""
+        names = self.match(company)
+        if not names:
+            return None
+        out = [0, 0, 0, 0]
+        for x in names:
+            for i, v in enumerate(self.levels.get(x) or []):
+                out[i] += v
+        return out if any(out) else None
 
     def lookup_both(self, company):
         names = self.match(company)
@@ -1192,7 +1215,7 @@ def score(l, settings=None, today=None):
     return score_parts(l, settings, today)["total"]
 
 
-def record(it, posted, ana, h1b_n, lca=(None, None)):
+def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
     """The listing as stored in listings.json: raw facts only, scored by core.js."""
     locs = list(it.get("locations") or [])
     friendly = bool((ana or {}).get("friendly")) or it.get("sponsorship") == "Offers Sponsorship"
@@ -1206,7 +1229,7 @@ def record(it, posted, ana, h1b_n, lca=(None, None)):
         "term": next((t for t in (it.get("terms") or []) if t), TERM),
         "degrees": list(it.get("degrees") or []),
         "degree": "/".join(d.replace("'s", "") for d in (it.get("degrees") or [])) or "Any",
-        "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
+        "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
         "optExcluded": bool((ana or {}).get("optExcluded")),
         "textRead": bool(ana and ana.get("read")),
         "skillsFound": list((ana or {}).get("skills") or []),
@@ -1345,7 +1368,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
             if ana.get("citizen") or ana.get("clearance"):
                 drop("Citizenship or clearance required")
                 continue
-        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")))
+        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")))
         if getattr(h1b, "last_how", None) == "approx":
             rec["h1bApprox"] = True  # matched on a shortened name: shown as approximate
         if rec["lca"] is not None and lca.last_how == "approx":

@@ -346,6 +346,7 @@ def import_lca(data, filename):
         cur = load_listings()
         for l in cur.get("listings") or []:
             l["lca"], l["lcaAll"] = lca.lookup_both(l.get("company"))
+            l["lcaLevels"] = lca.lookup_levels(l.get("company"))
             if l["lca"] is not None and lca.last_how == "approx":
                 l["lcaApprox"] = True
             else:
@@ -355,6 +356,25 @@ def import_lca(data, filename):
         cur["lrev"] = int(cur.get("lrev", 0) or 0) + 1
         _write(LISTINGS, cur)
     return meta
+
+
+# ---------------------------------------------------------------- sponsorship records for a name you give
+_SPONSOR_IDX = {"key": None, "h1b": None, "lca": None}
+
+
+def sponsor_lookup(name):
+    """H-1B approvals, recent H-1B filings and their wage levels for one employer name (for example its legal name,
+    when the listing uses a brand). Index files are reloaded when they change."""
+    paths = [os.path.join(fetcher.CACHE, f) for f in ("h1b_index.json", "lca_index.json")]
+    key = tuple(os.path.getmtime(p) if os.path.exists(p) else 0 for p in paths)
+    if _SPONSOR_IDX["key"] != key:
+        _SPONSOR_IDX.update(key=key, h1b=fetcher.H1B(lambda *a, **k: None), lca=fetcher.LCA())
+    h1b, lca = _SPONSOR_IDX["h1b"], _SPONSOR_IDX["lca"]
+    n = h1b.lookup(name)
+    out = {"name": name, "h1b": n, "h1bApprox": n is not None and h1b.last_how == "approx"}
+    t, a = lca.lookup_both(name)
+    out.update(lca=t, lcaAll=a, lcaApprox=t is not None and lca.last_how == "approx", lcaLevels=lca.lookup_levels(name))
+    return out
 
 
 # ---------------------------------------------------------------- calendar
@@ -755,6 +775,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 rows = search.HIDDEN.rows(feed_path, LISTINGS, settings,
                                           lambda: (_read(feed_path), (load_listings() or {}).get("listings") or []))
                 return self._json(200, {"groups": [{"group": "Hidden listings", "items": search.HiddenIndex.search(rows, text, limit), "total": len(rows)}]})
+            if path == "/api/sponsor":
+                q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                name = (q.get("name") or [""])[0].strip()[:200]
+                if not name:
+                    return self._json(400, {"error": "Missing name."})
+                return self._json(200, sponsor_lookup(name))
             if path == "/api/bases":
                 return self._json(200, {"bases": ai.load_bases(list(ai.TRACK_BRIEF))})
             if path == "/api/job":

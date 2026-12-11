@@ -417,7 +417,7 @@ test('employer checks: one key per employer, a cap-exempt hint from school names
   for (const n of ['Rice University', 'Georgia Institute of Technology', 'Baylor College of Medicine', 'Technische Universität München']) assert.equal(C.capExemptGuess(n), 'school', n);
   for (const n of ['Google', 'College Board', 'University of Phoenix', '']) assert.equal(C.capExemptGuess(n), '', n);
   const s = { employers: { amazon: { everify: 'yes', everifyAt: '2026-12-11' }, riceuniversity: { cap: 'subject' } } };
-  assert.deepEqual(C.employerFacts(s, 'Amazon.com Inc'), { key: 'amazon', everify: 'yes', everifyAt: '2026-12-11', cap: '', capSource: '' });
+  assert.deepEqual(C.employerFacts(s, 'Amazon.com Inc'), { key: 'amazon', everify: 'yes', everifyAt: '2026-12-11', cap: '', capSource: '', legal: '', sp: null });
   assert.equal(C.employerFacts({}, 'Rice University').cap, 'likely');
   assert.equal(C.employerFacts({}, 'Rice University').capSource, 'name');
   assert.equal(C.employerFacts(s, 'Rice University').cap, 'subject');
@@ -433,4 +433,19 @@ test('employer checks merge per field: an E-Verify answer on one side and a cap 
   assert.equal(r.merged.settings.employers.acme.everify, 'yes');
   assert.equal(r.merged.settings.employers.rice.cap, 'exempt');
   assert.equal(r.conflicts, 0);
+});
+
+test('wage level summary names the usual level and its lottery weight', () => {
+  assert.equal(C.wageLevelSummary(null), null);
+  assert.equal(C.wageLevelSummary([0, 0, 0, 0]), null);
+  const w = C.wageLevelSummary([5, 30, 10, 2]);
+  assert.equal(w.top, 2); assert.equal(w.n, 47); assert.equal(w.share, 64);
+  assert.match(w.text, /Level II/); assert.match(w.text, /2 lottery entries/);
+  assert.match(C.wageLevelSummary([3, 0, 0, 0]).text, /1 lottery entry\)/);
+});
+
+test('a legal name and its records come back with the employer facts', () => {
+  const s = { employers: { lucidmotors: { legal: 'Lucid USA, Inc.', sp: { h1b: 126 } } } };
+  const f = C.employerFacts(s, 'Lucid Motors');
+  assert.equal(f.legal, 'Lucid USA, Inc.'); assert.equal(f.sp.h1b, 126);
 });

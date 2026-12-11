@@ -586,6 +586,19 @@ print(json.dumps({{"is_error": False, "structured_output": out, "usage": usage, 
         with self.assertRaises(ValueError):
             server.import_lca(b"Employer,Approvals\nAcme,3\n", "wrong.csv")
 
+    def test_lca_wage_levels_and_sponsor_lookup_by_legal_name(self):
+        server._write(server.LISTINGS, {"lrev": 1, "listings": [{"id": "a", "company": "Lucid Motors", "role": "x"}], "fetch": {}})
+        head = "CASE_NUMBER,CASE_STATUS,DECISION_DATE,VISA_CLASS,SOC_CODE,EMPLOYER_NAME,PW_WAGE_LEVEL"
+        rows = [head] + [f"F-{i},Certified,2026-07-01,H-1B,13-2011.00,FILLER {i} LLC,I" for i in range(120)]
+        rows += [f"L-{i},Certified,2026-07-0{1 + i % 8},H-1B,15-1252.00,\"LUCID USA, INC.\",{lv}" for i, lv in enumerate(["I", "II", "II", "II", "III", ""])]
+        server.import_lca("\n".join(rows).encode(), "LCA_Disclosure_Data_FY2026_Q4.csv")
+        L = server.load_listings()["listings"][0]
+        self.assertIsNone(L["lca"])  # the brand name does not match the filing name
+        r = server.sponsor_lookup("Lucid USA, Inc.")
+        self.assertEqual(r["lca"], 6)
+        self.assertEqual(r["lcaLevels"], [1, 3, 1, 0])  # the filing with no level is counted, but not in the levels
+        self.assertIsNone(server.sponsor_lookup("Nobody At All")["lca"])
+
     def test_h1b_import_updates_listings(self):
         server._write(server.LISTINGS, {"lrev": 1, "listings": [{"id": "a", "company": "Acme 3, Inc.", "role": "x"}], "fetch": {"h1b": "FY2023"}})
         rows = ["Fiscal Year,Employer (Petitioner) Name,New Employment Approval,Continuation Approval"] + [f"2026,ACME {i} INC,{i},1" for i in range(80)]
