@@ -1489,3 +1489,12 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 #s-workauth .wa-stem{grid-column:1/-1;justify-self:start;padding-bottom:0}
 #s-workauth [data-cpt-add]{justify-self:start;align-self:flex-start;width:auto;display:inline-flex}
 @media (max-width:760px){#s-workauth .grid2{grid-template-columns:1fr}}
+/* Contact rows: referral switch and actions on one line */
+#contacts .c-acts{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#contacts .c-acts .grow{flex:1}
+/* Drawer footer: secondary links on the first line, Cancel and the primary action together on the right of the second
+   (when everything fit on one line the primary wrapped alone to the left). */
+.dfoot{row-gap:10px}
+.dfoot .spacer{flex:1;margin:0}
+.dfoot:has(> :first-child:not(.spacer)) .spacer{flex:1 0 100%;height:0}
+.dfoot [data-action="close"]{margin-left:auto}

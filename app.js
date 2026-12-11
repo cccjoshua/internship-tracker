@@ -860,7 +860,7 @@ function insightTips(I0) {
     ? `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}, though ${tN} of ${rN} resumes in the tracker were tailored to the posting, so tailoring alone is not the gap. Levers left: ${levers.join('; ')}.`
     : `No assessment or interview yet from ${T.n} applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills, and work on ${levers.join('; ')}.`]);
   else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} applications reached an assessment or interview. Fewer, better-targeted applications usually beat volume: ${levers.join('; ')}.`]);
-  if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
+  if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral logged. Add the people you reach out to under Contacts on an application, and tick “Referred me” when they refer you, to see whether referrals change your results.']);
   const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
   if (T.n >= 10 && (!tl || tl.n < 5) && ms && ms.n >= 5) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
   for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often, more than chance would explain.`]);
@@ -956,6 +956,7 @@ function attentionItems() {
     if (CLOSED.includes(a.status)) continue;
     if (a.status === 'saved' && a.deadline) { const n = daysFrom(a.deadline); if (n !== null && n <= 7) items.push({ a, kind: n < 0 ? 'Missed?' : 'Deadline', n, text: (n < 0 ? 'Deadline passed ' : 'Apply by ') + fmt(a.deadline), missed: n < 0 }); }
     if (a.nextText && a.nextDate) { const n = daysFrom(a.nextDate); if (n !== null && n <= 7) items.push({ a, kind: 'Next step', n, text: a.nextText }); }
+    for (const c of a.contacts || []) { const n = c.followUp ? daysFrom(c.followUp) : null; if (n !== null && n <= 3) items.push({ a, kind: 'Contact', n, text: `Follow up with ${c.name || 'your contact'}${c.title ? ' (' + c.title + ')' : ''}` }); }
     for (const r of upcomingRounds(a)) { const n = daysFrom(r.date); if (n <= 7) items.push({ a, kind: 'Interview', n, text: `${r.kind}${r.time ? ' at ' + r.time : ''}${r.with ? ' with ' + r.with : ''}` }); }
   }
   const ssd = +S.settings.savedStaleDays || 7;
@@ -1789,7 +1790,9 @@ function roundRow(r) {
 function contactRow(c) {
   return `<li data-contact="${esc(c.id)}"><label class="field"><span>Name</span><input type="text" data-k="name" value="${esc(c.name)}"></label><label class="field"><span>Role</span><input type="text" data-k="title" value="${esc(c.title)}" placeholder="Recruiter, referral, alum…"></label>
     <label class="field"><span>Email</span><input type="email" data-k="email" value="${esc(c.email)}"></label><label class="field"><span>Profile link</span><input type="url" data-k="link" value="${esc(c.link)}" placeholder="https://"></label>
-    <label class="field full"><span>Note</span><input type="text" data-k="note" value="${esc(c.note)}"></label><button class="btn sm ghost danger rm" type="button" data-rm>Remove contact</button></li>`;
+    <label class="field"><span>Last contacted</span><input type="date" data-k="contacted" value="${esc(c.contacted || '')}"></label><label class="field"><span>Follow up on</span><input type="date" data-k="followUp" value="${esc(c.followUp || '')}"></label>
+    <label class="field full"><span>Note</span><input type="text" data-k="note" value="${esc(c.note)}"></label>
+    <div class="c-acts"><label class="switch"><input type="checkbox" data-k="referred" ${c.referred ? 'checked' : ''}> Referred me</label><span class="grow"></span><button class="btn sm" type="button" data-intro>Copy intro message</button><button class="btn sm ghost danger rm" type="button" data-rm>Remove contact</button></div></li>`;
 }
 function openDrawer(id, prefill) {
   const a = id ? S.apps.find((x) => x.id === id) : blankApp(prefill || {}); if (!a) return;
@@ -1849,7 +1852,7 @@ function formError(html, fields) {
   els.forEach((x) => { x.setAttribute('aria-invalid', 'true'); x.setAttribute('aria-describedby', 'formErr'); x.addEventListener('input', () => x.removeAttribute('aria-invalid'), { once: true }); });
   if (els[0]) els[0].focus(); else e.scrollIntoView({ block: 'nearest' });
 }
-const subRows = (sel, keys) => $$(sel).map((li) => { const o = { id: li.dataset.round || li.dataset.contact }; for (const k of keys) { const el = li.querySelector(`[data-k="${k}"]`); o[k] = (el.value || '').trim(); } return o; });
+const subRows = (sel, keys) => $$(sel).map((li) => { const o = { id: li.dataset.round || li.dataset.contact }; for (const k of keys) { const el = li.querySelector(`[data-k="${k}"]`); o[k] = !el ? '' : el.type === 'checkbox' ? el.checked : (el.value || '').trim(); } return o; });
 function submitForm(e) {
   e.preventDefault();
   const g = (k) => ($('#f-' + k).value || '').trim();
@@ -1858,7 +1861,7 @@ function submitForm(e) {
   if (rawUrl && !url) return formError('The posting link must start with http:// or https://.', ['url']);
   for (const k of ['deadline', 'applied', 'nextDate', 'followedUp', 'snoozeUntil']) if (g(k) && !parse(g(k))) return formError('Use a valid date.', [k]);
   const rounds = subRows('#rounds li', ['date', 'time', 'kind', 'with', 'notes']).filter((r) => r.date || r.with || r.notes);
-  const contacts = subRows('#contacts li', ['name', 'title', 'email', 'link', 'note']).filter((c) => c.name || c.email || c.link || c.note).map((c) => Object.assign(c, { link: safeUrl(c.link) }));
+  const contacts = subRows('#contacts li', ['name', 'title', 'email', 'link', 'note', 'contacted', 'followUp', 'referred']).filter((c) => c.name || c.email || c.link || c.note).map((c) => Object.assign(c, { link: safeUrl(c.link) }));
   if (rounds.some((r) => r.date && !parse(r.date))) return formError('Use a valid date for each interview round.');
   const dup = findDup(g('company'), g('role'), url, editing);
   if (dup && !force) return formError(`You already track <b>${esc(dup.company)}</b> · ${esc(dup.role)} (${LABEL[dup.status]}). <button class="btn sm" type="button" data-open="${dup.id}">Open it</button><button class="btn sm ghost" type="button" data-action="force-save">Save anyway</button>`);
@@ -2358,6 +2361,15 @@ document.addEventListener('click', (e) => {
     copyText(name).catch(() => {});
     window.open(EV_SEARCH, '_blank', 'noopener');
     return toast(`“${name}” copied. In the USCIS search: paste it into Business name first, then set Date Enrolled to Last 40 years. Try the legal name too (Lucid Motors is “Lucid USA, Inc.”).`);
+  }
+  const intro = e.target.closest('[data-intro]');
+  if (intro) {
+    const li = intro.closest('li'), who = (li.querySelector('[data-k="name"]').value || '').trim().split(/\s+/)[0] || 'there';
+    const company = ($('#f-company') || {}).value || '', role = ($('#f-role') || {}).value || '';
+    const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, name = me && me.name ? me.name : '[your name]';
+    const msg = `Hi ${who},\n\nI'm ${name}${me && me.school ? `, a ${me.degree || 'graduate'} student at ${me.school}` : ''}. I'm applying for the ${role || '[role]'} role at ${company || '[company]'} and would be grateful for 10 minutes of your perspective on the team${li.querySelector('[data-k="referred"]').checked ? '' : ', or a referral if you think I would be a good fit'}.\n\nThank you for your time,\n${name}`;
+    copyText(msg).then(() => toast('Intro message copied. Edit it before you send it.')).catch(() => toast('Could not copy. Select the text and copy it yourself.'));
+    return;
   }
   if (e.target.closest('[data-cpt-add]')) { setWa({ cpt: [...(waOf().cpt || []), { id: uid(), start: '', end: '', full: false, employer: '' }] }); const r = $$('.cpt-row'); if (r.length) r[r.length - 1].querySelector('input').focus(); return; }
   const cd = e.target.closest('[data-cpt-del]'); if (cd) { const cpt = (waOf().cpt || []).filter((_, i) => i !== +cd.dataset.cptDel); setWa({ cpt }); return toast('CPT period removed', true); }

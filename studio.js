@@ -2233,6 +2233,7 @@ I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel;
+I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
 /* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */

@@ -1184,7 +1184,7 @@
       [['tailored', 'Tailored to the posting'], ['master', 'Not tailored']]);
     split('speed', 'When you applied', (a) => { const d = daysBetween(a.posted, dateOf(a, 'applied')); return d === null || d < 0 ? null : d <= 7 ? 'early' : 'late'; },
       [['early', 'Within 7 days of posting'], ['late', '8 or more days after posting']]);
-    split('referral', 'Referral', (a) => (a.contacts || []).length || a.referral ? 'ref' : 'cold', [['ref', 'With a referral or contact'], ['cold', 'Cold application']]);
+    split('referral', 'Referral', (a) => (a.contacts || []).some((c) => c && c.referred) || a.referral ? 'ref' : (a.contacts || []).length ? 'contact' : 'cold', [['ref', 'With a referral'], ['contact', 'With a contact, no referral'], ['cold', 'Cold application']]);
     split('track', 'Track', (a) => a.track || null, [['SWE', 'Software Eng.'], ['DE', 'Data Eng.'], ['DA', 'Data Analyst'], ['DS', 'Data Science'], ['BIE', 'BI Engineer']]);
     /* Reply timing: imported records (Notion) often carry the import day as every date, so a same-day reply there
        is a placeholder, not a fact. Those are left out and counted. */
