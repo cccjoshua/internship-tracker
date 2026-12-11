@@ -536,8 +536,8 @@ const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag cards between stages, or focus one and press Shift + arrow keys'],
   table: ['Applications', () => 'Select a company to edit; select a column to sort'],
-  insights: ['Insights', () => 'How your search is going: pipeline, pace and what is working. Descriptive, from your own applications.'],
-  inbox: ['New listings', () => 'Plain circle: priority, a quick estimate from the listing. Coloured ring marked FIT: your Fit from the full posting. Select a row to see why.'],
+  insights: ['Insights', () => 'Pipeline, pace and what is working, from your own applications'],
+  inbox: ['New listings', () => 'Ranked by your rules · plain circle = estimate, blue ring = Fit · select a row to see why'],
   settings: ['Settings', () => 'Changes apply right away and are saved to your Mac. Undo with ' + MOD + ' Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
@@ -615,7 +615,7 @@ R.dashboard = () => {
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
   /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
-  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-warn">Fit unknown: the posting gives too few details</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-warn">Weak fit ${v.total}</span>` : ''; };
+  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
   const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
   const qli = (x) => x.kind === 'app'
     ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
@@ -812,13 +812,12 @@ function insightTips(I0) {
   if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral or contact logged. Add the people you reach out to under Contacts on an application to see whether referrals change your results.']);
   const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
   if (T.n >= 10 && (!tl || tl.n < 5) && ms && ms.n >= 5) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
-  const pTxt = (p) => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
-  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often (${pTxt(L.lead.p)}, unlikely to be chance).`]);
+  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often, more than chance would explain.`]);
   /* Differences in reply rate are reported with their test: "not distinguishable yet" is a finding, not silence. */
   const e = grp('speed', 'early'), l = grp('speed', 'late'), sp = lev('speed').replyTest;
   if (e && l && e.repRate !== null && l.repRate !== null && sp && !lev('speed').lead) tips.push(['info', sp.p < 0.05
-    ? `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply vs ${Math.round(l.repRate * 100)}% later (${pTxt(sp.p)}). Keep applying early.`
-    : `Early vs late applying: ${Math.round(e.repRate * 100)}% vs ${Math.round(l.repRate * 100)}% replies, but with ${e.n} and ${l.n} applications that gap could be chance (${pTxt(sp.p)}). Not a finding yet.`]);
+    ? `Applying within a week of posting: ${Math.round(e.repRate * 100)}% got a reply vs ${Math.round(l.repRate * 100)}% later. Keep applying early.`
+    : `Early vs late applying: ${Math.round(e.repRate * 100)}% vs ${Math.round(l.repRate * 100)}% replies, but with ${e.n} and ${l.n} applications that gap could still be chance.`]);
   if (I0.waitingOld) tips.push(['info', `${plural(I0.waitingOld, 'application')} quiet for 30+ days. Close them as “No response” when you are done waiting, so the rates stay honest.`, 'cleanup']);
   return tips;
 }
@@ -830,11 +829,11 @@ function insightsPanel() {
   const pci = (x, ci) => x === null ? '—' : `${Math.round(x * 100)}%<span class="ci"> (${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)})</span>`;
   const tips = insightTips(I0);
   const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pci(g.repRate, g.repCI)}</td><td class="n">${pci(g.advRate, g.advCI)}</td></tr>`).join('')).join('');
-  return `<section class="panel a-ins"><h2>What is working <small>your ${T.n} applications · descriptive, not a prediction · rates show from ${I0.minGroup} per group</small></h2>
-    <p class="ins-sum"><b class="mono">${T.n}</b> sent · <b class="mono">${T.rep}</b> replied · <b class="mono">${T.adv}</b> reached an assessment or interview · <b class="mono">${I0.waiting}</b> waiting${I0.replies >= 3 ? ` · median reply after <b class="mono">${I0.medianReplyDays}</b> days (n = ${I0.replies})` : I0.replies ? ` · reply times known for only ${I0.replies}` : ''}${I0.replyDatePlaceholders ? `<span class="sub"> · ${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing</span>` : ''}</p>
-    ${tips.length ? `<ul class="vd-checks ins-tips">${tips.map(([c, t, act]) => `<li class="${c}">${esc(t)}${act === 'cleanup' ? ' <button type="button" class="linkbtn" data-action="cleanup">Clean up →</button>' : ''}</li>`).join('')}</ul>` : ''}
+  return `<section class="panel a-ins"><h2>What is working <small>from your ${T.n} sent applications</small></h2>
+    <div class="outcomes ins-stats" role="list">${[[T.n, 'sent'], [T.rep, `replied${T.n ? ` · ${Math.round(T.rep / T.n * 100)}%` : ''}`], [T.adv, `assessment or interview${T.n ? ` · ${Math.round(T.adv / T.n * 100)}%` : ''}`], [I0.waiting, 'waiting'], ...(I0.replies >= 3 ? [[I0.medianReplyDays, `days to a reply (median of ${I0.replies})`]] : [])].map(([n, l], i) => `<div role="listitem" class="${i === 2 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>${I0.replyDatePlaceholders ? `<p class="sub">${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing.</p>` : ''}
+    ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
     <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="hint">“Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
+    <p class="hint">Descriptive, not a prediction; rates show from ${I0.minGroup} applications per group. “Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
 }
 /* ---------- does the listing priority point at the right jobs? ----------
    Checked on the jobs that have both numbers: the priority (from the feed or the clipped page) and the Fit (from the
@@ -1713,7 +1712,7 @@ function openDrawer(id, prefill) {
   const f = (k, l, type = 'text', cls = '', extra = '') => `<label class="field ${cls}"><span>${l}</span><input id="f-${k}" type="${type}" value="${esc(a[k])}" ${extra}></label>`;
   const nR = (a.rounds || []).length, nC = (a.contacts || []).length, fuOn = !!(a.followedUp || a.snoozeUntil);
   $('#drawer').innerHTML = `<form id="appForm" style="display:contents" novalidate>
-    <div class="dhead"><div><h2 id="dTitle">${id ? esc(a.company) : 'New application'}</h2>${id ? `<div class="sub">${esc(a.role)}</div>` : ''}</div><button class="btn ghost sm" type="button" data-action="close">Close</button></div>
+    <div class="dhead"><div><h2 id="dTitle">${id ? esc(a.company) : 'New application'}</h2>${id ? `<div class="sub">${esc(a.role)}</div>` : ''}</div></div>
     <div id="formErr" class="err" hidden role="alert"></div>
     <div class="dgrid">
       ${f('company', 'Company *', 'text', '', 'required autocomplete="off"')}${f('role', 'Role *', 'text', '', 'required autocomplete="off"')}

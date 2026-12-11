@@ -1381,3 +1381,23 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--sel-strong);filter:n
 :root[data-theme="dark"]{--btn2-text:#85C4FF}
 .btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger),.btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger):hover,
 body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
+
+/* Insights › What is working: stat tiles, then one calm card per observation (the kind is a small label, the sentence
+   stays in the text colour; red is not used for advice). */
+.ins-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:12px}
+.ins-cards{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+.ins-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent)}
+.ins-card p{margin:0;font-size:13px;line-height:18px;color:var(--ink);text-wrap:pretty}
+.ins-card .btn{margin-top:4px}
+.ins-k{font-size:12px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.ins-k::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line-strong)}
+.ins-card.bad .ins-k::before{background:var(--warn)}
+.ins-card.warn .ins-k::before{background:var(--hl)}
+.ins-card.ok .ins-k::before{background:var(--good)}
+.q-note{color:var(--muted);font-weight:500}
+.tb-ok{color:var(--ink);font-weight:600}
+/* Dashboard: Results sits under Needs attention in the right column, so the long queue is not beside an empty half. */
+@media (min-width:1081px){
+  .dash.v2,.dash.v2:not(:has(.a-track)),.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "top more";grid-template-rows:auto 1fr}
+  .dash.v2 .a-more{align-self:start}
+}

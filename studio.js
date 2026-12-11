@@ -2061,7 +2061,7 @@ function rDocs() {
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;
-    const st = on ? `<span class="chip v-yes">Tailored by Claude</span><span class="sub">${esc(when(d.updatedAt))}${d.notes && d.notes.model ? ' · ' + esc(d.notes.model) : ''}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
+    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Tailored</b> · ${esc(when(d.updatedAt))}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
         : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${t}</button>`;
