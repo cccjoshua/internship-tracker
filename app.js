@@ -1217,8 +1217,9 @@ R.inbox = () => {
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
-    return `<section class="lsec" aria-label="${esc(title)}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>
-      ${isOpen && ['new', 'top'].includes(k) ? analyzeBar(items) : ''}${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
+    const ab = isOpen && ['new', 'top'].includes(k) ? analyzeBar(items) : '';
+    return `<section class="lsec" aria-label="${esc(title)}"><div class="lsec-hrow${ab ? ' has-ab' : ''}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>${ab}</div>
+      ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}</div>`;
   UI.visibleIds = vis.map((l) => l.id);
   const n = UI.selected.size;
@@ -1331,8 +1332,8 @@ const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== 
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   const todo = items.filter(canAnalyze).slice(0, 8); if (!todo.length) return '';
-  const first = !UI.abarShown; UI.abarShown = true;
-  return `<div class="lsec-tools">${first ? '<span class="sub">Priority reads only the listing. Fit reads the full posting against your Profile.</span>' : '<span></span>'}<button class="btn sm" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? 'it' : 'these ' + todo.length}`} · about $${(todo.length * 0.002).toFixed(3)}</button></div>`;
+  /* One compact button in the section header; what Analyze does is in its tooltip (the page subtitle says the rest). */
+  return `<button class="btn sm lsec-ab" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring). Priority reads only the listing.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? '1' : todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;

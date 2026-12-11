@@ -1577,3 +1577,32 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.danger{color:var(--bad)}}
 /* every row reserves the same action width, so the columns line up whether or not a row has Analyze */
 @media (min-width:900px){.lrow .lacts .s-main{min-width:146px;justify-content:flex-end}}
+
+/* ---- Row states: no tint at rest; a light blue only under the pointer ----
+   The row shown in the preview keeps a thin blue edge instead of a filled background. */
+:root{--row-hover:color-mix(in srgb,var(--accent) 7%,transparent)}
+.lrow,.lrow.qsaved,.lrow.peeking,.lrow.picked,
+.tmatch li,.tmatch li.qsaved,.tmatch li.peeking,
+.todo li,.todo li.peeking{background:transparent;box-shadow:none}
+@media (hover:hover){
+  .lrow:hover,.lrow.qsaved:hover,.lrow.peeking:hover,
+  .tmatch li:hover,.tmatch li.qsaved:hover,.tmatch li.peeking:hover,
+  .todo li:hover,.todo li.peeking:hover,
+  tbody tr:hover td{background:var(--row-hover)}
+}
+.lrow.peeking,.tmatch li.peeking,.todo li.peeking{box-shadow:inset 3px 0 0 var(--accent)}
+.lrow.picked{box-shadow:inset 3px 0 0 var(--accent)}
+/* Section header: the batch Analyze button sits in the header row, left of the disclosure chevron */
+.lsec-hrow{position:relative}
+.lsec-hrow.has-ab>.lsec-h{padding-right:170px}
+.lsec-hrow .lsec-ab{position:absolute;right:38px;top:50%;transform:translateY(-50%);min-height:26px;padding:0 12px;gap:0}
+.lsec-ab .cost{margin-left:8px;padding-left:8px;border-left:.5px solid color-mix(in srgb,currentColor 35%,transparent);font-weight:400;opacity:.85;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.lsec-hrow.has-ab>.lsec-h{padding-right:150px}.lsec-hrow .lsec-ab{right:34px}}
+/* Row actions: Save is always there; Analyze appears with the pointer (always shown on touch screens).
+   Its space is kept, so nothing shifts. */
+.lrow .an-btn{transition:opacity .12s var(--ease)}
+@media (hover:hover) and (pointer:fine){
+  .lrow .an-btn{opacity:0}
+  .lrow:hover .an-btn,.lrow:focus-within .an-btn,.lrow.peeking .an-btn,.lrow .an-btn:focus-visible{opacity:1}
+}
+.lsec-hrow.has-ab>.lsec-h .car{position:absolute;right:14px;top:50%;margin:-8px 0 0}
