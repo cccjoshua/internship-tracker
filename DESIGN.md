@@ -158,3 +158,27 @@ From a page-by-page audit at 1440, 1024 and 390 wide, light and dark. Each rule 
 | **Page subtitles** are one short sentence; legends sit next to what they explain (New listings' status line); subtitles are hidden on a phone | "plain circle = estimate, blue ring = Fit · select a row to see why" | "Ranked by your own rules. Select a row to see why." |
 
 **Pay and offers.** Each application has a **Pay** field (text, as written: "$46/hr"). When it is empty, the pay from Claude's reading of the posting is shown instead, labelled as such, and never written back. Pay appears on board cards from Interviewing on, beside the role in the list, in CSV import/export, and in **Insights › Offers**, a side-by-side table (pay, location, path after the internship, answer-by date) shown only when you hold at least one offer.
+
+## 13. Text fields never hide their text (Dec 12, 2026)
+
+- **Every textarea grows with its content.** One engine in `app.js` (`FIT`) re-measures on typing, on render, whenever the field's width changes (window resize, the resume preview, a section opening) and once fonts load. Beyond `min(60vh, 640px)` it scrolls with the wheel and keyboard; `overflow:hidden` is never used on a text field.
+- **One-line fields that wrap** (`textarea.one`) for text that is often long: every field in the resume and cover-letter editors; Profile text fields (school, degree, job title, team, project name, preferences, skill lines); the sheet's Role, Next step and Resume version. Enter behaves as in a single-line field (submits the form or does nothing; IME composition is respected) and pasted line breaks become spaces.
+- **Single-line fields** stay for identifiers and short values (email, phone, links, dates, GPA, file names, API key). They show an ellipsis at rest and the whole value on hover when it does not fit; focus scrolls with the caret.
+- **Resume entry header:** the place/date column takes up to 36% and wraps ("New Taipei City, Taiwan"), instead of a fixed 150 px that cut text off.
+- **Saving.** Profile, resume and cover letter autosave (0.7–0.9 s) with a status line ("Saved · 11:58 PM", or "Not saved … retrying"); Settings apply immediately with ⌘Z. The application sheet saves explicitly, and leaving it with edits (Esc, Cancel, a click outside, another page, closing the window) asks **Save / Discard / Keep editing** first.
+
+## 14. Insights (Dec 12, 2026)
+
+Top to bottom, each section answers one question:
+
+| Section | Question | Notes |
+|---|---|---|
+| Period: 30 days · 90 days · Season | — | Everything below counts applications *sent* in the period; 30/90 compare with the period of the same length before it |
+| Offers | Which offer? | Only when you hold one |
+| Summary | Am I doing better? | Sent, replied %, reached an interview %, median days to the first reply, waiting. Deltas are neutral grey ("↑ 8 pts vs. previous"): a change is information, not praise or blame. Notes when recent applications may still reply, and when the sample is small |
+| Where applications stop | Which stage loses them? | Each stage as % of sent and % of the stage before; the largest drop (from a stage with 3+) is named with one practical next step |
+| Activity | Is effort turning into results? | 12 weeks: bars = sent, line = reached an assessment or interview that week (stage colour), dashed = weekly goal |
+| Waiting for a reply | What do I act on now? | All open applications by age: 0–7, 8–14, 15–30, 30+ days; orange past the follow-up mark, red past 30 days; links to follow up and to close quiet ones |
+| By track | Where should the next applications go? | Sent, replied, assessment+, interview, days to reply, saved-not-sent. Rates only from 5 applications; the best track by assessment+ is highlighted only when two tracks qualify |
+| What is working | Which habits help? | Season-wide levers (tailored resume, referral, …) with 95% ranges and Fisher's test, unchanged |
+| Scoring check | Is the ranking right? | For tuning settings, unchanged |

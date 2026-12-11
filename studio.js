@@ -103,15 +103,15 @@ function saveProfile(now) {
         I.toast(m.conflicts ? `Profile merged with another tab · ${m.conflicts} field${m.conflicts > 1 ? 's' : ''} changed in both: yours kept` : 'Profile merged with changes from another tab');
         if (I.route() === 'profile') rerenderKeepFocus();
       }
-      P.rev = r.rev; P.data.updatedAt = r.updatedAt; P.base = sent; setPfState('Saved to data/profile.json');
+      P.rev = r.rev; P.data.updatedAt = r.updatedAt; P.base = sent; setPfState('Saved · ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
     } catch (e) { setPfState('Not saved: ' + e.message, true); }
   }, now ? 0 : 700);
 }
 function setPfState(t, warn) { const el = $('#pfState'); if (el) { el.textContent = t; el.classList.toggle('warn', !!warn); } }
 
 /* Text boxes that grow with their content. */
-function autosize(el) { if (!el || !el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
-const autosizeAll = (root) => $$('textarea.auto', root || document).forEach(autosize);
+function autosize(el) { if (window.IATFit) window.IATFit.fit(el); }
+const autosizeAll = (root) => { if (window.IATFit) window.IATFit.watch(root || document); };
 document.addEventListener('toggle', (e) => { if (e.target.tagName === 'DETAILS' && e.target.open) autosizeAll(e.target); }, true);
 
 /* Path helpers: "experience.2.points.1.text" */
@@ -135,9 +135,13 @@ function completeness(p) {
   return { pct: Math.round((checks.length - missing.length) / checks.length * 100), total: checks.length, missing, confirm };
 }
 const PF_SECTIONS = [['basics', 'Basics'], ['prefs', 'What I am looking for'], ['education', 'Education'], ['experience', 'Experience'], ['projects', 'Projects'], ['leadership', 'Leadership'], ['skills', 'Skills'], ['rules', 'Resume rules'], ['cover', 'Cover letters'], ['tools', 'Import / export']];
+/* Identifiers and short values stay single-line; everything else wraps (DESIGN.md §13). */
+const NOWRAP = /(phone|email|linkedin|github|website|link|FileName|\.start|\.end|gpa|graduation|signoff)$/i;
 const fld = (path, label, o = {}) => {
   const v = getPath(P.data, path); const id = 'pf-' + path.replace(/\./g, '-');
-  const input = o.area ? `<textarea id="${id}" rows="${o.rows || 2}" data-pf="${path}"${o.type ? ` data-pft="${o.type}"` : ''} placeholder="${esc(o.ph || '')}">${esc(o.type === 'lines' ? (v || []).join('\n') : v)}</textarea>`
+  const wrap = !o.area && !o.input && !o.nowrap && !NOWRAP.test(path);
+  const input = o.area ? `<textarea id="${id}" class="auto" rows="${o.rows || 2}" data-pf="${path}"${o.type ? ` data-pft="${o.type}"` : ''} placeholder="${esc(o.ph || '')}">${esc(o.type === 'lines' ? (v || []).join('\n') : v)}</textarea>`
+    : wrap ? `<textarea id="${id}" class="auto one" rows="1" data-pf="${path}"${o.type ? ` data-pft="${o.type}"` : ''} placeholder="${esc(o.ph || '')}">${esc(v)}</textarea>`
     : `<input id="${id}" type="${o.input || 'text'}" data-pf="${path}"${o.type ? ` data-pft="${o.type}"` : ''} value="${esc(v)}" placeholder="${esc(o.ph || '')}"${o.step ? ` step="${o.step}"` : ''}>`;
   return `<label class="field ${o.cls || ''}"><span>${label}${o.hint ? ` <span class="hint">${o.hint}</span>` : ''}</span>${input}</label>`;
 };
@@ -235,7 +239,7 @@ function goTo(target) {
   if (kind === 'rskills' && JOB && ST.model) {
     const sk = ST.model.sections.find((x) => x.kind === 'skills'); if (sk) ST.sec[sk.id] = true;
     ST.pane = 'edit';
-    GOTO.pending = { sel: sk ? `.rs-sec[data-sid="${cssq(sk.id)}"]` : '#studio', focus: 'input[data-rs$=".value"]' };
+    GOTO.pending = { sel: sk ? `.rs-sec[data-sid="${cssq(sk.id)}"]` : '#studio', focus: '[data-rs$=".value"]' };
     return go(`#job/${encodeURIComponent(JOB.id)}/resume`);
   }
   if ((kind === 'bul' || kind === 'ck') && JOB) {
@@ -340,7 +344,7 @@ function rProfile() {
     <div class="row"><button class="btn sm" type="button" data-pfa="adde:${k}">+ ${ENTRY[k].add}</button><span class="grow"></span>${p[k].length > 1 ? `<button class="btn sm ghost" type="button" data-pfa="openall:${k}">Expand all</button><button class="btn sm ghost" type="button" data-pfa="closeall:${k}">Collapse all</button>` : ''}</div>`)).join('')}
 
   ${sec('skills', 'Skills', 'resume skill lines and what you can claim', `
-    <div class="field"><span>Skill lines on the resume</span><div class="pf-skills">${p.skills.map((s, i) => `<div class="pf-sk"><input type="text" data-pf="skills.${i}.label" value="${esc(s.label)}" placeholder="Label" aria-label="Skill line label"><input type="text" data-pf="skills.${i}.value" value="${esc(s.value)}" placeholder="Comma-separated skills" aria-label="Skills">
+    <div class="field"><span>Skill lines on the resume</span><div class="pf-skills">${p.skills.map((s, i) => `<div class="pf-sk"><input type="text" data-pf="skills.${i}.label" value="${esc(s.label)}" placeholder="Label" aria-label="Skill line label"><textarea class="auto one" rows="1" data-pf="skills.${i}.value" placeholder="Comma-separated skills" aria-label="Skills">${esc(s.value)}</textarea>
       <button class="btn icon sm ghost" type="button" data-pfa="mvs:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost danger" type="button" data-pfa="dels:${i}" aria-label="Remove line">${IC.x}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" type="button" data-pfa="adds">+ Skill line</button></div></div>
     ${(() => { const fromP = S.skillsSource !== 'manual', ps = C.profileCatalogSkills(p, S) || [];
@@ -1051,7 +1055,7 @@ function pasteBox() {
 }
 
 function rsEditor(m) {
-  const t = (path, val, cls = '', ph = '') => `<input type="text" class="${cls}" data-rs="${path}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
+  const t = (path, val, cls = '', ph = '') => `<textarea class="auto one ${cls}" rows="1" data-rs="${path}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(val)}</textarea>`;
   const st = JOBS.get(JOB.key) || {}, a = st.job && st.job.analysis, kws = a ? (a.keywords || []).map((k) => k.term) : [];
   const bulletRow = (si, ei, bi, b, n) => {
     const p = `sections.${si}.entries.${ei}.bullets.${bi}`, srcs = (b.src || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -1493,7 +1497,7 @@ function letterForm(J) {
     ${(cl.samples || []).length ? '' : '<p class="sub">Tip: add one or two of your past letters in <a href="#profile/cover">Profile › Cover letters</a> so drafts sound like you.</p>'}</div>`;
 }
 function letterEditor(m) {
-  const t = (path, val, cls = '', ph = '') => `<input type="text" class="${cls}" data-lt-p="${path}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
+  const t = (path, val, cls = '', ph = '') => `<textarea class="auto one ${cls}" rows="1" data-lt-p="${path}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(val)}</textarea>`;
   return `<div class="rs-ed">
     <div class="rs-hd">${t('date', m.date, '', 'Date')}<textarea class="auto" rows="2" data-lt-p="recipient" data-lt-t="lines" aria-label="Recipient lines" placeholder="Recipient lines">${esc((m.recipient || []).join('\n'))}</textarea>${t('re', m.re, 'b', 'Re: position')}${t('salutation', m.salutation, '', 'Dear …,')}</div>
     <ul class="rbs lt-ps">${m.paragraphs.map((p, i) => { const srcs = (p.src || '').split(',').map((x) => x.trim()).filter(Boolean), ok = srcs.every((x) => pointText(x) !== null), open = LT.rw && LT.rw.id === p.id;

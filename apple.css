@@ -1741,3 +1741,71 @@ details.why>summary::before,details.pf-todo>summary::before{margin-right:6px;tex
   .tsec td[data-label]>*{grid-column:2;max-width:none;display:block}
   .tsec td[data-label]:not(:has(*:not(:empty))):empty,.tsec td[data-label]:empty{display:none}
 }
+
+/* ======================================================================================================
+   Text fields never hide their text (Dec 12, 2026) — DESIGN.md §13
+   ====================================================================================================== */
+/* Every textarea grows with its content (app.js FIT); beyond this height it scrolls with the wheel and keyboard. */
+textarea{overflow-y:auto;max-height:min(60vh,640px);overscroll-behavior:contain}
+textarea.auto{resize:none;overflow-y:auto}
+textarea:not(.auto):not(.one){resize:vertical}
+/* A one-line field that wraps looks exactly like a text field. */
+textarea.one{display:block;width:100%;resize:none;line-height:1.43;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;
+  font:inherit;font-size:13px}
+.rs-ed textarea.b{font-weight:600}.rs-ed textarea.i{font-style:italic}.rs-ed textarea.r{text-align:right}
+.rs-ent.off .rs-eh textarea{text-decoration:line-through;color:var(--muted)}
+.rs-shead>textarea{flex:1 1 auto;min-width:0;max-width:none;width:auto}
+/* Resume entry header: the place / date column takes the room its text needs, and wraps rather than cutting. */
+.rs-eh{grid-template-columns:minmax(0,1fr) minmax(120px,36%);align-items:start}
+@container (max-width:520px){.rs-eh{grid-template-columns:minmax(0,1fr) minmax(100px,40%)}}
+@media (max-width:760px){.rs-eh{grid-template-columns:minmax(0,1fr)}}
+.pf-sk{align-items:start}
+/* Single-line fields: an ellipsis at rest shows there is more (hover shows it all; focus scrolls with the caret). */
+input[type=text],input:not([type]),input[type=email],input[type=url],input[type=tel],input[type=search]{text-overflow:ellipsis}
+/* Unsaved changes in the application sheet */
+.discard{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:10px 12px;border-radius:11px;
+  background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:13px}
+.discard b{font-weight:600}
+.discard[hidden]{display:none}
+
+/* ---------- Insights (Dec 12, 2026) — DESIGN.md §14 ---------- */
+.ins-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.ins-head .sub{font-size:12px;color:var(--muted)}
+.ins-seg{display:inline-flex;padding:2px;border-radius:999px;background:var(--fill);gap:2px}
+.ins-seg button{all:unset;cursor:pointer;min-height:26px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--ink);display:inline-flex;align-items:center}
+.ins-seg button[aria-pressed="true"]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.ins-seg button:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px}
+.ins-kpi{grid-template-columns:repeat(5,minmax(0,1fr))}
+.ins-kpi>div small{font-size:12px;color:var(--muted);margin-top:2px}
+.ins-kpi .dl0{font-variant-numeric:tabular-nums}
+.ins-note{margin:10px 0 0}
+.ins-funnel .frow{grid-template-columns:150px minmax(0,1fr) 120px 170px}
+.ins-funnel .conv{color:var(--muted);font-size:12px;text-align:right}
+.ins-call{margin:12px 0 0;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent);font-size:13px}
+.ins-call b{font-weight:600}
+.chart .prog{stroke:var(--st-oa);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .prog-d{fill:var(--st-oa)}
+.legend i.ln{height:2px;border-radius:1px;width:14px;margin-top:5px}
+.legend i.dash{background:none;border-top:1.5px dashed var(--muted);height:0;width:14px;border-radius:0;margin-top:6px}
+.ins-age{display:grid;gap:8px}
+.ins-age .ag{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:12px;align-items:center;font-size:13px}
+.ins-age .ag b{text-align:right;font-weight:600}
+.ins-age .fbar{height:8px;border-radius:4px;background:var(--fill-2);overflow:hidden}
+.ins-age .fbar span{display:block;height:100%;border-radius:4px;background:var(--line-strong)}
+.ins-age .ag.due .fbar span{background:var(--warn)}
+.ins-age .ag.old .fbar span{background:var(--bad)}
+.ins-age .ag.due .ag-l,.ins-age .ag.old .ag-l{font-weight:600}
+.ins-acts{margin-top:12px;gap:10px;align-items:center;flex-wrap:wrap}
+.ins-tt{border-collapse:collapse}
+.ins-tt th,.ins-tt td{border-bottom:.5px solid var(--line);padding:8px}
+.ins-tt thead th{color:var(--muted);font-weight:500;text-align:left}
+.ins-tt th.n,.ins-tt td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ins-tt tbody th{text-align:left;font-weight:400}
+.ins-tt tbody tr:last-child th,.ins-tt tbody tr:last-child td{border-bottom:0}
+.ins-tt tr.lead th,.ins-tt tr.lead td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+@media (max-width:900px){.ins-kpi{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.ins-kpi>div:nth-child(4){border-left:0;padding-left:0}}
+@media (max-width:640px){
+  .ins-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-kpi>div:nth-child(3),.ins-kpi>div:nth-child(5){border-left:0;padding-left:0}.ins-kpi>div:nth-child(4){border-left:.5px solid var(--line);padding-left:16px}
+  .ins-funnel .frow{grid-template-columns:110px minmax(0,1fr) auto;row-gap:2px}.ins-funnel .conv{grid-column:1/-1;text-align:left}
+  .ins-age .ag{grid-template-columns:96px minmax(0,1fr) 32px}
+}

@@ -4,6 +4,52 @@
 const C = window.IATCore;
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+
+/* ---- Text fields never hide their text (DESIGN.md §13) ----
+   Every textarea grows with its content: on typing, on render, whenever its width changes (window resize, panes,
+   a section opening) and once fonts load. Past a maximum height (CSS) it scrolls with the wheel and keyboard instead
+   of clipping. A textarea.one is a one-line field that wraps: Enter acts as in a single-line field (it submits a
+   form, or does nothing) and pasted line breaks become spaces. Single-line inputs show an ellipsis at rest and the
+   whole value on hover when it does not fit. */
+const FIT = (() => {
+  const scroller = () => document.scrollingElement || document.documentElement;
+  function fit(t) {
+    if (!t || t.tagName !== 'TEXTAREA' || 'fixed' in t.dataset || !t.isConnected || !t.offsetParent) return;
+    const cs = getComputedStyle(t), bd = cs.boxSizing === 'border-box' ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
+    const sc = scroller(), y = sc.scrollTop, boxes = []; // keep every scroll position while the height is re-measured
+    for (let p = t.parentElement; p; p = p.parentElement) if (p.scrollTop) boxes.push([p, p.scrollTop]);
+    t.style.height = 'auto';
+    t.style.height = Math.ceil(t.scrollHeight + bd) + 'px';
+    for (const [p, top] of boxes) p.scrollTop = top;
+    sc.scrollTop = y;
+  }
+  const ro = 'ResizeObserver' in window ? new ResizeObserver((es) => { for (const e of es) { const t = e.target, w = Math.round(e.contentRect.width); if (t._fitW !== w) { t._fitW = w; if (w) fit(t); } } }) : null;
+  function watch(root) {
+    for (const t of (root || document).querySelectorAll('textarea')) { if (ro && !t._fitOn) { t._fitOn = 1; ro.observe(t); } fit(t); }
+  }
+  let pend = 0;
+  const later = () => { if (pend) return; pend = requestAnimationFrame(() => { pend = 0; watch(document); }); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.tagName === 'TEXTAREA' || n.querySelector('textarea'))) return later(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('toggle', (e) => { if (e.target.tagName === 'DETAILS' && e.target.open) watch(e.target); }, true);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => watch(document));
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (t.tagName !== 'TEXTAREA') return;
+    if (t.classList.contains('one') && /[\r\n]/.test(t.value)) { const p = t.selectionStart, v = t.value.replace(/\s*[\r\n]+\s*/g, ' '); t.value = v; t.setSelectionRange(Math.min(p, v.length), Math.min(p, v.length)); }
+    fit(t);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const t = e.target; if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !t.classList || !t.classList.contains('one')) return;
+    e.preventDefault(); if (t.form && !e.shiftKey) t.form.requestSubmit();
+  }, true);
+  document.addEventListener('pointerover', (e) => {
+    const t = e.target; if (t.tagName !== 'INPUT' || !/^(text|email|url|search|tel)$/.test(t.type)) return;
+    if (t.scrollWidth > t.clientWidth + 1 && t.value) { if (!t.title || t.dataset.autoTitle) { t.title = t.value; t.dataset.autoTitle = '1'; } }
+    else if (t.dataset.autoTitle) { t.removeAttribute('title'); delete t.dataset.autoTitle; }
+  });
+  return { fit, watch };
+})();
+window.IATFit = FIT;
 const KEY = 'iat-v1', SCHEMA = 3;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(0, 12);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -632,16 +678,23 @@ const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa
 /* Weekly chart drawn at the box's real pixel width, so labels stay 11px on any screen. */
 function weekSvg(width) {
   const { wk, goalW } = UI.week || { wk: [], goalW: 0 }; if (!wk.length) return '';
-  const mx = Math.max(goalW, ...wk.map((w) => w.c)), top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2;
-  const W = Math.max(280, Math.round(width)), H = 150, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / 8, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Applications submitted per week over the last 8 weeks: ${wk.map((w) => w.c).join(', ')}">`;
+  const N = wk.length, last = N - 1, hasR = wk.some((w) => 'r' in w);
+  const mx = Math.max(goalW, ...wk.map((w) => Math.max(w.c, w.r || 0))), top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2;
+  const W = Math.max(280, Math.round(width)), H = 160, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
+  const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${desc}">`;
   for (const g of [0, top / 2, top]) svg += `<line class="gl" x1="${L}" x2="${W - Rp}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
+  const cx = (i) => L + bw * i + bw / 2;
   wk.forEach((w, i) => {
-    const bwid = Math.min(48, bw * 0.56), x = L + bw * i + (bw - bwid) / 2, h = ph * (w.c / top);
-    svg += `<rect class="bar${i === 7 ? ' now' : ''}" x="${x}" y="${T + ph - h}" width="${bwid}" height="${h}" rx="2"/>`;
-    if (w.c) svg += `<text class="val" x="${x + bwid / 2}" y="${T + ph - h - 5}" text-anchor="middle">${w.c}</text>`;
-    if (bw >= 44 || i % 2 === 1) svg += `<text x="${x + bwid / 2}" y="${H - 6}" text-anchor="middle">${i === 7 ? (narrow ? 'Now' : 'This week') : narrow ? `${w.d.getMonth() + 1}/${w.d.getDate()}` : w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</text>`;
+    const bwid = Math.min(40, bw * 0.56), x = cx(i) - bwid / 2, h = ph * (w.c / top);
+    svg += `<rect class="bar${i === last ? ' now' : ''}" x="${x}" y="${T + ph - h}" width="${bwid}" height="${h}" rx="2"><title>${w.c} sent${hasR ? ` · ${w.r} reached an assessment or interview` : ''}</title></rect>`;
+    if (w.c) svg += `<text class="val" x="${cx(i)}" y="${T + ph - h - 5}" text-anchor="middle">${w.c}</text>`;
+    if (bw >= 44 || (last - i) % 2 === 0) svg += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${i === last ? (narrow ? 'Now' : 'This week') : narrow ? `${w.d.getMonth() + 1}/${w.d.getDate()}` : w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</text>`;
   });
+  if (hasR) {
+    svg += `<polyline class="prog" fill="none" points="${wk.map((w, i) => `${cx(i)},${y(w.r)}`).join(' ')}"/>`;
+    wk.forEach((w, i) => { if (w.r) svg += `<circle class="prog-d" cx="${cx(i)}" cy="${y(w.r)}" r="3"/>`; });
+  }
   if (goalW) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
   return svg + '</svg>';
 }
@@ -761,33 +814,101 @@ function offerCompare() {
       <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}</td>
       <td>${esc(a.location) || '<span class="na-s">—</span>'}</td><td>${path(a)}</td><td class="dt">${ans(a)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
+/* ---------- Insights (Dec 12, 2026; DESIGN.md §14) ----------
+   Answers, top to bottom: am I doing better than before, where do applications stall, what is waiting on me, and
+   which direction works. Every number is for applications sent in the chosen period (30 days, 90 days or the season),
+   compared with the period of the same length before it. */
+const REPLY_S = ['oa', 'interview', 'offer', 'rejected'], ADV_S = ['oa', 'interview', 'offer'];
+const stageDate = (a, st) => { const h = (a.history || []).filter((x) => x.s === st).map((x) => x.d).sort()[0]; return h || (st === 'applied' ? a.applied || '' : ''); };
+const sentOn = (a) => stageDate(a, 'applied');
+const firstReply = (a) => REPLY_S.map((st) => stageDate(a, st)).filter(Boolean).sort()[0] || '';
+const median = (xs) => { if (!xs.length) return null; const v = xs.slice().sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const INS_PERIODS = [['30', '30 days'], ['90', '90 days'], ['all', 'Season']];
+function insPeriod() { const k = (S.ui && S.ui.insP) || 'all'; return INS_PERIODS.some(([x]) => x === k) ? k : 'all'; }
+function insStats(A) {
+  const n = A.length, rep = A.filter((a) => REPLY_S.some((st) => reached(a, st))), adv = A.filter((a) => ADV_S.some((st) => reached(a, st)));
+  const iv = A.filter((a) => reached(a, 'interview') || reached(a, 'offer')), off = A.filter((a) => reached(a, 'offer'));
+  const days = rep.map((a) => { const d0 = parse(sentOn(a)), d1 = parse(firstReply(a)); return d0 && d1 ? Math.max(0, Math.round((d1 - d0) / 864e5)) : null; }).filter((x) => x !== null);
+  return { n, rep: rep.length, adv: adv.length, iv: iv.length, off: off.length, oa: A.filter((a) => reached(a, 'oa')).length,
+    repR: n ? rep.length / n : null, ivR: n ? iv.length / n : null, advR: n ? adv.length / n : null, med: median(days),
+    waiting: A.filter((a) => a.status === 'applied').length };
+}
+function insRange(k) {
+  if (k === 'all') return { from: '', to: iso(TODAY), prevFrom: null, prevTo: null };
+  const N = +k, d = (n) => { const x = new Date(TODAY); x.setDate(x.getDate() - n); return iso(x); };
+  return { from: d(N - 1), to: iso(TODAY), prevFrom: d(2 * N - 1), prevTo: d(N) };
+}
+const inRange = (a, f, t) => { const d = sentOn(a); return d && (!f || d >= f) && d <= t; };
+function insDelta(cur, prev, kind) {
+  if (cur === null || prev === null || prev === undefined) return '';
+  const diff = kind === 'rate' ? Math.round((cur - prev) * 100) : kind === 'days' ? Math.round(cur - prev) : cur - prev;
+  if (!diff) return '<span class="dl0">same as before</span>';
+  const up = diff > 0, unit = kind === 'rate' ? ' pts' : kind === 'days' ? (Math.abs(diff) === 1 ? ' day' : ' days') : '';
+  return `<span class="dl0"><span aria-hidden="true">${up ? '↑' : '↓'}</span><span class="sr">${up ? 'up' : 'down'}</span> ${Math.abs(diff)}${unit} vs. previous</span>`;
+}
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
-  if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application.</p></div>`;
-  const replied = appliedA.filter((a) => ['oa', 'interview', 'offer', 'rejected'].some((s) => reached(a, s))).length;
-  const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
-  const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
-  const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
-  const adv = appliedA.filter((a) => ['oa', 'interview', 'offer'].some((s) => reached(a, s))).length;
-  const pct = (n, d) => d ? Math.round(n / d * 100) + '%' : '—';
-  const start = weekStart(); start.setDate(start.getDate() - 49);
-  const wk = Array.from({ length: 8 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0 }; });
-  for (const a of A) { const h = a.history.find((x) => x.s === 'applied'); const d = parse(h ? h.d : a.applied); if (!d) continue; const i = Math.floor((d - start) / (7 * 864e5)); if (i >= 0 && i < 8) wk[i].c++; }
-  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0) };
-  const segs = [['saved', 'Saved'], ['active', 'In progress'], ['closed', 'Closed']];
-  const tcol = { saved: 'var(--line-strong)', active: 'var(--tint)', closed: 'var(--fill-2)' };
-  const tmax = Math.max(1, ...TRACKS.map((t) => A.filter((a) => a.track === t).length));
-  const trows = TRACKS.map((t) => {
-    const at = A.filter((a) => a.track === t); const c = { saved: at.filter((a) => a.status === 'saved').length, active: at.filter((a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status)).length, closed: at.filter((a) => CLOSED.includes(a.status)).length };
-    return `<div class="trow" role="img" aria-label="${t}: ${c.saved} saved, ${c.active} in progress, ${c.closed} closed"><b>${t}</b><div class="seg" style="width:${Math.max(at.length ? 8 : 0, at.length / tmax * 100)}%">${segs.map(([k]) => c[k] ? `<span style="flex:${c[k]};background:${tcol[k]}"></span>` : '').join('')}</div><span class="num">${at.length}</span></div>`;
+  if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application. Mark one as applied from Applications or a job page.</p></div>`;
+  const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
+  const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
+  const c = insStats(cur), p = prev ? insStats(prev) : null, pc = (x) => x === null ? '—' : Math.round(x * 100) + '%';
+  const young = cur.filter((a) => a.status === 'applied' && -daysFrom(sentOn(a)) < 14).length;
+  const seg = `<div class="segctl ins-seg" role="group" aria-label="Period">${INS_PERIODS.map(([x, l]) => `<button type="button" data-insp="${x}" aria-pressed="${x === k}">${l}</button>`).join('')}</div>`;
+  const tile = (v, l, d, tip) => `<div role="listitem" title="${esc(tip)}"><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
+  const kpis = `<div class="outcomes ins-kpi" role="list">
+    ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
+    ${tile(pc(c.repR), 'replied', p && p.n ? insDelta(c.repR, p.repR, 'rate') : '', 'Any reply: assessment, interview, offer or rejection')}
+    ${tile(pc(c.ivR), 'reached an interview', p && p.n ? insDelta(c.ivR, p.ivR, 'rate') : '', 'Reached an interview or an offer')}
+    ${tile(c.med === null ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to the first reply', p && p.med !== null && c.med !== null ? insDelta(c.med, p.med, 'days') : '', 'Median days from applying to the first reply')}
+    ${tile(c.waiting, 'waiting for a reply', '', 'Applied, no reply yet')}</div>
+    ${young && c.n ? `<p class="hint ins-note">${plural(young, 'application')} in this period ${young === 1 ? 'was' : 'were'} sent less than two weeks ago, so the reply rate may still rise.</p>` : ''}
+    ${c.n && c.n < 10 ? `<p class="hint ins-note">Small sample: with ${c.n} applications one reply moves a rate by ${Math.round(100 / c.n)} points.</p>` : ''}`;
+  /* Funnel: each stage from the one before and from sent; the largest relative drop is named. */
+  const st = [['Sent', c.n], ['Replied', c.rep], ['Assessment or further', c.adv], ['Interview', c.iv], ['Offer', c.off]];
+  let worst = null;
+  const frows = st.map(([l, v], i) => {
+    const fromPrev = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
+    if (i && st[i - 1][1] >= 3 && fromPrev !== null && (!worst || fromPrev < worst.r)) worst = { r: fromPrev, a: st[i - 1][0], b: l };
+    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.n ? ` · ${pc(v / c.n)} of sent` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pc(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
   }).join('');
+  const funnel = `<section class="panel"><h2>Where applications stop <small>${label.toLowerCase()} · ${plural(c.n, 'application')} sent</small></h2>
+    ${c.n ? `<div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pc(1 - worst.r)} do not move on. ${worst.a === 'Sent' ? 'Tailoring the resume and applying in the first days after posting usually matter most here.' : worst.b === 'Interview' ? 'Assessments are where they stop: practice timed problems for your tracks.' : worst.b === 'Offer' ? 'Interviews are where they stop: a mock interview for your track may help.' : ''}</p>` : ''}` : '<p class="empty">No applications sent in this period.</p>'}</section>`;
+  /* Activity: 12 weeks of applications sent (bars) and progress (assessment or interview reached) that week (line). */
+  const W = 12, start = weekStart(); start.setDate(start.getDate() - 7 * (W - 1));
+  const wk = Array.from({ length: W }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0, r: 0 }; });
+  const wi = (s) => { const d = parse(s); if (!d) return -1; const i = Math.floor((d - start) / (7 * 864e5)); return i >= 0 && i < W ? i : -1; };
+  for (const a of appliedA) { let i = wi(sentOn(a)); if (i >= 0) wk[i].c++; const pr = ADV_S.map((x) => stageDate(a, x)).filter(Boolean).sort()[0]; i = wi(pr); if (i >= 0) wk[i].r++; }
+  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0) };
+  const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
+  const activity = `<section class="panel chart"><h2>Activity <small>last 12 weeks · ${last4} sent in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
+    <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
+    <div class="legend"><span><i style="background:var(--tint)"></i>Applications sent</span><span><i class="ln" style="background:var(--st-oa)"></i>Reached an assessment or interview</span>${UI.week.goalW ? '<span><i class="dash"></i>Weekly goal</span>' : ''}</div></section>`;
+  /* Waiting for a reply, by age: what to follow up on and what to close. */
+  const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
+  const age = (a) => -daysFrom(sentOn(a) || iso(TODAY));
+  const buckets = [['0–7 days', 0, 7], ['8–14 days', 8, 14], ['15–30 days', 15, 30], ['Over 30 days', 31, 1e9]].map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => age(a) >= lo && age(a) <= hi).length }));
+  const wmax = Math.max(1, ...buckets.map((b) => b.n)), dueFu = waitA.filter((a) => age(a) >= fu && !(a.followLog || []).length).length, old = waitA.filter((a) => age(a) > QUIET_DAYS).length;
+  const waiting = `<section class="panel"><h2>Waiting for a reply <small>all open applications, whenever sent · ${plural(waitA.length, 'application')} · by days since you applied</small></h2>
+    ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo > QUIET_DAYS ? ' old' : b.lo >= fu ? ' due' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
+    <div class="row ins-acts">${dueFu ? `<span class="sub">${plural(dueFu, 'application')} past your ${fu}-day follow-up mark with no follow-up logged.</span><a class="btn sm" href="#dashboard">Follow up on the Dashboard</a>` : '<span class="sub">Nothing past your follow-up mark.</span>'}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
+    : '<p class="empty">Nothing waiting: every application has a reply or is closed.</p>'}</section>`;
+  /* By track: the comparison that decides where to spend the next applications. */
+  const MIN = 5, rowsT = TRACKS.map((t) => ({ t, s: insStats(cur.filter((a) => a.track === t)), saved: A.filter((a) => a.track === t && a.status === 'saved').length })).filter((x) => x.s.n || x.saved);
+  const okT = rowsT.filter((x) => x.s.n >= MIN), best = okT.length >= 2 ? okT.slice().sort((x, y) => y.s.advR - x.s.advR)[0] : null;
+  const tracks = `<section class="panel"><h2>By track <small>${label.toLowerCase()} · rates show from ${MIN} applications</small></h2>
+    ${rowsT.length ? `<div class="tscroll"><table class="calib ins-tt"><thead><tr><th scope="col">Track</th><th scope="col" class="n">Sent</th><th scope="col" class="n">Replied</th><th scope="col" class="n">Assessment+</th><th scope="col" class="n">Interview</th><th scope="col" class="n">Days to reply</th><th scope="col" class="n">Saved, not sent</th></tr></thead>
+    <tbody>${rowsT.map(({ t, s: x, saved }) => { const ok = x.n >= MIN; return `<tr${best && best.t === t ? ' class="lead"' : ''}><th scope="row"><b>${t}</b> <span class="sub">${esc(TRACK_NAME[t] || '')}</span></th><td class="n">${x.n}</td><td class="n">${ok ? pc(x.repR) : '<span class="na-s">—</span>'}</td><td class="n">${ok ? pc(x.advR) : '<span class="na-s">—</span>'}</td><td class="n">${ok ? pc(x.ivR) : '<span class="na-s">—</span>'}</td><td class="n">${ok && x.med !== null ? Math.round(x.med) : '<span class="na-s">—</span>'}</td><td class="n">${saved || '<span class="na-s">0</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+    ${best ? `<p class="hint">Highlighted: the track where the most applications reached an assessment or further. Descriptive, not a prediction.</p>` : ''}` : '<p class="empty">No applications with a track in this period.</p>'}</section>`;
   return `<div class="ins-page">
+    <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Applications sent ${fmt(R0.from)} – ${fmt(R0.to)}, compared with the ${k} days before`}</span></div>
     ${offerCompare()}
-    <section class="panel"><h2>Pipeline <small>${applied} sent · ${appliedA.filter((a) => reached(a, 'rejected')).length} rejected · ${adv} reached an assessment or more (${pct(adv, applied)}) · ${appliedA.filter((a) => a.status === 'applied').length} waiting</small></h2><div class="funnel">${funnel}</div></section>
-    <section class="panel chart"><h2>Applications per week <small>last 8 weeks · dashed line is your goal</small></h2><div id="weekChart" class="chartbox">${weekSvg(880)}</div></section>
+    <section class="panel"><h2>Summary <small>${label.toLowerCase()}</small></h2>${kpis}</section>
+    ${funnel}
+    ${activity}
+    ${waiting}
+    ${tracks}
     ${insightsPanel()}
     ${agreementPanel()}
-    <section class="panel"><h2>By track</h2><div class="tracks">${trows}</div><div class="legend">${segs.map(([k, l]) => `<span><i style="background:${tcol[k]}"></i>${l}</span>`).join('')}</div></section>
   </div>`;
 };
 
@@ -898,8 +1019,7 @@ function insightsPanel() {
   const pci = (x, ci) => x === null ? '—' : `${Math.round(x * 100)}%<span class="ci"> (${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)})</span>`;
   const tips = insightTips(I0);
   const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td>${esc(g.label)}</td><td class="n">${g.n}</td><td class="n">${pci(g.repRate, g.repCI)}</td><td class="n">${pci(g.advRate, g.advCI)}</td></tr>`).join('')).join('');
-  return `<section class="panel a-ins"><h2>What is working <small>from your ${T.n} sent applications</small></h2>
-    <div class="outcomes ins-stats" role="list">${[[T.n, 'sent'], [T.rep, `replied${T.n ? ` · ${Math.round(T.rep / T.n * 100)}%` : ''}`], [T.adv, `assessment or interview${T.n ? ` · ${Math.round(T.adv / T.n * 100)}%` : ''}`], [I0.waiting, 'waiting'], ...(I0.replies >= 3 ? [[I0.medianReplyDays, `days to a reply (median of ${I0.replies})`]] : [])].map(([n, l], i) => `<div role="listitem" class="${i === 2 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>${I0.replyDatePlaceholders ? `<p class="sub">${I0.replyDatePlaceholders} imported replies have no real date and are left out of reply timing.</p>` : ''}
+  return `<section class="panel a-ins"><h2>What is working <small>season · what your ${T.n} sent applications have in common when they move on</small></h2>
     ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
     <details class="why"><summary>By lever</summary><table class="calib ins-t" tabindex="0"><thead><tr><th scope="col">Lever</th><th scope="col">Group</th><th scope="col">Applied</th><th scope="col">Replied</th><th scope="col">Assessment+</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="hint">Descriptive, not a prediction; rates show from ${I0.minGroup} applications per group. “Replied” counts rejections too; “Assessment+” is the result that matters. In brackets: the 95% range (Wilson) for a group that size. A difference is called out only when Fisher’s exact test gives p &lt; 0.05; otherwise it could be chance.</p></details></section>`;
@@ -1824,7 +1944,9 @@ function openDrawer(id, prefill) {
   if (dlg.open) dlg.close();
   if ($('#drawer').hidden) { const ae = document.activeElement; const host = ae && ae.closest ? ae.closest('[data-open]') : null; returnTo = host ? host.dataset.open : (ae && ae.id) || null; }
   editing = id || null; confirmDel = false; force = false; forceDates = false; origStatus = a.status; origApplied = a.applied || '';
-  const f = (k, l, type = 'text', cls = '', extra = '') => `<label class="field ${cls}"><span>${l}</span><input id="f-${k}" type="${type}" value="${esc(a[k])}" ${extra}></label>`;
+  const f = (k, l, type = 'text', cls = '', extra = '') => WRAP_F.includes(k)
+    ? `<label class="field ${cls}"><span>${l}</span><textarea class="one" id="f-${k}" rows="1" ${extra}>${esc(a[k])}</textarea></label>`
+    : `<label class="field ${cls}"><span>${l}</span><input id="f-${k}" type="${type}" value="${esc(a[k])}" ${extra}></label>`;
   const nR = (a.rounds || []).length, nC = (a.contacts || []).length, fuOn = !!(a.followedUp || a.snoozeUntil);
   $('#drawer').innerHTML = `<form id="appForm" style="display:contents" novalidate>
     <div class="dhead"><div><h2 id="dTitle">${id ? esc(a.company) : 'New application'}</h2>${id ? `<div class="sub">${esc(a.role)}</div>` : ''}</div></div>
@@ -1853,10 +1975,35 @@ function openDrawer(id, prefill) {
       <button class="btn" type="button" data-action="close">Cancel</button><button class="btn primary" type="submit">${id ? 'Save changes' : 'Add application'}</button></div>
   </form>`;
   $('#drawer').hidden = false; $('#scrim').hidden = false; $('#app').inert = true;
+  FIT.watch($('#drawer')); drawerSnap = drawerState();
   setTimeout(() => (prefill && prefill.company ? $('#f-role') : $('#f-company')).focus(), 0);
 }
-function closeDrawer() {
-  if ($('#drawer').hidden) return; $('#drawer').hidden = true; $('#scrim').hidden = true; $('#app').inert = false; editing = null;
+/* Fields in the application sheet that often hold long text wrap instead of scrolling sideways. */
+const WRAP_F = ['role', 'nextText', 'resume'];
+/* Leaving the sheet with edits asks first (Esc, Cancel, a click outside, another page): Save, Discard or Keep editing. */
+let drawerSnap = '';
+const drawerState = () => { const f = $('#appForm'); return f ? JSON.stringify([...f.querySelectorAll('input,select,textarea')].map((x) => x.type === 'checkbox' ? x.checked : x.value)) + '|' + f.querySelectorAll('li').length : ''; };
+function drawerDirty() { return !$('#drawer').hidden && !!drawerSnap && drawerState() !== drawerSnap; }
+function askDiscard() {
+  let bar = $('#discardBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'discardBar'; bar.className = 'discard'; bar.setAttribute('role', 'alertdialog'); bar.setAttribute('aria-labelledby', 'discardT');
+    bar.innerHTML = `<span id="discardT"><b>Save your changes?</b> They are lost if you leave without saving.</span><span class="grow"></span><button class="btn ghost" type="button" data-discard="keep">Keep editing</button><button class="btn ghost danger" type="button" data-discard="drop">Discard</button><button class="btn primary" type="button" data-discard="save">Save</button>`;
+    ($('#drawer .dfoot') || $('#drawer')).before(bar);
+  }
+  bar.hidden = false; bar.querySelector('[data-discard="save"]').focus();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-discard]'); if (!b) return;
+  const k = b.dataset.discard, bar = $('#discardBar');
+  if (k === 'keep') { if (bar) bar.hidden = true; const f = $('#appForm input, #appForm textarea'); if (f) f.focus(); }
+  else if (k === 'drop') closeDrawer(true);
+  else if (k === 'save') { if (bar) bar.hidden = true; $('#appForm').requestSubmit(); }
+});
+function closeDrawer(force) {
+  if ($('#drawer').hidden) return;
+  if (force !== true && drawerDirty()) { askDiscard(); return false; }
+  drawerSnap = ''; $('#drawer').hidden = true; $('#scrim').hidden = true; $('#app').inert = false; editing = null;
   if (pendingExt) { const p = pendingExt; pendingExt = null; applyExternal(p.d, p.msg); } else render();
   const id = returnTo; returnTo = null; if (!id) return;
   const el = $(`.card[data-open="${CSS.escape(id)}"],td button[data-open="${CSS.escape(id)}"],[data-open="${CSS.escape(id)}"]`) || document.getElementById(id); if (el) el.focus();
@@ -1914,7 +2061,7 @@ function submitForm(e) {
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
   a.url = url; a.priority = +g('priority') || 2; a.history = hist; a.status = st;
   if (!hist.some((h) => h.s === 'applied') && appliedIn && st !== 'saved') a.applied = appliedIn; else syncApplied(a);
-  save(); returnTo = a.id; closeDrawer();
+  save(); returnTo = a.id; closeDrawer(true);
   const back = $(`.card[data-open="${CSS.escape(a.id)}"],td button[data-open="${CSS.escape(a.id)}"]`); if (back) back.focus();
   toast(isNew ? `${a.company} added` : 'Changes saved', true);
 }
@@ -2202,7 +2349,7 @@ document.addEventListener('click', (e) => {
       const src = a && scored().find((l) => (a.listingId && l.id === a.listingId) || (l.dup && l.dup.id === a.id)), hid = src && !S.dismissed.includes(listingKey(src));
       if (hid) { S.dismissed.push(listingKey(src)); S.dismissLog.push({ id: uid(), key: listingKey(src), company: src.company, role: src.role, track: src.t, score: src.total, reason: 'deleted', d: iso(TODAY) }); }
       if (UI.peek === 'a:' + editing) UI.peek = null;
-      UI.scoredRev++; save(true); closeDrawer(); return toast(`${a ? a.company : 'Application'} deleted${hid ? ' · its listing is hidden too' : ''}`, true);
+      UI.scoredRev++; save(true); closeDrawer(true); return toast(`${a ? a.company : 'Application'} deleted${hid ? ' · its listing is hidden too' : ''}`, true);
     }
   }
   const fu = t.closest('[data-fu]');
@@ -2355,7 +2502,11 @@ document.addEventListener('drop', (e) => {
   render();
   showMenu(e.clientX, e.clientY, `Close ${a.company} as…`, CLOSE_REASONS.map(([value, label, hint]) => ({ value, label, hint })), move);
 });
-window.addEventListener('hashchange', () => { closeDrawer(); render(); });
+window.addEventListener('hashchange', (e) => {
+  /* A page change with unsaved edits in the sheet goes back and asks first */
+  if (drawerDirty()) { history.replaceState(null, '', e.oldURL); askDiscard(); return; }
+  closeDrawer(true); render();
+});
 let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'insights') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });
 function tick() { const n = new Date(); n.setHours(0, 0, 0, 0); if (+n !== +TODAY) { TODAY = n; takeDailySnapshot(); UI.cache = null; if ($('#drawer').hidden) render(); } notifyCheck(); }
 setInterval(tick, 60000);
@@ -2363,9 +2514,14 @@ setInterval(() => { if (!document.hidden) checkRemote(); }, 90000);
 setInterval(() => { if (!document.hidden) ingestClips(); }, 15000);
 window.addEventListener('focus', () => ingestClips());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); checkRemote(); } });
-window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy) { Store.flush(); e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy) Store.flush(); if (Store.queued || Store.busy || drawerDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- internals for studio.js ---------- */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-insp]'); if (!b) return;
+  S.ui.insP = b.dataset.insp; save(); render();
+  const nb = $(`[data-insp="${b.dataset.insp}"]`); if (nb) nb.focus();
+});
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,

@@ -178,6 +178,37 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.match(await p.locator('.emp-ck').innerText(), /Not checked/, 'undo clears it');
   step('E-Verify marked from the preview, tagged on the row, saved, and undone');
 
+  // Long text is never cut off: a wrapping field grows to show all of it, and keeps growing when the window narrows
+  await p.keyboard.press('Escape');
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
+  await p.click('#addBtn');
+  const role = p.locator('#f-role');
+  await role.fill('Business Data Analyst Intern, Strategy & Planning, Global Finance and Operations Analytics');
+  await p.waitForTimeout(100);
+  const fits = () => role.evaluate((t) => t.scrollHeight <= t.clientHeight + 2);
+  assert.ok(await fits(), 'role field shows all its text');
+  assert.ok(await role.evaluate((t) => t.clientHeight > 40), 'and wraps onto more lines');
+  await p.setViewportSize({ width: 900, height: 800 }); await p.waitForTimeout(300);
+  assert.ok(await fits(), 'still all visible after the window narrows');
+  await p.setViewportSize({ width: 1280, height: 800 });
+  // Enter in a one-line field acts like a single-line field (no line break)
+  await role.press('End'); await role.press('Enter');
+  assert.ok(!(await role.inputValue()).includes('\n'), 'Enter adds no line break');
+  step('long text wraps and stays visible at any width');
+
+  // Leaving the sheet with edits asks first; Discard closes it, Keep editing keeps the text
+  await p.locator('#f-company').fill('Fictional Unsaved Co');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#discardBar:not([hidden])');
+  await p.click('[data-discard="keep"]');
+  assert.equal(await p.locator('#f-company').inputValue(), 'Fictional Unsaved Co', 'Keep editing keeps the edits');
+  await p.click('#scrim', { force: true }).catch(() => {});
+  await p.keyboard.press('Escape');
+  await p.click('[data-discard="drop"]');
+  assert.ok(await p.locator('#drawer').isHidden(), 'Discard closes the sheet');
+  assert.ok(!(await p.evaluate(() => window.IAT.S.apps.some((a) => a.company === 'Fictional Unsaved Co'))), 'nothing was saved');
+  step('unsaved edits in the sheet ask before closing (Keep editing / Discard)');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');
