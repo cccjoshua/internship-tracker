@@ -41,6 +41,11 @@ class Classification(unittest.TestCase):
         self.assertTrue(fetcher.NO_SPONSOR.search("We are unable to sponsor visas for this role."))
         self.assertTrue(fetcher.NO_SPONSOR.search("Candidates must be authorized to work without visa sponsorship."))
         self.assertFalse(fetcher.NO_SPONSOR.search("We sponsor visas for qualified candidates."))
+        self.assertTrue(fetcher.NO_SPONSOR.search("This position is not eligible for visa sponsorship."))
+        self.assertTrue(fetcher.NO_SPONSOR.search("We do not sponsor at this time."))
+        self.assertFalse(fetcher.NO_SPONSOR.search("We do sponsor H-1B visas."))
+        self.assertTrue(fetcher.CITIZEN.search("Due to ITAR, candidates must be U.S. persons."))
+        self.assertFalse(fetcher.CITIZEN.search("Experience with export pipelines for U.S. customers."))
         self.assertTrue(fetcher.FRIENDLY.search("Students on F-1 OPT are welcome."))
         self.assertFalse(fetcher.FRIENDLY.search("We value optimism."))
 

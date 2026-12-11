@@ -33,7 +33,7 @@ function fill(job) {
 /* Chips for what decides "apply or skip" before saving. Mirrors the tracker: CPT/OPT counts as U.S. work authorization. */
 function signals(job) {
   const g = (job && job.signals) || {}, box = $('#signals'), chips = [];
-  if (g.auth && g.auth[1] !== 'Not stated') chips.push([g.auth[0], g.auth[1]]);
+  if (g.auth) chips.push(g.auth[1] === 'Not stated' ? ['', 'Work authorization not stated'] : [g.auth[0], g.auth[1]]);
   if (g.term) chips.push(['', g.term]);
   if (g.degree) chips.push(['', g.degree]);
   if (g.notIntern) chips.push(['warn', 'Looks full-time, not an internship']);
@@ -147,6 +147,11 @@ async function readWithClaude(auto) {
     if (desc && keepsQual && !S.edited.has('description') && (!val('description') || (j.from || {}).description === 'largest text block')) { $('#description').value = desc; S.job.from.description = 'claude'; changed.push('description'); }
     S.job.signals = S.job.signals || {};
     if (f.term && !S.job.signals.term) S.job.signals.term = f.term;
+    /* The rules found no work-authorization sentence: use what Claude read on the page. */
+    const WA = { sponsors: ['yes', 'Visa sponsorship offered'], cpt_opt_ok: ['yes', 'CPT/OPT or international students welcome'], auth_required: ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'],
+      no_sponsorship: ['warn', 'No future sponsorship · workable on CPT, return-offer risk'], cpt_opt_excluded: ['no', 'CPT/OPT not accepted'], citizens_only: ['no', 'U.S. citizens, permanent residents or U.S. persons only'], clearance_required: ['no', 'Security clearance required'] };
+    const au = S.job.signals.auth;
+    if (WA[f.workAuth] && (!au || !au[0])) S.job.signals.auth = WA[f.workAuth];
     if (/full[- ]?time/i.test(f.employmentType || '') && !/intern|co-?op/i.test(val('role'))) S.job.signals.notIntern = true;
     signals(S.job); relabel(); descSummary();
     st.className = 'ai-state ok'; st.textContent = changed.length ? `Claude filled ${changed.length} field${changed.length > 1 ? 's' : ''} · check them${r.cost ? ` · $${r.cost.toFixed(3)}` : ''}` : 'Claude found nothing to change.';
@@ -209,7 +214,10 @@ async function submit(e) {
   try {
     S.url = val('url') || S.url;
     const extra = [val('jobId') && !val('notes').includes(val('jobId')) ? `Job ID: ${val('jobId')}` : '', S.embedUrl && S.embedUrl !== S.url ? `Job board link: ${S.embedUrl}` : '',
-      S.job && S.job.signals && S.job.signals.term ? `Term: ${S.job.signals.term}` : ''].filter(Boolean);
+      S.job && S.job.signals && S.job.signals.term ? `Term: ${S.job.signals.term}` : '',
+      S.job && S.job.signals && S.job.signals.auth && S.job.signals.auth[0] ? `Work authorization (from the posting): ${S.job.signals.auth[1]}` : '',
+      S.job && S.job.signals && S.job.signals.degree ? `Degree levels named: ${S.job.signals.degree}` : '',
+      val('deadline') && ((S.job || {}).from || {}).deadline === 'listing expiry' && !S.edited.has('deadline') ? 'Deadline is the listing expiry date; the posting states none.' : ''].filter(Boolean);
     const notes = [val('notes'), ...extra].filter(Boolean).join('\n');
     const body = { company: val('company'), role: val('role'), location: val('location'), url: S.url, posted: val('posted'), deadline: val('deadline'), pay: val('pay'), workMode: val('workMode'),
       track: val('track'), status: document.querySelector('input[name=status]:checked').value, notes, description: $('#description').value, source: (S.job && S.job.source) || '', analyze };

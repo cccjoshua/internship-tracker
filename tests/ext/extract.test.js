@@ -6,6 +6,16 @@ const src = fs.readFileSync(path.join(__dirname, '../../extension/extract.js'), 
 
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 const CASES = [
+  /* Work-authorization wording and deadlines an F-1 student needs before saving (added in clipper 1.4.0). */
+  ['https://careers.northwind-data.com/jobs/481', `<html><head><title>Data Analyst Intern - Northwind Data Careers</title></head><body><main><h1>Data Analyst Intern</h1>
+    <section class="description"><p>Analyze product data with SQL.</p><p>This position is not eligible for visa sponsorship.</p><p>Applications close 1/31/27.</p>${'<p>Work with the analytics team on dashboards and reports.</p>'.repeat(8)}</section></main></body></html>`,
+    { role: 'Data Analyst Intern', sigAuth: 'warn', deadline: '2027-01-31', fromDeadline: 'posting text' }],
+  ['https://careers.contoso-labs.com/jobs/77', `<html><head><title>Software Intern - Contoso Labs Careers</title></head><body><main><h1>Software Intern</h1>
+    <section class="description"><p>Proficiency in MS Excel. Currently pursuing a BS in Computer Science.</p><p>You may opt out of recruiting emails at any time.</p><p>Deadline: 15 January 2027</p>${'<p>Build internal tools with Python and React.</p>'.repeat(8)}</section></main></body></html>`,
+    { sigAuth: '', sigDegree: "Bachelor's", deadline: '2027-01-15' }],
+  ['https://careers.fabrikam-aero.com/jobs/12', `<html><head><title>Embedded Software Intern - Fabrikam Aero Careers</title></head><body><main><h1>Embedded Software Intern</h1>
+    <section class="description"><p>Due to ITAR, candidates must be U.S. persons.</p>${'<p>Write flight software in C++ for test rigs.</p>'.repeat(8)}</section></main></body></html>`,
+    { sigAuth: 'no' }],
   ['https://boards.greenhouse.io/acme/jobs/4455?gh_src=x', `<html><head><title>Job Application for Data Engineer Intern at Acme</title>${ld({ '@context': 'https://schema.org', '@type': 'JobPosting', title: 'Data Engineer Intern', hiringOrganization: { '@type': 'Organization', name: 'Acme Robotics' },
     jobLocation: [{ '@type': 'Place', address: { addressLocality: 'Austin', addressRegion: 'TX', addressCountry: 'US' } }], datePosted: '2026-10-20', validThrough: '2099-01-01',
     description: '<p>Build pipelines in <b>Python</b> and SQL.</p><p>Application deadline: November 15, 2026.</p>' + '<p>More text about the role and the team.</p>'.repeat(8), baseSalary: { currency: 'USD', value: { minValue: 30, maxValue: 45, unitText: 'HOUR' } } })}</head><body><h1 class="app-title">Data Engineer Intern</h1></body></html>`,

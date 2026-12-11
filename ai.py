@@ -641,6 +641,9 @@ EXTRACT_SCHEMA = _obj({
     "jobId": {"type": "string", "description": "The employer's job or requisition ID if shown. Empty otherwise."},
     "employmentType": {"type": "string", "description": "Internship, Co-op, Full-time, Part-time... as stated. Empty if not stated."},
     "term": {"type": "string", "description": "e.g. 'Summer 2027' if stated. Empty otherwise."},
+    "workAuth": {"type": "string", "enum": ["sponsors", "cpt_opt_ok", "auth_required", "no_sponsorship", "cpt_opt_excluded", "citizens_only", "clearance_required", "not_stated"],
+                 "description": "What the page says about work authorization for a student on an F-1 visa: sponsors (visa sponsorship offered), cpt_opt_ok (CPT/OPT or international students welcome), auth_required (only 'authorized to work in the U.S.', which CPT/OPT meets), no_sponsorship (no current or future sponsorship), cpt_opt_excluded, citizens_only (citizens, permanent residents or U.S. persons only), clearance_required, not_stated."},
+    "workAuthEvidence": {"type": "string", "description": "The page's sentence about work authorization, copied exactly. Empty if none."},
     "descriptionStart": {"type": "string", "description": "The first 8-15 words of the job description itself, copied exactly from the page text (skip site menus and banners). Empty if no description."},
     "descriptionEnd": {"type": "string", "description": "The last 8-15 words of the whole posting, copied exactly: include qualifications, requirements, preferred qualifications, pay and benefits sections; stop only at the site's own footer, 'similar jobs' or apply buttons. Empty if no description."},
 })

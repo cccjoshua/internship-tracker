@@ -138,3 +138,12 @@ class ClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SponsorOfClip(unittest.TestCase):
+    def test_citizens_persons_clearance_count_as_no(self):
+        for t in ("Applicants must be a U.S. citizen.", "Due to ITAR, candidates must be U.S. persons.",
+                  "Must be able to obtain a security clearance.", "This position is not eligible for visa sponsorship."):
+            self.assertEqual(clips.sponsor_of(t), "no", t)
+        self.assertEqual(clips.sponsor_of("CPT and OPT students are welcome to apply."), "yes")
+        self.assertEqual(clips.sponsor_of("You may opt out of emails. Build pipelines in Python."), "unknown")

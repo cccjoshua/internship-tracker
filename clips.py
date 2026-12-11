@@ -167,7 +167,11 @@ def facts(company, text, analysis=None):
 
 
 def sponsor_of(text):
+    """yes / no / unknown for the Applications table. Citizens, U.S. persons or clearance only counts as "no":
+    an F-1 student cannot take the role on CPT/OPT either."""
     sig = fetcher.sponsorship_signals(text or "")
+    if fetcher.CITIZEN.search(text or "") or fetcher.CLEARANCE.search(text or ""):
+        return "no"
     return "no" if sig["noSponsor"] else "yes" if sig["friendly"] else "unknown"
 
 

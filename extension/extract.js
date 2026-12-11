@@ -22,7 +22,7 @@ export function extractJob() {
   const toDate = (s) => {
     s = one(s); if (!s) return '';
     let m = s.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/); if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
     const d = new Date(s.replace(/(\d)(st|nd|rd|th)\b/, '$1')); return isNaN(d) || d.getFullYear() < 2000 ? '' : iso(d);
   };
   const agoDate = (s) => {
@@ -169,8 +169,19 @@ export function extractJob() {
   /* from the text itself */
   const text = out.description || '';
   if (!out.deadline || out.from.deadline === 'listing expiry') {
-    const m = text.match(/(?:application\s+)?(?:deadline|apply\s+by|applications?\s+(?:close|due)|closing\s+date|応募締切|締め切り)[^0-9A-Za-z぀-鿿]{0,12}((?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2})|(?:[A-Z][a-z]+\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})|(?:\d{1,2}\/\d{1,2}\/\d{4}))/i);
-    const d = m && toDate(m[1]); if (d) { out.deadline = d; out.from.deadline = 'posting text'; }
+    /* "Apply by March 15, 2027", "Applications close 1/31/27", "Deadline: 15 January 2027", "Priority deadline: Nov 1".
+       A date without a year is taken as its next occurrence (a deadline is never months in the past). */
+    const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?';
+    const DATE = `((?:\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2})|(?:${MON}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)|(?:\\d{1,2}\\s+${MON}(?:,?\\s+\\d{4})?)|(?:\\d{1,2}\\/\\d{1,2}\\/(?:\\d{4}|\\d{2})))`;
+    const KEY = '(?:(?:application|priority)\\s+)?(?:deadline|due\\s+date|apply\\s+by|applications?\\s+(?:are\\s+)?(?:due|close[sd]?|accepted\\s+(?:until|through))|closing\\s+date|submit\\s+(?:your\\s+)?applications?\\s+by|no\\s+later\\s+than|応募締切|締め切り)';
+    const m = text.match(new RegExp(`${KEY}[^0-9A-Za-z\\u3040-\\u9fff]{0,12}(?:on\\s+|by\\s+|is\\s+)?${DATE}`, 'i'));
+    let d = '';
+    if (m) {
+      const raw = m[1].replace(/(\d)(st|nd|rd|th)\b/, '$1');
+      if (/\d{4}|\/\d{2}$/.test(raw)) d = toDate(raw);
+      else { const now = new Date(), y = now.getFullYear(); for (const yr of [y, y + 1]) { const t = toDate(`${raw} ${yr}`); if (t && (new Date(t) - now) / 864e5 > -30) { d = t; break; } } }
+    }
+    if (d) { out.deadline = d; out.from.deadline = 'posting text'; }
   }
   if (!out.pay) { const U = '(?:\\/|per)\\s?(?:hour|hr|month|year|week|時間|月)', A = '(?:US\\$|CA\\$|\\$|€|£|¥)\\s?\\d[\\d,.]*\\s?[kK]?';
     const m = text.match(new RegExp(`(${A}(?:\\s?${U})?(?:\\s?(?:-|–|to)\\s?${A})?\\s?${U})`, 'i')); if (m) set('pay', m[1], 'posting text'); }
@@ -183,20 +194,27 @@ export function extractJob() {
   }
   /* Signals for the popup: what matters before saving, checked sentence by sentence. Mirrors the tracker's rules:
      a plain "authorized to work in the U.S." is met by CPT/OPT; only explicit wording is flagged. */
-  const sents = text.split(/(?<=[.!?;])\s+|\n+/);
+  /* Lower-case "opt"/"Opt" ("opt out", "Opt in") is a word, not OPT: mark it so the CPT/OPT rules skip it. */
+  const sents = text.split(/(?<=[.!?;])\s+|\n+/).map((x) => x.replace(/\b(?:opt|Opt|cpt|Cpt)\b/g, '_$&'));
   const has = (re, not) => sents.some((x) => re.test(x) && !(not && not.test(x)));
-  const OPTX = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b/i;
-  const NOSP = /(not|unable to|cannot|can't|won't|will not|does not|do not)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|\bno\s+(visa\s+)?sponsorship|now\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+)?sponsorship/i;
-  const auth = /(must be|required to be)\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?required|only\s+(u\.?s\.?|united states)\s+citizens/i.test(text) ? ['no', 'U.S. citizens only']
-    : /(secret|top secret|ts\/sci|security)\s+clearance\s+(is\s+)?required|(active|current|obtain)\s+(\w+\s+){0,3}(security|secret)\s+clearance/i.test(text) ? ['no', 'Security clearance required']
-      : has(OPTX) ? ['no', 'CPT/OPT not accepted']
-        : has(NOSP) ? ['warn', 'No future sponsorship · workable on CPT, return-offer risk']
-          : has(/\b(CPT|OPT|F-1)\b|international students|(will|can)\s+sponsor|sponsorship\s+(is\s+)?available/i, /\b(not|no|never|unable|cannot)\b/i) ? ['yes', 'CPT/OPT or sponsorship mentioned']
-            : /authori[sz]ed\s+to\s+work\s+in\s+the\s+(united states|u\.?s)/i.test(text) ? ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'] : ['', 'Not stated'];
+  const OPTX = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b/i;
+  /* Mirrors fetcher.NO_SPONSOR. */
+  const NOSP = /(not|unable to|cannot|can't|won't|will not|does not|do not|is not able to)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|not\s+eligible\s+for\s+(\w+\s+){0,2}sponsorship|\bdo(es)?\s+not\s+(currently\s+)?sponsor\b|\bno\s+(visa\s+)?sponsorship|now\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship/i;
+  const CIT = /(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship/i;
+  const USP = /\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b/i;
+  const auth = CIT.test(text) ? ['no', /permanent resident|green card/i.test(text) ? 'U.S. citizens or permanent residents only' : 'U.S. citizens only']
+    : USP.test(text) ? ['no', 'U.S. persons only (export control) · F-1 does not qualify']
+      : /(secret|top secret|ts\/sci|security)\s+clearance\s+(is\s+)?required|(active|current|obtain|maintain)\s+(\w+\s+){0,3}(security|secret)\s+clearance/i.test(text) ? ['no', 'Security clearance required']
+        : has(OPTX) ? ['no', 'CPT/OPT not accepted']
+          : has(NOSP) ? ['warn', 'No future sponsorship · workable on CPT, return-offer risk']
+            : has(/\b(CPT|OPT|F-1)\b|international students|(will|can)\s+sponsor|sponsorship\s+(is\s+)?available/i, /\b(not|no|never|unable|cannot|ineligible)\b/i) ? ['yes', 'CPT/OPT or sponsorship mentioned']
+              : /authori[sz]ed\s+to\s+work\s+in\s+the\s+(united states|u\.?s)/i.test(text) ? ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'] : ['', 'Not stated'];
   out.signals.auth = auth;
   const tm = (out.role + ' ' + text.slice(0, 3000)).match(/\b(Summer|Fall|Autumn|Winter|Spring)\s*(?:of\s+)?(20\d\d)\b/i);
   if (tm) out.signals.term = tm[1][0].toUpperCase() + tm[1].slice(1).toLowerCase() + ' ' + tm[2];
-  const deg = [/\b(bachelor'?s?|b\.?s\.?|undergraduate)\b/i.test(text) && "Bachelor's", /\b(master'?s?|m\.?s\.?|graduate student)\b/i.test(text) && "Master's", /\bph\.?\s?d\b|doctoral/i.test(text) && 'PhD'].filter(Boolean);
+  const OFFICE = '(?!\\s+(?:Office|Excel|Word|PowerPoint|Access|SQL|Teams|Azure|Project|Visio|Outlook|Dynamics|Windows|Power BI)\\b)';
+  const deg = [(/\b(bachelor'?s?|undergraduate)\b|\bb\.s\./i.test(text) || /\bBS\b/.test(text)) && "Bachelor's",
+    (/\b(master'?s?|graduate student)\b|\bm\.s\./i.test(text) || new RegExp(`\\bMS\\b${OFFICE}`).test(text)) && "Master's", /\bph\.?\s?d\b|doctoral/i.test(text) && 'PhD'].filter(Boolean);
   if (deg.length) out.signals.degree = deg.join(' / ');
   const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
   if (out.role && !intern && /FULL_TIME|full[- ]time/i.test(out.employmentType + ' ' + out.role)) out.signals.notIntern = true;
