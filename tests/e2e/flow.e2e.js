@@ -160,6 +160,24 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#s-health').isVisible(), 'Data check pane opens');
   step('applying froze the resume as Submitted; the page says so; Data check runs');
 
+  // Employer checks: mark an employer enrolled in E-Verify from the preview; every row for it shows the tag; it is saved.
+  await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
+  const firstRow = p.locator('.lrow').first();
+  const co = await firstRow.locator('.lmain b').first().innerText();
+  await firstRow.locator('.lmain').click();
+  await p.waitForSelector('.emp-ck');
+  assert.match(await p.locator('.emp-ck').innerText(), /Not checked/);
+  await p.click('.emp-ck [data-emp-set="everify:yes"]');
+  await p.waitForSelector('.emp-ck b.pos');
+  assert.match(await p.locator('.emp-ck').innerText(), /Enrolled · checked/);
+  assert.match(await firstRow.locator('.lc-visa').innerText(), /E-Verify/);
+  await p.waitForTimeout(1200);
+  const emp = (await api(p, 'api/state')).settings.employers || {};
+  assert.ok(Object.values(emp).some((e) => e.name === co && e.everify === 'yes'), 'saved per employer in tracker.json');
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
+  assert.match(await p.locator('.emp-ck').innerText(), /Not checked/, 'undo clears it');
+  step('E-Verify marked from the preview, tagged on the row, saved, and undone');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

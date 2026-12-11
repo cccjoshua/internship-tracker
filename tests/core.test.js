@@ -410,3 +410,27 @@ test('a letter may repeat a number the posting states with the same word; other 
   assert.match(C.factCheck('I built 12 dashboards', 'Rice MCS student', S, posting).join(' '), /12/);
   assert.match(C.factCheck('I would contribute to your 12-week research plan', 'Rice MCS student', S).join(' '), /12/); // resumes: no posting
 });
+
+test('employer checks: one key per employer, a cap-exempt hint from school names, and your answer wins', () => {
+  assert.equal(C.employerKey('Amazon.com Inc'), C.employerKey('Amazon'));
+  assert.equal(C.employerKey('The Boeing Company'), 'boeing');
+  for (const n of ['Rice University', 'Georgia Institute of Technology', 'Baylor College of Medicine', 'Technische Universität München']) assert.equal(C.capExemptGuess(n), 'school', n);
+  for (const n of ['Google', 'College Board', 'University of Phoenix', '']) assert.equal(C.capExemptGuess(n), '', n);
+  const s = { employers: { amazon: { everify: 'yes', everifyAt: '2026-12-11' }, riceuniversity: { cap: 'subject' } } };
+  assert.deepEqual(C.employerFacts(s, 'Amazon.com Inc'), { key: 'amazon', everify: 'yes', everifyAt: '2026-12-11', cap: '', capSource: '' });
+  assert.equal(C.employerFacts({}, 'Rice University').cap, 'likely');
+  assert.equal(C.employerFacts({}, 'Rice University').capSource, 'name');
+  assert.equal(C.employerFacts(s, 'Rice University').cap, 'subject');
+  assert.equal(C.employerFacts(s, 'Rice University').capSource, 'you');
+  assert.equal(C.employerFacts(undefined, 'Acme').everify, '');
+});
+
+test('employer checks merge per field: an E-Verify answer on one side and a cap answer on the other both survive', () => {
+  const base = { settings: { employers: {} } };
+  const mine = { settings: { employers: { acme: { everify: 'yes', everifyAt: '2026-12-11' } } } };
+  const latest = { settings: { employers: { rice: { cap: 'exempt' } } } };
+  const r = C.merge3(base, mine, latest);
+  assert.equal(r.merged.settings.employers.acme.everify, 'yes');
+  assert.equal(r.merged.settings.employers.rice.cap, 'exempt');
+  assert.equal(r.conflicts, 0);
+});

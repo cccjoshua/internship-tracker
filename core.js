@@ -998,6 +998,21 @@
      every application. Counted from saved and active applications; a closed one does not count. */
   const OPEN_STAGES = ['saved', 'applied', 'oa', 'interview', 'offer'];
   const coKey = (c) => String(c || '').toLowerCase().replace(/\b(inc|llc|ltd|corp(oration)?|co|company|the|group|holdings|technologies|technology)\b\.?/g, '').replace(/[^a-z0-9]+/g, '');
+  /* ---------- employer checks: E-Verify (you confirm it on USCIS's search) and the H-1B cap ----------
+     Stored per company in settings.employers, keyed like coKey ("Amazon.com Inc" and "Amazon" are one employer). */
+  const employerKey = (c) => coKey(String(c || '').replace(/\.com\b/gi, ''));
+  /* Institutions of higher education file H-1B petitions outside the lottery. A name is only a hint (a for-profit
+     school is not exempt, and the College Board is not a school), so the guess reads "likely" and you can override it. */
+  function capExemptGuess(name) {
+    const s = String(name || '');
+    if (/\b(college board|university of phoenix)\b/i.test(s)) return ''; // not a school; a for-profit school
+    return /\b(university|universit[äy]t|college|polytechnic institute|institute of technology|school of medicine|medical school)\b/i.test(s) ? 'school' : '';
+  }
+  function employerFacts(settings, company) {
+    const k = employerKey(company), m = (settings && settings.employers) || {}, f = (k && m[k]) || {};
+    const guess = f.cap ? '' : capExemptGuess(company);
+    return { key: k, everify: f.everify || '', everifyAt: f.everifyAt || '', cap: f.cap || (guess ? 'likely' : ''), capSource: f.cap ? 'you' : guess ? 'name' : '' };
+  }
   function companyLoad(apps) {
     const m = new Map();
     for (const a of apps || []) if (OPEN_STAGES.indexOf(a.status) >= 0) { const k = coKey(a.company); if (k) m.set(k, (m.get(k) || 0) + 1); }
@@ -1105,7 +1120,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

@@ -1433,3 +1433,18 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
   .tsec td.acts-c{padding-top:8px}
   .tsec td.acts-c .lacts{justify-content:start}
 }
+
+/* Employer checks (E-Verify, H-1B cap): a compact two-row block in the preview and on the job page. */
+.emp-ck .emp-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:2px 10px;align-items:baseline;padding:4px 0}
+.emp-ck .emp-l{font-size:12px;color:var(--muted);font-weight:600}
+.emp-ck .emp-v{font-size:13px;min-width:0}
+.emp-ck .emp-a{grid-column:2;display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.emp-ck .pos{color:var(--good)}
+.emp-ck .warn{color:var(--warn)}
+.emp-ck .hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.jb-facts .emp-ck{margin-top:12px;padding-top:12px;border-top:.5px solid var(--line)}
+.jb-facts .emp-ck h3{font-size:13px;margin:0 0 4px}
+.emp-tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.emp-tag.pos{color:var(--good)}
+.emp-tag.warn{color:var(--warn)}
+td.vi .emp-tag{display:block;margin:2px 0 0}

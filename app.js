@@ -573,6 +573,42 @@ const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d =
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 1 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
 const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app="${a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button>`;
+/* ---------- employer checks (E-Verify you confirmed on USCIS's search; H-1B cap) ---------- */
+const EV_SEARCH = 'https://bigdataanalyticspub-sb.uscis.dhs.gov/views/E-VerifyEmployerSearch_17259895596010/Dashboard?:embed=y&:showVizHome=no&:toolbar=bottom';
+const empOf = (company) => C.employerFacts(S.settings, company);
+/* Short facts for rows and the job page: only what changes a decision (enrolled, not found, cap-exempt). */
+function empTags(company) {
+  const f = empOf(company), t = [];
+  if (f.everify === 'yes') t.push(['pos', 'E-Verify', `Enrolled in E-Verify (you checked ${fmt(f.everifyAt)}): eligible for the STEM OPT extension`]);
+  else if (f.everify === 'no') t.push(['warn', 'Not in E-Verify', `Not found in USCIS's E-Verify search (you checked ${fmt(f.everifyAt)}): the STEM OPT extension needs an enrolled employer`]);
+  if (f.cap === 'exempt') t.push(['pos', 'Cap-exempt', 'H-1B petitions outside the lottery (you confirmed)']);
+  else if (f.cap === 'likely') t.push(['pos', 'Likely cap-exempt', 'A university or college files H-1B petitions outside the lottery. For-profit schools are not exempt: confirm with the employer']);
+  return t;
+}
+const empTagsHtml = (company) => empTags(company).map(([c, l, tip]) => `<span class="emp-tag ${c}" title="${esc(tip)}">${esc(l)}</span>`).join('');
+function setEmployer(company, patch) {
+  const k = C.employerKey(company); if (!k) return;
+  checkpoint(true);
+  const m = Object.assign({}, S.settings.employers || {}), cur = Object.assign({}, m[k] || {}, { name: company });
+  for (const [f, v] of Object.entries(patch)) { if (v) cur[f] = v; else delete cur[f]; }
+  if (Object.keys(cur).some((x) => x !== 'name')) m[k] = cur; else delete m[k];
+  S.settings.employers = m; save(); render();
+}
+function employerChecks(company) {
+  if (!company) return '';
+  const f = empOf(company), co = esc(company), set = (v, label, cls) => `<button class="btn xs ${cls || 'plain'}" type="button" data-emp="${co}" data-emp-set="${v}">${label}</button>`;
+  const ev = f.everify === 'yes' ? '<b class="pos">Enrolled</b>' : f.everify === 'no' ? '<b class="warn">Not found</b>' : '<span class="sub">Not checked</span>';
+  const cap = f.cap === 'exempt' ? '<b class="pos">Cap-exempt</b> <span class="sub">· you confirmed</span>'
+    : f.cap === 'subject' ? 'Lottery (cap-subject) <span class="sub">· you confirmed</span>'
+    : f.cap === 'likely' ? '<b class="pos">Likely cap-exempt</b> <span class="sub">· from the name; for-profit schools are not exempt</span>'
+    : '<span class="sub">Lottery, unless it is a university, an affiliated nonprofit or a nonprofit research organization</span>';
+  return `<section class="pk-sec emp-ck"><h3>Employer checks</h3>
+    <div class="emp-row"><span class="emp-l" title="The 24-month STEM OPT extension needs an employer enrolled in E-Verify">E-Verify</span><span class="emp-v">${ev}${f.everifyAt ? `<span class="sub"> · checked ${esc(fmt(f.everifyAt))}</span>` : ''}</span>
+      <span class="emp-a"><button class="btn xs" type="button" data-evcheck="${co}">Check on USCIS ↗</button>${f.everify !== 'yes' ? set('everify:yes', 'Enrolled') : ''}${f.everify !== 'no' ? set('everify:no', 'Not found') : ''}${f.everify ? set('everify:', 'Clear') : ''}</span></div>
+    <div class="emp-row"><span class="emp-l" title="Universities, their affiliated nonprofits and nonprofit research organizations file H-1B petitions outside the lottery">H-1B cap</span><span class="emp-v">${cap}</span>
+      <span class="emp-a">${f.cap !== 'exempt' ? set('cap:exempt', 'Exempt') : ''}${f.cap !== 'subject' ? set('cap:subject', 'Lottery') : ''}${f.capSource === 'you' ? set('cap:', 'Clear') : ''}</span></div>
+    <p class="hint">In the USCIS search, type the name first, then set Date Enrolled to Last 40 years. Employers enroll under their legal name, so “not found” is not proof until you have tried it. Saved for every job at ${co}.</p></section>`;
+}
 const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa / CPT-OPT friendly" aria-label="Sponsors visa">✓</span>' : s === 'no' ? '<span class="vis no" title="No sponsorship" aria-label="No sponsorship">✕</span>' : '<span class="sr">Unknown</span>';
 
 /* Weekly chart drawn at the box's real pixel width, so labels stay 11px on any screen. */
@@ -1045,7 +1081,7 @@ function rowFor(k, a) {
   if (k === 'active') {
     const na = nextAction(a);
     return `<tr data-open="${a.id}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td>
-      <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
+      <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}${empTagsHtml(a.company)}</td></tr>`;
   }
   return `<tr data-open="${a.id}" class="closed">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td><td class="dt">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }
@@ -1253,7 +1289,8 @@ function visaCol(l) {
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
-  return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc(rec[1] + approx)}">${esc(rec[0])}${approx ? ' ≈' : ''}</span>` : ''}</span>`;
+  const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
+  return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec || et.length ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc([rec ? rec[1] + approx : '', ...et.map((x) => x[2])].filter(Boolean).join(' · '))}">${rec ? esc(rec[0]) + (approx ? ' ≈' : '') : ''}${rec && et.length ? '<span class="dot">·</span>' : ''}${etx}</span>` : ''}</span>`;
 }
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {
@@ -1421,7 +1458,7 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
     <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '✓' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
-    <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>
+    <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
@@ -2258,7 +2295,7 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {
@@ -2267,6 +2304,21 @@ window.IAT = {
     showSettingsPane: (el) => { const sec = el.closest('section[id^="s-"]'); if (sec && route() === 'settings') { const k = sec.id.slice(2); history.replaceState(null, '', '#settings/' + k); applySettingsPane(k); } },
   },
 };
+
+document.addEventListener('click', (e) => {
+  const ck = e.target.closest('[data-evcheck]');
+  if (ck) {
+    const name = ck.dataset.evcheck;
+    copyText(name).catch(() => {});
+    window.open(EV_SEARCH, '_blank', 'noopener');
+    return toast(`“${name}” copied. In the USCIS search: paste it into Business name first, then set Date Enrolled to Last 40 years. Try the legal name too (Lucid Motors is “Lucid USA, Inc.”).`);
+  }
+  const b = e.target.closest('[data-emp-set]'); if (!b) return;
+  const [f, v] = b.dataset.empSet.split(':'), company = b.dataset.emp;
+  setEmployer(company, f === 'everify' ? { everify: v, everifyAt: v ? iso(TODAY) : '' } : { cap: v });
+  const what = f === 'everify' ? (v === 'yes' ? 'enrolled in E-Verify' : v === 'no' ? 'not found in E-Verify' : 'E-Verify not checked') : (v === 'exempt' ? 'cap-exempt' : v === 'subject' ? 'in the H-1B lottery' : 'H-1B cap from the name');
+  toast(`${company}: ${what}`, true);
+});
 
 /* ---------- boot ---------- */
 (async () => {
