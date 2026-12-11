@@ -1060,7 +1060,7 @@ const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
   return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span style="color:var(--faint)">${esc(resumeFor(a))} base</span>`}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}</span></td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -1081,7 +1081,7 @@ function rowFor(k, a) {
   if (k === 'active') {
     const na = nextAction(a);
     return `<tr data-open="${a.id}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td>
-      <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}${empTagsHtml(a.company)}</td></tr>`;
+      <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
   }
   return `<tr data-open="${a.id}" class="closed">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td><td class="dt">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }

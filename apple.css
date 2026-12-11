@@ -1447,4 +1447,5 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 .emp-tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}
 .emp-tag.pos{color:var(--good)}
 .emp-tag.warn{color:var(--warn)}
-td.vi .emp-tag{display:block;margin:2px 0 0}
+td.co .emp-tags{display:block;margin-top:2px}
+td.co .emp-tags .emp-tag:first-child{margin-left:0}
