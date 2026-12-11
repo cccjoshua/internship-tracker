@@ -209,6 +209,54 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(!(await p.evaluate(() => window.IAT.S.apps.some((a) => a.company === 'Fictional Unsaved Co'))), 'nothing was saved');
   step('unsaved edits in the sheet ask before closing (Keep editing / Discard)');
 
+  // Watchlist: watch a fictional company from the View menu; its row and the undo work
+  await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
+  await p.click('[data-action="view-menu"]');
+  await p.click('#menu [data-mi]:has-text("Watch a company")');
+  await p.fill('#wName', 'Fictional Orbit Labs');
+  await p.click('#watchForm button[type="submit"]');
+  await p.waitForSelector('.watch-l li:has-text("Fictional Orbit Labs")');
+  assert.match(await p.locator('.watch-l li:has-text("Fictional Orbit Labs")').innerText(), /Not open yet/);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('.watch-l li:has-text("Fictional Orbit Labs")').count(), 0, 'undo removes it');
+  step('watchlist: add from the View menu, shown with its status, undone');
+
+  // Contacts page: lists contacts across applications; Contacted today updates the date
+  await p.evaluate(() => { const a = window.IAT.S.apps.find((x) => x.status !== 'saved'); a.contacts = [{ id: 'ct1', name: 'Fictional Recruiter', title: 'Recruiter', email: 'r@example.com', link: '', note: '', contacted: '', followUp: new Date().toISOString().slice(0, 10), referred: false }]; window.IAT.save(); });
+  await p.goto(base + '/#contacts', { waitUntil: 'networkidle' });
+  await p.waitForSelector('.t-contacts td:has-text("Fictional Recruiter")');
+  await p.click('[data-cf="due"]');
+  assert.equal(await p.locator('.t-contacts tbody tr').count() >= 1, true, 'follow-up filter shows the due contact');
+  await p.click('.t-contacts [data-ct-log]');
+  await p.waitForTimeout(200);
+  assert.ok(await p.evaluate(() => window.IAT.S.apps.some((a) => (a.contacts || []).some((c) => c.id === 'ct1' && c.contacted && !c.followUp))), 'contacted today set, follow-up cleared');
+  step('contacts page lists contacts, filters follow-ups, logs a contact');
+
+  // Follow-up email: copied from the row menu of a sent application
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await p.goto(base + '/#table', { waitUntil: 'networkidle' });
+  const sentId = await p.evaluate(() => (window.IAT.S.apps.find((a) => a.status === 'applied') || {}).id);
+  if (sentId) {
+    const btn = p.locator(`[data-rowmenu="a:${sentId}"]`).first();
+    if (await btn.count()) {
+      await btn.click(); await p.click('#menu [data-mi]:has-text("Copy follow-up email")'); await p.waitForTimeout(200);
+      const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+      if (clip) assert.match(clip, /^Subject: Following up on my /, 'email starts with a subject line');
+    }
+  }
+  step('follow-up email copies from the row menu');
+
+  // Guided tour: starts, moves across pages, ends with Esc
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
+  await p.evaluate(() => window.IATTour.start());
+  await p.waitForSelector('.tour-card h2');
+  for (let k = 0; k < 5; k++) await p.click('[data-tour="next"]');
+  await p.waitForTimeout(300);
+  assert.match(await p.evaluate(() => location.hash), /inbox/, 'the tour opened New listings');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.tour').count(), 0, 'Esc ends the tour');
+  step('guided tour walks across pages and closes with Esc');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

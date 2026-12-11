@@ -182,3 +182,20 @@ Top to bottom, each section answers one question:
 | By track | Where should the next applications go? | Sent, replied, assessment+, interview, days to reply, saved-not-sent. Rates only from 5 applications; the best track by assessment+ is highlighted only when two tracks qualify |
 | What is working | Which habits help? | Season-wide levers (tailored resume, referral, …) with 95% ranges and Fisher's test, unchanged |
 | Scoring check | Is the ranking right? | For tuning settings, unchanged |
+
+## 15. Watchlist (Dec 12, 2026)
+
+Companies you want the moment they open, after Simplify's open alerts and the opening-date trackers students keep. Stored in `settings.watch` by employer key (merges per field, undoes with ⌘Z). A company is **open** when the feed has a listing from it that is not already in Applications.
+- **New listings:** a *Watchlist* section above the ranked groups (collapsible like the others): name and note, status (*Open now · N listings* in green, *Usually opens Jul 15 · in 5 days* in orange within a week, *Not open yet*), *Show listings* (searches the company), *Careers page ↗*, ⋯ to edit. Add from *View › Watch a company…*, a listing's ⋯ menu, or Search.
+- **Dashboard › To tidy up:** one line when a watched company opens, or when its usual opening date is within 7 days or up to 3 weeks past with nothing in the feed.
+- Rows from watched companies carry a *Watching* tag (accent text, like the other employer tags).
+
+## 16. Contacts, follow-up email, debrief (Dec 12, 2026)
+
+- **Contacts page** (sidebar, `G C`; on a phone from Search): every contact from every application in the Applications-list table style. Filters: All · Follow up (due within 3 days or past) · Referred me. *Contacted today* sets the date and clears a due follow-up (undo with ⌘Z). People are edited inside their application, so each fact lives in one place. Contacts are searchable in ⌘K.
+- **Follow-up email:** *Copy email* on a Dashboard follow-up and *Copy follow-up email* in a sent application's ⋯ menu. Written from the Profile, with one bracketed line to personalise; copied, never sent.
+- **Debrief:** an interview round 1–3 days ago with no notes appears in Needs attention with *Add notes*.
+
+## 17. Guided tour (Dec 12, 2026)
+
+`tour.js`. Fourteen coach marks across Dashboard, New listings, Applications, Contacts, Insights, Profile and Search. The highlighted element stays visible through a cut-out ring (tint, 12 px radius); the card is a floating layer (radius 18, layered shadow) placed beside, below or above the element, or centred when the element is hidden (phone, empty account). Steps with no element on an empty account show an alternative (Needs attention → Get started). Keyboard: → / Enter next, ← back, Esc ends, focus stays in the card. Starts after the first-run setup; again from Settings › Appearance, the shortcuts sheet (?) or Search (“tour”). Reduced motion: no ring animation.

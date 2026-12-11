@@ -6,6 +6,17 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.12.0 · Contacts, Watchlist, follow-ups and a guided tour (Dec 12, 2026)
+What the leading trackers (Huntr, Teal, Simplify, Careerflow) do well, brought in where it fits a local, private tracker. DESIGN.md §15–17.
+- **Contacts page.** Everyone from every application in one table: filter to follow-ups due or referrals, email or open a profile, and log a conversation with *Contacted today*. Contacts are searchable in ⌘K; `G C` opens the page.
+- **Watchlist.** Watch a company from *View*, a listing's ⋯ menu or Search, with its usual opening date and careers page. When the feed has a new internship from it, New listings and the Dashboard say it is open; a week before the usual date, the Dashboard reminds you to check.
+- **Follow-up email.** *Copy email* on a Dashboard follow-up and *Copy follow-up email* in the ⋯ menu write a short, specific note from your Profile.
+- **Interview debrief.** An interview in the last three days with no notes asks for them while you remember the questions.
+- **Guided tour.** Fourteen steps across the app after the first-run setup, and any time from Settings › Appearance, the shortcuts sheet or Search. Keyboard friendly; adapts to an empty account and to phones.
+- **Fixes.** The Applications list's *Applied* column showed "—" for applications whose date was only in the stage history; it now shows the date and days since. Demo interview rounds used the wrong field names. "To tidy up" lines lost their side stripes (DESIGN.md rule). Resume tool tabs no longer wrap on a phone; the Watchlist stacks on a phone.
+- **Checked:** axe-core finds no WCAG 2.2 AA issues on 14 views in light and dark mode or in the tour; no text box is clipped with long content at desktop or phone width; no script errors on any page at 1440, 1024 or 390 wide.
+- Tests: four new end-to-end checks (watchlist, contacts, follow-up email, guided tour). All unit, backend and browser tests pass.
+
 ## 0.11.0 · Fields that show all their text, safer saving, clearer Insights (Dec 12, 2026)
 - **No more cut-off text.** Every text box grows with what you type and re-measures when the window, a pane or a section changes size, so a long coursework line can no longer hide behind a one-line box. Very long text scrolls with the wheel or keyboard instead of being clipped. Fields that often hold long text (the whole resume and letter editors, Profile school / degree / title / skills, the sheet's Role and Next step) wrap onto more lines; Enter still behaves like a one-line field. Short fields show an ellipsis and the full value on hover. The resume's place/date column grows to fit ("New Taipei City, Taiwan"). An automated scan of every page and editor with long, realistic text finds no clipped text box. (DESIGN.md §13)
 - **Unsaved changes are never lost silently.** Closing the application sheet with edits (Esc, Cancel, clicking outside, switching pages or closing the window) asks Save / Discard / Keep editing. The Profile status reads "Saved · 11:58 PM" instead of a file path.

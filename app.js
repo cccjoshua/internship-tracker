@@ -96,6 +96,15 @@ const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', '
 
 /* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
 function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
+/* A follow-up email for an application with no reply: short, specific, from your Profile. Copied, never sent. */
+function followUpEmail(a) {
+  const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, name = me && me.name ? me.name : '[your name]';
+  const c = (a.contacts || []).find((x) => x.name) || null, who = c ? c.name.trim().split(/\s+/)[0] : 'Hiring Team';
+  const d = (a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0] || a.applied;
+  const when = d ? ` on ${parse(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}` : '';
+  return `Subject: Following up on my ${a.role} application\n\nHi ${who},\n\nI applied for the ${a.role} position at ${a.company}${when} and wanted to follow up. I am still very interested in the role and in the team's work${me && me.school ? `, and I believe my ${me.degree ? me.degree + ' ' : ''}studies at ${me.school} would help me contribute from the first week` : ''}.\n\n[One sentence on a project or skill that matches the posting.]\n\nPlease let me know if I can share anything else. Thank you for your time.\n\nBest regards,\n${name}`;
+}
+function copyFollowUp(a) { copyText(followUpEmail(a)).then(() => toast('Follow-up email copied. Fill in the bracketed line before you send it.')).catch(() => toast('Could not copy. Open the application and write it there.')); }
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
   return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
@@ -180,6 +189,7 @@ function migrate(d) {
     const b = blankApp(a); b.url = safeUrl(b.url); if (!LABEL[b.status]) b.status = 'saved'; b.priority = Math.min(3, Math.max(1, +b.priority || 2));
     if (!['yes', 'no', 'unknown'].includes(b.sponsor)) b.sponsor = 'unknown';
     b.history = (Array.isArray(b.history) ? b.history : []).filter((h) => h && LABEL[h.s] && parse(h.d)); if (!b.history.length) b.history = [{ s: b.status, d: b.applied || iso(TODAY) }];
+    if (!b.applied) { const ha = b.history.find((h) => h.s === 'applied'); if (ha) b.applied = ha.d; }
     b.followLog = (Array.isArray(b.followLog) ? b.followLog : []).filter((x) => parse(x)); if (b.followedUp && parse(b.followedUp) && !b.followLog.includes(b.followedUp)) b.followLog.push(b.followedUp); b.followLog.sort();
     b.rounds = (Array.isArray(b.rounds) ? b.rounds : []).filter((r) => r && typeof r === 'object').map((r) => Object.assign({ id: uid(), date: '', time: '', kind: 'Other', with: '', notes: '' }, r));
     b.contacts = (Array.isArray(b.contacts) ? b.contacts : []).filter((c) => c && typeof c === 'object').map((c) => Object.assign({ id: uid(), name: '', title: '', email: '', link: '', note: '' }, c));
@@ -594,6 +604,7 @@ const VIEWS = {
   table: ['Applications', () => 'Select a row to edit it, or a column to sort'],
   insights: ['Insights', () => 'Pipeline, pace and what is working, from your own applications'],
   inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
+  contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
   settings: ['Settings', () => 'Changes are saved right away. Undo with ' + MOD + 'Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
@@ -637,12 +648,76 @@ const pathFor = (l) => C.pathOf(l, empOf(l && l.company));
 const stayOnly = () => S.settings.strategy === 'stay';
 const staysOk = (l) => { const p = pathFor(l); return !p || !['unlikely', 'blocked'].includes(p.level); };
 /* Short facts for rows and the job page: only what changes a decision (enrolled, not found, cap-exempt). */
+/* ---------- Watchlist (DESIGN.md §15) ----------
+   Companies whose internships you want the moment they open (Simplify's open alerts, Trackr's opening dates). Stored
+   in settings.watch by employer key, so it merges per field like the other employer facts and undoes with ⌘Z. A
+   company counts as open when the feed has a listing from it that is not already in your Applications. */
+const watchOf = () => S.settings.watch || {};
+const watchKeyOf = (company) => C.employerKey(company);
+const watched = (company) => { const k = watchKeyOf(company); return !!(k && watchOf()[k]); };
+function watchOpen(key) { return visibleListings().filter((l) => !l.dup && watchKeyOf(l.company) === key); }
+function watchRows() {
+  return Object.entries(watchOf()).map(([k, w]) => { const open = watchOpen(k), n = w.opens ? daysFrom(w.opens) : null; return { k, w, open, n }; })
+    .sort((x, y) => (y.open.length > 0) - (x.open.length > 0) || (x.n ?? 1e9) - (y.n ?? 1e9) || x.w.name.localeCompare(y.w.name));
+}
+function setWatch(name, patch) {
+  const k = watchKeyOf(name); if (!k) return;
+  checkpoint(true);
+  const m = Object.assign({}, watchOf());
+  if (patch === null) delete m[k]; else m[k] = Object.assign({ name, added: iso(TODAY) }, m[k] || {}, patch, { name: (patch && patch.name) || (m[k] && m[k].name) || name });
+  S.settings.watch = m; save(); render();
+}
+function watchDialog(name) {
+  const k = name ? watchKeyOf(name) : '', w = (k && watchOf()[k]) || {};
+  openDialog(`<form class="mbody" id="watchForm" method="dialog" novalidate><h2 id="dlgTitle">${w.name ? 'Edit watched company' : 'Watch a company'}</h2>
+    <p class="sub">When the listings feed has a new internship from this company, the Dashboard and New listings say it is open. Most large tech companies open Summer internships between July and September, so apply in the first week.</p>
+    <div class="dgrid"><label class="field full"><span>Company</span><input id="wName" type="text" required autocomplete="off" value="${esc(w.name || name || '')}" placeholder="e.g. Northwind Robotics"></label>
+      <label class="field"><span>Usually opens <span class="hint">optional</span></span><input id="wOpens" type="date" value="${esc(w.opens || '')}"></label>
+      <label class="field"><span>Careers page <span class="hint">optional</span></span><input id="wUrl" type="url" value="${esc(w.url || '')}" placeholder="https://"></label>
+      <label class="field full"><span>Note <span class="hint">optional</span></span><textarea id="wNote" class="one" rows="1" placeholder="e.g. STEP program; ask Priya for a referral">${esc(w.note || '')}</textarea></label></div>
+    <div id="wErr" class="err" hidden role="alert"></div>
+    <div class="mfoot">${w.name ? '<button class="btn ghost danger" type="button" data-watch-rm>Stop watching</button>' : ''}<span class="spacer"></span><button class="btn ghost" type="button" data-close-dlg>Cancel</button><button class="btn primary" type="submit">${w.name ? 'Save' : 'Watch'}</button></div></form>`);
+  const f = $('#watchForm');
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const nm = $('#wName').value.trim(), url = safeUrl($('#wUrl').value.trim());
+    if (!nm) { const e2 = $('#wErr'); e2.textContent = 'Enter the company name.'; e2.hidden = false; $('#wName').setAttribute('aria-invalid', 'true'); return $('#wName').focus(); }
+    if ($('#wUrl').value.trim() && !url) { const e2 = $('#wErr'); e2.textContent = 'The careers page needs to be a full web address (https://…).'; e2.hidden = false; return $('#wUrl').focus(); }
+    if (k && watchKeyOf(nm) !== k) setWatch(w.name, null);
+    setWatch(nm, { name: nm, opens: $('#wOpens').value, url: url || '', note: $('#wNote').value.trim() });
+    dlg.close(); toast(`Watching ${nm}`, true);
+  });
+  const rm = f.querySelector('[data-watch-rm]'); if (rm) rm.addEventListener('click', () => { setWatch(w.name, null); dlg.close(); toast(`Stopped watching ${w.name}`, true); });
+  setTimeout(() => $(name ? '#wOpens' : '#wName').focus(), 0);
+}
+function watchSection() {
+  const rows = watchRows(); if (!rows.length) return '';
+  const nOpen = rows.filter((r) => r.open.length).length, isOpen = (S.ui.sec || {}).watch !== undefined ? S.ui.sec.watch : true;
+  const status = (r) => r.open.length ? `<b class="pos">Open now</b> · ${plural(r.open.length, 'listing')}`
+    : r.n === null ? '<span class="sub">Not open yet</span>'
+      : r.n > 0 ? `<span class="${r.n <= 7 ? 'due soon' : 'sub'}">Usually opens ${fmt(r.w.opens)}${r.n <= 30 ? ` · in ${plural(r.n, 'day')}` : ''}</span>`
+        : `<span class="due soon">Expected since ${fmt(r.w.opens)} · check the careers page</span>`;
+  return `<section class="lsec watch-sec" aria-label="Watchlist"><div class="lsec-hrow"><button class="lsec-h" type="button" data-sec="watch" aria-expanded="${isOpen}">Watchlist <span class="cnt">${rows.length}</span><span class="hint">${nOpen ? `${nOpen} open now` : 'companies you want the moment they open'}</span><span class="car" aria-hidden="true">›</span></button></div>
+    ${isOpen ? `<ul class="watch-l">${rows.map((r) => `<li><span class="w-main"><b>${esc(r.w.name)}</b>${r.w.note ? `<span class="sub">${esc(r.w.note)}</span>` : ''}</span><span class="w-st">${status(r)}</span>
+      <span class="w-acts">${r.open.length ? `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` : ''}${safeUrl(r.w.url) ? `<a class="btn sm plain" href="${esc(safeUrl(r.w.url))}" target="_blank" rel="noopener">Careers page ↗</a>` : ''}<button class="btn sm ghost icon more-btn" type="button" data-watch-edit="${esc(r.w.name)}" aria-label="Edit ${esc(r.w.name)}" title="Edit"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="12.5" cy="8" r="1.4"></circle></svg></button></span></li>`).join('')}</ul>
+      <div class="w-foot"><button class="btn sm plain" type="button" data-action="watch-add">+ Watch a company</button></div>` : ''}</section>`;
+}
+/* Dashboard: one line per watched company that has opened, or whose usual opening date is within a week or passed. */
+function watchTidy() {
+  const out = [];
+  for (const r of watchRows()) {
+    if (r.open.length) out.push({ tone: 'ok', html: `<b>${esc(r.w.name)}</b> is open: ${plural(r.open.length, 'new listing')} in the feed. Apply in the first week.`, btn: `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` });
+    else if (r.n !== null && r.n <= 7 && r.n >= -21) out.push({ tone: 'info', html: `<b>${esc(r.w.name)}</b> ${r.n >= 0 ? `usually opens ${r.n === 0 ? 'today' : 'in ' + plural(r.n, 'day')}` : `was expected to open ${fmt(r.w.opens)}`}; nothing in the feed yet.`, btn: safeUrl(r.w.url) ? `<a class="btn sm" href="${esc(safeUrl(r.w.url))}" target="_blank" rel="noopener">Careers page ↗</a>` : `<button class="btn sm" type="button" data-watch-edit="${esc(r.w.name)}">Add careers page</button>` });
+  }
+  return out;
+}
 function empTags(company) {
   const f = empOf(company), t = [];
   if (f.everify === 'yes') t.push(['pos', 'E-Verify', `Enrolled in E-Verify (you checked ${fmt(f.everifyAt)}): eligible for the STEM OPT extension`]);
   else if (f.everify === 'no') t.push(['warn', 'Not in E-Verify', `Not found in USCIS's E-Verify search (you checked ${fmt(f.everifyAt)}): the STEM OPT extension needs an enrolled employer`]);
   if (f.cap === 'exempt') t.push(['pos', 'Cap-exempt', 'H-1B petitions outside the lottery (you confirmed)']);
   else if (f.cap === 'likely') t.push(['pos', 'Likely cap-exempt', 'A university or college files H-1B petitions outside the lottery. For-profit schools are not exempt: confirm with the employer']);
+  if (watched(company)) t.push(['watch', 'Watching', 'On your Watchlist (New listings)']);
   return t;
 }
 const empTagsHtml = (company) => empTags(company).map(([c, l, tip]) => `<span class="emp-tag ${c}" title="${esc(tip)}">${esc(l)}</span>`).join('');
@@ -710,7 +785,8 @@ R.dashboard = () => {
   const smallNote = small ? ` · <span class="small" title="With fewer than ${SMALL} applications one reply moves this by ${Math.round(100 / applied)} points">small sample</span>` : '';
   const items = attentionItems();
   const urg = (i) => i.missed || (i.n < 0 && !i.fu) ? 'u-hot' : (i.fu || i.saved || i.n <= 3) ? 'u-soon' : '';
-  const attActs = (i) => i.fu ? `<span class="mini"><button class="btn sm" type="button" data-fu="done" data-id="${i.a.id}">Followed up</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Snooze 7d</button></span>`
+  const attActs = (i) => i.fu ? `<span class="mini"><button class="btn sm" type="button" data-fu="email" data-id="${i.a.id}" title="Copy a short follow-up email written from your Profile">Copy email</button><button class="btn sm" type="button" data-fu="done" data-id="${i.a.id}">Followed up</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Snooze 7d</button></span>`
+    : i.debrief ? `<span class="mini"><button class="btn sm" type="button" data-open="${i.a.id}">Add notes</button></span>`
     : i.missed ? `<span class="mini"><span class="due hot">${dueText(i.n)}</span><button class="btn sm" type="button" data-missed="${i.a.id}">Mark missed</button></span>`
       : i.saved ? `<span class="mini">${appliedBtn(i.a)}<button class="btn sm" type="button" data-skip-app="${i.a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Keep 7d</button></span>`
         : i.stale ? `<span class="mini"><button class="btn sm" type="button" data-ghost="${i.a.id}">Close as no response</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Keep</button></span>`
@@ -763,7 +839,7 @@ R.dashboard = () => {
   const showTrack = replied >= 5;
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
-  const tidy = [...(HOOKS.todo ? HOOKS.todo() : [])];
+  const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
   const staleKeys = Object.keys(KIT).filter((k) => KIT[k].stale);
   if (staleKeys.length) {
     /* One link per job, named by company and the start of the role ("Qualcomm · Deep Learning…") so repeats are told apart. */
@@ -814,6 +890,37 @@ function offerCompare() {
       <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}</td>
       <td>${esc(a.location) || '<span class="na-s">—</span>'}</td><td>${path(a)}</td><td class="dt">${ans(a)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
+/* ---------- Contacts (DESIGN.md §16) ----------
+   Every contact from every application in one table (Huntr / Teal / Careerflow keep a contact list beside the board).
+   People are still edited inside their application, so there is one place for each fact. */
+const CF = { all: ['All', () => true, 'Everyone'], due: ['Follow up', (x) => x.due, 'A follow-up date that is due within 3 days or past'], ref: ['Referred me', (x) => x.c.referred, 'People who referred you'] };
+function contactList() {
+  const out = [];
+  for (const a of S.apps) for (const c of a.contacts || []) {
+    if (!(c.name || c.email || c.link)) continue;
+    const n = c.followUp ? daysFrom(c.followUp) : null;
+    out.push({ c, a, n, due: n !== null && n <= 3 && !CLOSED.includes(a.status) });
+  }
+  return out.sort((x, y) => (y.due - x.due) || ((x.n ?? 1e9) - (y.n ?? 1e9)) || String(y.c.contacted || '').localeCompare(String(x.c.contacted || '')) || String(x.c.name || '').localeCompare(String(y.c.name || '')));
+}
+R.contacts = () => {
+  const all = contactList();
+  if (!all.length) return `<div class="panel empty-panel"><h2>No contacts yet</h2><p class="sub">Add the people you meet to an application: recruiters, referrals, alumni, interviewers. Open an application, then <b>Contacts</b> › <b>Add contact</b>. They all appear here, with follow-up dates and who referred you.</p><div class="row"><a class="btn" href="#${appsView()}">Open Applications</a></div></div>`;
+  const f = CF[S.ui.cf] ? S.ui.cf : 'all', rows = all.filter(CF[f][1]);
+  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show contacts">${Object.entries(CF).map(([k, [l, fn, tip]]) => `<button type="button" data-cf="${k}" aria-pressed="${k === f}" title="${tip}">${l}<span class="c">${all.filter(fn).length}</span></button>`).join('')}</div><span class="grow"></span><span class="sub">Edit a person inside their application</span></div>`;
+  const ago = (d) => { const n = -daysFrom(d); return n <= 0 ? 'today' : n + 'd ago'; };
+  const cols = [['name', 'Name'], ['co', 'Company · Role'], ['last', 'Last contacted'], ['fu', 'Follow up'], ['ref', 'Referred'], ['', '']];
+  const tr = ({ c, a, n, due }) => `<tr><td class="co"><button type="button" data-open="${a.id}" title="Open ${esc(a.company)} to edit ${esc(c.name || 'this contact')}">${esc(c.name || c.email || 'Unnamed')}</button><span class="sub2">${esc(c.title || '')}</span></td>
+    <td><button type="button" class="linkbtn plainlink" data-open="${a.id}">${esc(a.company)}</button><span class="na-s">${esc(a.role)} · ${esc(LABEL[a.status])}</span></td>
+    <td class="dt">${c.contacted ? `${fmt(c.contacted)}<span class="na-s">${ago(c.contacted)}</span>` : '<span class="na-s">—</span>'}</td>
+    <td class="dt">${c.followUp ? `<span class="${due ? 'due ' + (dueCls(n) || 'soon') : ''}">${fmt(c.followUp)}</span><span class="na-s">${dueText(n).toLowerCase()}</span>` : '<span class="na-s">—</span>'}</td>
+    <td>${c.referred ? '<span class="pos-t" aria-label="Referred you">✓ Yes</span>' : '<span class="na-s">—</span>'}</td>
+    <td class="acts-c"><div class="lacts ct-acts">${c.email ? `<a class="btn sm plain" href="mailto:${esc(c.email)}">Email</a>` : ''}${safeUrl(c.link) ? `<a class="btn sm plain" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener">Profile ↗</a>` : ''}<button class="btn sm" type="button" data-ct-log="${esc(a.id)}|${esc(c.id)}" title="Set Last contacted to today${due ? ' and clear the follow-up date' : ''}">Contacted today</button></div></td></tr>`;
+  const table = rows.length ? `<section class="tsec"><div class="tablewrap"><table class="t-contacts"><thead><tr>${cols.map(([k, l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => cellLabels(tr(x), cols)).join('')}</tbody></table></div></section>`
+    : `<div class="panel"><p class="empty">${f === 'due' ? 'No follow-ups due. Set a “Follow up on” date on a contact to see it here.' : 'Nobody is marked as a referral yet. Tick “Referred me” on a contact.'}</p></div>`;
+  return bar + table;
+};
+
 /* ---------- Insights (Dec 12, 2026; DESIGN.md §14) ----------
    Answers, top to bottom: am I doing better than before, where do applications stall, what is waiting on me, and
    which direction works. Every number is for applications sent in the chosen period (30 days, 90 days or the season),
@@ -1096,6 +1203,7 @@ function attentionItems() {
     if (a.nextText && a.nextDate) { const n = daysFrom(a.nextDate); if (n !== null && n <= 7) items.push({ a, kind: 'Next step', n, text: a.nextText }); }
     for (const c of a.contacts || []) { const n = c.followUp ? daysFrom(c.followUp) : null; if (n !== null && n <= 3) items.push({ a, kind: 'Contact', n, text: `Follow up with ${c.name || 'your contact'}${c.title ? ' (' + c.title + ')' : ''}` }); }
     for (const r of upcomingRounds(a)) { const n = daysFrom(r.date); if (n <= 7) items.push({ a, kind: 'Interview', n, text: `${r.kind}${r.time ? ' at ' + r.time : ''}${r.with ? ' with ' + r.with : ''}` }); }
+    for (const r of a.rounds || []) { const n = daysFrom(r.date); if (n !== null && n < 0 && n >= -3 && !String(r.notes || '').trim()) items.push({ a, kind: 'Debrief', n: 0.4, text: `How did the ${r.kind || 'interview'} go? Note the questions while you remember them`, debrief: true }); }
   }
   const ssd = +S.settings.savedStaleDays || 7;
   for (const a of savedApps()) {
@@ -1200,7 +1308,7 @@ function sortVal(a, key) {
   switch (key) {
     case 'status': return ORDER[a.status]; case 'action': return nextAction(a).r * 10 - a.priority; case 'sponsor': return ({ yes: 0, no: 1, unknown: 2 })[a.sponsor];
     case 'score': return appScore(a) ? -appScore(a).n : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
-    case 'closed': return lastDate(a) || ''; case 'resume': return (a.resume || resumeFor(a)).toLowerCase(); default: return String(a[key] || '').toLowerCase();
+    case 'closed': return lastDate(a) || ''; case 'applied': return sentOn(a) || ''; case 'resume': return (a.resume || resumeFor(a)).toLowerCase(); default: return String(a[key] || '').toLowerCase();
   }
 }
 function sortRows(rows, { key, dir }) {
@@ -1209,7 +1317,7 @@ function sortRows(rows, { key, dir }) {
     const c = (a > b ? 1 : a < b ? -1 : 0) * dir; return c || ((typeof y.score === 'number' ? y.score : -1) - (typeof x.score === 'number' ? x.score : -1)) || savedOn(x).localeCompare(savedOn(y));
   });
 }
-const appliedCell = (a) => { if (!a.applied) return '—'; const n = -daysFrom(a.applied); return `${fmt(a.applied)}<span class="na-s">${n <= 0 ? 'today' : n + 'd ago'}</span>`; };
+const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return `${fmt(d)}<span class="na-s">${n <= 0 ? 'today' : n + 'd ago'}</span>`; };
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
@@ -1351,7 +1459,8 @@ R.inbox = () => {
     ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
   const vis = [];
-  const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
+  const ws = fOn ? '' : watchSection();
+  const body = `<div style="margin-top:12px">${ws}${ws ? '<div style="height:12px"></div>' : ''}${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
     const isOpen = k === 'results' || (open[k] !== undefined ? open[k] : def), lim = UI.limits['sec-' + k] || (k === 'results' ? 50 : 25);
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
@@ -1501,13 +1610,14 @@ function menuFor(ref) {
       { value: 'peek', label: 'Quick view', sep: true },
       { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' },
       ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
+      { value: 'watch', label: watched(l.company) ? `Edit ${l.company} on the Watchlist…` : `Watch ${l.company}…`, hint: 'tell me when it posts', sep: true },
       { value: 'dismiss', label: 'Not interested', more: true, sep: true, quiet: true }];
   }
   const a = S.apps.find((x) => x.id === id); if (!a) return [];
   const closed = CLOSED.includes(a.status), url = safeUrl(a.url);
   const it = [];
   if (a.status === 'saved') { const [nl] = nextStep(a); it.push({ value: 'next', label: nl }, { value: 'applied-app', label: 'Mark as applied today' }); }
-  else if (!closed) { it.push({ value: 'stage', label: 'Move to stage', more: true }); it.push({ value: 'followup', label: 'Log a follow-up today', hint: (a.followLog || []).length ? `${a.followLog.length} so far` : '' }); }
+  else if (!closed) { it.push({ value: 'stage', label: 'Move to stage', more: true }); it.push({ value: 'followup', label: 'Log a follow-up today', hint: (a.followLog || []).length ? `${a.followLog.length} so far` : '' }); if (a.status === 'applied') it.push({ value: 'fu-email', label: 'Copy follow-up email', hint: 'from your Profile' }); }
   else it.push({ value: 'reopen', label: 'Reopen', hint: 'back to ' + (reached(a, 'applied') ? 'Applied' : 'Saved') });
   it.push({ value: 'peek', label: 'Quick view', sep: true }, { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' });
   if (url) it.push({ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' });
@@ -1527,9 +1637,11 @@ function runMenu(ref, v, anchor) {
   if (v === 'applied') return trackListings([id], 'applied');
   if (v === 'save') return trackListings([id], 'saved');
   if (v === 'analyze') return runAnalyze([id]);
+  if (v === 'watch') return watchDialog((l || a || {}).company);
   if (v === 'copy') { if (url) copyText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
   if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r), { align: 'right' });
   if (!a) return;
+  if (v === 'fu-email') return copyFollowUp(a);
   if (v === 'applied-app') { checkpoint(); setStatus(a, 'applied'); a.snoozeUntil = ''; save(); render(); const n = appliedOn(iso(TODAY)), g = +S.settings.dailyGoal || 3; return toast(`${a.company} marked Applied · ${n}/${g} today`, true); }
   if (v === 'edit') return openDrawer(a.id);
   if (v === 'next') { const [, step] = nextStep(a); location.hash = jobHref(a.id, step).slice(1); return; }
@@ -1705,7 +1817,7 @@ R.settings = () => {
 
   <section class="panel" id="s-appearance"><h2>Appearance</h2>
     <label class="field" style="max-width:240px"><span>Theme</span><select id="p-theme">${opts([['system', 'Match the system'], ['light', 'Light'], ['dark', 'Dark']], themeNow())}</select></label>
-    <div class="row"><button class="btn sm ghost" type="button" data-action="onboarding">Run the setup guide again</button></div></section>
+    <div class="row"><button class="btn sm" type="button" data-action="tour">Take the tour</button><button class="btn sm ghost" type="button" data-action="onboarding">Run the setup guide again</button></div></section>
   </div></div>`;
 };
 function rankMap() { const m = new Map(); visibleListings().filter((l) => !l.dup).sort((a, b) => b.total - a.total).forEach((l, i) => m.set(l.id, i)); return m; }
@@ -1764,6 +1876,7 @@ function render() {
   /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
   const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
+  { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
   badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
@@ -1877,13 +1990,13 @@ function showHelp() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Keyboard shortcuts</h2><dl class="keys">
     <dt>${k(MOD, 'K')}</dt><dd>Search applications, listings, settings and actions · ${k('>')} actions only · ${k('Tab')} change scope · ${k(MOD, 'Enter')} open the posting</dd>
     <dt>${k('N')}</dt><dd>New application</dd><dt>${k('/')}</dt><dd>Search (same as ${MOD} K)</dd><dt>${k(MOD, 'F')}</dt><dd>Filter the current list</dd>
-    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G O documents, G P profile, G S settings)</dd>
+    <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G C contacts, G O documents, G P profile, G S settings)</dd>
     <dt>${k('J')} ${k('K')}</dt><dd>Next / previous job while the preview panel is open</dd>
     <dt>${k('S')} ${k('X')}</dt><dd>In New listings with a preview open: save it, or mark it not interested, and open the next one</dd>
     <dt>${k('Shift', '←', '→')}</dt><dd>Move the focused card to the previous or next stage</dd>
     <dt>${k('Enter')}</dt><dd>Open the focused card</dd><dt>${k(MOD, 'Z')}</dt><dd>Undo (up to 30 steps)</dd>
     <dt>${k('Esc')}</dt><dd>Close a dialog, the edit panel or the preview; leave Select mode</dd><dt>${k('?')}</dt><dd>Show this list</dd></dl>
-    <div class="mfoot"><button class="btn primary" type="button" data-close>Done</button></div></div>`);
+    <div class="mfoot"><button class="btn ghost" type="button" data-action="tour">Take the tour</button><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
   $('[data-close]', dlg).focus();
 }
 
@@ -1919,7 +2032,9 @@ function showOnboarding(step) {
     if (k === 'back') return showOnboarding(step - 1);
     S.settings.onboarded = true;
     if (k === 'examples') addSamples();
-    save(); dlg.close(); render(); toast(k === 'skip' ? 'You can change these choices any time in Settings' : 'All set. New listings are now ranked for you.');
+    save(); dlg.close(); render();
+    if (k === 'skip') return toast('You can change these choices any time in Settings. Search “tour” for a one-minute guide.');
+    setTimeout(() => { if (window.IATTour) window.IATTour.start(); }, 250); // first run: show the daily routine
   });
   const f = dlg.querySelector('input,button.primary'); if (f) f.focus();
 }
@@ -2306,6 +2421,7 @@ document.addEventListener('click', (e) => {
     if (k === 'undo') return undo();
     if (k === 'force-save') { force = true; return $('#appForm').requestSubmit(); }
     if (k === 'force-dates') { forceDates = true; return $('#appForm').requestSubmit(); }
+    if (k === 'watch-add') return watchDialog('');
     if (k === 'clear-filters') { S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); render(); return; }
     if (k === 'theme') return cycleTheme();
     if (k === 'view-menu') {
@@ -2313,7 +2429,9 @@ document.addEventListener('click', (e) => {
       return menuAt(t.closest('[data-action]'), 'View', [
         { value: 'score', label: on(S.ui.lsort !== 'newest') + 'Highest priority first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
         { value: 'hide', label: on(S.settings.hideNoSponsor) + 'Hide listings without sponsorship', sep: true },
-        { value: 'select', label: '\u2003 Select several…', hint: 'save or dismiss many at once', sep: true }], (v) => {
+        { value: 'select', label: '\u2003 Select several…', hint: 'save or dismiss many at once', sep: true },
+        { value: 'watch', label: '\u2003 Watch a company…', hint: 'know when it opens' }], (v) => {
+        if (v === 'watch') return watchDialog('');
         if (v === 'score' || v === 'newest') { S.ui.lsort = v; save(); return render(); }
         if (v === 'hide') { S.settings.hideNoSponsor = !S.settings.hideNoSponsor; save(); render(); return toast(S.settings.hideNoSponsor ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
         if (v === 'select') { UI.select = true; UI.lastPick = null; UI.peek = null; return render(); }
@@ -2354,7 +2472,9 @@ document.addEventListener('click', (e) => {
   }
   const fu = t.closest('[data-fu]');
   if (fu) {
-    const a = S.apps.find((x) => x.id === fu.dataset.id); if (!a) return; checkpoint();
+    const a = S.apps.find((x) => x.id === fu.dataset.id); if (!a) return;
+    if (fu.dataset.fu === 'email') return copyFollowUp(a);
+    checkpoint();
     if (fu.dataset.fu === 'done') { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } else a.snoozeUntil = rel(7);
     save(); render(); return toast(fu.dataset.fu === 'done' ? `${a.company}: follow-up logged` : `${a.company}: snoozed until ${fmt(a.snoozeUntil)}`, true);
   }
@@ -2473,7 +2593,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return openDrawer(o.dataset.open); } }
   if (gPrefix && Date.now() - gPrefix < 1200) {
-    const dest = { d: 'dashboard', i: 'insights', a: appsView(), b: 'board', t: 'table', l: 'inbox', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
+    const dest = { d: 'dashboard', i: 'insights', a: appsView(), b: 'board', t: 'table', l: 'inbox', c: 'contacts', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
     if (dest) { e.preventDefault(); return go(dest); }
   }
   if (e.key === 'g' || e.key === 'G') { gPrefix = Date.now(); return; }
@@ -2518,6 +2638,23 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 
 /* ---------- internals for studio.js ---------- */
 document.addEventListener('click', (e) => {
+  const cf = e.target.closest && e.target.closest('[data-cf]');
+  if (cf) { S.ui.cf = cf.dataset.cf; save(); render(); const nb = $(`[data-cf="${cf.dataset.cf}"]`); if (nb) nb.focus(); return; }
+  const cl = e.target.closest && e.target.closest('[data-ct-log]');
+  if (cl) {
+    const [aid, cid] = cl.dataset.ctLog.split('|'), a = S.apps.find((x) => x.id === aid), c = a && (a.contacts || []).find((x) => x.id === cid); if (!c) return;
+    checkpoint(); c.contacted = iso(TODAY); const cleared = c.followUp && daysFrom(c.followUp) <= 3; if (cleared) c.followUp = '';
+    save(); render(); return toast(`${c.name || 'Contact'}: contacted today${cleared ? ' · follow-up cleared' : ''}`, true);
+  }
+});
+document.addEventListener('click', (e) => {
+  const ws = e.target.closest && e.target.closest('[data-watch-show]'), we = e.target.closest && e.target.closest('[data-watch-edit]');
+  if (we) { e.preventDefault(); return watchDialog(we.dataset.watchEdit); }
+  if (!ws) return;
+  e.preventDefault(); const n = ws.dataset.watchShow;
+  S.ui.q = n; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = n; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); go('inbox');
+});
+document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-insp]'); if (!b) return;
   S.ui.insP = b.dataset.insp; save(); render();
   const nb = $(`[data-insp="${b.dataset.insp}"]`); if (nb) nb.focus();
@@ -2530,6 +2667,7 @@ window.IAT = {
   get S() { return S; }, get F() { return F; }, Store,
   palette: {
     startRefresh: () => startRefresh(), doExport: () => doExport(), showHelp: () => showHelp(), cycleTheme: () => cycleTheme(), undo: () => undo(), queue: () => queueList(),
+    watch: () => watchDialog(''),
     openListing: (id) => { UI.peek = 'l:' + id; if (route() === 'inbox') render(); else location.hash = 'inbox'; setTimeout(() => { const h = $('#pkTitle'); if (h) h.focus(); }, 60); },
     showSettingsPane: (el) => { const sec = el.closest('section[id^="s-"]'); if (sec && route() === 'settings') { const k = sec.id.slice(2); history.replaceState(null, '', '#settings/' + k); applySettingsPane(k); } },
   },

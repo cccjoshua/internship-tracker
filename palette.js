@@ -8,7 +8,7 @@
 const I = window.IAT, X = window.IATSearch;
 const { $, esc } = I;
 const MAX_ROWS = 50;
-const ORDER = ['Applications', 'Listings', 'Documents', 'Pages', 'Settings', 'Actions', 'Hidden listings'];
+const ORDER = ['Applications', 'Contacts', 'Listings', 'Documents', 'Pages', 'Settings', 'Actions', 'Hidden listings'];
 const PER = { Applications: 8, Listings: 8, Documents: 5, Pages: 6, Settings: 6, Actions: 6, 'Hidden listings': 30 };
 const SCOPES = [['all', 'All'], ['Applications', 'Applications'], ['Listings', 'Listings'], ['Actions', 'Actions']];
 const RECENT_KEY = 'iat-palette-recent';
@@ -21,6 +21,7 @@ const ICON = {
   table: svg('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>'),
   inbox: svg('<path d="M2 9.5 4 3h8l2 6.5V13H2z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>'),
   docs: svg('<path d="M4 1.8h5.2L12.5 5v9.2H4z"/><path d="M9 1.8V5.2h3.5M6 8.3h4.5M6 10.8h4.5"/>'),
+  contacts: svg('<circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13.5c.5-2.4 2.2-3.7 4.2-3.7s3.7 1.3 4.2 3.7"/><path d="M10.5 3.6a2.2 2.2 0 1 1 0 4.2M11.8 9.9c1.4.4 2.3 1.6 2.6 3.6"/>'),
   profile: svg('<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-2.7 2.7-4.2 5.2-4.2s4.6 1.5 5.2 4.2"/>'),
   settings: svg('<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>'),
   slider: svg('<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>'),
@@ -55,7 +56,7 @@ const daysAgo = (d) => { const t = +new Date(d); return t ? (Date.now() - t) / 8
 function pages() {
   return [
     ['dashboard', 'Dashboard', 'dashboard', ['G', 'D']], ['insights', 'Insights', 'dashboard', ['G', 'I'], 'pipeline pace what is working stats rates cleanup'], ['apps', 'Applications', 'table', ['G', 'A'], 'list board'], ['board', 'Applications · Board', 'board', ['G', 'B']], ['table', 'Applications · List', 'table', ['G', 'T']],
-    ['inbox', 'New listings', 'inbox', ['G', 'L']], ['docs', 'Documents', 'docs', ['G', 'O']], ['profile', 'Profile', 'profile', ['G', 'P']], ['settings', 'Settings', 'settings', ['G', 'S']],
+    ['inbox', 'New listings', 'inbox', ['G', 'L']], ['contacts', 'Contacts', 'contacts', ['G', 'C'], 'people recruiters referrals network follow up'], ['docs', 'Documents', 'docs', ['G', 'O']], ['profile', 'Profile', 'profile', ['G', 'P']], ['settings', 'Settings', 'settings', ['G', 'S']],
   ].map(([v, title, icon, keys, extra]) => ({ id: 'page:' + v, group: 'Pages', title, extra: 'go to open page ' + (extra || ''), icon, keys, run: () => I.go(v === 'apps' ? (I.S.ui.layout === 'board' ? 'board' : 'table') : v) }));
 }
 function actions() {
@@ -67,6 +68,8 @@ function actions() {
     ['export', 'Export JSON backup', 'download', null, 'backup download data', () => P.doExport()],
     ['ics', 'Download calendar (.ics)', 'calendar', null, 'ics calendar deadlines subscribe', () => { location.href = 'calendar.ics?download=1'; }],
     ['help', 'Keyboard shortcuts', 'keyboard', ['?'], 'help keys shortcuts', () => P.showHelp()],
+    ['tour', 'Take the tour', 'search', null, 'tour guide onboarding walkthrough help how to start getting started', () => { if (window.IATTour) window.IATTour.start(); }],
+    ['watch', 'Watch a company', 'plus', null, 'watchlist opening open dates notify alert company', () => I.palette.watch()],
     ['theme', 'Toggle dark mode', 'moon', null, 'appearance theme light dark', () => P.cycleTheme()],
     ['undo', 'Undo', 'undo', [MODK, 'Z'], 'undo revert', () => P.undo()],
   ].map(([id, title, icon, keys, extra, run]) => ({ id: 'act:' + id, group: 'Actions', title, extra, icon, keys, run }));
@@ -106,6 +109,15 @@ function appDocs() {
     run: () => I.openDrawer(a.id),
   }));
 }
+function contactDocs() {
+  const out = [];
+  for (const a of I.S.apps) for (const c of a.contacts || []) {
+    if (!c.name) continue;
+    out.push({ id: 'c:' + a.id + ':' + c.id, group: 'Contacts', title: c.name, sub: [c.title, a.company].filter(Boolean).join(' · '), extra: [c.email, a.role, c.referred ? 'referred referral' : ''].filter(Boolean).join(' '),
+      meta: [c.referred ? 'Referred me' : '', c.followUp ? 'Follow up ' + I.fmt(c.followUp) : ''].filter(Boolean), icon: 'contacts', run: () => I.openDrawer(a.id) });
+  }
+  return out;
+}
 function docDocs() {
   return (DOC_LIST || []).map((r) => {
     const kinds = [r.resume && 'Resume', r.letter && 'Cover letter'].filter(Boolean);
@@ -115,7 +127,7 @@ function docDocs() {
 }
 function buildIndex() {
   const recent = new Set(recentRead());
-  const docs = [...appDocs(), ...listingsDocs(), ...docDocs(), ...pages(), ...settings(), ...actions()];
+  const docs = [...appDocs(), ...contactDocs(), ...listingsDocs(), ...docDocs(), ...pages(), ...settings(), ...actions()];
   for (const d of docs) if (recent.has(d.id)) d.boost = (d.boost || 0) + 8;
   INDEX = X.buildIndex(docs); INDEX.byId = new Map(docs.map((d) => [d.id, d])); INDEX_KEY = dataKey();
 }
@@ -273,7 +285,7 @@ function paintActive() {
 function footFor(d) {
   const hint = (k, t) => `<span>${k} ${t}</span>`;
   const g = d && d.group;
-  const primary = !d ? '' : g === 'Applications' ? 'Open' : g === 'Listings' ? 'Preview' : g === 'Documents' ? 'Open resume' : g === 'Settings' ? 'Jump to setting' : g === 'Pages' ? 'Go' : g === 'Hidden listings' ? 'Open posting' : 'Run';
+  const primary = !d ? '' : g === 'Applications' || g === 'Contacts' ? 'Open' : g === 'Listings' ? 'Preview' : g === 'Documents' ? 'Open resume' : g === 'Settings' ? 'Jump to setting' : g === 'Pages' ? 'Go' : g === 'Hidden listings' ? 'Open posting' : 'Run';
   const parts = [];
   if (d) parts.push(hint(kbd('↵'), primary));
   if (d && d.url && g !== 'Hidden listings') parts.push(hint(kbd(MODK, '↵'), 'Open posting'));

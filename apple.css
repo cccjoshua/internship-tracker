@@ -1809,3 +1809,54 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .ins-funnel .frow{grid-template-columns:110px minmax(0,1fr) auto;row-gap:2px}.ins-funnel .conv{grid-column:1/-1;text-align:left}
   .ins-age .ag{grid-template-columns:96px minmax(0,1fr) 32px}
 }
+
+/* ---------- Watchlist, Contacts (Dec 12, 2026) — DESIGN.md §15–16 ---------- */
+.emp-tag.watch{color:var(--accent-text)}
+.watch-l{list-style:none;margin:0;padding:0}
+.watch-l li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:.5px solid var(--line)}
+.watch-l .w-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.watch-l .w-main b{font-weight:600}
+.watch-l .w-main .sub,.watch-l .w-st .sub{font-size:12px;color:var(--muted)}
+.watch-l .w-st{font-size:13px}
+.watch-l .w-st .pos{color:var(--good);font-weight:600}
+.watch-l .w-acts{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.w-foot{padding:8px 10px;border-top:.5px solid var(--line)}
+@media (max-width:760px){.watch-l li{grid-template-columns:minmax(0,1fr) auto}.watch-l .w-st{grid-column:1;grid-row:2}.watch-l .w-acts{grid-row:1 / span 2;grid-column:2}}
+/* Contacts page; on a phone it is reached from Search (the tab bar keeps five tabs) */
+@media (max-width:760px){.nav a[data-nav="contacts"]{display:none}}
+.t-contacts td.co button{all:unset;cursor:pointer;font-weight:600;color:var(--ink)}
+.t-contacts td.co button:focus-visible,.t-contacts .plainlink:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px;border-radius:4px}
+.t-contacts .plainlink{color:var(--ink);text-decoration:none;font-weight:500}
+.t-contacts td .na-s,.t-contacts td .sub2{display:block;font-size:12px;color:var(--muted)}
+.t-contacts .pos-t{color:var(--good);font-weight:600}
+.t-contacts .ct-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.empty-panel h2{margin:0 0 6px}
+.empty-panel .row{margin-top:12px}
+
+/* ---------- Guided tour (Dec 12, 2026) — DESIGN.md §17 ---------- */
+.tour{position:fixed;inset:0;z-index:1000}
+.tour.dim{background:rgba(0,0,0,.32)}
+.tour-ring{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.32),0 0 0 2px var(--tint);pointer-events:none;transition:left .2s var(--ease),top .2s var(--ease),width .2s var(--ease),height .2s var(--ease)}
+.tour-ring[hidden]{display:none}
+.tour-card{position:fixed;box-sizing:border-box;padding:16px 18px 14px;border-radius:18px;background:var(--surface);color:var(--ink);
+  box-shadow:0 12px 40px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.08)}
+.tour-card h2{margin:2px 0 6px;font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.016em}
+.tour-card p{margin:0;font-size:13px;line-height:1.45;color:var(--ink)}
+.tour-card .tour-n{font-size:12px;color:var(--muted);margin:0}
+.tour-acts{display:flex;align-items:center;gap:8px;margin-top:14px}
+.tour-acts .spacer{flex:1}
+@media (prefers-reduced-motion:reduce){.tour-ring{transition:none}}
+/* Contacts table headers match the Applications list (whose headers are sort buttons: 9×12 padding, 12 pt semibold) */
+.t-contacts{min-width:760px}
+.t-contacts th{padding:9px 12px;font-size:12px;font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.t-contacts .ct-acts{flex-wrap:nowrap}
+/* "To tidy up" lines carry no side stripe (DESIGN.md: no side stripes anywhere); the tone is in the words and the action */
+.todo-l li.warn,.todo-l li.info,.todo-l li.bad,.todo-l li.ok{box-shadow:none}
+/* Resume pane tabs stay on one line on a phone (scroll sideways if they must) */
+@media (max-width:760px){.rs-tabbar [role=tablist]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.rs-tabbar [role=tab]{white-space:nowrap;flex:0 0 auto;padding-left:12px;padding-right:12px}}
+/* Watchlist on a phone: name, status and actions stack, so names and notes get the full width */
+@media (max-width:760px){
+  .watch-l li{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  .watch-l .w-st{grid-column:1;grid-row:auto}
+  .watch-l .w-acts{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap}
+}

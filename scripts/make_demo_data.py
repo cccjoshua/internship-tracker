@@ -128,11 +128,16 @@ def apps():
     return [
         app(1, "Saltmarsh Media", "Data Analyst Intern", "DA", "saved", [("saved", -3)], location="Remote (US)", deadline=iso(5)),
         app(2, "Granite Peak Bank", "Software Engineer Intern", "SWE", "applied", [("saved", -14), ("applied", -12)], location="Houston, TX",
-            nextText="Follow up with the recruiter", nextDate=iso(1)),
+            nextText="Follow up with the recruiter", nextDate=iso(1),
+            contacts=[{"id": "c1", "name": "Dana Whitfield", "title": "University recruiter", "email": "dana.whitfield@example.com", "link": "", "note": "Met at the career fair",
+                       "contacted": iso(-12), "followUp": iso(1), "referred": False}]),
         app(3, "Copperline Telecom", "Data Engineer Intern", "DE", "oa", [("saved", -20), ("applied", -18), ("oa", -4)], location="Plano, TX",
             nextText="Finish the online assessment", nextDate=iso(2)),
         app(4, "Juniper Atlas", "Data Science Intern", "DS", "interview", [("saved", -30), ("applied", -28), ("interview", -2)], location="Austin, TX", pay="$46/hr",
-            rounds=[{"id": "r1", "d": iso(3), "t": "10:00", "type": "Technical", "who": "", "notes": ""}]),
+            rounds=[{"id": "r0", "date": iso(-2), "time": "14:00", "kind": "Recruiter screen", "with": "Priya Natarajan", "notes": ""},
+                    {"id": "r1", "date": iso(3), "time": "10:00", "kind": "Technical", "with": "Data science team", "notes": ""}],
+            contacts=[{"id": "c2", "name": "Priya Natarajan", "title": "Data scientist, alumna", "email": "", "link": "https://www.linkedin.com/in/example", "note": "Referred me",
+                       "contacted": iso(-20), "followUp": "", "referred": True}]),
         app(5, "Ridgeway Insurance", "Business Intelligence Intern", "BIE", "rejected", [("saved", -40), ("applied", -38), ("rejected", -10)], location="Dallas, TX"),
         app(6, "Sable Creek Games", "Backend Engineer Intern", "SWE", "applied", [("saved", -9), ("applied", -7)], location="Remote (US)"),
     ]
@@ -144,7 +149,9 @@ def main(out):
     os.makedirs(os.path.join(out, "ai", "jobs"), exist_ok=True)
     w = lambda p, o: json.dump(o, open(os.path.join(out, p), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     settings = {"targets": ["SWE", "DE", "DA", "DS", "BIE"], "places": ["TX", "Remote"], "onboarded": True, "dailyGoal": 3, "weeklyGoal": 10,
-                "mySkills": ["Python", "SQL", "JavaScript", "C#", "pandas", "scikit-learn", "Tableau", "Git", "Linux", "Data visualization", "ETL", "Databases"]}
+                "mySkills": ["Python", "SQL", "JavaScript", "C#", "pandas", "scikit-learn", "Tableau", "Git", "Linux", "Data visualization", "ETL", "Databases"],
+                "watch": {"northwindrobotics": {"name": "Northwind Robotics", "added": iso(-30), "opens": "", "url": "https://careers.example.org/northwind", "note": "Robotics software; referral via the robotics club"},
+                          "lumenaerospace": {"name": "Lumen Aerospace", "added": iso(-10), "opens": iso(5), "url": "https://careers.example.org/lumen", "note": "Flight software internship"}}}
     w("tracker.json", {"v": 3, "rev": 1, "apps": apps(), "manualListings": [], "dismissed": [], "dismissLog": [], "settings": settings,
                        "ui": {"q": "", "track": "", "sponsor": "", "stage": "open"}})
     w("listings.json", {"lrev": 1, "listings": LISTINGS, "fetch": {"at": iso(0) + "T08:00:00", "feed": 0, "window": 10, "excluded": {}, "textRead": len(LISTINGS),

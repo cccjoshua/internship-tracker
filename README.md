@@ -35,10 +35,13 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 - **Sponsorship evidence from public data:** USCIS H-1B approvals and Department of Labor LCA filings in software and data occupations, matched to employer legal names. A posting's own "no sponsorship" wording always wins.
 - **Employer checks for the path after the internship:** record whether an employer is enrolled in E-Verify (required for the STEM OPT extension) from USCIS's official search in two clicks, and whether it files H-1B petitions outside the lottery (universities and affiliated nonprofits). One answer covers every job at that employer.
 - **For F-1 students:** a path-to-stay rating per employer (and a strategy that hides dead ends), legal-name lookup of sponsorship records, LCA wage levels, a work-authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) with dashboard reminders, and ready answers for the work-authorization questions on application forms.
-- **Contacts and referrals:** who referred you, when you last wrote and when to follow up, with a copyable intro message; Insights compares referrals with cold applications.
+- **Contacts and referrals:** a Contacts page with everyone from every application, who referred you, when you last wrote and when to follow up, a copyable intro message and a follow-up email; Insights compares referrals with cold applications.
+- **Watchlist:** companies you want the moment they open. When the feed has a new internship from one, the Dashboard says so; a usual opening date reminds you to check the careers page.
 - **Decide:** Claude reads the current posting once and returns structured requirements with quotes; the app then checks **eligibility** (degree, graduation window, CPT/OPT, sponsorship, citizenship) separately from **fit**, so "not eligible" is never hidden behind a good score.
 - **Prepare:** resume tailoring that writes only from confirmed Profile facts, cites the fact behind every bullet, flags numbers or tools the facts do not support, keeps versions, fits one page and exports `.docx`/`.pdf` from one layout engine. Cover letters are checked sentence by sentence.
-- **Track:** board and list, deadlines, interviews, follow-ups, a calendar feed, a Data check for missing or contradictory records, and the exact resume you sent frozen as "Submitted".
+- **Track:** board and list, deadlines, interviews (with a reminder to write a debrief), follow-ups, pay and an offer comparison, a calendar feed, a Data check for missing or contradictory records, and the exact resume you sent frozen as "Submitted".
+- **Learn:** Insights by period (30 days, 90 days, season) with changes against the previous period, stage-to-stage conversion, weekly activity, waiting applications by age and rates by track.
+- **Easy to start:** a three-step setup and a one-minute guided tour of the daily routine (search “tour” to take it again).
 - **Cheap and private:** every Claude call is a button you press, with a cost estimate and a monthly budget. In the author's own use (Dec 2026), 136 calls (83 analyses, 49 tailorings, 3 letters, 1 page reading) cost about $0.22 in API fees; 51 of them ran on a Claude Pro plan at no API cost. Data stays in `data/` on your machine.
 
 | | |
@@ -63,7 +66,8 @@ I designed the product, wrote the requirements, chose the filtering rules and sc
 | **Decide** | Per job: **eligibility** (meets / does not meet / to confirm / not applicable, each with a quote from the posting) kept separate from **candidate fit** (your Profile against the posting). A failed requirement shows "Not eligible", whatever the other scores are. |
 | **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
 | **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
-| **Track** | Board and list views, deadlines, interview rounds, follow-ups, a calendar feed (`/calendar.ics`), a dashboard of what needs you next, a Data check, backups and undo. |
+| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard of what needs you next, a Data check, backups and undo. |
+| **Learn** | Insights: your pace and reply rates against the previous period, where applications stop, what is waiting for a reply, and which track works. |
 
 ## Four scores, kept apart
 
