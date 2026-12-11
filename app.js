@@ -1153,7 +1153,7 @@ function fetchSummary() {
   if (refreshing && P && P.running) return `<span class="fetch-now">Refreshing… ${esc((P.step || '').toLowerCase())}${P.total ? ` ${P.done}/${P.total}` : ''}</span>`;
   if (F.notice) return `<span class="due hot">${esc(F.notice)}</span>`;
   if (!f) return Store.mode === 'file' ? 'Not refreshed yet' : 'Example listings only (the local server refreshes from SimplifyJobs)';
-  return fetchSummaryDone(f) + (f.usingCache && !f.error ? ' · <span class="due soon" title="SimplifyJobs could not be reached after 3 tries, so the last downloaded feed was used">feed unreachable, used the last copy</span>' : '');
+  return fetchSummaryDone(f) + (f.usingCache && !f.error ? ' · <span class="feedwarn" title="SimplifyJobs could not be reached after 3 tries, so the last downloaded feed is shown. Refresh to try again.">Feed offline, showing the last copy</span>' : '');
 }
 function fetchSummaryDone(f) {
   const at = new Date(f.at), hrs = +S.settings.fetchHours || 2, next = new Date(at.getTime() + hrs * 3600e3);
@@ -1195,9 +1195,8 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <p><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}${hidden ? ` · ${hidden} without sponsorship hidden` : ''}${degreeHiddenAll().length ? ` · <button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button>` : ''} · <span class="sub fetch-line">${fetchSummary()}</span>
-      <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button>
-      ${exN ? `<details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details>` : ''}</p>
+    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
+      <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''} <span aria-hidden="true">▾</span></button>`}</div>`;
   const A = appsMatchingFilters();
   const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications →</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
@@ -1309,7 +1308,13 @@ function visaCol(l) {
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const pth = pathFor(l), et = [...(pth && pth.level === 'strong' ? [['pos', 'Path to stay', pth.reasons.join(' · ')]] : []), ...empTags(l.company).filter((x) => !(pth && pth.level === 'strong' && /cap-exempt/i.test(x[1])))], etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
-  return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec || et.length ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc([rec ? rec[1] + approx : '', ...et.map((x) => x[2])].filter(Boolean).join(' · '))}">${rec ? esc(rec[0]) + (approx ? ' ≈' : '') : ''}${rec && et.length ? '<span class="dot">·</span>' : ''}${etx}</span>` : ''}</span>`;
+  /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
+  const tip = esc([rec ? rec[1] + approx : '', ...et.map((x) => x[2])].filter(Boolean).join(' · '));
+  const recT = rec ? esc(rec[0]) + (approx ? ' ≈' : '') : '';
+  const dot = '<span class="dot">·</span>';
+  if (say) return `<span class="lc lc-visa"><span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>${rec || et.length ? `<span class="lc2" title="${tip}">${recT}${rec && et.length ? dot : ''}${etx}</span>` : ''}</span>`;
+  if (!rec && !et.length) return '<span class="lc lc-visa"></span>';
+  return `<span class="lc lc-visa">${rec ? `<span class="lc1 quiet" title="${tip}">${recT}</span>` : ''}${et.length ? `<span class="${rec ? 'lc2' : 'lc1'} tags" title="${tip}">${etx}</span>` : ''}</span>`;
 }
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {

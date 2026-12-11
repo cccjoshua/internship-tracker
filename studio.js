@@ -120,9 +120,9 @@ function setPath(o, path, v) { const ks = path.split('.'); const last = ks.pop()
 
 const ENTRY = {
   education: { title: 'Education', add: 'Add school', fields: [['org', 'School'], ['location', 'Location'], ['degree', 'Degree'], ['start', 'Start'], ['end', 'End or expected'], ['gpa', 'GPA / rank'], ['coursework', 'Coursework', 'full']], pointName: 'Detail line' },
-  experience: { title: 'Experience', add: 'Add job', fields: [['org', 'Company'], ['title', 'Job title'], ['location', 'Location'], ['team', 'Team / department'], ['start', 'Start'], ['end', 'End'], ['tech', 'Tech used', 'full']], pointName: 'Point' },
-  projects: { title: 'Projects', add: 'Add project', fields: [['name', 'Project name'], ['context', 'Role / context'], ['start', 'Start'], ['end', 'End'], ['tech', 'Tech used', 'full'], ['link', 'Link', 'full']], pointName: 'Point' },
-  leadership: { title: 'Leadership & activities', add: 'Add activity', fields: [['org', 'Organization'], ['title', 'Role'], ['location', 'Location'], ['start', 'Start'], ['end', 'End']], pointName: 'Point' },
+  experience: { title: 'Experience', add: 'Add job', fields: [['org', 'Company'], ['title', 'Job title'], ['location', 'Location'], ['team', 'Team / department'], ['start', 'Start'], ['end', 'End'], ['tech', 'Tech used', 'full'], ['letterName', 'Name in cover letters <span class="hint">one fixed name, used every time</span>', 'full']], pointName: 'Point' },
+  projects: { title: 'Projects', add: 'Add project', fields: [['name', 'Project name'], ['context', 'Role / context'], ['start', 'Start'], ['end', 'End'], ['tech', 'Tech used', 'full'], ['link', 'Link', 'full'], ['letterName', 'Name in cover letters <span class="hint">one fixed name, used every time</span>', 'full']], pointName: 'Point' },
+  leadership: { title: 'Leadership & activities', add: 'Add activity', fields: [['org', 'Organization'], ['title', 'Role'], ['location', 'Location'], ['start', 'Start'], ['end', 'End'], ['letterName', 'Name in cover letters <span class="hint">one fixed name, used every time</span>', 'full']], pointName: 'Point' },
 };
 const entryName = (k, e) => (k === 'projects' ? e.name : k === 'education' ? e.org : [e.title, e.org].filter(Boolean).join(' · ')) || 'Untitled';
 function completeness(p) {
@@ -636,6 +636,45 @@ const needsCheck = (b) => (!!b.unverified && (b.gen === undefined || b.gen === b
 /* Letter paragraphs are checked sentence by sentence. A sentence with no number or tool (thanks, availability) needs no
    source; one that states a checkable fact must be backed by the paragraph's cited Profile facts. */
 const SENT = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((x) => x.trim()).filter(Boolean);
+/* Letter rules checked without tokens; mirrors letter_style_issues in ai.py. */
+const L_APH = /\bmatters?\b[^.;]{0,30}\b(?:most|more|only)\b[^.;]{0,15}\b(?:when|if)\b|\bis only (?:useful|valuable|helpful|worth \w+|as good as|as strong as)\b|\bonly (?:works|matters|helps|counts) (?:when|if)\b|\bthat(?:'s| is) what \w+(?: \w+)? (?:is|are) (?:all )?about\b|\bat the end of the day\b|^(?:good|great|real|the best|every good) \w+(?: \w+)? (?:is|are|starts?|begins?|means?)\b/i;
+const L_OPEN_BAD = /^(?:your|our|the role|this role|the position|this position|the team|this team|the job|this job|as (?:the|your) (?:posting|job description))\b/i;
+const L_OPEN_OK = /\b(?:I|my|My)\b|^Thank you\b/;
+const L_COPY = 7, L_URL_SKIP = new Set(['https', 'careers', 'career', 'greenhouse', 'lever', 'workday', 'myworkdayjobs', 'ashbyhq', 'jobs', 'boards', 'apply', 'posting', 'position', 'details']);
+const lWords = (t) => String(t || '').toLowerCase().match(/[a-z0-9]+(?:['’][a-z]+)?/g) || [];
+const lGrams = (w, n) => { const out = new Set(); for (let i = 0; i + n <= w.length; i++) out.add(w.slice(i, i + n).join(' ')); return out; };
+const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+let L_CTX = null;
+function letterCtx() {
+  const J = JOB, st = J && JOBS.get(J.key), posting = (st && st.job && st.job.text) || '', url = (J && J.url) || '';
+  const company = (LT.notes && LT.notes.companyName) || (J && J.company) || '';
+  const sig = posting.length + '|' + url + '|' + company + '|' + JSON.stringify(P.data ? ['experience', 'projects', 'leadership'].map((k) => (P.data[k] || []).map((e) => [e.letterName, e.name, e.title])) : '');
+  if (L_CTX && L_CTX.sig === sig) return L_CTX;
+  const names = [];
+  for (const k of ['experience', 'projects', 'leadership']) for (const e of (P.data && P.data[k]) || []) {
+    const ln = (e.letterName || '').trim(); if (!ln || e.hidden) continue;
+    names.push([ln, [e.name, k === 'projects' ? e.title : ''].concat(e.letterAliases || []).map((x) => (x || '').trim()).filter((a) => a.length >= 4 && !ln.toLowerCase().includes(a.toLowerCase()))]);
+  }
+  const pw = new Set(lWords(posting)); let urlBad = [];
+  if (url && posting) { try { const u = new URL(url); urlBad = [...new Set((u.hostname + ' ' + u.pathname).toLowerCase().match(/[a-z0-9]{5,}/g) || [])].filter((t) => !pw.has(t) && !/^\d+$/.test(t) && !L_URL_SKIP.has(t)); } catch (e) { /* not a URL */ } }
+  return (L_CTX = { sig, grams: posting ? lGrams(lWords(posting), L_COPY) : new Set(), names, urlBad, co: company.split(/\s+/)[0] || '' });
+}
+function letterStyle(p) {
+  const txt = typeof p === 'string' ? p : (p && p.text) || ''; if (!txt.trim()) return [];
+  const c = letterCtx(), sents = SENT(txt), out = [];
+  const s0 = sents[0] || '';
+  const startsCo = c.co.length > 1 && new RegExp('^' + reEsc(c.co) + '\\b', 'i').test(s0);
+  if (s0 && (startsCo || L_OPEN_BAD.test(s0) || !L_OPEN_OK.test(s0)) && !c.names.some(([ln]) => s0.startsWith(ln))) out.push('First sentence: make “I” or your project the subject');
+  for (const x of sents) {
+    const w = x.split(/\s+/).filter(Boolean).length;
+    if (w > 30) out.push(`${w}-word sentence: split it (“${x.split(/\s+/).slice(0, 6).join(' ')}…”)`);
+    if (L_APH.test(x)) out.push(`Maxim, not a fact: “${x.split(/\s+/).slice(0, 8).join(' ')}…”`);
+    if (c.grams.size) { const hit = [...lGrams(lWords(x), L_COPY)].find((g) => c.grams.has(g)); if (hit) out.push(`Copied from the posting: “${hit}”`); }
+  }
+  for (const [ln, alts] of c.names) for (const a of alts) if (new RegExp('(^|[^\\w])' + reEsc(a) + '($|[^\\w])', 'i').test(txt)) out.push(`Call it “${ln}”, not “${a}”`);
+  for (const t of c.urlBad) if (new RegExp('\\b' + t + '\\b', 'i').test(txt)) out.push(`“${t}” comes from the URL: use the company name the posting uses`);
+  return out;
+}
 function paraIssues(p) {
   if (!P.data || !p || !p.text) return [];
   const src = sourceText(p.src, true), S = C.skillSet(P.data, I.S.settings), out = [];
@@ -1366,7 +1405,6 @@ function letterChecks(m, f, company) {
   const paras = (m.paragraphs || []).filter((x) => !x.hidden).map((x) => (typeof x === 'string' ? x : x.text) || '').filter((x) => x.trim()), all = paras.join(' ');
   const words = all.split(/\s+/).filter(Boolean).length;
   const sents = all.split(/(?<=[.!?])\s+/).filter((x) => x.trim());
-  const iStart = sents.filter((x) => /^I\b/.test(x.trim())).length;
   const last = paras.slice(-2).join(' ');
   return [
     { ok: f ? f.pages === 1 : false, t: f ? (f.pages === 1 ? `One page at ${f.size} pt` : `${f.pages} pages: shorten a paragraph`) : 'Checking page length…', tip: 'No more than one page.' },
@@ -1375,7 +1413,20 @@ function letterChecks(m, f, company) {
     { ok: !!(m.re || '').trim(), t: (m.re || '').trim() ? 'Names the position (Re: line)' : 'No Re: line naming the position', tip: 'Reference the position you are applying for.' },
     { ok: !!company && new RegExp(company.split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all), t: `Mentions ${company}${new RegExp((company || '-').split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all) ? '' : ': not yet'}`, tip: 'Say specifically why this organization and role, not just that it is “excellent”.' },
     { ok: /\d/.test(all), t: /\d/.test(all) ? 'Gives specific, quantified examples' : 'No numbers in the examples', tip: 'Give specific examples of past accomplishments.' },
-    { ok: !sents.length || iStart / sents.length <= 0.4, t: `${iStart} of ${sents.length} sentences start with “I”`, tip: 'Vary sentence structure instead of starting each sentence with “I”.' },
+    ...(() => {
+      const per = paras.map((x) => letterStyle(x)), flat = per.flat(), c = letterCtx(), has = (re) => flat.filter((x) => re.test(x));
+      const lens = sents.map((x) => x.split(/\s+/).filter(Boolean).length), long = lens.filter((n) => n > 25).length, max = Math.max(0, ...lens);
+      const opener = per.filter((x) => x.some((y) => /^First sentence/.test(y))).length, copied = has(/^Copied/), maxim = has(/^Maxim/), names = has(/^Call it/);
+      const head = [...(m.recipient || []), m.re || '', m.salutation || ''].join(' '), urlBad = c.urlBad.filter((t) => new RegExp('\\b' + t + '\\b', 'i').test(all + ' ' + head));
+      return [
+        { ok: !opener, t: opener ? `${opener} paragraph${opener > 1 ? 's open' : ' opens'} without “I” or your project as the subject` : 'Every paragraph opens with “I” or your project', tip: 'Start each paragraph with what you did, not with “your team” or the role.' },
+        { ok: max <= 30 && (!lens.length || long / lens.length <= 0.4), t: max > 30 ? `Longest sentence: ${max} words` : `${lens.length - long} of ${lens.length} sentences at 25 words or fewer`, tip: 'Short, direct sentences you could say in an interview: most under 25 words, none over 30.' },
+        { ok: !copied.length, t: copied.length ? copied[0] : c.grams.size ? 'Nothing copied from the posting' : 'Posting text not saved: copy check skipped', tip: 'Describe the team’s work in your own words instead of repeating the job description.' },
+        { ok: !maxim.length, t: maxim.length ? maxim[0] : 'No maxims: every sentence is specific', tip: 'Replace general statements with something you did or found.' },
+        { ok: !names.length, t: names.length ? names[0] : 'Each project keeps one name', tip: 'Set a fixed name in Profile › Projects › Name in cover letters.' },
+        { ok: !urlBad.length, t: urlBad.length ? `“${urlBad[0]}” comes from the URL, not the posting` : 'Company named as the posting writes it', tip: 'Use the company name from the job page (e.g. “Forward”), not the one in its web address.' },
+      ];
+    })(),
     { ok: /interview|discuss|conversation|speak with|talk with|meet/i.test(last), t: /interview|discuss|conversation|speak with|talk with|meet/i.test(last) ? 'Asks for a conversation or interview' : 'Closing doesn’t mention an interview', tip: 'Indicate your desire and availability for an interview.' },
     { ok: words >= 200 && words <= 420, t: `${words} words`, tip: 'About 250–380 words fits one page comfortably.' },
     { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? `Stock or machine-sounding phrase: “${(CLICHE.exec(all) || [''])[0]}”` : 'No stock phrases', tip: 'Replace it with something specific to this team or a fact from your experience.' },
@@ -1447,7 +1498,7 @@ function letterEditor(m) {
     <div class="rs-hd">${t('date', m.date, '', 'Date')}<textarea class="auto" rows="2" data-lt-p="recipient" data-lt-t="lines" aria-label="Recipient lines" placeholder="Recipient lines">${esc((m.recipient || []).join('\n'))}</textarea>${t('re', m.re, 'b', 'Re: position')}${t('salutation', m.salutation, '', 'Dear …,')}</div>
     <ul class="rbs lt-ps">${m.paragraphs.map((p, i) => { const srcs = (p.src || '').split(',').map((x) => x.trim()).filter(Boolean), ok = srcs.every((x) => pointText(x) !== null), open = LT.rw && LT.rw.id === p.id;
       return `<li class="rb${p.hidden ? ' off' : ''}"><textarea class="auto" rows="3" data-lt-p="paragraphs.${i}.text" aria-label="Paragraph ${i + 1}">${esc(p.text)}</textarea>
-        <div class="rb-acts"><span class="src ${ok ? 'ok' : 'no'}" title="${srcs.length ? esc(srcs.map((x) => x + ': ' + (pointText(x) || 'not in your Profile')).join('\n')) : 'No profile facts cited'}">${srcs.length ? (ok ? '✓ ' : '⚠ ') + esc(srcs.join(', ')) : 'no facts cited'}</span>${(() => { const iss = paraIssues(p); return iss.length ? `<span class="src no fc" title="${esc(iss.join('\n'))}">⚠ ${esc(iss[0])}${iss.length > 1 ? ` +${iss.length - 1}` : ''}</span>` : ''; })()}<span class="grow"></span>
+        <div class="rb-acts"><span class="src ${ok ? 'ok' : 'no'}" title="${srcs.length ? esc(srcs.map((x) => x + ': ' + (pointText(x) || 'not in your Profile')).join('\n')) : 'No profile facts cited'}">${srcs.length ? (ok ? '✓ ' : '⚠ ') + esc(srcs.join(', ')) : 'no facts cited'}</span>${(() => { const iss = paraIssues(p).concat(letterStyle(p)); return iss.length ? `<span class="src no fc" title="${esc(iss.join('\n'))}">⚠ ${esc(iss[0])}${iss.length > 1 ? ` +${iss.length - 1}` : ''}</span>` : ''; })()}<span class="grow"></span>
           <button class="btn sm ghost${open ? ' on' : ''}" type="button" data-lt="rw:${p.id}">Rewrite</button>
           <button class="btn icon sm ghost" type="button" data-lt="mv:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost" type="button" data-lt="mv:${i}:1" aria-label="Move down" ${i < m.paragraphs.length - 1 ? '' : 'disabled'}>${IC.down}</button>
           <button class="btn icon sm ghost danger" type="button" data-lt="del:${i}" aria-label="Delete paragraph">${IC.x}</button></div>
@@ -1475,7 +1526,7 @@ function letterPanel(J, st) {
   return `<section class="panel rs"><div class="rs-top"><div class="rs-origin"><div class="row">${lorigin}<span id="ltState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${lifecycle(doc, 'letter', J)}</div>
     <div class="row rs-bar">${doc && (doc.versions || []).length ? `<select id="ltVer" aria-label="Versions"><option value="">Versions (${doc.versions.length})…</option>${doc.versions.slice().reverse().map((v) => `<option value="${v.id}">${esc(new Date(v.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(v.label)}</option>`).join('')}</select>` : ''}<button class="btn sm ghost" type="button" data-lt="version">Save version</button><button class="btn sm${LT.showForm ? ' on' : ''}" type="button" data-lt="form" aria-expanded="${!!LT.showForm}">${LT.showForm ? 'Close' : 'Rewrite with Claude…'}</button></div></div>
     ${LT.showForm ? `<div class="panel inset">${letterForm(J)}</div>` : ''}
-    ${n && ((n.notes || []).length || (n.questions || []).length) ? `<details class="why rs-notes"><summary>Notes from Claude${n.model ? ` · ${esc(n.model)} · ${money(n.cost)}` : ''}</summary><ul class="jb-ul">${(n.notes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${(n.questions || []).length ? `<div class="notice"><span><b>Could make it stronger:</b> ${n.questions.map(esc).join(' · ')}</span></div>` : ''}</details>` : ''}
+    ${n && ((n.notes || []).length || (n.questions || []).length || (n.jdMatches || []).length) ? `<details class="why rs-notes"><summary>Notes from Claude${n.model ? ` · ${esc(n.model)} · ${money(n.cost)}` : ''}${n.repaired ? ' · rules fixed in a second pass' : ''}</summary><ul class="jb-ul">${(n.notes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${(n.jdMatches || []).length ? `<p class="sub"><b>Posting points → where the letter answers them</b></p><ul class="jb-ul">${n.jdMatches.map((j) => `<li><b>${esc(j.point)}</b>${j.section ? ` <span class="sub">(${esc(j.section)})</span>` : ''}: ${j.evidence ? `“${esc(j.evidence)}”` : '<span class="sub">skipped, no matching experience in your Profile</span>'}</li>`).join('')}</ul>` : ''}${(n.questions || []).length ? `<div class="notice"><span><b>Could make it stronger:</b> ${n.questions.map(esc).join(' · ')}</span></div>` : ''}</details>` : ''}
     <div class="rs-grid"><div class="rs-left">${letterEditor(LT.model)}</div>
       <div class="rs-right"><div class="rs-sticky"><div class="row rs-exp"><span id="ltFit"></span><span class="grow"></span><div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-lt="docx">.docx</button><button type="button" data-lt="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-lt="copy">Copy text</button></div>
         <div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div><div id="ltChecks">${checksBox(letterChecks(LT.model, LT.fit, J.company), 'Cover letter checklist')}</div></div></div></div></section>
@@ -1495,7 +1546,7 @@ async function writeLetter() {
     const letter = Object.assign(blankLetter(J), { font: (ST.model && ST.model.font) || 'serif', recipient: x.recipientLines, re: x.reLine, salutation: x.salutation, closing: x.closing || 'Sincerely,',
       paragraphs: (x.paragraphs || []).map((p) => ({ id: sid(), text: p.text, src: p.source, unverified: p.unverified, issues: p.issues || [], generic: !!p.generic })) });
     const model = (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : '');
-    const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost };
+    const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost, companyName: x.companyName || '', jdMatches: x.jdMatches || [], styleIssues: x.styleIssues || [], repaired: !!r.usage.repaired };
     await letterVersion(`Claude · ${model}`, 'ai', J, letter, notes);
     if ((JOB && JOB.key === J.key)) { LT.model = letter; LT.notes = notes; LT.showForm = false; letterFit(); }
     I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)} · ${usedText(r.usage)}`);

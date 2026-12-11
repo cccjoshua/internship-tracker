@@ -341,7 +341,26 @@ class StudioTest(unittest.TestCase):
         self.assertIn("May 2027", user)  # default availability from the profile
         self.assertEqual(body["model"], "claude-sonnet-5-5")
         self.assertEqual([p["unverified"] for p in r["result"]["paragraphs"]], [False, False, True, False])
-        self.assertEqual(self.j("GET", "/api/ai/status")[1]["usage"]["byTask"]["cover"]["calls"], 2)  # the first letter above, then this one
+        # The stub letter breaks a letter rule (a paragraph whose first sentence has no "I"), so each letter gets one fixing pass.
+        self.assertIn("broke these letter rules", user)
+        self.assertEqual(self.j("GET", "/api/ai/status")[1]["usage"]["byTask"]["cover"]["calls"], 4)
+
+    def test_letter_rule_checks(self):
+        posting = "Forward Networks builds a digital twin. Our agents answer questions against a precise model of the network."
+        prof = {"projects": [{"id": "p1", "name": "Bloom Filter Memory", "letterName": "COMP 580 course project", "points": []}]}
+        letter = {"companyName": "Forward", "recipientLines": ["Hiring Manager"], "reLine": "Re: AI Intern", "salutation": "Dear forwardnetworks team,",
+                  "paragraphs": [{"text": "Forward's agents answer questions against a precise model of the network."},
+                                 {"text": "In my COMP 580 course project, I wrote benchmark tasks. Reproducibility matters most when an agent fails."},
+                                 {"text": "The Bloom Filter Memory work was negative. " + "I ran it again " * 8 + "."},
+                                 {"text": "I can start in May 2027. Thank you for your time."}]}
+        per, whole = ai.letter_style_issues(letter, posting, prof, "https://jobs.forwardnetworks.com/role/1")
+        self.assertTrue(any(x.startswith("First sentence") for x in per[0]))
+        self.assertTrue(any(x.startswith("Copied from the posting") for x in per[0]))
+        self.assertTrue(any(x.startswith("Maxim") for x in per[1]))
+        self.assertTrue(any("not “Bloom Filter Memory”" in x for x in per[2]))
+        self.assertTrue(any(x.startswith("33-word") for x in per[2]))
+        self.assertEqual(per[3], [])
+        self.assertTrue(any("forwardnetworks" in x for x in whole))
 
     def test_letter_versions_and_export(self):
         letter = {"kind": "letter", "header": {"name": "Test Person", "contact": "Houston, TX"}, "date": "October 29, 2026", "recipient": ["Hiring Manager", "Acme"],

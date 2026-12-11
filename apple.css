@@ -1505,3 +1505,75 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 /* dark: small link buttons on the tinted step hero need a lighter blue for 4.5:1 */
 :root[data-theme="dark"] .step-hero .linkbtn{color:#64B5FF}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .step-hero .linkbtn{color:#64B5FF}}
+
+/* ---- New listings: status line and rows (scan at 1024–1440) ---- */
+.inbox-head .ih-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 auto 0 0;color:var(--muted);font-size:13px;min-width:0}
+.inbox-head .ih-l>b{color:var(--ink);font-weight:600}
+.inbox-head .feedwarn{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.inbox-head .feedwarn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+/* actions: two buttons sized to their labels, never under the ⋯ button */
+.lrow .lacts{grid-template-columns:auto 28px;gap:4px;justify-content:end}
+.lrow .lacts .s-main{gap:6px}
+.lrow .lacts .s-main .btn{min-width:72px;width:auto}
+.lrow .lacts .s-main .an-btn{min-width:0;padding-inline:10px}
+@media (min-width:900px){.lrow{grid-template-columns:40px minmax(0,1fr) auto}}
+/* sponsorship column: the count on one line, tags on the next, never cut mid-word */
+@media (min-width:900px){
+  .lmain .lc-visa{flex-direction:column;align-items:flex-start;gap:2px}
+  .lmain .lc-visa .lc1,.lmain .lc-visa .lc2{max-width:100%}
+  .lmain .lc-visa .lc2::before{content:none}
+  .lmain .lc-visa .lc2{flex:none;white-space:normal;overflow:visible;line-height:16px}
+}
+/* Documents: status first (date · score), each warning on its own line, no orphan separators */
+.docs-t .dc-st .warn-t{order:2;flex-basis:100%}
+.docs-t .dc-st .warn-t::before{content:none}
+.docs-t .dc-st .warn-t::first-letter{text-transform:uppercase}
+/* menu disclosure: a real chevron instead of a tiny ▾ that read as a dot */
+.rs-more > summary::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.8}
+.rs-more[open] > summary::after{transform:rotate(-135deg);margin-bottom:0}
+/* Profile: groups of fields get room to breathe (they sat flush: tracks / job types / regions) */
+.settings.pf .sbody>.panel{row-gap:16px}
+.settings.pf .sbody>.panel>h2+*{margin-top:-6px}
+/* Settings rows: the hairline spans the panel; a narrow control stays narrow */
+.settings:not(.pf) .sbody>.panel>.field[style*="max-width"]{max-width:none!important}
+.settings:not(.pf) .sbody>.panel>.field[style*="max-width"]>:is(select,input){max-width:260px}
+/* With the preview docked the page is narrow: filters share one row, the page action steps down */
+body.dock header.top .tools{flex-wrap:nowrap}
+body.dock header.top .tools>input{flex:1 1 140px;width:auto;min-width:110px}
+body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
+.inbox-head{flex-wrap:nowrap;align-items:flex-start}
+.inbox-head .ih-l{flex:1 1 auto;padding-top:5px}
+.inbox-head>[data-action="view-menu"]{flex:none}
+/* Documents: each track group is a full-height table; no scroll area nested inside the page */
+.dgrp .tablewrap{max-height:none;overflow-x:auto;overflow-y:visible}
+/* Dashboard stats: when four do not fit on one line, two by two instead of one orphan */
+@media (min-width:761px) and (max-width:1150px){
+  .strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+}
+/* New listings status: groups separated by "·" on one line; stacked without separators when narrow */
+.inbox-head{container-type:inline-size}
+.inbox-head .ih-l{gap:2px 0}
+.inbox-head .ih-l .g,.inbox-head .ih-l .g2{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 0}
+.inbox-head .ih-l .g2:empty{display:none}
+.inbox-head .ih-l .g+.g::before,.inbox-head .ih-l .sg+.sg::before{content:"·" / "";margin:0 7px;color:var(--faint)}
+.inbox-head .ih-l .g3 .btn{margin-left:4px}
+@container (max-width:760px){
+  .inbox-head .ih-l{flex-direction:column;align-items:flex-start;gap:4px}
+  .inbox-head .ih-l .g+.g::before{content:none}
+  .inbox-head .ih-l .g1{font-size:15px}
+}
+.inbox-head .ih-l .g1{display:inline-block}
+.inbox-head .ih-l .sg{display:inline-flex;align-items:center}
+.inbox-head .ih-l .sg>details{display:inline-block}
+.inbox-head{position:relative}
+@container (max-width:760px){
+  .inbox-head .ih-l{flex:1 1 100%;width:100%}
+  .inbox-head>[data-action="view-menu"]{position:absolute;top:0;right:0}
+}
+/* phone: the segment filters fit the width instead of cutting the last label */
+@media (max-width:420px){.stagef button{padding-inline:9px}.stagef .c{margin-left:3px}}
+/* destructive buttons: text a touch darker in light mode so it clears 4.5:1 on its tint */
+:root:not([data-theme="dark"]) .btn.danger{color:color-mix(in srgb,var(--bad) 88%,#000)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.danger{color:var(--bad)}}
+/* every row reserves the same action width, so the columns line up whether or not a row has Analyze */
+@media (min-width:900px){.lrow .lacts .s-main{min-width:146px;justify-content:flex-end}}
