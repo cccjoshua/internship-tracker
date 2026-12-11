@@ -809,7 +809,7 @@ function factsPanel(J, a, job) {
         : job && job.textSource === 'extension' ? `<p class="empty">Added with the Chrome extension${J.app && J.app.source ? ' from ' + esc(J.app.source) : ''}. The job description is saved (${Number((job.text || '').length).toLocaleString('en-US')} characters), so analysis reads it without opening the page.</p>`
           : J.app && typeof J.app.score === 'number' ? `<p class="empty">Saved from New listings. The listing's free facts were kept in its notes${job && job.text ? `, and the posting text is saved (${Number(job.text.length).toLocaleString('en-US')} characters)` : ''}.</p>`
           : '<p class="empty">This application was added by hand, so no posting facts are stored yet.</p>'}
-      <p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>${I.employerChecks(J.company)}</section>`;
+      <p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
   }
   const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
   const Sk = C.skillSet(P.data, I.S.settings);
@@ -827,7 +827,7 @@ function factsPanel(J, a, job) {
       ${row('Pay', esc(a.pay))}
       <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${I.empTagsHtml(J.company)}${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
     </dl>
-    ${I.employerChecks(J.company)}
+    ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
     ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value</summary><p class="sub">${a.about ? esc(a.about) + ' ' : ''}<i>Used by the resume and the cover letter.</i></p><ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}

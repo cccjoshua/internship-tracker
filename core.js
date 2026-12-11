@@ -1022,6 +1022,29 @@
     const roman = ['I', 'II', 'III', 'IV'][top], share = Math.round((+levels[top] || 0) / n * 100);
     return { n, top: top + 1, share, text: `mostly wage Level ${roman} (${share}% of ${n.toLocaleString('en-US')} tech filings; Level ${roman} = ${top + 1} lottery ${top ? 'entries' : 'entry'})` };
   }
+  /* ---------- after the internship: can you stay? ----------
+     The internship itself is usually workable on CPT; what differs is the path after it (OPT -> STEM OPT, which needs an
+     E-Verify employer -> H-1B, where cap-exempt employers skip the lottery). Levels: blocked (the posting turns away
+     CPT/OPT), unlikely, possible, strong, unknown. Inputs are facts already on the listing plus what you checked. */
+  function pathOf(l, f) {
+    if (!l) return null;
+    f = f || {};
+    const num = (v) => (typeof v === 'number' ? v : null), lca = num(l.lca), h1b = num(l.h1b);
+    if (l.sponsor === 'no' && l.hardBlock) return { level: 'blocked', label: 'Not open to you', reasons: ['The posting does not sponsor and turns away CPT/OPT'] };
+    const neg = [];
+    if (l.sponsor === 'no') neg.push('The posting says it will not sponsor later');
+    if (f.everify === 'no') neg.push('Not found in E-Verify, so no STEM OPT extension');
+    if (neg.length) return { level: 'unlikely', label: 'Unlikely to stay', reasons: neg };
+    const pos = [], capEx = f.cap === 'exempt' || f.cap === 'likely', many = (lca !== null && lca >= 10) || (h1b !== null && h1b >= 10);
+    if (capEx) pos.push(f.cap === 'exempt' ? 'Cap-exempt: no H-1B lottery' : 'Likely cap-exempt (a school): no H-1B lottery');
+    if (lca !== null && lca > 0) pos.push(`${lca.toLocaleString('en-US')} tech H-1B filings in 12 months`);
+    else if (h1b !== null && h1b > 0) pos.push(`${h1b.toLocaleString('en-US')} H-1B approvals`);
+    if (f.everify === 'yes') pos.push('Enrolled in E-Verify: STEM OPT possible');
+    if (l.sponsor === 'yes') pos.push('The posting welcomes CPT/OPT or offers sponsorship');
+    if (capEx || (many && (f.everify === 'yes' || l.sponsor === 'yes'))) return { level: 'strong', label: 'Path to stay', reasons: pos };
+    if (pos.length) return { level: 'possible', label: 'Possible path', reasons: many && f.everify !== 'yes' ? [...pos, 'Check E-Verify to be sure'] : pos };
+    return { level: 'unknown', label: 'Path unknown', reasons: ['No sponsorship record found and E-Verify not checked'] };
+  }
   function companyLoad(apps) {
     const m = new Map();
     for (const a of apps || []) if (OPEN_STAGES.indexOf(a.status) >= 0) { const k = coKey(a.company); if (k) m.set(k, (m.get(k) || 0) + 1); }
@@ -1129,7 +1152,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

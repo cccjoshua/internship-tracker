@@ -449,3 +449,18 @@ test('a legal name and its records come back with the employer facts', () => {
   const f = C.employerFacts(s, 'Lucid Motors');
   assert.equal(f.legal, 'Lucid USA, Inc.'); assert.equal(f.sp.h1b, 126);
 });
+
+test('path after the internship: posting wording, E-Verify, records and the cap decide it', () => {
+  const lv = (l, f) => C.pathOf(l, f).level;
+  assert.equal(lv({ sponsor: 'no', hardBlock: true }), 'blocked');
+  assert.equal(lv({ sponsor: 'no' }), 'unlikely');
+  assert.equal(lv({ h1b: 126 }, { everify: 'no' }), 'unlikely');
+  assert.equal(lv({ h1b: 126 }, { everify: 'yes' }), 'strong');
+  assert.equal(lv({ lca: 12, sponsor: 'yes' }), 'strong');
+  assert.equal(lv({}, { cap: 'likely' }), 'strong');
+  assert.equal(lv({ h1b: 126 }), 'possible');
+  assert.match(C.pathOf({ h1b: 126 }).reasons.join(' '), /Check E-Verify/);
+  assert.equal(lv({ h1b: 3 }), 'possible');
+  assert.equal(lv({}), 'unknown');
+  assert.equal(C.pathOf(null), null);
+});

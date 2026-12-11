@@ -508,7 +508,7 @@ function savedQueue() {
   return savedApps().filter((a) => !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
     .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || (y.score ?? -1) - (x.score ?? -1) || savedOn(x).localeCompare(savedOn(y)));
 }
-function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now').sort((a, b) => soonDl(a) - soonDl(b) || b.total - a.total); }
+function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))).sort((a, b) => soonDl(a) - soonDl(b) || b.total - a.total); }
 /* Today's queue: saved applications before new picks; anything due within 7 days first of all. */
 function queueList() {
   const lim = Math.max(5, (+S.settings.dailyGoal || 3) + 2);
@@ -582,6 +582,10 @@ const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app
 /* ---------- employer checks (E-Verify you confirmed on USCIS's search; H-1B cap) ---------- */
 const EV_SEARCH = 'https://bigdataanalyticspub-sb.uscis.dhs.gov/views/E-VerifyEmployerSearch_17259895596010/Dashboard?:embed=y&:showVizHome=no&:toolbar=bottom';
 const empOf = (company) => C.employerFacts(S.settings, company);
+const pathFor = (l) => C.pathOf(l, empOf(l && l.company));
+/* "A path to stay" strategy: listings you could intern at but not stay after leave today's queue and Top priority. */
+const stayOnly = () => S.settings.strategy === 'stay';
+const staysOk = (l) => { const p = pathFor(l); return !p || !['unlikely', 'blocked'].includes(p.level); };
 /* Short facts for rows and the job page: only what changes a decision (enrolled, not found, cap-exempt). */
 function empTags(company) {
   const f = empOf(company), t = [];
@@ -601,15 +605,16 @@ function setEmployer(company, patch) {
   if (Object.keys(cur).some((x) => x !== 'name')) m[k] = cur; else delete m[k];
   S.settings.employers = m; UI.scoredRev = (UI.scoredRev || 0) + 1; save(); render();
 }
-function employerChecks(company) {
+function employerChecks(company, item) {
   if (!company) return '';
+  const p = item ? C.pathOf(item, empOf(company)) : null;
   const f = empOf(company), co = esc(company), set = (v, label, cls) => `<button class="btn xs ${cls || 'plain'}" type="button" data-emp="${co}" data-emp-set="${v}">${label}</button>`;
   const ev = f.everify === 'yes' ? '<b class="pos">Enrolled</b>' : f.everify === 'no' ? '<b class="warn">Not found</b>' : '<span class="sub">Not checked</span>';
   const cap = f.cap === 'exempt' ? '<b class="pos">Cap-exempt</b> <span class="sub">· you confirmed</span>'
     : f.cap === 'subject' ? 'Lottery (cap-subject) <span class="sub">· you confirmed</span>'
     : f.cap === 'likely' ? '<b class="pos">Likely cap-exempt</b> <span class="sub">· from the name; for-profit schools are not exempt</span>'
     : '<span class="sub">Lottery, unless it is a university, an affiliated nonprofit or a nonprofit research organization</span>';
-  return `<section class="pk-sec emp-ck"><h3>Employer checks</h3>
+  return `<section class="pk-sec emp-ck"><h3>Employer checks</h3>${p ? `<div class="path-line path-${p.level}"><b>After the internship: ${esc(p.label)}</b><span class="sub">${esc(p.reasons.join(' · '))}</span></div>` : ''}
     <div class="emp-row"><span class="emp-l" title="The name the employer files under. H-1B, LCA and E-Verify records use it">Legal name</span><span class="emp-v">${f.legal ? `${esc(f.legal)}${f.sp ? `<span class="sub"> · ${esc(legalRecords(f.sp))}</span>` : ''}` : '<span class="sub">Same as listed</span>'}</span>
       <span class="emp-a"><form class="emp-legal" data-legal-for="${co}" hidden><input type="text" name="legal" value="${esc(f.legal || '')}" placeholder="e.g. Lucid USA, Inc." aria-label="Legal name of ${co}" autocomplete="off"><button class="btn xs primary" type="submit">Look up</button><button class="btn xs plain" type="button" data-legal-cancel>Cancel</button></form><button class="btn xs plain" type="button" data-legal-edit>${f.legal ? 'Change' : 'Set legal name'}</button>${f.legal ? set('legal:', 'Clear') : ''}</span></div>
     <div class="emp-row"><span class="emp-l" title="The 24-month STEM OPT extension needs an employer enrolled in E-Verify">E-Verify</span><span class="emp-v">${ev}${f.everifyAt ? `<span class="sub"> · checked ${esc(fmt(f.everifyAt))}</span>` : ''}</span>
@@ -1201,7 +1206,7 @@ R.inbox = () => {
   const fOn = filtersOn();
   const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
-    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now'), true],
+    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
     ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
     ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
@@ -1301,7 +1306,7 @@ function visaCol(l) {
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
-  const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
+  const pth = pathFor(l), et = [...(pth && pth.level === 'strong' ? [['pos', 'Path to stay', pth.reasons.join(' · ')]] : []), ...empTags(l.company).filter((x) => !(pth && pth.level === 'strong' && /cap-exempt/i.test(x[1])))], etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   return `<span class="lc lc-visa">${say ? `<span class="lc1 ${say[0]}" title="${esc(say[2])}">${say[1]}</span>` : ''}${rec || et.length ? `<span class="${say ? 'lc2' : 'lc1 quiet'}" title="${esc([rec ? rec[1] + approx : '', ...et.map((x) => x[2])].filter(Boolean).join(' · '))}">${rec ? esc(rec[0]) + (approx ? ' ≈' : '') : ''}${rec && et.length ? '<span class="dot">·</span>' : ''}${etx}</span>` : ''}</span>`;
 }
 /* The one fact that most changes the decision for a listing, if any. */
@@ -1470,7 +1475,7 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
     <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '✓' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
-    <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company)}
+    <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
@@ -1493,6 +1498,7 @@ R.settings = () => {
   <div class="sbody">
   <section class="panel" id="s-search"><h2>Job search</h2>
     <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
+    <label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
@@ -2198,6 +2204,7 @@ document.addEventListener('change', (e) => {
     const a = S.apps.find((x) => x.id === t.dataset.statusFor); if (!a) return; checkpoint(); moveTo(a, t.value); save(); render();
     if (t.classList.contains('move')) focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
   }
+  if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }
@@ -2307,7 +2314,7 @@ window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy)
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {

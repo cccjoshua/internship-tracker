@@ -1456,3 +1456,8 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 .lacts .s-main .btn{width:auto;min-width:104px;white-space:nowrap}
 .tmatch li .lacts .s-main .btn,.todo li .lacts .s-main .btn{min-width:132px}
 .tmatch li{grid-template-columns:40px minmax(0,1fr) auto}
+/* After the internship: one line above the employer checks. */
+.emp-ck .path-line{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin:2px 0 8px;border-radius:8px;background:color-mix(in srgb,var(--fill-2) 45%,transparent)}
+.emp-ck .path-line b{font-size:13px;font-weight:600}
+.emp-ck .path-strong b{color:var(--good)}
+.emp-ck .path-unlikely b,.emp-ck .path-blocked b{color:var(--warn)}
