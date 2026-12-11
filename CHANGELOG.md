@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.9.0 · Employer checks: E-Verify and the H-1B cap (Dec 11, 2026)
+For international students the question after "can I do this internship?" is "can I stay?". Two employer facts decide much of that, and neither was in the tracker.
+- **E-Verify, per employer.** The 24-month STEM OPT extension needs an employer enrolled in E-Verify. The preview and the job page have an *Employer checks* block: *Check on USCIS* copies the company name and opens USCIS's official E-Verify search (updated daily); you record *Enrolled* or *Not found*, with the date. There is no bulk download, so the tracker never guesses: a status is only what you checked.
+- **H-1B cap.** Universities, their affiliated nonprofits and nonprofit research organizations file outside the lottery. A school name gives a *Likely cap-exempt* hint (for-profit schools and the College Board excluded); you can confirm *Exempt* or *Lottery*.
+- One answer covers every job at that employer ("Amazon.com Inc" and "Amazon" are one employer). Tags show on New listings, the Applications list and the job page; the answers live in `settings.employers`, merge per field like other settings, and undo with ⌘Z.
+- Tests: unit tests for the employer key, the cap hint and the merge; the end-to-end flow marks an employer, checks the row tag and the saved state, and undoes it.
+
 ## 0.8.0 · Launch polish (Dec 11, 2026)
 A full review of every view (desktop, phone, light and dark) and the fixes it called for.
 - **One vocabulary for counts:** Open (To apply + In progress), Sent (ever submitted), Top priority. The same number keeps the same name on the sidebar, Applications, Results and Insights; the stage tabs explain themselves on hover (DESIGN.md §11).
