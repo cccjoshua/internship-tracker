@@ -44,6 +44,7 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 | ![Eligibility and fit for one job](docs/screenshots/job-fit.png) | ![Not eligible, dark mode](docs/screenshots/job-not-eligible-dark.png) |
 | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Resume review: score, checks and Claude's notes](docs/screenshots/resume-review.png) |
 | ![Applications board](docs/screenshots/applications-board.png) | ![Tracker Clipper](docs/screenshots/clipper.png) |
+| ![Insights: pipeline, weekly pace and what is working](docs/screenshots/insights.png) | ![Profile: the one source of facts](docs/screenshots/profile.png) |
 
 *Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional. Regenerate them on a Mac with `npm run screenshots`.*
 
