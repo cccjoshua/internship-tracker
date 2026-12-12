@@ -183,7 +183,8 @@ const plural = I.plural;
    data-goto="ent:<entry id>"   a Profile entry
    data-goto="fact:<entry id>"  a new, empty fact in that Profile entry, ready to type
    data-goto="fld:<path>"       a Profile field;  data-goto="sec:<section>"  a Profile section
-   data-goto="bul:<bullet id>"  a bullet in this job's resume editor;  data-goto="ck"  the resume checklist */
+   data-goto="bul:<bullet id>"  a bullet in this job's resume editor;  data-goto="ck"  the resume checklist
+   data-goto="rs:<path>"        any field of this job's resume editor (data-rs), from a click on the page preview */
 const PT_SECS = ['education', 'experience', 'projects', 'leadership'];
 const GOTO = { pending: null };
 function findPoint(id) {
@@ -244,6 +245,13 @@ function goTo(target) {
     GOTO.pending = { sel: sk ? `.rs-sec[data-sid="${cssq(sk.id)}"]` : '#studio', focus: '[data-rs$=".value"]' };
     return go(`#job/${encodeURIComponent(JOB.id)}/resume`);
   }
+  /* A field of the resume editor by its path (data-rs), from a click on the page preview. */
+  if (kind === 'rs' && JOB) {
+    ST.pane = 'edit';
+    const m = /^sections\.(\d+)/.exec(arg), sct = m && ST.model && ST.model.sections[+m[1]]; if (sct) ST.sec[sct.id] = true;
+    GOTO.pending = { sel: `#rsEditW [data-rs="${cssq(arg)}"]`, focus: true, self: true };
+    return go(`#job/${encodeURIComponent(JOB.id)}/resume`);
+  }
   if ((kind === 'bul' || kind === 'ck') && JOB) {
     ST.pane = kind === 'bul' ? 'edit' : 'review';
     if (kind === 'bul' && ST.model) for (const sct of ST.model.sections) if ((sct.entries || []).some((e) => (e.bullets || []).some((b) => b.id === arg))) ST.sec[sct.id] = true;
@@ -268,11 +276,11 @@ document.addEventListener('keydown', (e) => {
 });
 /* Editor ↔ page: focusing a bullet marks its lines on the page and brings them into view. */
 document.addEventListener('focusin', (e) => {
-  const li = e.target.closest && e.target.closest('#rsEditW [data-bid]');
+  const li = e.target.closest && e.target.closest('#rsEditW [data-bid]'), f = !li && e.target.closest && e.target.closest('#rsEditW [data-rs]');
   $$('#rsPaper .pv-hit.cur').forEach((r) => r.classList.remove('cur'));
-  if (!li) return;
-  const r = $(`#rsPaper .pv-hit[data-goto="bul:${cssq(li.dataset.bid)}"]`), box = $('.rs-right .rs-sticky'); if (!r || !box) return;
-  r.classList.add('cur');
+  const key = li ? 'bul:' + li.dataset.bid : f ? 'rs:' + f.dataset.rs : ''; if (!key) return;
+  const rs = $$(`#rsPaper .pv-hit[data-goto="${cssq(key)}"]`), r = rs[0], box = $('.rs-right .rs-sticky'); if (!r || !box) return;
+  rs.forEach((x) => x.classList.add('cur'));
   const a = r.getBoundingClientRect(), b = box.getBoundingClientRect();
   if (a.top < b.top + 40 || a.bottom > b.bottom - 20) box.scrollBy({ top: a.top - b.top - b.height / 3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
@@ -283,7 +291,7 @@ function applyGoto() {
   if (g.open) el.querySelectorAll('details').forEach((d) => { d.open = true; });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-  const box = el.closest('li, .pf-entry, .field, section') || el;
+  const box = g.self ? el : el.closest('li, .pf-entry, .field, section') || el;
   box.classList.remove('goto-flash'); void box.offsetWidth; box.classList.add('goto-flash');
   const f = g.focus === true ? el : g.focus ? el.querySelector(g.focus) : null;
   if (f) setTimeout(() => { f.focus({ preventScroll: true }); if (f.setSelectionRange && typeof f.value === 'string') f.setSelectionRange(f.value.length, f.value.length); }, reduce ? 0 : 350);
@@ -703,7 +711,15 @@ const SVG_FONT = { serif: "'Times New Roman',Times,'Liberation Serif',Tinos,seri
 function svgPages(f) {
   return f.render.map((items, i) => `<svg class="pg${i ? ' extra' : ''}" viewBox="0 0 612 792" role="img" aria-label="Resume page ${i + 1}" style="font-family:${SVG_FONT[f.font] || SVG_FONT.serif}"><rect width="612" height="792" fill="#fff"/>${items.map((o) => o[0] === 't'
     ? `<text x="${o[1]}" y="${o[2]}" font-size="${o[5]}"${o[4] === 'b' ? ' font-weight="700"' : o[4] === 'i' ? ' font-style="italic"' : ''}>${esc(o[3])}</text>`
-    : `<line x1="${o[1]}" y1="${o[2]}" x2="${o[3]}" y2="${o[2]}" stroke="#000" stroke-width=".6"/>`).join('')}${((f.marks || [])[i] || []).map(([t, b2, id]) => `<rect class="pv-hit" x="36" y="${t}" width="540" height="${Math.max(6, b2 - t)}" data-goto="bul:${esc(id)}"><title>Edit this bullet</title></rect>`).join('')}</svg>`).join('');
+    : `<line x1="${o[1]}" y1="${o[2]}" x2="${o[3]}" y2="${o[2]}" stroke="#000" stroke-width=".6"/>`).join('')}${((f.marks || [])[i] || []).map(([t, b2, id, x, w]) => { const g = String(id).includes(':') ? String(id) : 'bul:' + id;
+    return `<rect class="pv-hit" x="${x === undefined ? 36 : x}" y="${t}" width="${w === undefined ? 540 : w}" height="${Math.max(6, b2 - t)}" data-goto="${esc(g)}"><title>Edit ${esc(pvWhat(g))}</title></rect>`; }).join('')}</svg>`).join('');
+}
+/* What a click on the page opens, for its tooltip: "Edit this bullet", "Edit the dates", … */
+function pvWhat(g) {
+  if (g.startsWith('bul:')) return 'this bullet';
+  const k = g.split('.').pop();
+  return ({ name: 'your name', contact: 'the contact line', loc: 'the location', date: 'the dates', subdate: 'the dates', subtitle: 'this line', lines: 'these lines', items: 'these lines', value: 'this skills line', text: 'the summary' })[k]
+    || (/^rs:sections\.\d+\.title$/.test(g) ? 'the section title' : 'this title');
 }
 function paper(m, size) {
   if (ST.fit && ST.fit.render) return svgPages(ST.fit);

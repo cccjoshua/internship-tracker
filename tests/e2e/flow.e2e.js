@@ -66,6 +66,21 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(!(await p.locator('#rsEditW').isVisible()), 'one tool at a time on the left');
   assert.ok(await p.locator('#rsPaper').isVisible(), 'the page stays in view');
 
+  // a click anywhere on the page opens the field that writes it, even from another pane; focus marks it on the page
+  await p.locator('#rsPaper .pv-hit[data-goto$=".entries.0.title"]').first().waitFor({ state: 'attached', timeout: 15000 });
+  const focusedPath = () => p.evaluate(() => (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.rs) || '');
+  await p.locator('#rsPaper .pv-hit[data-goto$=".entries.0.title"]').first().click({ force: true });
+  await p.waitForFunction(() => ((document.activeElement && document.activeElement.dataset.rs) || '').endsWith('.entries.0.title'), null, { timeout: 5000 });
+  assert.ok(await p.locator('#rsEditW').isVisible(), 'the editor comes back from Review');
+  await p.locator('#rsPaper .pv-hit[data-goto="rs:header.name"]').click({ force: true });
+  await p.waitForFunction(() => ((document.activeElement && document.activeElement.dataset.rs) || '') === 'header.name', null, { timeout: 5000 });
+  assert.equal(await focusedPath(), 'header.name');
+  assert.equal(await p.locator('#rsPaper .pv-hit.cur[data-goto="rs:header.name"]').count(), 1, 'the focused field is marked on the page');
+  const skill = p.locator('#rsPaper .pv-hit[data-goto*=".lines."][data-goto$=".value"]').first();
+  if (await skill.count()) { await skill.click({ force: true }); await p.waitForFunction(() => /\.lines\.\d+\.value$/.test((document.activeElement && document.activeElement.dataset.rs) || ''), null, { timeout: 5000 }); }
+  step('resume: a click on the page opens its field (entry title, name, skills); the focused field is marked on the page');
+  await p.click('[data-rspane="review"]'); await p.locator('#rsScore .rscore').waitFor();
+
   // 4b. revise in your own words, then undo it
   await p.click('[data-rspane="ask"]');
   await p.locator('.rv-idea').first().click();

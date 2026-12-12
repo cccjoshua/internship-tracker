@@ -54,8 +54,25 @@ class PreviewAndSubmittedTest(unittest.TestCase):
         m = {"header": {"name": "A"}, "sections": [{"kind": "entries", "key": "experience", "title": "E", "entries": [
             {"title": "X", "bullets": [{"id": "b1", "text": "Built " * 40}, {"id": "b2", "text": "Wrote code"}, {"id": "b3", "text": "Hidden", "hidden": True}]}]}]}
         marks = rx.render(m)["marks"][0]
-        self.assertEqual([x[2] for x in marks], ["b1", "b2"])
-        self.assertGreater(marks[0][1] - marks[0][0], marks[1][1] - marks[1][0])  # the long bullet wraps
+        bul = [x for x in marks if x[2].startswith("bul:")]
+        self.assertEqual([x[2] for x in bul], ["bul:b1", "bul:b2"])
+        self.assertGreater(bul[0][1] - bul[0][0], bul[1][1] - bul[1][0])  # the long bullet wraps
+
+    def test_render_links_every_block_to_its_editor_field(self):
+        m = {"header": {"name": "A", "contact": "x | y"}, "sections": [
+            {"kind": "entries", "key": "education", "title": "Education", "entries": [
+                {"title": "Rice", "loc": "Houston, TX", "date": "Expected May 2028", "subtitle": "MCS", "lines": ["Coursework: A"]}]},
+            {"kind": "skills", "title": "Skills", "lines": [{"label": "L", "value": "Python"}, {"label": "H", "value": "x", "hidden": True}]}]}
+        marks = rx.render(m)["marks"][0]
+        self.assertEqual([x[2] for x in marks], ["rs:header.name", "rs:header.contact", "rs:sections.0.title",
+                                                 "rs:sections.0.entries.0.title", "rs:sections.0.entries.0.loc",
+                                                 "rs:sections.0.entries.0.subtitle", "rs:sections.0.entries.0.date",
+                                                 "rs:sections.0.entries.0.lines", "rs:sections.1.title", "rs:sections.1.lines.0.value"])
+        title, loc = marks[3], marks[4]
+        self.assertAlmostEqual(title[3] + title[4], loc[3], places=0)  # side by side: the title box ends where the place begins
+        self.assertTrue(all(x[1] > x[0] for x in marks))
+        letter = {"kind": "letter", "header": {"name": "A", "contact": "x"}, "paragraphs": ["Hello."]}
+        self.assertEqual(rx.render(letter)["marks"], [[]])  # a cover letter's page links nowhere
 
     def test_submitted_version_is_frozen_and_never_trimmed(self):
         import tempfile

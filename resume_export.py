@@ -88,7 +88,7 @@ class Spec:
         self.bullet_indent = 22.0
         self.bullet_x = 9.0  # the bullet glyph sits indented, the text hangs after it
         self.text_w = PAGE_W - 2 * self.margin_x
-        self.marks = []  # (page, top, bottom, bullet id): where each bullet sits, so the preview can link to the editor
+        self.marks = []  # (page, top, bottom, target, x, width): where each block sits, so a click on the preview opens its field
 
 
 BOLD_PER_LINE = 2  # more than two bold terms in one bullet reads as keyword stuffing and stops guiding the eye
@@ -171,18 +171,27 @@ def bold_segments(text, terms, limit=BOLD_PER_LINE, metric=False):
     return out or [(text, False)]
 
 
-def blocks(model):
+def blocks(model, targets=None):
     """Flatten the model into drawable blocks (shared by both writers). Bullets and the summary carry a third item:
-    their text split into (segment, is_bold) pieces for the keywords to show in bold."""
+    their text split into (segment, is_bold) pieces for the keywords to show in bold.
+    targets, when a list is given, receives one entry per block: what the block edits in the resume editor, as
+    "bul:<bullet id>" or "rs:<field path>", or a (left, right) pair for a line with text on both sides; None for
+    gaps, rules and letters. The preview uses it so a click on the page opens the field."""
     out = []
+    tg = targets if targets is not None else []
+
+    def add(block, target=None):
+        out.append(block)
+        tg.append(target)
     terms = model.get("bold") if model.get("boldKeywords", True) is not False and isinstance(model.get("bold"), list) else []
     terms = [str(t) for t in terms if isinstance(t, str)][:80]
     metric = model.get("boldMetrics", True) is not False
     h = model.get("header") or {}
+    letter = model.get("kind") == "letter"  # a letter's page links nowhere: its editor has its own fields
     if h.get("name"):
-        out.append(("name", clean(h["name"])))
+        add(("name", clean(h["name"])), None if letter else "rs:header.name")
     if h.get("contact"):
-        out.append(("contact", clean(h["contact"])))
+        add(("contact", clean(h["contact"])), None if letter else "rs:header.contact")
     if model.get("kind") == "letter":
         out.append(("rule",))
         seq = [model.get("date")], model.get("recipient") or [], [model.get("re")], [model.get("salutation")]
@@ -199,37 +208,53 @@ def blocks(model):
             out += [("gap", 1.0), ("line", clean(model["closing"]))]
         if clean(model.get("signature")):
             out += [("gap", 2.2), ("line", clean(model["signature"]))]
+        tg.extend([None] * (len(out) - len(tg)))
         return out
-    for sec in model.get("sections") or []:
+    for si, sec in enumerate(model.get("sections") or []):
         if sec.get("hidden"):
             continue
-        kind, body = sec.get("kind"), []
+        kind, body, bt = sec.get("kind"), [], []
+        p = f"rs:sections.{si}"
+
+        def put(block, target):
+            body.append(block)
+            bt.append(target)
         if kind == "summary" and clean(sec.get("text")):
-            body.append(("text", clean(sec["text"]), bold_segments(clean(sec["text"]), terms, 3)))
+            put(("text", clean(sec["text"]), bold_segments(clean(sec["text"]), terms, 3)), p + ".text")
         elif kind == "skills":
-            body += [("skill", clean(l.get("label")), clean(l.get("value"))) for l in sec.get("lines") or [] if clean(l.get("value")) and not l.get("hidden")]
+            for li, l in enumerate(sec.get("lines") or []):
+                if clean(l.get("value")) and not l.get("hidden"):
+                    put(("skill", clean(l.get("label")), clean(l.get("value"))), f"{p}.lines.{li}.value")
         elif kind == "list":
-            body += [("text", clean(x)) for x in sec.get("items") or [] if clean(x)]
+            for x in sec.get("items") or []:
+                if clean(x):
+                    put(("text", clean(x)), p + ".items")
         elif kind == "entries":
-            for e in sec.get("entries") or []:
+            for ei, e in enumerate(sec.get("entries") or []):
                 if e.get("hidden"):
                     continue
+                q = f"{p}.entries.{ei}"
                 loc, date, sub, subdate = clean(e.get("loc")), clean(e.get("date")), clean(e.get("subtitle")), clean(e.get("subdate"))
                 if loc:  # Organization ... Location / Title ... Dates
                     dates = " – ".join(x for x in (date, subdate) if x) if date != subdate else date
-                    body.append(("entry", clean(e.get("title")), loc))
+                    put(("entry", clean(e.get("title")), loc), (q + ".title", q + ".loc"))
                     if sub or dates:
-                        body.append(("sub", sub, dates))
+                        put(("sub", sub, dates), (q + ".subtitle", q + ".date"))
                 else:
-                    body.append(("entry", clean(e.get("title")), date))
+                    put(("entry", clean(e.get("title")), date), (q + ".title", q + ".date"))
                     if sub or subdate:
-                        body.append(("sub", sub, subdate))
-                body += [("bullet", clean(x)) for x in e.get("lines") or [] if clean(x)]
-                body += [("bullet", clean(b.get("text")), bold_segments(clean(b.get("text")), terms, metric=metric), str(b.get("id") or ""))
-                         for b in e.get("bullets") or [] if clean(b.get("text")) and not b.get("hidden")]
+                        put(("sub", sub, subdate), (q + ".subtitle", q + ".subdate"))
+                for x in e.get("lines") or []:
+                    if clean(x):
+                        put(("bullet", clean(x)), q + ".lines")
+                for b in e.get("bullets") or []:
+                    if clean(b.get("text")) and not b.get("hidden"):
+                        bid = str(b.get("id") or "")
+                        put(("bullet", clean(b.get("text")), bold_segments(clean(b.get("text")), terms, metric=metric), bid), "bul:" + bid if bid else None)
         if body:
-            out.append(("heading", clean(sec.get("title") or "").upper()))
-            out += body
+            add(("heading", clean(sec.get("title") or "").upper()), p + ".title")
+            out.extend(body)
+            tg.extend(bt)
     return out
 
 
@@ -298,7 +323,26 @@ def layout(model, size=None, tight=1.0):
                 ops.append(("runs", sp.margin_x + sp.text_w - width(right[0], right[1], size), y - lead * 0.22, ([(right[0], right[1])], size)))
                 right = None
 
-    for b in blocks(model):
+    def mark(target, pg, top, x=None, w=None):
+        """Record the box a block drew (on the page it ends on), linked to the field that edits it."""
+        if not target:
+            return
+        if len(pages) != pg:  # the block started on the previous page: link the part on this page
+            top = sp.margin_y
+        sp.marks.append((len(pages), top, y, target, sp.margin_x if x is None else x, sp.text_w if w is None else w))
+
+    def mark_pair(target, pg, top, dw):
+        if isinstance(target, tuple):  # text on the left, place or dates on the right: two boxes, two fields
+            if dw:
+                mark(target[0], pg, top, sp.margin_x, sp.text_w - dw)
+                mark(target[1], pg, top, sp.margin_x + sp.text_w - dw, dw)
+            else:
+                mark(target[0], pg, top)
+        else:
+            mark(target, pg, top)
+
+    targets = []
+    for b, t in zip(blocks(model, targets), targets):
         k = b[0]
         if k == "rule":
             y += 4
@@ -311,29 +355,41 @@ def layout(model, size=None, tight=1.0):
             text_lines([(b[1], sp.reg)], sp.margin_x, sp.text_w, sp.size, sp.lead)
             continue
         if k == "name":
+            pg, top = len(pages), y
             text_lines([(b[1], sp.bold)], sp.margin_x, sp.text_w, sp.name_size, sp.name_size * 1.15, center=True)
+            mark(t, pg, top)
         elif k == "contact":
+            pg, top = len(pages), y
             text_lines([(b[1], sp.reg)], sp.margin_x, sp.text_w, sp.size - 0.5, sp.lead, center=True)
+            mark(t, pg, top)
         elif k == "heading":
             gap = sp.gap_section * (0.6 if first_heading else 1)
             first_heading = False
             need(gap + sp.lead * 2.2)  # keep a heading with its first line
             y += gap
+            pg, top = len(pages), y
             text_lines([(b[1], sp.reg)], sp.margin_x, sp.text_w, sp.head_size, sp.head_size * 1.15)
             y += 1.6
+            mark(t, pg, top)
             ops.append(("rule", sp.margin_x, y, sp.margin_x + sp.text_w))
             y += sp.gap_rule
         elif k == "entry":
             need(sp.gap_entry + sp.lead * 2)
             y += sp.gap_entry
             dw = width(b[2], sp.ital, sp.size) + 12 if b[2] else 0
+            pg, top = len(pages), y
             text_lines([(b[1], sp.bold)], sp.margin_x, sp.text_w - dw, sp.size, sp.lead, right=(b[2], sp.ital) if b[2] else None)
+            mark_pair(t, pg, top, dw)
         elif k == "sub":
             dw = width(b[2], sp.ital, sp.size) + 12 if b[2] else 0
+            pg, top = len(pages), y
             text_lines([(b[1], sp.ital)], sp.margin_x, sp.text_w - dw, sp.size, sp.lead, right=(b[2], sp.ital) if b[2] else None)
+            mark_pair(t, pg, top, dw)
         elif k == "text":
-            runs = [(t, sp.bold if bo else sp.reg) for t, bo in b[2]] if len(b) > 2 else [(b[1], sp.reg)]
+            runs = [(r, sp.bold if bo else sp.reg) for r, bo in b[2]] if len(b) > 2 else [(b[1], sp.reg)]
+            pg, top = len(pages), y
             text_lines(runs, sp.margin_x, sp.text_w, sp.size, sp.lead)
+            mark(t, pg, top)
         elif k in ("bullet", "skill"):
             first = True
             runs = ([(b[1] + ": ", sp.bold), (b[2], sp.reg)] if k == "skill" else
@@ -348,8 +404,8 @@ def layout(model, size=None, tight=1.0):
                     ops.append(("runs", sp.margin_x + sp.bullet_x, y - sp.lead * 0.22, ([("•", sp.reg)], sp.size)))
                     first = False
                 ops.append(("runs", sp.margin_x + sp.bullet_indent, y - sp.lead * 0.22, (ln, sp.size)))
-            if k == "bullet" and len(b) > 3 and b[3] and top is not None:
-                sp.marks.append((pg, top, y, b[3]))
+            if top is not None:
+                mark(t, pg, top)
     pages.append(ops)
     sp.used = y  # height used on the last page
     return pages, sp
@@ -571,8 +627,8 @@ def render(model):
                 items.append(["l", round(op[1], 2), round(op[2], 2), round(op[3], 2)])
         out.append(items)
     marks = [[] for _ in pages]
-    for pg, top, bottom, bid in sp.marks:
+    for pg, top, bottom, target, x, w in sp.marks:
         if pg < len(marks):
-            marks[pg].append([round(top, 1), round(bottom, 1), bid])
+            marks[pg].append([round(top, 1), round(bottom, 1), target, round(x, 1), round(w, 1)])
     return {"size": size, "tight": tight, "pages": n, "fill": round(fill, 3), "font": sp.font, "render": out, "marks": marks,
             "unsupported": unsupported_chars(model)}

@@ -248,3 +248,9 @@ The Profile drives every score and resume. When it hasn't changed in 30 days, Ti
 
 **Export PDF** prints the page without the sidebar, controls and open week, with a one-line header (app, page, period, date); every panel stays on one page.
 
+## 23. The resume page links back to the editor (Dec 12, 2026)
+
+Every block on the resume preview opens the field that writes it: the name, the contact line, section titles, an entry's title and its place, the line under it and its dates (left and right halves are separate targets), detail lines such as coursework, skill lines, the summary and every bullet. A click switches the left side to Edit if Review or Ask Claude was showing, opens a folded section, scrolls the field into view, puts the cursor at the end and flashes it. The reverse holds too: a focused field is shaded on the page. The pointer is a text cursor and each box says what it edits ("Edit the dates").
+
+The server's layout records the box of each block with the editor path it came from (`rs:<path>` or `bul:<bullet id>`), so the boxes follow the real line breaks of the .docx and .pdf. Cover letters have their own editor, so their pages carry no links.
+

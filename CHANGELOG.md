@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.14.1 · Click the page to edit it (Dec 12, 2026)
+DESIGN.md §23.
+- **Click anywhere on the resume preview to edit it.** The name, contact line, section titles, entry titles, places, dates, coursework lines, skill lines and the summary now open their field on the left, as bullets already did; a click from Review or Ask Claude switches back to Edit and opens a folded section. The focused field is shaded on the page.
+- Tests: a layout unit test (every block links to its field; the title and place are side by side; letters link nowhere) and an end-to-end check (click the page, the field gets the cursor, the page marks it).
+
 ## 0.14.0 · Insights you can drill into (Dec 12, 2026)
 DESIGN.md §22.
 - **Open a week.** Select a bar in Applications by week sent (or press Enter on it) to list that week's applications with track, Fit, resume, day sent and outcome; Done or Escape closes it.
