@@ -301,6 +301,13 @@ test('reply timing leaves out imported same-day placeholder dates', () => {
   assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 10); assert.equal(r.replyDatePlaceholders, 2);
 });
 
+test('reply timing also leaves out reply dates marked as estimated', () => {
+  const r = C.outcomeInsights([
+    { status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-20', est: true }] },
+    { status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-05' }] }], {});
+  assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 4); assert.equal(r.replyDatePlaceholders, 1);
+});
+
 test('priority–Fit agreement: rank correlation, 95% range and top-quarter overlap', () => {
   assert.equal(C.agreement([{ priority: 1, fit: 2 }]).ci, null);                 // too few to say anything
   const pairs = Array.from({ length: 20 }, (_, i) => ({ priority: i, fit: i + (i % 3) }));

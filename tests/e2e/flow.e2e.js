@@ -286,6 +286,14 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'Undo reopens it');
   step('freshness: an old saved job is closed once a day, with Undo');
 
+  // Insights: results count decided applications; this week's application is "too early", and the cohort chart draws
+  await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
+  const ins = await p.locator('main').innerText();
+  assert.match(ins, /Results/); assert.match(ins, /too early to tell/); assert.match(ins, /Applications by week sent/);
+  assert.doesNotMatch(ins, /\breplied\b/, 'progress, not "replied", is the headline');
+  assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
+  step('insights: results by outcome, too-early applications kept out of the rates');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

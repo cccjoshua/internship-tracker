@@ -6,6 +6,17 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.13.0 · Insights rebuilt for honest rates, and a simpler Dashboard (Dec 12, 2026)
+DESIGN.md §20.
+- **Results by outcome.** Each sent application is progress (assessment or interview), rejected, no reply after 30 days, or too early to tell. Rates count decided applications only and show their 95% range; with no progress yet they state an upper bound. "Replied", which counted rejections as success, is gone.
+- **Plan.** Your pace over the last 4 weeks, what it adds up to in the next 4, and the range of assessments to expect at your own rate.
+- **Applications by week sent.** Each week's bar is stacked by what has happened to those applications since, with your weekly goal.
+- **What is linked to progress.** One table for every comparison (when you applied, referral, track, tailored resume), each rate drawn with its range, so overlapping ranges read as "could be chance". It replaces the separate By track table.
+- **Data quality.** Counts the gaps that make the numbers less accurate: estimated reply dates (now left out of reply timing), missing posting dates, tracks and resumes.
+- **One meaning for "quiet".** Cleanup, Tidy up and Insights now use the same "close as No response after" setting (45 days) as Needs attention, instead of 30 in some places and 45 in others.
+- **Simpler screens.** Shorter queue header; Results under the queue; "advanced" instead of "moved on"; follow-up actions on their own line so company names are not cut; folded explanations on the job page; a grouped Settings sidebar; "—" for an unknown visa answer.
+- Tests: a unit test for estimated dates and an end-to-end check of the new Insights page. No WCAG 2.2 AA issues on the changed pages in light or dark mode.
+
 ## 0.12.1 · Selection mark and a monthly tidy-up (Dec 12, 2026)
 DESIGN.md §18–19.
 - **Selected row.** The row shown in the preview keeps a filled selection mark, which follows `j`/`k` and clears when the preview closes.

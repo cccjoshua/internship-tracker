@@ -210,3 +210,17 @@ New listings expire on their own: each refresh keeps only postings from the last
 
 The Profile drives every score and resume. When it hasn't changed in 30 days, Tidy up asks for new courses, projects, skills and results: *Review Profile* opens it, *Still accurate* waits another 30 days.
 
+## 20. Insights read like an analyst's report; one meaning for "quiet" (Dec 12, 2026)
+
+**Outcomes, not replies.** Every sent application has one current outcome: reached an assessment or interview (progress), rejected, no reply after 30 days (or closed without one), or too early to tell (sent under 30 days ago, no reply yet). A rejection is a reply but not progress, so progress is the headline and "replied" no longer appears.
+
+**Decided applications only.** Rates divide by decided applications (everything except "too early"), so a burst of new applications does not pull the rates down. Each rate shows its 95% Wilson range; with no successes the statement is an upper bound ("0 of 37 · likely under 9%").
+
+**Page order** answers, top to bottom: how am I doing (Results, with one outcome bar), what will the next month bring (Plan: the last 4 weeks' pace and the expected number of assessments, as a range), how each week's applications turned out (Applications by week sent: stacked by outcome, with the weekly goal), where they stop (the progress funnel, without a "replied" stage), what is linked to progress (tips, then one table with every comparison drawn as a rate with its range on a 0–100% scale; the separate By track table is folded into it), what is waiting, and Data quality (estimated reply dates, missing posting dates, tracks and resumes, each with what it costs). Scoring check stays last, folded.
+
+**Estimated dates.** A reply date marked `est` in the history, or a Notion import whose reply falls on the day it was sent, is left out of reply timing and counted.
+
+**One meaning for "quiet".** Follow-ups run from *followUpDays* (14) to *staleDays* (45); from *staleDays* on, Needs attention offers to close as No response, and Cleanup, Tidy up and Insights use the same number. The 30 days that decide when a result counts in Insights is a separate idea and is named as such.
+
+**Simplified elsewhere.** The Dashboard queue header keeps only "N picks · deadlines first" (the ring legend is in its tooltip). Results sits under the queue, and "moved on" is now "advanced". A Needs attention row with three actions puts them on a second line. The job page folds "How skill credit works" and "How to check E-Verify". The Applications list shows "—" for an unknown visa answer under a shorter "Visa" heading. The Settings sidebar is grouped like System Settings: search, scoring, routine, the app.
+

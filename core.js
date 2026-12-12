@@ -1191,7 +1191,7 @@
     /* Reply timing: imported records (Notion) often carry the import day as every date, so a same-day reply there
        is a placeholder, not a fact. Those are left out and counted. */
     let placeholders = 0;
-    const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; if (!first) return null; const w = daysBetween(dateOf(a, 'applied'), first); if (w === 0 && a.source === 'notion') { placeholders++; return null; } return w; })
+    const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; if (!first) return null; const w = daysBetween(dateOf(a, 'applied'), first); if ((w === 0 && a.source === 'notion') || (a.history || []).some((h) => h.d === first && h.est && REPLY_STAGES.indexOf(h.s) >= 0)) { placeholders++; return null; } return w; })
       .filter((x) => x !== null && x >= 0).sort((x, y) => x - y);
     const median = waits.length ? (waits.length % 2 ? waits[(waits.length - 1) / 2] : Math.round((waits[waits.length / 2 - 1] + waits[waits.length / 2]) / 2)) : null;
     const waiting = A.filter((a) => a.status === 'applied' && !REPLY_STAGES.some((st) => hasS(a, st)));
