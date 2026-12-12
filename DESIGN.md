@@ -264,3 +264,11 @@ A list section is one card. Its top row holds, left to right: the title, the cou
 
 Fixes in this round: the Insights range plot had reused the class name of the job page's fit rows, which turned those rows into a plain line (label, percentage and note out of line, no bars); the range plot now has its own names. A long skill from a posting wraps inside its chip instead of running past the panel.
 
+## 26. Applications open beside the list (Dec 12, 2026)
+
+A row in Applications › List, or a card on the Board, opens the same right-hand preview as New listings, not a modal form. This is the pattern of Mail, Reminders and Linear: the list stays in view, the selected row is filled with the selection color, J and K step through rows (cards in board order), Esc or a click outside closes. On a phone the preview is the bottom sheet.
+
+The preview edits what changes most often, each field saved when it changes (one Undo step each): status, deadline, next step and its date, date applied (not shown for saved jobs) and notes. A status change goes through the same path as the row's status menu, so history and the reopened flag stay right. After a save the page is redrawn and focus returns to the field you moved to. Everything else (company, role, link, location, contacts, history) stays in *Edit details*, which opens the full form; *Add application* keeps the form because a new entry needs all of it at once.
+
+On the selected fill, small grey and orange text is mixed halfway toward the ink color, which keeps it above 4.5:1 in Light and Dark; with Increase Contrast the selected row also gets an accent line.
+

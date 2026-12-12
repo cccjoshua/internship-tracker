@@ -1983,3 +1983,22 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .kw-l .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;height:auto;line-height:1.35}
 
 @media (max-width:760px){.lsec-hrow.has-ab>.lsec-h .hint{display:none}.lsec-hrow.has-ab>.lsec-h{white-space:nowrap}}
+/* Dec 12 · Applications open in the preview (DESIGN.md §26): the selected row is filled like a selected list row,
+   and the preview edits what changes often */
+.tsec tr.peeking>td{background:var(--sel-strong)}
+.tsec tr.peeking .co button{color:var(--ink)}
+.col .card.peeking{box-shadow:0 0 0 2px var(--tint),var(--card-shadow)}
+.pk-edit h3 .sub{font-weight:400;font-size:12px;color:var(--faint);margin-left:6px}
+.pk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.pk-grid .field{margin:0}
+.pk-grid .field.wide{grid-column:1/-1}
+.pk-grid .field>span{font-size:12px;color:var(--muted)}
+.pk-grid input,.pk-grid select{width:100%;height:36px;box-sizing:border-box}
+.pk-grid textarea{min-height:64px;resize:vertical}
+.tsec tr.peeking .chip.tag{background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+/* On the selected fill, small grey and orange text moves halfway toward the ink color so it stays above 4.5:1 */
+.tsec tr.peeking .na-s,.tsec tr.peeking td.rs,.tsec tr.peeking .rs span,.tsec tr.peeking .sub2,.tsec tr.peeking .pay{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}
+.tsec tr.peeking td.na .na-t.soon,.tsec tr.peeking .due.soon{color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
+@media (prefers-contrast:more){.tsec tr.peeking>td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}}
+.rs-base{color:var(--faint)}
+.tsec tr.peeking .rs .rs-base{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}

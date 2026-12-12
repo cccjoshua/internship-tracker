@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.15.0 · Applications open beside the list (Dec 12, 2026)
+DESIGN.md §26.
+- **A row or board card opens the preview on the right** (the same pane as New listings) instead of a form over the page. The list stays visible and the selected row is filled; **J** / **K** move through rows or cards, **Esc** or a click outside closes.
+- **Status, deadline, next step and its date, date applied and notes are edited in the preview** and saved as you change them (**⌘Z** undoes). Focus stays where you were after each save, so Tab moves through the fields.
+- **Edit details** still opens the full form (company, role, link, contacts, history); **Add application** still uses the form.
+- **Accessibility:** small text on the selected row is darkened (or lightened in Dark) to stay above 4.5:1.
+
 ## 0.14.3 · One standard for list sections (Dec 12, 2026)
 DESIGN.md §25.
 - **Applications › List sections are the same card as New listings sections:** title, count, explanation, *Analyze N* and the fold arrow in one top row. The button reads *Analyze N* on both pages.

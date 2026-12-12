@@ -626,7 +626,7 @@ const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { 
 const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag a card to change its stage'],
-  table: ['Applications', () => 'Select a row to edit it, or a column to sort'],
+  table: ['Applications', () => 'Select a row to see it, or a column to sort'],
   insights: ['Insights', () => 'Results, pace and what is linked to progress, from your own applications'],
   inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
   contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
@@ -1372,7 +1372,7 @@ function card(a) {
   if (r) meta += `<span class="rd">◆ ${esc(r.kind)} · ${fmt(r.date)}${r.time ? ' ' + esc(r.time) : ''}</span>`;
   if (a.nextText) meta += `<span class="next">→ ${esc(a.nextText)}${a.nextDate ? ' · ' + fmt(a.nextDate) : ''}</span>`;
   if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = `<span class="pay" title="${a.pay ? 'Pay you entered' : 'Pay as the posting states it'}">${esc(payOf(a))}</span>` + meta;
-  return `<li class="card ${urgency(a)}" draggable="true" data-id="${a.id}" data-open="${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
+  return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
     <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${prio(a.priority)}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
     <div class="chips">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
@@ -1458,9 +1458,9 @@ const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="n
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
-  return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span style="color:var(--faint)">${esc(resumeFor(a))} base</span>`}</td>`;
+  return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-open="${a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? `<span class="pay"> · ${esc(payOf(a))}</span>` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? `<span class="pay"> · ${esc(payOf(a))}</span>` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -1471,7 +1471,7 @@ function cellLabels(tr, cols) {
 function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
-    return `<tr data-open="${a.id}">${coCell(a)}
+    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}
       <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
       <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
@@ -1480,10 +1480,10 @@ function rowFor(k, a) {
   }
   if (k === 'active') {
     const na = nextAction(a);
-    return `<tr data-open="${a.id}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td>
+    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td>
       <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
   }
-  return `<tr data-open="${a.id}" class="closed">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td><td class="dt">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
+  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td><td class="dt">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }
 R.table = () => {
   if (!S.apps.length) return emptyState();
@@ -1817,6 +1817,9 @@ function unsave(a) {
 
 /* ---------- preview panel: decide from the list without losing your place ---------- */
 const PK = { cache: new Map() };
+const APPS_PEEK = () => ['table', 'board'].includes(route());
+/* Board cards have no [data-peek] button, so stepping with J and K also walks the cards in board order. */
+const peekRefs = () => (route() === 'board' ? $$('.card[data-ref]').map((c) => c.dataset.ref) : $$('[data-peek]').map((b) => b.dataset.peek)).filter((r, i, arr) => arr.indexOf(r) === i);
 function openPeek(ref) { const was = UI.peek; UI.peek = ref; render(); const h = $('#pkTitle'); if (h && was !== ref) h.focus(); }
 function closePeek(restore = true) {
   if (!UI.peek) return; const ref = UI.peek; UI.peek = null; renderPeek(); $$('.peeking').forEach((r) => r.classList.remove('peeking'));
@@ -1829,11 +1832,11 @@ document.addEventListener('pointerdown', (e) => {
   if (!UI.peek || e.button !== 0) return;
   const t = e.target;
   if (!(t instanceof Element) || !document.contains(t)) return;
-  if (t.closest('#peek, .lrow, [data-peek], dialog, #drawer, #scrim, .toast, .menu, [role="menu"], .selbar')) return;
+  if (t.closest('#peek, .lrow, [data-peek], [data-open], dialog, #drawer, #scrim, .toast, .menu, [role="menu"], .selbar')) return;
   closePeek(false);
 }, true);
 function peekStep(dir) {
-  const refs = $$('[data-peek]').map((b) => b.dataset.peek).filter((r, i, arr) => arr.indexOf(r) === i); if (!refs.length) return;
+  const refs = peekRefs(); if (!refs.length) return;
   const i = refs.indexOf(UI.peek), n = refs[i < 0 ? 0 : Math.max(0, Math.min(refs.length - 1, i + dir))];
   if (n === UI.peek) return; openPeek(n); const row = $(`[data-ref="${CSS.escape(n)}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
 }
@@ -1854,6 +1857,21 @@ function peekAnalysis(key) {
 /* On New listings with a wide window the preview is a docked pane (like Mail): always there, empty until you pick a row. */
 const DOCK_MIN = 1100;
 const docked = () => route() === 'inbox' && window.innerWidth >= DOCK_MIN && !UI.select;
+/* What changes often, edited in place and saved as you go (Undo with ⌘Z); company, role, link and the rest stay in
+   Edit details. Each field saves on change, the way Reminders and Contacts do. */
+function pkEdit(a) {
+  const f = (id, label, html, wide) => `<label class="field${wide ? ' wide' : ''}" for="pkf-${id}"><span>${label}</span>${html}</label>`;
+  const d = (k) => `<input type="date" id="pkf-${k}" data-pkf="${k}" value="${esc(a[k] || '')}">`;
+  return `<section class="pk-sec pk-edit" aria-label="Edit ${esc(a.company)}"><h3>Status and next step <span class="sub">saved as you go</span></h3>
+    <div class="pk-grid">
+      ${f('status', 'Status', `<select id="pkf-status" data-pkf="status">${opts(STAGES, a.status)}</select>`)}
+      ${f('deadline', 'Deadline', d('deadline'))}
+      ${f('nextText', 'Next step', `<input type="text" id="pkf-nextText" data-pkf="nextText" placeholder="e.g. Send thank-you note" value="${esc(a.nextText || '')}">`)}
+      ${f('nextDate', 'Next step date', d('nextDate'))}
+      ${a.status !== 'saved' ? f('applied', 'Date applied', d('applied')) : ''}
+      ${f('notes', 'Notes', `<textarea id="pkf-notes" data-pkf="notes" rows="3" class="auto" placeholder="Anything to remember about this application">${esc(a.notes || '')}</textarea>`, true)}
+    </div></section>`;
+}
 function renderPeek() {
   const el = $('#peek'), it = peekItem(), dock = docked();
   document.body.classList.toggle('peek-open', !!it && !dock);
@@ -1889,10 +1907,10 @@ function renderPeek() {
     <div class="pk-meta">${meta}</div>
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
+    ${a ? pkEdit(a) : ''}
     <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '✓' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
     <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
-    ${a && a.notes ? `<section class="pk-sec"><h3>Notes</h3><p class="pk-notes">${esc(a.notes)}</p></section>` : ''}
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;
 }
@@ -2046,7 +2064,7 @@ function render() {
   if (v === 'settings' && Store.mode === 'file') loadBackups();
   if (v === 'insights') fitChart();
   for (const f of HOOKS.afterRender) f(v);
-  if (!['inbox', 'dashboard'].includes(v)) UI.peek = null;
+  if (!['inbox', 'dashboard', 'table', 'board'].includes(v)) UI.peek = null;
   if (v !== 'inbox') UI.justSaved.clear();
   renderPeek();
   spyToc();
@@ -2666,7 +2684,10 @@ document.addEventListener('click', (e) => {
     S.ui.sorts = Object.assign({}, S.ui.sorts, { [sec]: cur.key === k ? { key: k, dir: -cur.dir } : { key: k, dir: k === 'closed' ? -1 : 1 } }); save(); render();
     const b = $(`[data-sort="${th.dataset.sort}"]`); if (b) b.focus(); return;
   }
-  const op = t.closest('[data-open]'); if (op && !t.closest('.lrow input')) return openDrawer(op.dataset.open);
+  /* Applications (list and board): a row opens the preview beside the list, like New listings; the full form is
+     “Edit details” there (DESIGN.md §26). Elsewhere a row still opens the form. */
+  const op = t.closest('[data-open]');
+  if (op && !t.closest('.lrow input')) { if (APPS_PEEK()) { const ref = 'a:' + op.dataset.open; return UI.peek === ref ? closePeek(false) : openPeek(ref); } return openDrawer(op.dataset.open); }
   if (t.id === 'scrim') return closeDrawer();
 });
 document.addEventListener('submit', (e) => {
@@ -2689,6 +2710,18 @@ document.addEventListener('change', (e) => {
   if (t.closest('#drawer') && t.id !== 'f-status') return;
   if (t.id === 'f-status') { $('#stdateWrap').hidden = t.value === origStatus; return; }
   if (t.dataset.pick) return pickToggle(t.dataset.pick, t.checked, UI.shiftDown);
+  if (t.dataset.pkf && UI.peek && UI.peek.startsWith('a:')) {
+    const a = S.apps.find((x) => 'a:' + x.id === UI.peek), k = t.dataset.pkf, v = t.value.trim(); if (!a) return;
+    if ((a[k] || '') === v && k !== 'status') return;
+    checkpoint();
+    if (k === 'status') moveTo(a, v);
+    else if (k === 'applied') { const h = a.history.find((x) => x.s === 'applied'); if (h && v) h.d = v; else if (v) a.history.push({ s: 'applied', d: v }); a.applied = v; }
+    else a[k] = v;
+    save();
+    /* Redraw after focus has moved (Tab to the next field keeps working), then put it back where it went. */
+    setTimeout(() => { const fid = document.activeElement && document.activeElement.id; render(); const back = fid && document.getElementById(fid); if (back && back !== document.activeElement) back.focus(); }, 0);
+    return;
+  }
   if (t.dataset.statusFor) {
     const a = S.apps.find((x) => x.id === t.dataset.statusFor); if (!a) return; checkpoint(); moveTo(a, t.value); save(); render();
     if (t.classList.contains('move')) focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
@@ -2761,7 +2794,7 @@ document.addEventListener('keydown', (e) => {
     const ni = i + (e.key === 'ArrowRight' ? 1 : -1); if (ni < 0 || ni >= FLOW.length) return;
     checkpoint(); moveTo(a, FLOW[ni]); save(); render(); focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
   }
-  if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return openDrawer(o.dataset.open); } }
+  if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return APPS_PEEK() ? openPeek('a:' + o.dataset.open) : openDrawer(o.dataset.open); } }
   if (gPrefix && Date.now() - gPrefix < 1200) {
     const dest = { d: 'dashboard', i: 'insights', a: appsView(), b: 'board', t: 'table', l: 'inbox', c: 'contacts', o: 'docs', p: 'profile', s: 'settings' }[e.key.toLowerCase()]; gPrefix = 0;
     if (dest) { e.preventDefault(); return go(dest); }

@@ -344,6 +344,30 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   else assert.equal(await p.locator('[data-analyze-apps]').count(), 0, 'nothing to analyze, no button');
   step('applications: To apply has one Analyze button for every saved job not read yet');
 
+  // Applications: a row opens the preview beside the list (not the modal form); status, next step and notes save in place;
+  // J moves to the next row, Escape closes; Edit details still opens the full form; the board opens the same preview
+  await p.evaluate(() => { window.IAT.S.ui.stage = 'open'; window.IAT.render(); });
+  const row = p.locator('.tsec.s-active tbody tr').first(), rid = await row.getAttribute('data-open');
+  await row.locator('td').nth(2).click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
+  assert.equal(await p.locator('#drawer:not([hidden])').count(), 0, 'no modal form');
+  assert.match(await row.getAttribute('class'), /peeking/, 'the row shows it is selected');
+  await p.fill('#pkf-nextText', 'Email the recruiter'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);
+  await p.selectOption('#pkf-status', 'interview'); await p.waitForTimeout(300);
+  await p.fill('#pkf-notes', 'Asked about the team'); await p.locator('#pkf-deadline').focus(); await p.waitForTimeout(300);
+  const pkSaved = await p.evaluate((id) => { const a = window.IAT.S.apps.find((x) => x.id === id); return [a.nextText, a.status, a.notes]; }, rid);
+  assert.deepEqual(pkSaved, ['Email the recruiter', 'interview', 'Asked about the team'], 'edits in the preview are saved');
+  assert.ok(await p.locator('#peek:not([hidden])').count(), 'the preview stays open after a status change');
+  await p.locator('[data-pkm="edit"]').click(); await p.locator('#drawer:not([hidden])').waitFor({ timeout: 3000 });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.activeElement && document.activeElement.blur()); const t1 = await p.locator('#pkTitle').innerText();
+  await p.keyboard.press('j'); await p.waitForTimeout(300);
+  assert.notEqual(await p.locator('#pkTitle').innerText(), t1, 'J opens the next application');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#peek:not([hidden])').count(), 0, 'Escape closes the preview');
+  await p.goto(base + '/#board', { waitUntil: 'networkidle' }); await p.locator('.card').first().click();
+  await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
+  step('applications: a row opens the preview; status, next step and notes save in place; J, Escape, Edit details');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');
