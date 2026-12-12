@@ -272,3 +272,5 @@ The preview edits what changes most often, each field saved when it changes (one
 
 On the selected fill, small grey and orange text is mixed halfway toward the ink color, which keeps it above 4.5:1 in Light and Dark; with Increase Contrast the selected row also gets an accent line.
 
+The tables fit the space beside the preview. Each section is a size container, so the table responds to its own width rather than the window's: under 900px it keeps every column with tighter spacing and wrapping roles; under 690px (the narrowest width In progress needs as a table) each row becomes the labelled phone card. All sections share that breakpoint, so one page never mixes tables and cards. The earlier rule that hid Saved, Resume and Visa below a 1100px window is gone: nothing is hidden, it only changes shape. From 1100px the list makes room for the preview (padding equal to its width); below 1100px the preview stays a sheet over the list. A test checks 1280, 1440 and 1600px with the preview open.
+

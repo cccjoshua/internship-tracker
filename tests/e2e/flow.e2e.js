@@ -368,6 +368,19 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
   step('applications: a row opens the preview; status, next step and notes save in place; J, Escape, Edit details');
 
+  // With the preview open the list fits beside it: no section scrolls sideways at common laptop widths
+  await p.keyboard.press('Escape');
+  for (const w of [1280, 1440, 1600]) {
+    await p.setViewportSize({ width: w, height: 900 }); await p.goto(base + '/#table', { waitUntil: 'networkidle' });
+    await p.locator('.tsec tbody tr').first().locator('.co button').click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
+    const wide = await p.evaluate(() => { const pl = document.querySelector('#peek').getBoundingClientRect().left;
+      return [...document.querySelectorAll('.tsec .tablewrap')].filter((t) => t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > pl + 1).length; });
+    assert.equal(wide, 0, `at ${w}px every section fits beside the preview`);
+    await p.keyboard.press('Escape');
+  }
+  await p.setViewportSize({ width: 1280, height: 800 });
+  step('applications: with the preview open the list fits beside it (1280, 1440, 1600px), no sideways scroll');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

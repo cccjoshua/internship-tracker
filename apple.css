@@ -1150,13 +1150,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .lmain .lc-job .l1 .role{display:inline;white-space:normal;overflow:visible}
 .lmain .lc-job .l2{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Narrow windows (or the preview panel open): the tables drop their least-needed columns instead of pushing the
-   action buttons off-screen behind a horizontal scroll. To apply: Saved and Resume; In progress: Resume and Sponsors visa. */
-@media (max-width:1100px){
-  .t-todo th:nth-child(4),.t-todo td:nth-child(4),.t-todo th:nth-child(5),.t-todo td:nth-child(5),
-  .t-active th:nth-child(5),.t-active td:nth-child(5),.t-active th:nth-child(6),.t-active td:nth-child(6){display:none}
-  table.t-todo,table.t-active{min-width:0}
-}
 /* Empty board columns: wide enough for "Interviewing 0" without the count spilling past the edge */
 .board .col.is-empty{min-width:128px}
 .board .col h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1431,6 +1424,7 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
   .tsec td.sc-c::before{content:none}
   .tsec td.sc-c>.ring{display:grid;max-width:none;width:38px;height:38px}
   .tsec td.acts-c{padding-top:8px}
+  .tsec td.rs{max-width:none}
   .tsec td.acts-c .lacts{justify-content:start}
 }
 
@@ -2002,3 +1996,44 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 @media (prefers-contrast:more){.tsec tr.peeking>td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}}
 .rs-base{color:var(--faint)}
 .tsec tr.peeking .rs .rs-base{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}
+
+/* Dec 12 · The Applications tables fit the space they are given (DESIGN.md §26). They follow the width of their own
+   section, not the window, so opening the preview reflows them instead of adding a sideways scroll.
+   Under 900px every column stays: spacing tightens and long text wraps. When even that does not fit (under 690px, the width
+   In progress needs; every section switches at the same width so one page never mixes the two looks) each row becomes the labelled card used on a phone, still with every fact. */
+.tsec{container:tsec/inline-size}
+@container tsec (max-width:900px){
+  .tsec table{min-width:0}
+  .tsec th,.tsec td{padding-left:8px;padding-right:8px}
+  .tsec td.co{min-width:150px}
+  .tsec td.na{min-width:140px}
+  .tsec td.rs{max-width:120px;white-space:normal}
+  .tsec .stwrap select.stsel{max-width:118px}
+}
+@container tsec (max-width:690px){
+  .tsec .tablewrap{overflow:visible}
+  .tsec table,.tsec tbody,.tsec tr,.tsec td{display:block;width:auto}
+  .tsec thead{display:none}
+  .tsec table{min-width:0!important}
+  .tsec tr{position:relative;padding:12px 14px;border-top:.5px solid var(--line)}
+  .tsec tr:first-child{border-top:0}
+  .tsec td{padding:2px 0;border:0;text-align:left;min-width:0}
+  .tsec td.co{padding-right:96px}
+  .tsec td[data-label]{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+  .tsec td[data-label]::before{content:attr(data-label);flex:0 0 96px;font-size:12px;color:var(--muted)}
+  .tsec td[data-label]>*{display:inline;max-width:calc(100% - 102px);white-space:normal;overflow:visible;text-overflow:clip}
+  .tsec td.sc-c{position:absolute;top:10px;right:14px;display:block}
+  .tsec td.sc-c::before{content:none}
+  .tsec td.sc-c>.ring{display:grid;max-width:none;width:38px;height:38px}
+  .tsec td.acts-c{padding-top:8px}
+  .tsec td.acts-c .lacts{justify-content:start}
+  .tsec tr.peeking{background:var(--sel-strong)}
+  .tsec tr.peeking>td{background:transparent}
+  .tsec td.rs,.tsec td.co{max-width:none;min-width:0;width:auto}
+  .tsec td.rs>span{display:inline}
+}
+}
+/* The phone card keeps the selected fill on the whole card, not cell by cell */
+@media (max-width:760px){.tsec tr.peeking{background:var(--sel-strong)}.tsec tr.peeking>td{background:transparent}}
+/* Between 1100 and 1279px the preview no longer covers the right side of Applications: the list makes room for it */
+@media (min-width:1100px) and (max-width:1279px){body.peek-open:has(.tsec,.board) main{padding-right:calc(440px + 24px)}}

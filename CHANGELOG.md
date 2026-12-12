@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.15.1 · The list fits beside the preview (Dec 12, 2026)
+DESIGN.md §26.
+- **No sideways scrolling with the preview open.** The Applications tables follow the width of their own section, not the window: with less room every column stays, spacing tightens and long roles wrap; when even that does not fit (under 690px, e.g. a 1280px window), every row becomes the labelled card used on a phone, with all its facts. Both sections switch together, so a page never mixes the two.
+- Between 1100 and 1279px the preview no longer covers the right side of the list; the list makes room for it.
+- The selected card keeps one fill across the whole card (phone too).
+
 ## 0.15.0 · Applications open beside the list (Dec 12, 2026)
 DESIGN.md §26.
 - **A row or board card opens the preview on the right** (the same pane as New listings) instead of a form over the page. The list stays visible and the selected row is filled; **J** / **K** move through rows or cards, **Esc** or a click outside closes.
