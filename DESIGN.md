@@ -254,3 +254,7 @@ Every block on the resume preview opens the field that writes it: the name, the 
 
 The server's layout records the box of each block with the editor path it came from (`rs:<path>` or `bul:<bullet id>`), so the boxes follow the real line breaks of the .docx and .pdf. Cover letters have their own editor, so their pages carry no links.
 
+## 24. Analyze every saved job at once (Dec 12, 2026)
+
+Applications › To apply has the same button as a New listings section: *Analyze all N* with its cost, at the right of the section title, for saved jobs with a posting link that have not been read yet (up to 8 at a time, like New listings). It reads each posting in turn, shows progress in a toast, then replaces the listing priority with the Fit (the blue ring); a posting that cannot be read is named in the toast so it can be pasted on its job page. It appears only when Claude is set up.
+

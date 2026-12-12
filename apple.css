@@ -1971,3 +1971,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .wk-h{flex-wrap:wrap}
 }
 .chartbox svg text,.chartbox .mark,.chartbox .goal,.chartbox .gl{pointer-events:none}
+/* Dec 12 · Applications › To apply: Analyze sits at the right of the section title, as in New listings (DESIGN.md §24) */
+.tsec-hrow{display:flex;align-items:center;gap:12px;min-height:28px}
+.tsec-hrow .tsec-h{flex:1 1 auto;min-width:0}
+.tsec-hrow .lsec-ab{flex:none;min-height:26px;padding:0 12px;gap:0}

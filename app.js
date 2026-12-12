@@ -1495,11 +1495,12 @@ R.table = () => {
     const T = TSEC[k], sort = (S.ui.sorts || {})[k] || T.def, rows = sortRows(all.filter(T.filter), sort);
     const open = single || ((S.ui.tsec || {})[k] !== undefined ? S.ui.tsec[k] : k !== 'closed'), lim = UI.limits['tsec-' + k] || 25, shown = rows.slice(0, lim);
     const head = `<button class="tsec-h" type="button" data-tsec="${k}" aria-expanded="${open}" ${single ? 'disabled' : ''}><span class="tsec-t">${T.title}</span><span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>${single ? '' : '<span class="car" aria-hidden="true">›</span>'}</button>`;
-    if (!open) return `<section class="tsec s-${k}" aria-label="${T.title}">${head}</section>`;
+    const hrow = `<div class="tsec-hrow">${head}${k === 'todo' && open ? analyzeAppsBtn(rows) : ''}</div>`;
+    if (!open) return `<section class="tsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
       <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
-    return `<section class="tsec s-${k}" aria-label="${T.title}">${head}${table}</section>`;
+    return `<section class="tsec s-${k}" aria-label="${T.title}">${hrow}${table}</section>`;
   }).join('')}</div>`;
 };
 
@@ -1714,6 +1715,20 @@ function decisive(l) {
 /* Listing priority sees only the listing and agrees only loosely with Fit (Insights), so the top of a group is worth
    reading in full. One click analyzes the unanalyzed ones (about $0.002 each through the API). */
 const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== false && !l.permit && !(kitOf(l) || {}).analyzed;
+/* Applications › To apply: the same one-click analysis for saved jobs not read yet (DESIGN.md §24). */
+const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}).analyzed;
+function analyzeAppsBtn(rows) {
+  if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
+  const todo = rows.filter(canAnalyzeApp).slice(0, 8); if (!todo.length) return '';
+  return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? '1' : todo.length === rows.filter(canAnalyzeApp).length && todo.length > 1 ? 'all ' + todo.length : todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+}
+async function runAnalyzeApps(ids) {
+  if (UI.analyzing || !HOOKS.analyzeListings) return;
+  const apps = ids.map((id) => S.apps.find((a) => a.id === id)).filter(Boolean);
+  if (!apps.length) return;
+  UI.analyzing = true; render();
+  try { await HOOKS.analyzeListings(apps); } finally { UI.analyzing = false; render(); }
+}
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   const todo = items.filter(canAnalyze).slice(0, 8); if (!todo.length) return '';
@@ -2539,6 +2554,7 @@ document.addEventListener('click', (e) => {
   const ts = t.closest('[data-tsec]'); if (ts) { const k = ts.dataset.tsec; S.ui.tsec = Object.assign({}, S.ui.tsec, { [k]: ts.getAttribute('aria-expanded') !== 'true' }); save(); render(); const b = $(`[data-tsec="${k}"]`); if (b) b.focus(); return; }
   const tr = t.closest('[data-trackl]'); if (tr) return trackListings([tr.dataset.trackl], 'saved');
   const am = t.closest('[data-analyze-many]'); if (am) return runAnalyze(am.dataset.analyzeMany.split(','));
+  const anA = t.closest('[data-analyze-apps]'); if (anA) return runAnalyzeApps(anA.dataset.analyzeApps.split(','));
   const ra = t.closest('[data-reanalyze]'); if (ra) return reanalyzeKeys(ra.dataset.reanalyze.split('\n'));
   const dl = t.closest('[data-dismissl]'); if (dl) { const lid = dl.dataset.dismissl; return menuAt(dl, 'Why not interested?', dismissItems(), (r) => { dismissListings([lid], r); location.hash = '#inbox'; }); }
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }

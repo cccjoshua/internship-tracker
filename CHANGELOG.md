@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.14.2 · Analyze every saved job at once (Dec 12, 2026)
+DESIGN.md §24.
+- **Applications › To apply** gets *Analyze all N* (with its cost) next to the section title, like New listings: one click reads every saved posting not analyzed yet and turns its score into a Fit.
+- Test: the button appears with the right count, and not at all when there is nothing to analyze.
+
 ## 0.14.1 · Click the page to edit it (Dec 12, 2026)
 DESIGN.md §23.
 - **Click anywhere on the resume preview to edit it.** The name, contact line, section titles, entry titles, places, dates, coursework lines, skill lines and the summary now open their field on the left, as bullets already did; a click from Review or Ask Claude switches back to Edit and opens a folded section. The focused field is shaded on the page.
