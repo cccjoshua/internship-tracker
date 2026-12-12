@@ -199,3 +199,14 @@ Companies you want the moment they open, after Simplify's open alerts and the op
 ## 17. Guided tour (Dec 12, 2026)
 
 `tour.js`. Fourteen coach marks across Dashboard, New listings, Applications, Contacts, Insights, Profile and Search. The highlighted element stays visible through a cut-out ring (tint, 12 px radius); the card is a floating layer (radius 18, layered shadow) placed beside, below or above the element, or centred when the element is hidden (phone, empty account). Steps with no element on an empty account show an alternative (Needs attention → Get started). Keyboard: → / Enter next, ← back, Esc ends, focus stays in the card. Starts after the first-run setup; again from Settings › Appearance, the shortcuts sheet (?) or Search (“tour”). Reduced motion: no ring animation.
+
+## 18. Selection in a list with a preview (Dec 12, 2026)
+
+The row shown in the preview pane (New listings, the Dashboard queue and to-do list) keeps a filled selection: `--sel-strong` background, primary-colour title, the hairlines above and below hidden so the fill reads as one shape. Hover on that row tints it slightly instead of replacing the fill. Its buttons switch to a surface fill so they stay legible on the tint. The mark follows `j`/`k`, and the row scrolls into view; closing the preview clears it. Increased contrast adds a 2 px accent ring. Row buttons that open the preview carry `aria-expanded`.
+
+## 19. Freshness: closing old saved jobs, Profile review (Dec 12, 2026)
+
+New listings expire on their own: each refresh keeps only postings from the last *windowDays* (default 10) and drops closed postings and passed deadlines. Saved applications that were never sent are what piles up, and a posting's chance of an interview falls as it ages. So once a day, on load, a saved job whose posting (or saved date, when the posting date is unknown) is older than *maxPostAge* (default 30, range 7–120) and has no future deadline is closed as “Missed deadline” with a note. It is never deleted. One toast reports the count, and Undo (⌘Z) reopens them all. With *Do it automatically* off, the Dashboard's Tidy up shows a line instead, and Cleanup lists them as checkboxes. Both settings are in Settings › Goals and reminders.
+
+The Profile drives every score and resume. When it hasn't changed in 30 days, Tidy up asks for new courses, projects, skills and results: *Review Profile* opens it, *Still accurate* waits another 30 days.
+

@@ -527,6 +527,31 @@ function scored() {
   return list;
 }
 const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no'));
+/* ---------- Freshness (DESIGN.md §19) ----------
+   New listings already expire on their own: each refresh keeps only postings from the last windowDays, and drops closed
+   postings and passed deadlines. What piles up is jobs you saved and never sent. The chance of an interview falls as a
+   posting ages, so once a saved job's posting is more than settings.maxPostAge days old (default 30; 0 = off), it is
+   closed. */
+const maxPostAge = () => { const v = S.settings.maxPostAge; return v === 0 || v === '0' ? 0 : Math.max(7, Math.min(120, +v || 30)); };
+/* Saved jobs never sent whose posting is older than the limit (no posting date: counted from the day you saved it). */
+function staleSaved() {
+  const m = maxPostAge(); if (!m) return [];
+  return S.apps.filter((a) => a.status === 'saved' && !snoozed(a)).map((a) => {
+    const d = a.posted || ((a.history || []).find((h) => h.s === 'saved') || {}).d || ''; return { a, n: d ? -daysFrom(d) : null };
+  }).filter((x) => x.n !== null && x.n > m && !(x.a.deadline && daysFrom(x.a.deadline) >= 0)).sort((x, y) => y.n - x.n);
+}
+/* Once a day (on by default; Settings › Job search): close those as “Missed deadline”, with Undo. Nothing is deleted:
+   they stay in Closed and in your statistics, and reopen from their ⋯ menu. A future deadline keeps a job open. */
+function autoTidy() {
+  if (S.settings.autoCloseOld === false || !maxPostAge()) return;
+  const today = iso(TODAY); if (S.settings.tidyRan === today) return;
+  const L = staleSaved(); S.settings.tidyRan = today;
+  if (!L.length) { save(); return; }
+  checkpoint(true);
+  for (const { a, n } of L) { setStatus(a, 'missed'); a.notes = ((a.notes || '').trim() + `\nClosed automatically on ${today}: saved but not sent, posted ${n} days ago.`).trim(); }
+  save(); render();
+  toast(`Closed ${plural(L.length, 'saved job')} posted over ${maxPostAge()} days ago and never sent: ${L.slice(0, 3).map((x) => x.a.company).join(', ')}${L.length > 3 ? '…' : ''}`, true);
+}
 /* Listing priority label (Apply now / Tailor first / Low priority). An analyzed posting that fails an eligibility check
    (studio.js computes it from your Profile) is "Not eligible", whatever its priority score. */
 const eligOf = (x) => (HOOKS.verdictOf ? HOOKS.verdictOf(x) : null);
@@ -801,8 +826,8 @@ R.dashboard = () => {
   const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
   const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
   const qli = (x) => x.kind === 'app'
-    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
+    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + x.a.id}"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
+    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek" aria-expanded="${UI.peek === 'l:' + x.l.id}"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
   /* Row actions are never filled (DESIGN.md §6); the queue order already puts the next action first. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x) => qli(x)).join('')}</ul>
@@ -840,6 +865,7 @@ R.dashboard = () => {
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
   const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
+  { const st = staleSaved(); if (st.length) tidy.unshift({ tone: 'info', text: `${plural(st.length, 'saved job')} posted over ${maxPostAge()} days ago and not sent yet. Late applications rarely get a reply: apply this week or close them.`, action: 'stale-saved', label: 'Review' }); }
   const staleKeys = Object.keys(KIT).filter((k) => KIT[k].stale);
   if (staleKeys.length) {
     /* One link per job, named by company and the start of the role ("Qualcomm · Deep Learning…") so repeats are told apart. */
@@ -1071,6 +1097,10 @@ function showCleanup() {
       <div class="dh-acts"><a class="btn sm" href="${jobHref(a.id)}" data-close-dlg>Add the description</a></div></li>`).join('');
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Clean up your data</h2>
     <p class="sub">Rates on the Insights page count every open application. Long-quiet ones and ones with no posting saved make them less reliable. Nothing changes until you press a button, and Undo works.</p>
+    ${(() => { const st = staleSaved(); return st.length ? `<section><h3>Saved, never sent, posted ${maxPostAge()}+ days ago <small class="sub">${st.length}</small></h3>
+      <p class="sub">Close them as “Missed deadline”. They stay in Closed; reopen one from its ⋯ menu if you still want it.</p>
+      <ul class="dh-list">${st.map(({ a, n }) => `<li class="dh-row"><label class="dh-main cl-pick"><input type="checkbox" data-co="${esc(a.id)}" checked> <span><b>${esc(a.company)}</b> <span>${esc(a.role)}</span><span class="sub"> · posted ${n} days ago</span></span></label></li>`).join('')}</ul>
+      <div class="row"><button class="btn primary sm" type="button" data-co-close>Close ${st.length === 1 ? 'it' : 'selected'}</button></div></section>` : ''; })()}
     <section><h3>No reply for ${QUIET_DAYS}+ days <small class="sub">${quiet.length}</small></h3>
       ${quiet.length ? `<p class="sub">Close them as “No response”. Most employers that have not answered in a month will not. They stay in Closed and still count in your rates; reopen one any time from its ⋯ menu.</p>
       <ul class="dh-list">${q}</ul><div class="row"><button class="btn sm" type="button" data-cl-all>Select all</button><button class="btn sm" type="button" data-cl-none>Select none</button><button class="btn primary sm" type="button" data-cl-close>Close selected as No response</button></div>` : '<p class="empty">None.</p>'}</section>
@@ -1083,6 +1113,12 @@ document.addEventListener('click', (e) => {
   const t = e.target; if (!t.closest || !t.closest('#dlg')) return;
   if (t.closest('[data-close-dlg]')) { $('#dlg').close(); return; }
   if (t.closest('[data-cl-all]') || t.closest('[data-cl-none]')) { const on = !!t.closest('[data-cl-all]'); $$('#dlg [data-cl]').forEach((c) => { c.checked = on; }); return; }
+  if (t.closest('[data-co-close]')) {
+    const ids = $$('#dlg [data-co]').filter((c) => c.checked).map((c) => c.dataset.co); if (!ids.length) return toast('Nothing selected');
+    checkpoint(); let n = 0;
+    for (const a of S.apps) if (ids.includes(a.id) && a.status === 'saved') { setStatus(a, 'missed'); n++; }
+    save(); $('#dlg').close(); render(); return toast(`${plural(n, 'saved job')} closed as Missed deadline`, true);
+  }
   if (t.closest('[data-cl-close]')) {
     const ids = $$('#dlg [data-cl]').filter((c) => c.checked).map((c) => c.dataset.cl); if (!ids.length) return toast('Nothing selected');
     checkpoint(); let n = 0;
@@ -1663,7 +1699,7 @@ function unsave(a) {
 const PK = { cache: new Map() };
 function openPeek(ref) { const was = UI.peek; UI.peek = ref; render(); const h = $('#pkTitle'); if (h && was !== ref) h.focus(); }
 function closePeek(restore = true) {
-  if (!UI.peek) return; const ref = UI.peek; UI.peek = null; renderPeek(); $$('.lrow.peeking').forEach((r) => r.classList.remove('peeking'));
+  if (!UI.peek) return; const ref = UI.peek; UI.peek = null; renderPeek(); $$('.peeking').forEach((r) => r.classList.remove('peeking'));
   $$('[data-peek][aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
   if (restore) { const b = $(`[data-peek="${CSS.escape(ref)}"]`); if (b) b.focus(); }
 }
@@ -1679,7 +1715,7 @@ document.addEventListener('pointerdown', (e) => {
 function peekStep(dir) {
   const refs = $$('[data-peek]').map((b) => b.dataset.peek).filter((r, i, arr) => arr.indexOf(r) === i); if (!refs.length) return;
   const i = refs.indexOf(UI.peek), n = refs[i < 0 ? 0 : Math.max(0, Math.min(refs.length - 1, i + dir))];
-  if (n === UI.peek) return; openPeek(n); const row = $(`.lrow[data-ref="${CSS.escape(n)}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
+  if (n === UI.peek) return; openPeek(n); const row = $(`[data-ref="${CSS.escape(n)}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
 }
 function peekItem() {
   if (!UI.peek) return null; const [k, id] = UI.peek.split(':');
@@ -1784,6 +1820,8 @@ R.settings = () => {
   <section class="panel" id="s-goals"><h2>Goals and reminders ${eff(true)}</h2>
     <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}
       ${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
+      ${numField('p-maxage', 'Close saved jobs not sent once the posting is older than (days)', 'maxPostAge', 7, 120, 'Interview chances fall as a posting ages. Closed as “Missed deadline”, never deleted; a future deadline keeps a job open.')}
+      <label class="switch"><input type="checkbox" id="p-autoclose" ${st.autoCloseOld !== false ? 'checked' : ''}> Close them automatically once a day, with Undo (off: the Dashboard asks first)</label>
       ${numField('p-sstale', 'Remind me about a saved application after (days)', 'savedStaleDays', 2, 30)}${numField('p-slimit', 'Saved list limit', 'savedLimit', 3, 60, 'Saved applications lead today’s queue. Past the limit, the dashboard asks you to apply or drop a few first.')}</div>
     <div class="field"><span>Desktop notifications</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new “Apply now” matches</label>
       <span class="hint">${notifState}</span>${st.notify && 'Notification' in window && Notification.permission === 'granted' ? '<div class="row"><button class="btn sm" type="button" data-action="notify-test">Send a test notification</button></div>' : ''}</div></section>
@@ -2422,6 +2460,8 @@ document.addEventListener('click', (e) => {
     if (k === 'force-save') { force = true; return $('#appForm').requestSubmit(); }
     if (k === 'force-dates') { forceDates = true; return $('#appForm').requestSubmit(); }
     if (k === 'watch-add') return watchDialog('');
+    if (k === 'stale-saved') return showCleanup();
+    if (k === 'profile-ok') { checkpoint(true); S.settings.profileReviewed = iso(TODAY); save(); render(); return toast('Profile marked as reviewed. Next reminder in 30 days.', true); }
     if (k === 'clear-filters') { S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); render(); return; }
     if (k === 'theme') return cycleTheme();
     if (k === 'view-menu') {
@@ -2527,6 +2567,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.wa) { const k = t.dataset.wa; return setWa({ [k]: t.type === 'checkbox' ? t.checked : t.value }); }
   if (t.dataset.cptF) { const i = +t.closest('[data-cpt]').dataset.cpt, cpt = (waOf().cpt || []).map((c) => Object.assign({}, c)); cpt[i] = Object.assign(cpt[i] || {}, { [t.dataset.cptF]: t.type === 'checkbox' ? t.checked : t.value }); return setWa({ cpt }); }
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
+  if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }
@@ -2733,6 +2774,7 @@ document.addEventListener('submit', async (e) => {
   setSaved(Store.mode === 'file' ? 'Saved to data/tracker.json' : 'Saved in this browser only', Store.mode !== 'file');
   if (Store.mode === 'file' && (!user || user.v !== SCHEMA)) save();
   if (!S.settings.onboarded && !S.apps.length) showOnboarding(1);
+  else setTimeout(autoTidy, 1200); // the daily tidy-up runs after the first paint, so its toast is seen
   notifyCheck();
   ingestClips();
   backfillFacts();

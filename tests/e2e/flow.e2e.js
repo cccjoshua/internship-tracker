@@ -257,6 +257,35 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.tour').count(), 0, 'Esc ends the tour');
   step('guided tour walks across pages and closes with Esc');
 
+  // Selection: the row shown in the preview carries the selection fill, follows j, and clears when the preview closes
+  await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
+  await p.locator('.lrow .lmain').first().click();
+  await p.waitForSelector('.lrow.peeking');
+  const selBg = () => p.evaluate(() => { const r = document.querySelector('.lrow.peeking'); return r ? getComputedStyle(r).backgroundColor : ''; });
+  assert.ok(!/rgba\(0, 0, 0, 0\)|transparent/.test(await selBg()), 'the previewed row is filled');
+  assert.equal(await p.locator('.peeking').count(), 1, 'exactly one selected row');
+  const first = await p.locator('.lrow.peeking').getAttribute('data-ref');
+  await p.mouse.move(2, 2); await p.keyboard.press('j'); await p.waitForTimeout(300);
+  assert.notEqual(await p.locator('.lrow.peeking').getAttribute('data-ref'), first, 'j moves the selection');
+  assert.equal(await p.locator('.peeking').count(), 1, 'still one selected row');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  assert.equal(await p.locator('.peeking').count(), 0, 'closing the preview clears the selection');
+  step('selection: the previewed row is filled, follows j, clears on close');
+
+  // Freshness: a saved job never sent, posted 60 days ago, is closed once a day on load, and Undo brings it back
+  await p.evaluate(() => {
+    const d = new Date(); d.setDate(d.getDate() - 60); const old = d.toISOString().slice(0, 10);
+    window.IAT.S.apps.push({ id: 'oldsaved1', company: 'Fictional Stale Co', role: 'Data Intern', track: 'DA', status: 'saved', priority: 2, sponsor: 'unknown', location: '', url: '', posted: old, deadline: '', applied: '', resume: '', notes: '', nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [{ s: 'saved', d: old }] });
+    window.IAT.S.settings.tidyRan = ''; window.IAT.save();
+  });
+  await p.waitForTimeout(800);
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForFunction(() => (window.IAT.S.apps.find((a) => a.id === 'oldsaved1') || {}).status === 'missed', null, { timeout: 8000 });
+  assert.match(await p.locator('#toast').innerText(), /Closed 1 saved job posted over 30 days ago/);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'Undo reopens it');
+  step('freshness: an old saved job is closed once a day, with Undo');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

@@ -47,6 +47,8 @@
     followUpDays: 14,
     staleDays: 45,
     savedStaleDays: 7,
+    maxPostAge: 30,           // saved jobs not sent close once their posting is older than this (0 = never)
+    autoCloseOld: true,       // ... once a day, with Undo; off: the Dashboard asks first
     savedLimit: 15,
     dailyGoal: 3,
     weeklyGoal: 10,

@@ -1604,10 +1604,18 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
   .lrow:hover .an-btn,.lrow .an-btn:focus-visible{opacity:1}
 }
 .lsec-hrow.has-ab>.lsec-h .car{position:absolute;right:14px;top:50%;margin:-8px 0 0}
-/* No mark is left on a row after viewing it, on any page: rows only respond to the pointer */
-.lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked,
-tr.peeking,tr.peeking td,.card.peeking{box-shadow:none;background:transparent;outline:none}
-@media (hover:hover){.lrow.peeking:hover,.tmatch li.peeking:hover,.todo li.peeking:hover,tr.peeking:hover td{background:var(--row-hover)}}
+/* Selection (DESIGN.md §18). The row shown in the preview, and rows picked in Select mode, carry the selection fill,
+   as in Mail and Reminders: the stronger accent fill (16% light, 30% dark), clearly apart from the 7% pointer hover and
+   the same family as the sidebar's selected page. No stripes or outlines. It follows j / k and clears when the
+   preview closes. */
+.lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked{background:var(--sel-strong);box-shadow:none;outline:none}
+.lrow.peeking .lmain b,.tmatch li.peeking .what b,.todo li.peeking .what b{color:var(--ink)}
+@media (hover:hover){.lrow.peeking:hover,.tmatch li.peeking:hover,.todo li.peeking:hover,.lrow.picked:hover{background:color-mix(in srgb,var(--sel-strong) 100%,var(--accent) 5%)}}
+/* The row's own hairline and the next row's merge into the fill, so the selection reads as one shape */
+.lrow.peeking,.lrow.peeking+.lrow,.lrow.picked,.lrow.picked+.lrow,
+.tmatch li.peeking,.tmatch li.peeking+li,.todo li.peeking,.todo li.peeking+li{border-top-color:transparent}
+@media (hover:hover) and (pointer:fine){.lrow.peeking .an-btn{opacity:1}}
+@media (prefers-contrast:more){.lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked{box-shadow:inset 0 0 0 2px var(--accent)}}
 
 /* ======================================================================================================
    Consistency pass (Dec 12, 2026) — one look per control, on every page. See DESIGN.md §12.
@@ -1860,3 +1868,8 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .watch-l .w-st{grid-column:1;grid-row:auto}
   .watch-l .w-acts{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap}
 }
+/* On a selected row, tinted buttons sit on the card colour so they stay distinct from the selection fill */
+.lrow.peeking .btn:not(.primary):not(.plain):not(.ghost):not(.danger),.lrow.picked .btn:not(.primary):not(.plain):not(.ghost):not(.danger),
+.tmatch li.peeking .btn:not(.primary):not(.plain):not(.ghost),.todo li.peeking .btn:not(.primary):not(.plain):not(.ghost){background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+/* Dec 12 · two buttons on a Tidy up line stay side by side (DESIGN.md §19) */
+.todo-l .mini.nowrap{flex-wrap:nowrap;flex-shrink:0}

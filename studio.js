@@ -2361,6 +2361,12 @@ I.HOOKS.todo = () => {
   if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
   if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
   if (sent.length) out.push({ tone: 'info', text: `${plural(sent.length, 'sent resume')} (${names(sent)}) state facts you have since changed. Be ready to explain them in an interview.`, href: '#docs', label: 'See which' });
+  /* Monthly Profile review (DESIGN.md §19): scores, eligibility and every resume come from the Profile, so a Profile
+     untouched for 30 days asks for this term's courses, projects and skills. “Still accurate” waits another 30 days. */
+  const touched = [P.data && P.data.updatedAt ? String(P.data.updatedAt).slice(0, 10) : '', I.S.settings.profileReviewed || ''].sort().pop();
+  const ago = touched ? -I.daysFrom(touched) : null;
+  if (ago !== null && ago >= 30) out.push({ tone: 'info', html: `Profile last updated ${ago} days ago. Add this term’s courses, projects and skills so scores and resumes stay current.`,
+    btn: '<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="profile-ok">Still accurate</button><a class="btn sm" href="#profile">Review</a></span>' });
   return out;
 };
 

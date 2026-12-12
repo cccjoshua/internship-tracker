@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.12.1 · Selection mark and a monthly tidy-up (Dec 12, 2026)
+DESIGN.md §18–19.
+- **Selected row.** The row shown in the preview keeps a filled selection mark, which follows `j`/`k` and clears when the preview closes.
+- **Old saved jobs close themselves.** Once a day, saved jobs you never sent whose posting is over 30 days old (and with no future deadline) move to Closed as “Missed deadline”, with one Undo. Nothing is deleted. The limit and the automatic step are in Settings › Goals and reminders; with it off, Tidy up and Cleanup ask first.
+- **Profile review.** When the Profile hasn't changed in 30 days, Tidy up asks you to add this term's courses, projects and skills, or confirm it is still accurate.
+
 ## 0.12.0 · Contacts, Watchlist, follow-ups and a guided tour (Dec 12, 2026)
 What the leading trackers (Huntr, Teal, Simplify, Careerflow) do well, brought in where it fits a local, private tracker. DESIGN.md §15–17.
 - **Contacts page.** Everyone from every application in one table: filter to follow-ups due or referrals, email or open a profile, and log a conversation with *Contacted today*. Contacts are searchable in ⌘K; `G C` opens the page.
