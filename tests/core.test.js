@@ -301,6 +301,16 @@ test('reply timing leaves out imported same-day placeholder dates', () => {
   assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 10); assert.equal(r.replyDatePlaceholders, 2);
 });
 
+test('outcome comparisons include Fit band and where the job was found', () => {
+  const mk = (o, adv) => Object.assign({ status: adv ? 'oa' : 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: adv ? 'oa' : 'rejected', d: '2026-10-10' }] }, o);
+  const apps = [...Array(6)].map((_, i) => mk({ fit: 80, source: 'greenhouse.io' }, i < 3)).concat([...Array(6)].map(() => mk({ fit: 40, source: '' }, false)), [mk({ fit: null, source: 'notion' }, false)]);
+  const r = C.outcomeInsights(apps, { fitOf: (a) => a.fit, fitCut: { top: 75, low: 55 } });
+  const fit = r.levers.find((L) => L.key === 'fit'), src = r.levers.find((L) => L.key === 'source');
+  assert.deepEqual(fit.groups.map((g) => [g.k, g.n, g.adv]), [['strong', 6, 3], ['weak', 6, 0]]);
+  assert.equal(fit.groups[0].label, 'Strong fit (75+)'); assert.equal(fit.unknown, 1, 'no Fit: left out and counted');
+  assert.deepEqual(src.groups.map((g) => [g.k, g.n]), [['app', 6], ['site', 6], ['import', 1]]);
+});
+
 test('reply timing also leaves out reply dates marked as estimated', () => {
   const r = C.outcomeInsights([
     { status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-20', est: true }] },

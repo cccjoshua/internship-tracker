@@ -1188,6 +1188,13 @@
       [['early', 'Within 7 days of posting'], ['late', '8 or more days after posting']]);
     split('referral', 'Referral', (a) => (a.contacts || []).some((c) => c && c.referred) || a.referral ? 'ref' : (a.contacts || []).length ? 'contact' : 'cold', [['ref', 'With a referral'], ['contact', 'With a contact, no referral'], ['cold', 'Cold application']]);
     split('track', 'Track', (a) => a.track || null, [['SWE', 'Software Eng.'], ['DE', 'Data Eng.'], ['DA', 'Data Analyst'], ['DS', 'Data Science'], ['BIE', 'BI Engineer']]);
+    /* Fit of the analyzed posting when you applied, cut at your own Top and Minimum scores (Settings › Scoring). */
+    const fitOf = opt.fitOf || (() => null), cut = opt.fitCut || { top: 75, low: 55 };
+    split('fit', 'Fit when you applied', (a) => { const f = fitOf(a); return typeof f !== 'number' ? null : f >= cut.top ? 'strong' : f >= cut.low ? 'fair' : 'weak'; },
+      [['strong', `Strong fit (${cut.top}+)`], ['fair', `Fair fit (${cut.low}–${cut.top - 1})`], ['weak', `Weak fit (under ${cut.low})`]]);
+    /* Where the job came from: the in-app feed (or typed in), a careers site through the extension, or the Notion import. */
+    split('source', 'Where you found it', (a) => a.source === 'notion' ? 'import' : a.source && !['simplify', 'example'].includes(a.source) ? 'site' : 'app',
+      [['app', 'New listings or added by hand'], ['site', 'Clipped from a careers site'], ['import', 'Imported from Notion']]);
     /* Reply timing: imported records (Notion) often carry the import day as every date, so a same-day reply there
        is a placeholder, not a fact. Those are left out and counted. */
     let placeholders = 0;

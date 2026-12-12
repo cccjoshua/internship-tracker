@@ -6,6 +6,16 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.14.0 · Insights you can drill into (Dec 12, 2026)
+DESIGN.md §22.
+- **Open a week.** Select a bar in Applications by week sent (or press Enter on it) to list that week's applications with track, Fit, resume, day sent and outcome; Done or Escape closes it.
+- **Resume change markers** on the weekly chart, so you can compare results before and after a base resume change.
+- **New comparisons:** Fit when you applied (strong, fair, weak, at your own score cut-offs) and where you found the job (in-app, careers site, Notion import).
+- **Only what the data supports:** comparisons without enough decided applications move to one "Not enough data yet" line, and groups say how many more they need.
+- **Waiting for a reply** uses your own follow-up and close marks.
+- **Export PDF** for a career advisor or mentor.
+- Fixes: number labels above the bars no longer block clicks; the chart is announced as a group of buttons. No WCAG 2.2 AA issues on 14 views in light and dark mode. New unit test (Fit and source comparisons) and end-to-end test (open a week by mouse and keyboard, close with Done and Escape).
+
 ## 0.13.1 · Profile is about you, Settings is about the app (Dec 12, 2026)
 DESIGN.md §21.
 - **Profile** now holds every fact about you: Work authorization (eligibility answers and the F-1 timeline) and the base resume per track moved here from Settings, and *What you are after* sits with what you are looking for. Its sidebar is grouped: about you, resume content, how documents are written, import / export.

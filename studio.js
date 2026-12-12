@@ -2354,6 +2354,13 @@ I.HOOKS.analyzeListings = async (ls) => {
    Documents and base resumes that state something the Profile does not back now. Read from the server at most every
    two minutes (the Documents page keeps its own fresh copy). */
 const TODO = { list: null, loading: false, at: 0 };
+/* Days a base resume was saved, for markers on the Insights chart (loaded once, like Documents). */
+I.HOOKS.changeEvents = () => {
+  if (!TB.docs && !TB.loading && P.server) loadBases();
+  const out = [];
+  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${t} base resume` });
+  return out;
+};
 I.HOOKS.todo = () => {
   if (!P.data || !P.server) return [];
   if (!TODO.loading && (!TODO.list || Date.now() - TODO.at > 120000)) {

@@ -234,3 +234,17 @@ The Profile drives every score and resume. When it hasn't changed in 30 days, Ti
 
 **Dashboard.** Results uses the same outcomes as Insights, so its cells add up to the number sent (waiting, advanced, rejected, no response). It sits under whichever column is shorter. Empty counters show a grey 0 like every other cell instead of a sentence. The "sent resumes differ from your Profile" note shortens company names and can be put away with OK until another sent resume differs.
 
+## 22. Insights you can drill into (Dec 12, 2026)
+
+**A week opens its applications.** Each week's bar in *Applications by week sent* is a button (Enter or Space from the keyboard). It opens the week below the chart: company and role, track, Fit, resume (tailored or base), the day sent and the outcome, with each company opening its application. The other weeks dim; *Done*, Escape or the same bar closes it, and focus returns to the bar. On a phone the list shows company and outcome only.
+
+**Resume changes are marked.** A small marker sits on each week in which a base resume was saved (Documents), so results before and after a change can be compared. The legend names it only when there is one.
+
+**Two more comparisons.** *Fit when you applied* splits decided applications at your own Top and Minimum scores (Settings › Scoring; analyzed postings only, the rest counted as unknown). *Where you found it* splits New listings or added by hand, clipped from a careers site, and the Notion import.
+
+**Comparisons wait for data.** A comparison appears in the table only when at least two of its groups have 5 decided applications; a group short of that says how many more it needs. The rest are listed in one line under the table ("Not enough data yet: …"). Below 10 decided applications the panel says how many more are needed instead of showing an empty table.
+
+**Waiting for a reply** cuts its buckets at your own marks (follow-up after *followUpDays*, close after *staleDays*) instead of fixed 15/30 days.
+
+**Export PDF** prints the page without the sidebar, controls and open week, with a one-line header (app, page, period, date); every panel stays on one page.
+

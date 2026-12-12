@@ -1930,3 +1930,44 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 }
 .strip .sv.is-zero{color:var(--faint)}
 
+/* Dec 12 · Insights: a week's bar opens its applications; resume changes are marked (DESIGN.md §22) */
+.chartbox .stk{cursor:pointer;outline:none}
+.chartbox .stk .hit{fill:transparent;transition:fill .12s var(--ease)}
+@media (hover:hover){.chartbox .stk:hover .hit{fill:var(--fill-3)}}
+.chartbox .stk:focus-visible .hit{fill:var(--fill-3);stroke:var(--tint);stroke-width:2}
+.chartbox .stk.on .hit{fill:var(--sel)}
+.chartbox .stk.dim rect:not(.hit){opacity:.35}
+.chartbox .mark line{stroke:var(--hl);stroke-width:1.5;stroke-dasharray:2 3}
+.chartbox .mark path{fill:var(--hl)}
+.legend i.mk{width:0;height:0;border-radius:0;background:none;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--hl);vertical-align:0}
+.wk-detail{margin-top:12px;border-top:.5px solid var(--line);padding-top:12px}
+.wk-h{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.wk-h b{font-size:15px;font-weight:600}
+.wk-h .sub{font-size:13px;color:var(--muted)}
+.wk-t td.co{min-width:220px}
+.oc-t{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.oc-t i{width:8px;height:8px;border-radius:50%}
+.ins-wait{margin:10px 0 0;font-size:13px;line-height:18px;color:var(--muted);text-wrap:pretty}
+.ins-wait b{color:var(--ink);font-weight:600}
+.ins-head .grow{flex:1}
+.print-only{display:none}
+@media print{
+  @page{margin:14mm}
+  body,.app,main{background:#fff!important}
+  .rail,.top .top-acts,#addBtn,.tabbar,.peek,.toast,.stub-banner,.ins-head .segctl,.ins-head button,.ins-acts,.wk-detail,.panel-foot,.ins-card .btn,.agree,.ins-page details{display:none!important}
+  .print-only{display:block}
+  .ins-print-h{font-size:11px;color:#555;margin:0 0 8px}
+  .ins-page{gap:10px}
+  .ins-page .panel{break-inside:avoid;box-shadow:none!important;border:.5px solid #ccc;background:#fff!important}
+  .chartbox .stk.dim rect{opacity:1}
+}
+@media (max-width:700px){
+  .wk-t thead{display:none}
+  .wk-t,.wk-t tbody{display:block;width:100%}
+  .wk-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 0;border-top:.5px solid var(--line)}
+  .wk-t tr>td{padding:0!important;border:0!important}
+  .wk-t tr>td:nth-child(2),.wk-t tr>td:nth-child(3),.wk-t tr>td:nth-child(4),.wk-t tr>td:nth-child(5){display:none}
+  .wk-t td.co{min-width:0}
+  .wk-h{flex-wrap:wrap}
+}
+.chartbox svg text,.chartbox .mark,.chartbox .goal,.chartbox .gl{pointer-events:none}

@@ -305,6 +305,22 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(res.sum, res.n, 'Results cells add up to the applications sent');
   step('profile and settings: facts in Profile, app behaviour in Settings; Results add up');
 
+  // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
+  await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);
+  const bar = p.locator('[data-wk]').last();
+  assert.ok(await bar.count(), 'weeks with applications are buttons');
+  await bar.click(); await p.locator('#wkDetail').waitFor({ timeout: 3000 });
+  assert.match(await p.locator('#wkDetail').innerText(), /Week of/);
+  assert.equal(await p.locator('[data-wk][aria-pressed="true"]').count(), 1, 'the open week is marked');
+  await p.click('[data-wk-close]'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#wkDetail').count(), 0, 'Done closes it');
+  await p.locator('[data-wk]').last().focus(); await p.keyboard.press('Enter'); await p.locator('#wkDetail').waitFor({ timeout: 3000 });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#wkDetail').count(), 0, 'Escape closes it');
+  assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.dataset.wk ? 'bar' : 'other'), 'bar', 'focus returns to the bar');
+  assert.ok(await p.locator('[data-action="ins-print"]').count(), 'Export PDF is offered');
+  step('insights: a week opens its applications; keyboard and Escape work; PDF export');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

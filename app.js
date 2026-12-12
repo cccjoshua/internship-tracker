@@ -782,7 +782,8 @@ function weekSvg(width) {
   const mx = Math.max(goalW, ...wk.map((w) => Math.max(w.c, w.r || 0))), top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2;
   const W = Math.max(280, Math.round(width)), H = 160, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
   const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (UI.week.stacked ? `. Reached an assessment or interview: ${wk.map((w) => w.seg.adv).join(', ')}` : '') + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${desc}">`;
+  /* With selectable weeks the chart is a group of buttons, not a picture (an image cannot hold controls). */
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`;
   for (const g of [0, top / 2, top]) svg += `<line class="gl" x1="${L}" x2="${W - Rp}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
   const cx = (i) => L + bw * i + bw / 2;
   const stacked = UI.week && UI.week.stacked;
@@ -792,7 +793,8 @@ function weekSvg(width) {
       /* One week's applications, stacked by what has happened to them since (DESIGN.md §20). */
       let y0 = T + ph;
       const tip = `${w.c} sent the week of ${w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ` + OUTCOMES.filter(([o]) => w.seg[o]).map(([o, l]) => `${w.seg[o]} ${l.toLowerCase()}`).join(', ');
-      svg += `<g class="stk"><title>${tip}</title>`;
+      const on = UI.week.sel === iso(w.d);
+      svg += `<g class="stk${UI.week.sel && !on ? ' dim' : ''}${on ? ' on' : ''}" data-wk="${iso(w.d)}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(tip)}. Show these applications."><title>${tip}</title><rect class="hit" x="${cx(i) - bw / 2 + 2}" y="${T}" width="${bw - 4}" height="${ph}" rx="4"/>`;
       for (const [o, , col] of OUTCOMES) { const n = w.seg[o]; if (!n) continue; const hh = ph * (n / top); y0 -= hh; svg += `<rect x="${x}" y="${y0}" width="${bwid}" height="${Math.max(0, hh - 1)}" style="fill:${col}"/>`; }
       svg += '</g>';
     } else svg += `<rect class="bar${i === last ? ' now' : ''}" x="${x}" y="${T + ph - h}" width="${bwid}" height="${h}" rx="2"><title>${w.c} sent${hasR ? ` · ${w.r} reached an assessment or interview` : ''}</title></rect>`;
@@ -803,10 +805,17 @@ function weekSvg(width) {
     svg += `<polyline class="prog" fill="none" points="${wk.map((w, i) => `${cx(i)},${y(w.r)}`).join(' ')}"/>`;
     wk.forEach((w, i) => { if (w.r) svg += `<circle class="prog-d" cx="${cx(i)}" cy="${y(w.r)}" r="3"/>`; });
   }
+  for (const m of (UI.week.marks || [])) { const x = cx(m.i) - bw / 2; svg += `<g class="mark"><title>${fmt(m.d)}: ${m.what.join(', ')} changed</title><line x1="${x}" x2="${x}" y1="${T - 4}" y2="${T + ph}"/><path d="M${x - 4} ${T - 10}h8l-4 6z"/></g>`; }
   if (goalW) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
   return svg + '</svg>';
 }
-function fitChart() { const box = $('#weekChart'); if (box && box.clientWidth) box.innerHTML = weekSvg(box.clientWidth); }
+function fitChart() {
+  const box = $('#weekChart'); if (!box || !box.clientWidth) return;
+  /* Redrawn at the real width: keep keyboard focus on the same week's bar. */
+  const ae = document.activeElement, keep = ae && box.contains(ae) && ae.dataset ? ae.dataset.wk : UI.wkFocus || '';
+  box.innerHTML = weekSvg(box.clientWidth); UI.wkFocus = '';
+  if (keep) { const g = box.querySelector(`[data-wk="${keep}"]`); if (g) g.focus(); }
+}
 
 R.dashboard = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
@@ -1046,25 +1055,31 @@ R.insights = () => {
   const W = 12, start = weekStart(); start.setDate(start.getDate() - 7 * (W - 1));
   const wk = Array.from({ length: W }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0, seg: { adv: 0, rej: 0, none: 0, early: 0 } }; });
   const wi = (s) => { const d = parse(s); if (!d) return -1; const i = Math.floor((d - start) / (7 * 864e5)); return i >= 0 && i < W ? i : -1; };
-  for (const a of appliedA) { const i = wi(sentOn(a)); if (i >= 0) { wk[i].c++; wk[i].seg[outcomeOf(a)]++; } }
-  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0), stacked: true };
+  for (const a of appliedA) { const i = wi(sentOn(a)); if (i >= 0) { wk[i].c++; wk[i].seg[outcomeOf(a)]++; (wk[i].apps = wk[i].apps || []).push(a); } }
+  /* Changes worth comparing before and after: each day a base resume was saved (Documents). */
+  const marks = []; for (const ev of (HOOKS.changeEvents ? HOOKS.changeEvents() : [])) { const i = wi(ev.d); if (i < 0) continue; const m = marks.find((x) => x.i === i); if (m) { if (!m.what.includes(ev.what)) m.what.push(ev.what); } else marks.push({ i, d: ev.d, what: [ev.what] }); }
+  const selKey = UI.insWeek && wk.some((w) => iso(w.d) === UI.insWeek && w.c) ? UI.insWeek : '';
+  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0), stacked: true, marks, sel: selKey };
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
   const activity = `<section class="panel chart"><h2>Applications by week sent <small>last 12 weeks · ${last4} in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? '<span><i class="dash"></i>Weekly goal</span>' : ''}</div>
-    <p class="hint">Each bar is one week’s applications, coloured by what has happened to them since. Recent weeks are mostly “too early”; read results from the older weeks.</p></section>`;
+    <div class="legend">${OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? '<span><i class="dash"></i>Weekly goal</span>' : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<p class="hint">Each bar is one week’s applications, coloured by what has happened to them since; select a bar to see them. Recent weeks are mostly “too early”, so read results from the older weeks${marks.length ? ', and compare the weeks before and after a resume change' : ''}.</p>`}</section>`;
   /* Waiting for a reply, by age: what to follow up on and what to close. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
   const age = (a) => sentAge(a);
-  const buckets = [['0–7 days', 0, 7], ['8–14 days', 8, 14], ['15–30 days', 15, 30], ['Over 30 days', 31, 1e9]].map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => age(a) >= lo && age(a) <= hi).length }));
+  /* Buckets cut at your own marks: follow up after followUpDays, close as No response after staleDays. */
+  const ql = quietLimit(), fuD = Math.min(fu, ql - 1);
+  const buckets = [['0–7 days', 0, 7], [`8–${fuD} days`, 8, fuD], [`${fuD + 1}–${ql - 1} days`, fuD + 1, ql - 1], [`${ql}+ days`, ql, 1e9]].filter(([, lo, hi]) => hi >= lo).map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => age(a) >= lo && age(a) <= hi).length }));
   const wmax = Math.max(1, ...buckets.map((b) => b.n)), dueFu = waitA.filter((a) => age(a) >= fu && !(a.followLog || []).length).length, old = waitA.filter((a) => age(a) >= quietLimit()).length;
   const all = insStats(appliedA);
   const waiting = `<section class="panel"><h2>Waiting for a reply <small>${plural(waitA.length, 'open application')} · by days since you applied${all.med !== null ? ` · replies usually come within ${Math.round(all.med)} days` : ''}</small></h2>
-    ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo > 30 ? ' old' : b.lo >= fu ? ' due' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
+    ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo >= ql ? ' old' : b.lo > fuD ? ' due' : ''}" title="${b.lo >= ql ? 'Past your close-as-No-response mark' : b.lo > fuD ? 'Past your follow-up mark' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
     <div class="row ins-acts">${dueFu ? `<span class="sub">${plural(dueFu, 'application')} past your ${fu}-day follow-up mark with no follow-up logged.</span><a class="btn sm" href="#dashboard">Follow up on the Dashboard</a>` : '<span class="sub">Nothing past your follow-up mark.</span>'}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
     : '<p class="empty">Nothing waiting: every application has a reply or is closed.</p>'}</section>`;
   return `<div class="ins-page">
-    <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Applications sent ${fmt(R0.from)} – ${fmt(R0.to)}, compared with the ${k} days before`}</span></div>
+    <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Applications sent ${fmt(R0.from)} – ${fmt(R0.to)}, compared with the ${k} days before`}</span><span class="grow"></span><button type="button" class="btn sm" data-action="ins-print" title="Print or save as PDF, for a career advisor or mentor">Export PDF</button></div>
+    <p class="print-only ins-print-h">Internship Tracker · Insights · ${esc(label)} · ${fmt(iso(TODAY))}</p>
     ${offerCompare()}
     <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
     ${planPanel(appliedA)}
@@ -1076,6 +1091,22 @@ R.insights = () => {
     ${agreementPanel()}
   </div>`;
 };
+/* One week's applications, opened from its bar: what each became, with what you sent. */
+function weekDetail(w) {
+  if (!w || !w.apps) return '';
+  const end = new Date(w.d); end.setDate(end.getDate() + 6);
+  const oc = Object.fromEntries(OUTCOMES.map(([o, l, col]) => [o, [l, col]]));
+  const short = { adv: 'Assessment or interview', rej: 'Rejected', none: 'No reply', early: 'Too early' };
+  const rows = w.apps.slice().sort((x, y) => sentOn(x).localeCompare(sentOn(y))).map((a) => { const o = outcomeOf(a), v = eligOf(a), t = tailoredOf(a);
+    return `<tr><td class="co"><button type="button" data-open="${a.id}" title="Open ${esc(a.company)}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}</span></td>
+      <td>${a.track ? `<span class="chip tag">${esc(a.track)}</span>` : '<span class="na-s">—</span>'}</td>
+      <td>${v && v.total !== null ? `<span class="mono">${v.total}</span>` : '<span class="na-s" title="Not analyzed">—</span>'}</td>
+      <td>${t === true ? 'Tailored' : t === false ? 'Base' : '<span class="na-s">—</span>'}</td>
+      <td class="dt">${fmt(sentOn(a))}</td>
+      <td><span class="oc-t"><i style="background:${oc[o][1]}" aria-hidden="true"></i>${short[o]}</span></td></tr>`; }).join('');
+  return `<div class="wk-detail" id="wkDetail"><div class="wk-h"><b>Week of ${fmt(iso(w.d))}</b><span class="sub">${plural(w.c, 'application')} sent ${fmt(iso(w.d))} – ${fmt(iso(end))}</span><span class="grow"></span><button type="button" class="btn sm ghost" data-wk-close>Done</button></div>
+    <div class="tscroll"><table class="calib wk-t"><thead><tr><th scope="col">Company · Role</th><th scope="col">Track</th><th scope="col">Fit</th><th scope="col">Resume</th><th scope="col">Sent</th><th scope="col">Outcome</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 /* Plan: what the current pace and rate add up to over the next four weeks, and how much the rate can be trusted. */
 function planPanel(appliedA) {
   const s = insStats(appliedA); if (s.n < 5) return '';
@@ -1216,19 +1247,25 @@ function insightTips(I0) {
 function insightsPanel() {
   /* Decided applications only: a group full of last week's applications would look worse than it is. */
   const D = S.apps.filter((a) => reached(a, 'applied') && outcomeOf(a) !== 'early');
-  const I0 = C.outcomeInsights(D, { tailoredOf, today: iso(TODAY) }), T = I0.total;
-  if (T.n < 10) return '';
+  const fitOf = (a) => { const v = eligOf(a); return v && typeof v.total === 'number' ? v.total : null; };
+  const I0 = C.outcomeInsights(D, { tailoredOf, fitOf, fitCut: { top: +S.settings.topScore || 75, low: +S.settings.minScore || 55 }, today: iso(TODAY) }), T = I0.total;
+  /* Shown only with enough to say something; until then, say how much more is needed. */
+  if (T.n < 10) return `<section class="panel a-ins"><h2>What is linked to progress <small>season</small></h2><p class="empty">Comparisons appear at 10 decided applications (sent ${MATURE}+ days ago or already answered). You have ${T.n}${T.n ? ', so ' + (10 - T.n) + ' more to go' : ''}.</p></section>`;
   const tips = insightTips(I0);
   /* Rate and its 95% range drawn on one 0–100% scale (a forest plot), so overlapping ranges read as "no clear difference". */
   const range = (g) => {
-    if (g.advRate === null) return `<span class="na-s" title="Shown from ${I0.minGroup} decided applications">—</span>`;
+    if (g.advRate === null) return `<span class="na-s">Needs ${I0.minGroup - g.n} more</span>`;
     const [lo, hi] = g.advCI, r = g.advRate;
     return `<span class="fp" role="img" aria-label="${pct0(r)}, likely ${ciText(g.advCI)}"><span class="fp-t"><i class="fp-r" style="left:${lo * 100}%;width:${Math.max(1, (hi - lo) * 100)}%"></i><i class="fp-d" style="left:${r * 100}%"></i></span><span class="fp-v mono">${pct0(r)}<span class="ci"> ${ciText(g.advCI)}</span></span></span>`;
   };
-  const rows = I0.levers.filter((L) => L.groups.length).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td class="gl">${esc(g.label)}</td><td class="n">${g.n}<span class="ph"> decided</span></td><td class="n rj">${g.n >= I0.minGroup ? pct0((g.rep - g.adv) / g.n) : '<span class="na-s">—</span>'}</td><td class="fpc">${range(g)}</td></tr>`).join('')).join('');
+  /* A comparison needs two groups with enough applications; the rest wait in one line below the table. */
+  const ready = (L) => L.groups.filter((g) => g.n >= I0.minGroup).length >= 2;
+  const waiting = I0.levers.filter((L) => L.groups.length && !ready(L));
+  const rows = I0.levers.filter((L) => L.groups.length && ready(L)).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td class="gl">${esc(g.label)}</td><td class="n">${g.n}<span class="ph"> decided</span></td><td class="n rj">${g.n >= I0.minGroup ? pct0((g.rep - g.adv) / g.n) : '<span class="na-s">—</span>'}</td><td class="fpc">${range(g)}</td></tr>`).join('')).join('');
   return `<section class="panel a-ins"><h2>What is linked to progress <small>season · ${plural(T.n, 'decided application')}</small></h2>
     ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
-    <div class="tscroll"><table class="calib ins-t ins-fp" tabindex="0"><thead><tr><th scope="col">Compared by</th><th scope="col">Group</th><th scope="col" class="n">Decided</th><th scope="col" class="n">Rejected</th><th scope="col">Reached an assessment or interview <span class="sub">· 95% range</span></th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${rows ? `<div class="tscroll"><table class="calib ins-t ins-fp" tabindex="0"><thead><tr><th scope="col">Compared by</th><th scope="col">Group</th><th scope="col" class="n">Decided</th><th scope="col" class="n">Rejected</th><th scope="col">Reached an assessment or interview <span class="sub">· 95% range</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    ${waiting.length ? `<p class="ins-wait"><b>Not enough data yet:</b> ${waiting.map((L) => `${esc(L.label)} (${L.groups.map((g) => `${esc(g.label)}: ${g.n}`).join(', ')})`).join('; ')}. Each needs ${I0.minGroup} decided applications in at least two groups.</p>` : ''}
     <p class="hint">Applications sent ${MATURE}+ days ago or already answered. Rates show from ${I0.minGroup} per group. Where two ranges overlap, the difference could be chance; a group is highlighted only when Fisher’s exact test gives p &lt; 0.05. These are associations, not causes: older applications, for example, also differ in when they were sent.</p></section>`;
 }
 /* ---------- does the listing priority point at the right jobs? ----------
@@ -2531,6 +2568,7 @@ document.addEventListener('click', (e) => {
     if (k === 'force-dates') { forceDates = true; return $('#appForm').requestSubmit(); }
     if (k === 'watch-add') return watchDialog('');
     if (k === 'stale-saved') return showCleanup();
+    if (k === 'ins-print') { UI.insWeek = ''; render(); return setTimeout(() => window.print(), 50); }
     if (k === 'sent-ack') { S.settings.sentAck = act.dataset.sig; save(); render(); return toast('Hidden until another sent resume differs from your Profile', true); }
     if (k === 'profile-ok') { checkpoint(true); S.settings.profileReviewed = iso(TODAY); save(); render(); return toast('Profile marked as reviewed. Next reminder in 30 days.', true); }
     if (k === 'clear-filters') { S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); render(); return; }
@@ -2767,6 +2805,8 @@ document.addEventListener('click', (e) => {
   S.ui.q = n; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = n; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); go('inbox');
 });
 document.addEventListener('click', (e) => {
+  const wkb = e.target.closest && e.target.closest('[data-wk],[data-wk-close]');
+  if (wkb) { const k = wkb.dataset.wk || '', prev = UI.insWeek; UI.insWeek = k && UI.insWeek !== k ? k : ''; UI.wkFocus = k || prev; render(); const f = UI.insWeek ? $(`[data-wk="${UI.insWeek}"]`) : null; if (f) { f.focus(); const d = $('#wkDetail'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; }
   const b = e.target.closest && e.target.closest('[data-insp]'); if (!b) return;
   S.ui.insP = b.dataset.insp; save(); render();
   const nb = $(`[data-insp="${b.dataset.insp}"]`); if (nb) nb.focus();
@@ -2851,4 +2891,8 @@ document.addEventListener('submit', async (e) => {
   backfillFacts();
   window.__iat = { get S() { return S; }, get F() { return F; }, Store }; // for debugging in the console
 })();
+/* A week's bar is a button: Enter or Space opens its applications, like a click. */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && UI.insWeek && e.target.closest && e.target.closest('#weekChart,#wkDetail')) { e.preventDefault(); UI.wkFocus = UI.insWeek; UI.insWeek = ''; render(); return; }
+  const g = e.target.closest && e.target.closest('[data-wk]'); if (!g || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
 })();
