@@ -294,6 +294,17 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
   step('insights: results by outcome, too-early applications kept out of the rates');
 
+  // Profile holds facts about you: the old Settings › Work authorization link opens Profile › Work authorization
+  await p.goto(base + '/#settings/workauth', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => location.hash), '#profile/auth');
+  assert.match(await p.locator('#s-auth').innerText(), /F-1 timeline/);
+  assert.equal(await p.locator('.settings:not(.pf) [data-wa]').count(), 0, 'no work-authorization fields left in Settings');
+  // Dashboard Results: the cells add up to the number sent
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
+  const res = await p.evaluate(() => { const sec = document.querySelector('.a-more'); const n = +sec.querySelector('h2 small').textContent.match(/\d+/)[0]; const cells = [...sec.querySelectorAll('.outcomes b')].map((b) => +b.textContent); return { n, sum: cells.reduce((t, x) => t + x, 0) }; });
+  assert.equal(res.sum, res.n, 'Results cells add up to the applications sent');
+  step('profile and settings: facts in Profile, app behaviour in Settings; Results add up');
+
   assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');

@@ -1923,3 +1923,10 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .todo li:has(> .mini > :nth-child(3)){grid-template-columns:82px minmax(0,1fr)}
 .todo li:has(> .mini > :nth-child(3)) > .mini{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:-2px}
 @media (max-width:820px){.todo li:has(> .mini > :nth-child(3)){grid-template-columns:minmax(0,1fr)}.todo li:has(> .mini > :nth-child(3)) > .mini{grid-column:1}}
+/* Dec 12 · Results sits under whichever column is shorter (DESIGN.md §21) */
+@media (min-width:1081px){
+  .dash.v2.res-right,.dash.v2.res-right:has(.a-att.quiet){grid-template-areas:"top att" "top more";grid-template-rows:auto 1fr}
+  .dash.v2.res-left{grid-template-areas:"top att" "more att";grid-template-rows:auto 1fr}
+}
+.strip .sv.is-zero{color:var(--faint)}
+

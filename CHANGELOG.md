@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.13.1 · Profile is about you, Settings is about the app (Dec 12, 2026)
+DESIGN.md §21.
+- **Profile** now holds every fact about you: Work authorization (eligibility answers and the F-1 timeline) and the base resume per track moved here from Settings, and *What you are after* sits with what you are looking for. Its sidebar is grouped: about you, resume content, how documents are written, import / export.
+- **Settings** is only how the app works: Listings feed (was Job search), Scoring, Goals and reminders, Calendar, Claude, Data check, Your data, Appearance. Old links open the new place.
+- **Dashboard:** Results adds "no response", so the cells add up to the number sent, and moves under whichever column is shorter; empty counters show a grey 0; the sent-resumes note is shorter and can be put away.
+
 ## 0.13.0 · Insights rebuilt for honest rates, and a simpler Dashboard (Dec 12, 2026)
 DESIGN.md §20.
 - **Results by outcome.** Each sent application is progress (assessment or interview), rejected, no reply after 30 days, or too early to tell. Rates count decided applications only and show their 95% range; with no progress yet they state an upper bound. "Replied", which counted rejections as success, is gone.

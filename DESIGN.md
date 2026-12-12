@@ -224,3 +224,13 @@ The Profile drives every score and resume. When it hasn't changed in 30 days, Ti
 
 **Simplified elsewhere.** The Dashboard queue header keeps only "N picks · deadlines first" (the ring legend is in its tooltip). Results sits under the queue, and "moved on" is now "advanced". A Needs attention row with three actions puts them on a second line. The job page folds "How skill credit works" and "How to check E-Verify". The Applications list shows "—" for an unknown visa answer under a shorter "Visa" heading. The Settings sidebar is grouped like System Settings: search, scoring, routine, the app.
 
+## 21. Profile is about you, Settings is about the app (Dec 12, 2026)
+
+**The rule.** Profile holds facts about you and what you want: the single source for resumes, fit and eligibility. Settings holds how the app works for you. A field that would still be true if you used a different tracker belongs in Profile.
+
+**Profile**, grouped: About you (Basics; What I am looking for, now including *What you are after*; Work authorization: the eligibility answers, how you answer authorization questions and the F-1 timeline, moved from Settings) · What goes on a resume (Education, Experience, Projects, Leadership, Skills) · How documents are written (Resume rules, now including the base resume per track, moved from Settings; Cover letters) · Import / export.
+
+**Settings**, grouped: Listings feed (was Job search: which listings come in and how often) · Scoring and Score vs. outcomes · Goals and reminders, Calendar, Claude · Data check, Your data, Appearance. Old links (`#settings/workauth`, `#settings/resumes`) open the Profile section.
+
+**Dashboard.** Results uses the same outcomes as Insights, so its cells add up to the number sent (waiting, advanced, rejected, no response). It sits under whichever column is shorter. Empty counters show a grey 0 like every other cell instead of a sentence. The "sent resumes differ from your Profile" note shortens company names and can be put away with OK until another sent resume differs.
+

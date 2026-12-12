@@ -630,7 +630,7 @@ const VIEWS = {
   insights: ['Insights', () => 'Results, pace and what is linked to progress, from your own applications'],
   inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
   contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
-  settings: ['Settings', () => 'Changes are saved right away. Undo with ' + MOD + 'Z.', () => backCrumb()],
+  settings: ['Settings', () => 'How the app works for you: the feed, scoring, reminders, Claude and your data. Saved right away; undo with ' + MOD + 'Z.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
 function backCrumb() {
@@ -866,8 +866,8 @@ R.dashboard = () => {
   const strip = `<div class="strip" role="group" aria-label="Today">
     <div class="si"><span class="sk">Today</span>${UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `${goalBtn('daily', dDone, dG)}${meter(dDone, dG)}<span class="ss">${dDone >= dG ? 'Daily goal met' : 'applied'}</span>`}</div>
     <div class="si"><span class="sk">This week</span>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `${goalBtn('weekly', wDone, wG)}${meter(wDone, wG)}<span class="ss">${wDone >= wG ? 'Weekly goal met' : `${wG - wDone} to go`}</span>`}</div>
-    <div class="si"><span class="sk">Needs you</span>${due3.length ? `<button class="sv mono" type="button" data-action="attn-focus" aria-label="${due3.length} need you, show them">${due3.length}</button><span class="ss">${overdue ? `<span class="due hot">${overdue} overdue</span>` : 'within 3 days'}</span>` : '<span class="ss">Nothing due within 3 days</span>'}</div>
-    <div class="si"><span class="sk">To apply</span>${toApply ? `<button class="sv mono" type="button" data-action="show-saved" aria-label="${toApply} saved to apply, review">${toApply}</button><span class="ss">saved</span>` : '<span class="ss">None saved</span>'}</div>
+    <div class="si"><span class="sk">Needs you</span>${due3.length ? `<button class="sv mono" type="button" data-action="attn-focus" aria-label="${due3.length} need you, show them">${due3.length}</button><span class="ss">${overdue ? `<span class="due hot">${overdue} overdue</span>` : 'within 3 days'}</span>` : '<span class="sv mono is-zero">0</span><span class="ss">due within 3 days</span>'}</div>
+    <div class="si"><span class="sk">To apply</span>${toApply ? `<button class="sv mono" type="button" data-action="show-saved" aria-label="${toApply} saved to apply, review">${toApply}</button><span class="ss">saved</span>` : '<span class="sv mono is-zero">0</span><span class="ss">saved</span>'}</div>
   </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   const showTrack = replied >= 5;
   const rates = applied ? `<span class="rates"><span title="Share of applications that got any reply: an assessment, interview, offer or rejection.">Replies <b class="mono">${pct(replied, applied)}</b>${(() => { const rj = appliedA.filter((a) => a.history.some((h) => h.s === 'rejected')).length; return rj ? ` <small>(${rj} rejection${rj > 1 ? 's' : ''})</small>` : ''; })()}</span><span title="Share of applications that reached an interview.">Interview <b class="mono">${pct(intv, applied)}</b></span>${small ? `<span class="small" title="With fewer than ${SMALL} applications one reply moves a rate by ${Math.round(100 / applied)} points">small sample</span>` : ''}</span>` : '';
@@ -884,7 +884,7 @@ R.dashboard = () => {
     tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
       btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
   }
-  for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#settings/workauth', label: 'Timeline' });
+  for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'Timeline' });
   const quietN = cleanupLists().quiet.length;
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${quietLimit()}+ days. Closing the ones you have given up on keeps your rates honest.`, action: 'cleanup', label: 'Clean up' });
   const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
@@ -899,14 +899,17 @@ R.dashboard = () => {
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
   ${strip}
-  <div class="dash v2">
+  <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length <= 4 ? 'res-right' : 'res-left'}">
     <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A filled ring is your Fit; an outlined ring is an estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small></h2>${topPanel}</section>
     ${attPanel}
     ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
-      const out = [['waiting', appliedA.filter((a) => a.status === 'applied').length, 'Applied, no reply yet'], ['advanced', appliedA.filter((a) => ['oa', 'interview', 'offer'].some((x) => reached(a, x))).length, 'Reached an assessment, interview or offer'],
-        ['rejected', appliedA.filter((a) => reached(a, 'rejected')).length, 'Rejected after applying'], ['offers', appliedA.filter((a) => reached(a, 'offer')).length, 'Offers']];
+      /* The same outcomes as Insights (DESIGN.md §20), so the cells add up to the number sent. */
+      const oc = { adv: 0, rej: 0, none: 0, wait: 0 }; for (const a of appliedA) { const o = outcomeOf(a); oc[o === 'adv' ? 'adv' : o === 'rej' ? 'rej' : a.status === 'applied' ? 'wait' : 'none']++; }
+      const offersN = appliedA.filter((a) => reached(a, 'offer')).length;
+      const out = [['waiting', oc.wait, 'Applied, no reply yet'], ['advanced', oc.adv, `Reached an assessment, interview or offer${offersN ? ` (${offersN} offer${offersN > 1 ? 's' : ''})` : ''}`],
+        ['rejected', oc.rej, 'Rejected after applying'], ['no response', oc.none, 'Closed without a reply: no response, withdrawn or posting closed']];
       return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
-      <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}${i === 1 && offersN ? ` · ${offersN} offer${offersN > 1 ? 's' : ''}` : ''}</span></div>`).join('')}</div>
       <div class="panel-foot"><a class="btn sm plain" href="#insights">Rates, pace and what is linked to progress ›</a></div></section>`; })()}
   </div></div>`;
 };
@@ -1840,7 +1843,10 @@ function renderPeek() {
 
 /* ---------- settings ---------- */
 /* Grouped the way macOS System Settings groups its sidebar: what you look for, how it is ranked, your routine, the app. */
-const SECTIONS = [['search', 'Job search'], ['workauth', 'Work authorization'], ['scoring', 'Scoring', 1], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['resumes', 'Resume versions'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
+/* Settings is how the app works for you; facts about you (preferences, work authorization, resume versions) live in
+   Profile (DESIGN.md §21). Grouped like System Settings: the feed, ranking, your routine, the app. */
+const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring', 1], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
+const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
   const st = S.settings;
@@ -1853,16 +1859,14 @@ R.settings = () => {
   return `<div class="settings" data-pane="${pane}">
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l, gap]) => `${gap ? '<span class="stoc-gap" aria-hidden="true"></span>' : ''}<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
-  <section class="panel" id="s-search"><h2>Job search</h2>
+  <section class="panel" id="s-search"><h2>Listings feed <small>which new listings come in, and how often</small></h2>
     <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
-    <label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
     <p class="empty">The refresh runs on your Mac with no AI calls. The Mac must be awake; a missed run happens within 5 minutes of waking.</p></section>
 
-  ${workAuthPane()}
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
@@ -1891,9 +1895,6 @@ R.settings = () => {
   ${HOOKS.settings ? HOOKS.settings() : ''}
   ${HOOKS.dataCheck ? HOOKS.dataCheck() : ''}
 
-  <section class="panel" id="s-resumes"><h2>Resume versions <small>shown on each listing as “Resume: …”</small>${eff(true)}</h2>
-    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${k} · ${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div>
-    <p class="empty">Name the base resume you use for each track. Keep one base resume per track and tailor it per posting.</p></section>
 
   <section class="panel" id="s-calendar"><h2>Calendar</h2>
     ${Store.mode === 'file' ? `<p class="empty">Deadlines of saved applications, next steps and interview rounds, as a calendar your calendar app can subscribe to. It updates on its own while the tracker is running.</p>
@@ -2003,6 +2004,13 @@ function render() {
 /* ---------- work authorization (F-1): your dates in, the windows and limits out ---------- */
 const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
 const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
+/* Shown in Profile › Work authorization (moved from Settings, DESIGN.md §21). */
+function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>`; }
+function resumeVersionsField() {
+  const st = S.settings;
+  return `<div class="field"><span>Base resume per track ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one base resume per track and tailor it per posting</span></span>
+    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${k} · ${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
+}
 function workAuthPane() {
   const wa = waOf(), pl = waPlan(), f1 = wa.status === 'F-1';
   const row = (c, i) => `<li class="cpt-row" data-cpt="${i}"><label><span>From</span><input type="date" data-cpt-f="start" value="${esc(c.start || '')}"></label><label><span>To</span><input type="date" data-cpt-f="end" value="${esc(c.end || '')}"></label>
@@ -2011,8 +2019,8 @@ function workAuthPane() {
   const st = { past: 'Done', now: 'Now', soon: 'Soon', later: '' };
   const tl = pl.items.length ? `<ol class="wa-tl">${pl.items.map((it) => `<li class="wa-${it.state}"><div class="wa-when">${esc(fmt(it.from))}${it.to && it.key !== 'h1b' ? ' – ' + esc(fmt(it.to)) : ''}${it.est ? ' <span class="wa-est" title="Estimated from your program end date. Enter your OPT start date when you have it.">est.</span>' : ''}</div><div class="wa-what"><b>${esc(it.title)}</b>${st[it.state] ? ` <span class="wa-st">${st[it.state]}</span>` : ''}<span class="sub">${esc(it.detail)}</span></div></li>`).join('')}</ol>`
     : '<p class="empty">Enter your program end date (on your I-20) to see your OPT window, STEM OPT and H-1B seasons.</p>';
-  return `<section class="panel" id="s-workauth"><h2>Work authorization <small>F-1 · dates from your I-20 and EAD</small></h2>
-    <div class="grid2"><label class="field"><span>Status</span><select data-wa="status"><option value="F-1"${f1 ? ' selected' : ''}>F-1 student</option><option value="Other"${f1 ? '' : ' selected'}>Not on F-1 (no timeline)</option></select></label>
+  return `<div class="wa-body"><h3 class="sub-h">F-1 timeline <small>dates from your I-20 and EAD</small></h3>
+    <div class="dgrid"><label class="field"><span>Status</span><select data-wa="status"><option value="F-1"${f1 ? ' selected' : ''}>F-1 student</option><option value="Other"${f1 ? '' : ' selected'}>Not on F-1 (no timeline)</option></select></label>
       <label class="field"><span>Program end date <span class="hint">on your I-20</span></span><input type="date" data-wa="programEnd" value="${esc(wa.programEnd)}"></label>
       <label class="field"><span>OPT start date <span class="hint">once approved</span></span><input type="date" data-wa="optStart" value="${esc(wa.optStart)}"></label>
       <label class="switch wa-stem"><input type="checkbox" data-wa="stem" ${wa.stem ? 'checked' : ''}> My degree is on the STEM list (24-month extension)</label></div>
@@ -2020,10 +2028,10 @@ function workAuthPane() {
     <ul class="cpt-l">${(wa.cpt || []).map(row).join('')}</ul><button class="btn sm" type="button" data-cpt-add>Add a CPT period</button>
     ${pl.alerts.map(([c, t]) => `<div class="notice ${c === 'bad' ? 'bad' : 'warn'}"><span>${esc(t)}</span></div>`).join('')}
     <h3 class="sub-h">Your timeline</h3>${tl}` : ''}
-    <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></section>`;
+    <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></div>`;
 }
 function setWa(patch) { checkpoint(true); S.settings.workAuth = Object.assign(waOf(), patch); save(); render(); }
-function settingsPaneNow() { const sub = (location.hash.split('/')[1] || '').trim(); return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
+function settingsPaneNow() { const sub = (location.hash.split('/')[1] || '').trim(); if (MOVED_TO_PROFILE[sub]) { setTimeout(() => go('#profile/' + MOVED_TO_PROFILE[sub]), 0); return 'search'; } return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
 function applySettingsPane(k) {
   k = k || settingsPaneNow(); UI.setPane = k;
   const box = $('.settings'); if (!box) return; box.dataset.pane = k;
@@ -2523,6 +2531,7 @@ document.addEventListener('click', (e) => {
     if (k === 'force-dates') { forceDates = true; return $('#appForm').requestSubmit(); }
     if (k === 'watch-add') return watchDialog('');
     if (k === 'stale-saved') return showCleanup();
+    if (k === 'sent-ack') { S.settings.sentAck = act.dataset.sig; save(); render(); return toast('Hidden until another sent resume differs from your Profile', true); }
     if (k === 'profile-ok') { checkpoint(true); S.settings.profileReviewed = iso(TODAY); save(); render(); return toast('Profile marked as reviewed. Next reminder in 30 days.', true); }
     if (k === 'clear-filters') { S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); render(); return; }
     if (k === 'theme') return cycleTheme();
@@ -2765,7 +2774,7 @@ document.addEventListener('click', (e) => {
 window.IAT = {
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  trackListings, openDrawer, workAuthPane, strategyField, resumeVersionsField, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {

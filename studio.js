@@ -134,7 +134,9 @@ function completeness(p) {
   const confirm = ['education', 'experience', 'projects', 'leadership'].reduce((n, k) => n + p[k].reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0), 0);
   return { pct: Math.round((checks.length - missing.length) / checks.length * 100), total: checks.length, missing, confirm };
 }
-const PF_SECTIONS = [['basics', 'Basics'], ['prefs', 'What I am looking for'], ['education', 'Education'], ['experience', 'Experience'], ['projects', 'Projects'], ['leadership', 'Leadership'], ['skills', 'Skills'], ['rules', 'Resume rules'], ['cover', 'Cover letters'], ['tools', 'Import / export']];
+/* Profile is facts about you and what you want; Settings is how the app works (DESIGN.md §21). Grouped: about you,
+   what goes on a resume, how resumes and letters are written, your file. */
+const PF_SECTIONS = [['basics', 'Basics'], ['prefs', 'What I am looking for'], ['auth', 'Work authorization'], ['education', 'Education', 1], ['experience', 'Experience'], ['projects', 'Projects'], ['leadership', 'Leadership'], ['skills', 'Skills'], ['rules', 'Resume rules', 1], ['cover', 'Cover letters'], ['tools', 'Import / export', 1]];
 /* Identifiers and short values stay single-line; everything else wraps (DESIGN.md §13). */
 const NOWRAP = /(phone|email|linkedin|github|website|link|FileName|\.start|\.end|gpa|graduation|signoff)$/i;
 const fld = (path, label, o = {}) => {
@@ -211,7 +213,7 @@ function questionTarget(q) {
   /* Not about one entry: point at the Profile field or section where the answer belongs. */
   const t = text.toLowerCase();
   const alt = /linkedin/.test(t) ? ['fld:basics.linkedin', 'Profile › Basics'] : /github/.test(t) ? ['fld:basics.github', 'Profile › Basics'] : /phone|email|website|portfolio/.test(t) ? ['sec:basics', 'Profile › Basics']
-    : /course|class|coursework|gpa|degree/.test(t) ? ['sec:education', 'Profile › Education'] : /sponsor|visa|authori[sz]|citizen|cpt|opt\b/.test(t) ? ['sec:prefs', 'Profile › Work authorization']
+    : /course|class|coursework|gpa|degree/.test(t) ? ['sec:education', 'Profile › Education'] : /sponsor|visa|authori[sz]|citizen|cpt|opt\b/.test(t) ? ['sec:auth', 'Profile › Work authorization']
       : /\b(used|tools?|skills?|languages?|frameworks?|library|platforms?|know|statistics?|statistical|experience with)\b/.test(t) ? ['sec:skills', 'Profile › Skills'] : ['sec:projects', 'Profile › Projects'];
   return { text, en, alt };
 }
@@ -233,7 +235,7 @@ function goTo(target) {
     } else GOTO.pending = kind === 'pt' ? { sel: `[data-pt="${cssq(arg)}"]`, focus: 'textarea' } : { sel: `.pf-entry[data-eid="${cssq(arg)}"]` };
     rProfile.scrolled = true; return go('#profile/' + hit.k);
   }
-  if (kind === 'fld') { GOTO.pending = { sel: '#pf-' + arg.replace(/\./g, '-'), focus: true }; rProfile.scrolled = true; return go('#profile/' + (arg.startsWith('basics') ? 'basics' : 'prefs')); }
+  if (kind === 'fld') { GOTO.pending = { sel: '#pf-' + arg.replace(/\./g, '-'), focus: true }; rProfile.scrolled = true; return go('#profile/' + (arg.startsWith('basics') ? 'basics' : /^preferences\.(needsSponsorship|cptOpt|usCitizen|stemOpt|workCountries|authStatement)/.test(arg) ? 'auth' : 'prefs')); }
   if (kind === 'el') { GOTO.pending = { sel: arg, focus: true }; rProfile.scrolled = true; return go('#profile/prefs'); }
   if (kind === 'sec') { GOTO.pending = { sel: '#s-' + arg }; rProfile.scrolled = true; return go('#profile/' + arg); }
   if (kind === 'rskills' && JOB && ST.model) {
@@ -303,7 +305,7 @@ function rProfile() {
   const sec = (id, title, sub, body) => `<section class="panel" id="s-${id}" ${id === active ? '' : 'hidden'}><h2>${title}${sub ? ` <small>${sub}</small>` : ''}</h2>${body}</section>`;
   const mine = new Set(S.mySkills);
   return `<div class="settings pf">
-  <nav class="stoc" aria-label="Profile sections">${PF_SECTIONS.map(([k, l]) => { const n = PT_SECS.includes(k) ? (p[k] || []).reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0) : 0; return `<a href="#profile/${k}" data-pftoc="${k}"${k === active ? ' aria-current="page"' : ''}>${l}${n ? ` <span class="toc-n" title="${n} to confirm">${n}</span>` : ''}</a>`; }).join('')}</nav>
+  <nav class="stoc" aria-label="Profile sections">${PF_SECTIONS.map(([k, l, gap]) => { const n = PT_SECS.includes(k) ? (p[k] || []).reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0) : 0; return `${gap ? '<span class="stoc-gap" aria-hidden="true"></span>' : ''}<a href="#profile/${k}" data-pftoc="${k}"${k === active ? ' aria-current="page"' : ''}>${l}${n ? ` <span class="toc-n" title="${n} to confirm">${n}</span>` : ''}</a>`; }).join('')}</nav>
   <div class="sbody">
   <div class="pf-top panel"><div class="pf-status">
     <div><b>${cm.missing.length ? `${cm.total - cm.missing.length} of ${cm.total} essentials filled` : 'All essentials filled'}</b>${cm.confirm ? ` <span class="warn-t">· ${plural(cm.confirm, 'point', 'points')} to confirm</span>` : ''}
@@ -320,10 +322,11 @@ function rProfile() {
 
   ${sec('prefs', 'What I am looking for', 'used by listing priority, fit, eligibility checks and Claude', `
     <div class="field"><span>Target tracks ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${t} <span class="sub">${I.TRACK_NAME[t]}</span></label>`).join('')}</div></div>
+    ${I.strategyField ? I.strategyField() : ''}
     <div class="field"><span>Job types</span>${checks('preferences.jobTypes', ['Internship', 'Co-op', 'Part-time', 'New grad (full-time)'])}</div>
     <div class="field"><span>Regions</span>${checks('preferences.regions', ['United States', 'Canada', 'Europe', 'Japan', 'Taiwan', 'Remote only'])}</div>
     <div class="dgrid">
-      <label class="field"><span>Preferred places ${I.eff(true)}</span><input id="p-places" type="text" value="${esc(S.places.join(', '))}"><span class="hint">Comma separated, e.g. TX, Remote. Also in Settings.</span></label>
+      <label class="field"><span>Preferred places ${I.eff(true)}</span><input id="p-places" type="text" value="${esc(S.places.join(', '))}"><span class="hint">Comma separated, e.g. TX, Remote.</span></label>
       <label class="field"><span>Work mode</span><select data-pf="preferences.workMode">${[['any', 'Any'], ['remote', 'Prefer remote'], ['hybrid', 'Prefer hybrid'], ['onsite', 'Prefer on-site']].map(([v, l]) => `<option value="${v}" ${pr.workMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       ${fld('preferences.terms', 'Terms', { ph: 'Summer 2027' })}${fld('preferences.availability', 'Availability', { ph: 'e.g. May 18 – Aug 14, 2027' })}
       ${fld('preferences.industries', 'Industries')}${fld('preferences.companySize', 'Company size')}${fld('preferences.compensation', 'Pay expectations')}
@@ -331,14 +334,18 @@ function rProfile() {
       <label class="field"><span>Degree in progress</span><select data-pf="preferences.degreePursuing"><option value="" ${pr.degreePursuing ? '' : 'selected'}>Not set</option>${['Bachelor', 'Master', 'PhD', 'MBA'].map((x) => `<option ${pr.degreePursuing === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       ${fld('preferences.yearsExperience', 'Years of work experience', { input: 'number', type: 'num', step: '0.25' })}</div>
     <div class="field"><span>Degrees completed</span>${checks('preferences.degreesHeld', ['Associate', 'Bachelor', 'Master'])}</div>
-    <fieldset class="field tri-set"><legend>Work authorization <span class="hint">used only for eligibility checks, never guessed from your name, school or nationality</span></legend>
+`)}
+
+  ${sec('auth', 'Work authorization', 'used only for eligibility checks and your F-1 timeline; never guessed from your name, school or nationality', `
+    <fieldset class="field tri-set"><legend>Eligibility answers</legend>
       ${tri('preferences.needsSponsorship', 'Will you need visa sponsorship now or in the future?', pr.needsSponsorship)}
       ${tri('preferences.cptOpt', 'Will you work this internship on CPT or OPT?', pr.cptOpt)}
       ${tri('preferences.usCitizen', 'Are you a U.S. citizen?', pr.usCitizen)}
       ${tri('preferences.stemOpt', 'Is your degree STEM-designated (STEM OPT, up to 3 years)?', pr.stemOpt)}
       ${fld('preferences.workCountries', 'Countries outside the U.S. where you can already work', { cls: 'full', ph: 'e.g. Taiwan (citizenship or a work permit you hold); leave empty if none' })}
       <p class="hint full">An F-1 student on CPT or OPT is legally authorized to work in the U.S.: a posting that only asks for work authorization is met. CPT and OPT cover U.S. work only, so a job in another country not listed above is marked “needs a work permit”. Only CPT/OPT not accepted, citizenship or clearance block an internship; “no sponsorship now or in the future” is a return-offer risk.</p></fieldset>
-    ${fld('preferences.authStatement', 'How I answer authorization questions', { area: true, cls: 'full', ph: 'For application forms; never printed on the resume' })}`)}
+    ${fld('preferences.authStatement', 'How I answer authorization questions', { area: true, cls: 'full', ph: 'For application forms; never printed on the resume' })}
+    ${I.workAuthPane ? I.workAuthPane() : ''}`)}
 
   ${['education', 'experience', 'projects', 'leadership'].map((k) => sec(k, ENTRY[k].title, plural(p[k].length, 'entry', 'entries'), `<div class="pf-entries">${p[k].map((e, i) => entryCard(k, e, i, p[k].length)).join('') || '<p class="empty">Nothing yet.</p>'}</div>
     <div class="row"><button class="btn sm" type="button" data-pfa="adde:${k}">+ ${ENTRY[k].add}</button><span class="grow"></span>${p[k].length > 1 ? `<button class="btn sm ghost" type="button" data-pfa="openall:${k}">Expand all</button><button class="btn sm ghost" type="button" data-pfa="closeall:${k}">Collapse all</button>` : ''}</div>`)).join('')}
@@ -357,6 +364,7 @@ function rProfile() {
     ${fld('additional', 'Additional lines', { area: true, type: 'lines', hint: 'one per line, e.g. military service', cls: 'full' })}`)}
 
   ${sec('rules', 'Resume rules and track playbook', 'sent to Claude with every tailoring', `
+    ${I.resumeVersionsField ? I.resumeVersionsField() : ''}
     ${fld('resumeRules', 'Standing rules', { area: true, type: 'lines', rows: 5, hint: 'one per line', cls: 'full' })}
     <label class="field"><span>Leadership &amp; Activities on the resume</span><select data-pf="resumeActivities">${[['auto', 'Only when it fits and helps (recommended)'], ['always', 'Always include (1–2 entries)'], ['never', 'Never include']].map(([v, l]) => `<option value="${v}" ${(p.resumeActivities || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="hint">For SWE and data internships, recruiters weigh experience, projects and skills far more. With “only when it fits”, this section is the first thing dropped to keep one page.</span></label>
@@ -1302,7 +1310,7 @@ function applyPanel(J, st, appliedOn) {
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
     ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
-  /* F-1 answers the forms keep asking, from Settings › Work authorization. Truthful by construction: the internship is
+  /* F-1 answers the forms keep asking, from Profile › Work authorization. Truthful by construction: the internship is
      on CPT (no sponsorship now), the future needs one. Shown only for an F-1 status with a program end date. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
   if (wa.status === 'F-1' && wa.programEnd && pr.usCitizen !== true) {
@@ -2279,7 +2287,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'jbPaste') ST.pa
 document.addEventListener('input', (e) => { if (e.target.id === 'docQ') { DOCS.q = e.target.value; clearTimeout(DOCS.t); DOCS.t = setTimeout(() => { I.render(); const i = $('#docQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 150); } });
 
 /* ---------- register ---------- */
-I.VIEWS.profile = ['Profile', () => 'The single source of facts for your resumes, fit and eligibility', () => I.backCrumb()];
+I.VIEWS.profile = ['Profile', () => 'Facts about you and what you want: the single source for resumes, fit and eligibility', () => I.backCrumb()];
 I.VIEWS.docs = ['Documents', () => 'Every resume and cover letter you have made, by job', () => I.backCrumb()];
 I.R.docs = rDocs;
 I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 'Job'; }, 1: () => { const J = resolveJob(curId()); return J ? J.role : ''; },
@@ -2357,10 +2365,15 @@ I.HOOKS.todo = () => {
   const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
   const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
   const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
-  const names = (rs) => rs.slice(0, 3).map((r) => r.company).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
+  /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
+  const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
+  const names = (rs) => rs.slice(0, 3).map((r) => shortCo(r.company)).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
   if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
   if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
-  if (sent.length) out.push({ tone: 'info', text: `${plural(sent.length, 'sent resume')} (${names(sent)}) state facts you have since changed. Be ready to explain them in an interview.`, href: '#docs', label: 'See which' });
+  /* Informational, so it can be put away: OK hides it until another sent resume falls behind your Profile. */
+  const sig = String(sent.length) + ':' + sent.map((r) => r.key || r.company + '|' + r.role).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
+  if (sent.length && I.S.settings.sentAck !== sig) out.push({ tone: 'info', html: `${plural(sent.length, 'sent resume')} (${I.esc(names(sent))}) say things your Profile has since changed. Check them before an interview.`,
+    btn: `<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="sent-ack" data-sig="${sig}">OK</button><a class="btn sm" href="#docs">See which</a></span>` });
   /* Monthly Profile review (DESIGN.md §19): scores, eligibility and every resume come from the Profile, so a Profile
      untouched for 30 days asks for this term's courses, projects and skills. “Still accurate” waits another 30 days. */
   const touched = [P.data && P.data.updatedAt ? String(P.data.updatedAt).slice(0, 10) : '', I.S.settings.profileReviewed || ''].sort().pop();
