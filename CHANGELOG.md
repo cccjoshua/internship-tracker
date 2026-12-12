@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.14.3 · One standard for list sections (Dec 12, 2026)
+DESIGN.md §25.
+- **Applications › List sections are the same card as New listings sections:** title, count, explanation, *Analyze N* and the fold arrow in one top row. The button reads *Analyze N* on both pages.
+- **Fixed:** the job page's fit breakdown (Skills, Education, …) lost its columns and bars because the Insights range plot reused its class name; long skills from a posting no longer run past the panel; on a phone, a section title with an action stays on one line.
+
 ## 0.14.2 · Analyze every saved job at once (Dec 12, 2026)
 DESIGN.md §24.
 - **Applications › To apply** gets *Analyze all N* (with its cost) next to the section title, like New listings: one click reads every saved posting not analyzed yet and turns its score into a Fit.

@@ -1256,7 +1256,7 @@ function insightsPanel() {
   const range = (g) => {
     if (g.advRate === null) return `<span class="na-s">Needs ${I0.minGroup - g.n} more</span>`;
     const [lo, hi] = g.advCI, r = g.advRate;
-    return `<span class="fp" role="img" aria-label="${pct0(r)}, likely ${ciText(g.advCI)}"><span class="fp-t"><i class="fp-r" style="left:${lo * 100}%;width:${Math.max(1, (hi - lo) * 100)}%"></i><i class="fp-d" style="left:${r * 100}%"></i></span><span class="fp-v mono">${pct0(r)}<span class="ci"> ${ciText(g.advCI)}</span></span></span>`;
+    return `<span class="fplot" role="img" aria-label="${pct0(r)}, likely ${ciText(g.advCI)}"><span class="fpl-t"><i class="fpl-r" style="left:${lo * 100}%;width:${Math.max(1, (hi - lo) * 100)}%"></i><i class="fpl-d" style="left:${r * 100}%"></i></span><span class="fpl-v mono">${pct0(r)}<span class="ci"> ${ciText(g.advCI)}</span></span></span>`;
   };
   /* A comparison needs two groups with enough applications; the rest wait in one line below the table. */
   const ready = (L) => L.groups.filter((g) => g.n >= I0.minGroup).length >= 2;
@@ -1494,13 +1494,17 @@ R.table = () => {
   return bar + `<div class="tsecs">${secs.map((k) => {
     const T = TSEC[k], sort = (S.ui.sorts || {})[k] || T.def, rows = sortRows(all.filter(T.filter), sort);
     const open = single || ((S.ui.tsec || {})[k] !== undefined ? S.ui.tsec[k] : k !== 'closed'), lim = UI.limits['tsec-' + k] || 25, shown = rows.slice(0, lim);
-    const head = `<button class="tsec-h" type="button" data-tsec="${k}" aria-expanded="${open}" ${single ? 'disabled' : ''}><span class="tsec-t">${T.title}</span><span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>${single ? '' : '<span class="car" aria-hidden="true">›</span>'}</button>`;
-    const hrow = `<div class="tsec-hrow">${head}${k === 'todo' && open ? analyzeAppsBtn(rows) : ''}</div>`;
-    if (!open) return `<section class="tsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
+    /* One standard for list sections (DESIGN.md §25): a card whose top row holds the title, count, explanation, the
+       section's action and the fold arrow, exactly like New listings. With one section shown there is nothing to fold. */
+    const ab = k === 'todo' && open ? analyzeAppsBtn(rows) : '';
+    const inner = `${T.title} <span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>`;
+    const head = single ? `<div class="lsec-h">${inner}</div>` : `<button class="lsec-h" type="button" data-tsec="${k}" aria-expanded="${open}">${inner}<span class="car" aria-hidden="true">›</span></button>`;
+    const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>`;
+    if (!open) return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
       <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
-    return `<section class="tsec s-${k}" aria-label="${T.title}">${hrow}${table}</section>`;
+    return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}${table}</section>`;
   }).join('')}</div>`;
 };
 
@@ -1720,7 +1724,7 @@ const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}
 function analyzeAppsBtn(rows) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   const todo = rows.filter(canAnalyzeApp).slice(0, 8); if (!todo.length) return '';
-  return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? '1' : todo.length === rows.filter(canAnalyzeApp).length && todo.length > 1 ? 'all ' + todo.length : todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+  return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
 async function runAnalyzeApps(ids) {
   if (UI.analyzing || !HOOKS.analyzeListings) return;

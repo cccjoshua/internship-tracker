@@ -340,7 +340,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#table', { waitUntil: 'networkidle' });
   await p.evaluate(() => { window.IAT.HOOKS.aiReady = () => true; window.IAT.S.ui.stage = 'todo'; window.IAT.render(); });
   const want = await p.evaluate(() => window.IAT.S.apps.filter((a) => a.status === 'saved' && a.url && !(window.IAT.kitOf(a) || {}).analyzed).length);
-  if (want) assert.match(await p.locator('.s-todo [data-analyze-apps]').innerText(), new RegExp(`Analyze ${want > 1 ? 'all ' : ''}${Math.min(8, want)}`));
+  if (want) assert.match(await p.locator('.s-todo [data-analyze-apps]').innerText(), new RegExp(`Analyze ${Math.min(8, want)}`));
   else assert.equal(await p.locator('[data-analyze-apps]').count(), 0, 'nothing to analyze, no button');
   step('applications: To apply has one Analyze button for every saved job not read yet');
 

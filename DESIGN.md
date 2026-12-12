@@ -258,3 +258,9 @@ The server's layout records the box of each block with the editor path it came f
 
 Applications › To apply has the same button as a New listings section: *Analyze all N* with its cost, at the right of the section title, for saved jobs with a posting link that have not been read yet (up to 8 at a time, like New listings). It reads each posting in turn, shows progress in a toast, then replaces the listing priority with the Fit (the blue ring); a posting that cannot be read is named in the toast so it can be pasted on its job page. It appears only when Claude is set up.
 
+## 25. One standard for list sections (Dec 12, 2026)
+
+A list section is one card. Its top row holds, left to right: the title, the count, a short explanation, the section's action (such as *Analyze N | cost*) and the fold arrow. New listings already worked this way; Applications › List now uses the same card instead of a large title above a separate table, so the action reads as part of its section and the two pages look alike. When only one section is shown there is nothing to fold, so the arrow is left out. On a phone a row with an action hides its explanation and keeps the title on one line. The analyze button reads *Analyze N* everywhere (no "all").
+
+Fixes in this round: the Insights range plot had reused the class name of the job page's fit rows, which turned those rows into a plain line (label, percentage and note out of line, no bars); the range plot now has its own names. A long skill from a posting wraps inside its chip instead of running past the panel.
+
