@@ -817,6 +817,36 @@
   const GERUND = /^[A-Za-z]+ing\b/;
   const PRESENT_OPENER = /^(build|develop|design|create|write|lead|manage|implement|analy[sz]e|train|test|maintain|improve|optimi[sz]e|collaborate|use|work|support|conduct|perform|deploy|automate|integrate|research|evaluate|engineer|architect|coordinate|present)s?\b/i;
   const VAGUE = /\b(responsible for|helped( to)?|assisted (with|in)|worked on|various|a variety of|etc\.?|successfully|effectively|utilized|participated in|duties included)\b/i;
+  /* The posting's deciding requirements, each with the first bullet on the page that proves it (DESIGN.md §31).
+     Required skills first, then preferred, then the posting's most important tools; at most 10. Status:
+     proven (a bullet says it), listed (only in Technical Skills), add (yours in the Profile, not on the page),
+     gap (not in the Profile). A proving bullet in the lower half of the page is marked, since recruiters skim the top. */
+  function requirementMap(m, ctx) {
+    ctx = ctx || {};
+    const a = ctx.analysis, S = ctx.skills; if (!a) return null;
+    const secs = ((m && m.sections) || []).filter((x) => !x.hidden);
+    const bullets = [];
+    for (const x of secs) if (x.kind === 'entries' && x.key !== 'education') for (const e of x.entries || []) if (!e.hidden) for (const b of e.bullets || []) if (!b.hidden && String(b.text || '').trim()) bullets.push({ b, e, t: ' ' + String(b.text).toLowerCase().replace(/[ \t]+/g, ' ') + ' ' });
+    const skillT = ' ' + secs.filter((x) => x.kind === 'skills').flatMap((x) => (x.lines || []).filter((l) => !l.hidden).map((l) => `${l.label}: ${l.value}`)).join('\n').toLowerCase() + ' ';
+    const forms = (term) => { const k = nk(term); return [...new Set([k, String(term || '').toLowerCase().trim(), ...Object.keys(ALIAS).filter((x) => ALIAS[x] === k)])].filter(Boolean); };
+    const says = (ops, t) => ops.some((o) => forms(o).some((f) => affirmed(f, t) === 'yes'));
+    const items = [], seen = new Set();
+    const add = (term, req) => { const ops = anyOf(term); const key = ops.map(nk).join('|'); if (!key || seen.has(key) || items.length >= 10) return; seen.add(key); items.push({ term, ops, req }); };
+    (a.requiredSkills || []).forEach((x) => add(x, true));
+    (a.preferredSkills || []).forEach((x) => add(x, false));
+    (a.keywords || []).filter((k) => (k.kind === 'tool' || k.kind === 'skill') && num(k.importance, 1) >= 3).forEach((k) => add(k.term, false));
+    const half = Math.ceil(bullets.length / 2);
+    const rows = items.map((it) => {
+      const i = bullets.findIndex((x) => says(it.ops, x.t));
+      const mine = S ? it.ops.filter((o) => { const h = hasSkill(o, S); return h && h !== 'partial'; }) : [];
+      const label = it.ops.length > 1 ? it.ops.join(' or ') : it.term;
+      if (i >= 0) return { term: label, req: it.req, status: 'proven', bullet: bullets[i].b.id, text: bullets[i].b.text, entry: String(bullets[i].e.title || '').split(',')[0], low: i >= half && bullets.length > 3 };
+      if (says(it.ops, skillT)) return { term: label, req: it.req, status: 'listed' };
+      return { term: label, req: it.req, status: mine.length ? 'add' : 'gap', have: mine[0] || '' };
+    });
+    const req = rows.filter((r) => r.req);
+    return { rows, required: req.length, provenRequired: req.filter((r) => r.status === 'proven').length };
+  }
   function resumeScore(m, ctx) {
     ctx = ctx || {};
     const a = ctx.analysis || null, S = ctx.skills || null, L = ctx.layout || null, flagged = new Set(ctx.flagged || []);
@@ -1209,5 +1239,5 @@
 
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
+    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

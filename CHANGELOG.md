@@ -6,6 +6,10 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.20.0 · Key requirements in Review (Dec 14, 2026)
+DESIGN.md §31.
+- **Key requirements → proof.** Review now lists the posting's deciding requirements and, for each, the bullet that proves it, or what to do: name it (you have it), back it with a bullet (only in Skills), or leave it out (not in your Profile). Bullets proving a requirement in the lower half of the page are flagged. Free: computed locally.
+
 ## 0.19.0 · Find it, fix it, move on (Dec 14, 2026)
 DESIGN.md §30.
 - **Click a line on the page, land on its field.** The editor now scrolls the field to the middle of the window (it used to stop at the bottom edge), focuses it and outlines it in blue.

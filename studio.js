@@ -1188,12 +1188,29 @@ function reviewOptions(bid) {
   const iss = r.options.map((o) => factIssues({ text: o.text, src: b.src })), best = iss.findIndex((x) => !x.length);
   return `<ol class="rv-opts">${r.options.map((o, i) => `<li><span>${esc(o.text)}${iss[i].length ? `<small class="src no fc">${esc(iss[i].join(' · '))}</small>` : ''}</span><button class="btn sm${i === best ? ' primary' : iss[i].length ? ' ghost' : ''}" type="button" data-rsa="rwuse:${esc(bid)}:${i}">${iss[i].length ? 'Use anyway' : 'Use'}</button></li>`).join('')}<li class="rv-x"><button class="btn sm ghost" type="button" data-rsa="rw:${esc(bid)}">Keep mine</button></li></ol>`;
 }
+/* Key requirements → the bullet that proves each (DESIGN.md §31): what to check before sending this version. */
+function reqPanel() {
+  const st = JOBS.get((JOB || {}).key) || {}, a = st.job && st.job.analysis; if (!a || !ST.model) return '';
+  const R = C.requirementMap(ST.model, { analysis: a, skills: P.data ? C.skillSet(P.data, I.S.settings) : null }); if (!R || !R.rows.length) return '';
+  const icon = { proven: EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), listed: EG('<path d="M3.2 6h5.6"/>'), add: EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), gap: EG('<path d="M3.2 6h5.6"/>') };
+  const word = { proven: 'Proven', listed: 'Only in Skills', add: 'Not on the page', gap: 'Not in your Profile' };
+  const row = (r) => `<li class="rq rq-${r.status}"><span class="rq-i" aria-hidden="true">${icon[r.status]}</span><span class="rq-t"><b>${esc(r.term)}</b>${r.req ? '' : ' <small class="sub">preferred</small>'}</span>
+    <span class="rq-s">${esc(word[r.status])}${r.low ? '<small class="sub"> · lower half of the page</small>' : ''}</span>
+    <span class="rq-e">${r.status === 'proven' ? `<span class="sub">${esc(r.entry)}: “${esc(r.text.length > 70 ? r.text.slice(0, 68) + '…' : r.text)}”</span> <button type="button" class="linkbtn" data-goto="bul:${esc(r.bullet)}">Go ›</button>`
+      : r.status === 'listed' ? '<span class="sub">Listed, but no bullet shows you using it. Add it to the bullet where you did.</span>'
+      : r.status === 'add' ? `<span class="sub">You have ${esc(r.have)}: name it in the bullet where you used it, or in Technical Skills.</span> <button type="button" class="linkbtn" data-goto="rskills">Skills ›</button>`
+      : '<span class="sub">Left out: nothing in your Profile backs it. Have it? Add the fact to your Profile, then update.</span>'}</span></li>`;
+  const missReq = R.rows.filter((r) => r.req && r.status !== 'proven' && r.status !== 'gap').length;
+  return `<details class="rs-req" open><summary><b>Key requirements</b> <span class="sub">${R.provenRequired} of ${R.required} required proven by a bullet${missReq ? ` · ${missReq} you could still show` : ''}</span></summary>
+    <ul class="rq-list">${R.rows.map(row).join('')}</ul></details>`;
+}
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
   return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
       <div><b>Resume score ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">How ready this page is for this posting: wording and evidence only. Your fit for the job is on the Analyze step.</div></div></div>
-    <details class="rs-break" ${r.total !== null && r.total >= 90 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>
+    ${reqPanel()}
+    <details class="rs-break" ${r.total !== null && r.total >= 70 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>
     <ul class="rs-parts">${r.parts.filter((x) => x.v !== null).map((x) => `<li><span class="rs-pl">${esc(x.label)} <small>${x.weight}</small></span><span class="bar"><span style="width:${Math.round(x.v * 100)}%"></span></span><span class="rs-pv">${Math.round(x.v * 100)}</span><span class="sub rs-pn">${esc(x.note)}</span></li>`).join('')}</ul></details>
     ${(() => { const k = kwPanel(true); return k ? `<details class="rs-kwd"><summary><b>Posting keywords</b> <span class="sub">what the Match part counts, and what you could add to your Profile</span></summary>${k}</details>` : ''; })()}
     ${ST.lastFix ? `<div class="rv-undo" role="status"><span>Updated 1 bullet</span><button type="button" class="btn sm ghost" data-rsa="rvundo">Undo</button></div>` : ''}

@@ -2150,3 +2150,16 @@ div.rv-opts{padding:8px 0}
 .rv-undo .btn{margin-left:auto}
 /* The editor can bring its last bullets to the middle of the window, too */
 .rs-split[data-pane="edit"] #rsp-edit::after{content:"";display:block;height:28vh}
+/* Review: key requirements → the bullet that proves each (DESIGN.md §31) */
+.rq-list{list-style:none;margin:8px 0 4px;padding:0}
+.rq{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:10px 0;font-size:13px}
+.rq+.rq{box-shadow:inset 0 .5px 0 var(--line)}
+.rq-i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--fill-2);color:var(--muted)}
+.rq-t{line-height:20px;color:var(--ink)}
+.rq-s{line-height:20px;text-align:right;font-weight:500;color:var(--muted)}
+.rq-e{grid-column:2/-1;min-width:0;line-height:1.45}
+.rq-proven .rq-i{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.rq-proven .rq-s{color:var(--good)}
+.rq-add .rq-i{background:var(--hl-soft);color:var(--warn)}
+.rq-add .rq-s{color:var(--warn)}
+.rs-req{margin-top:14px}

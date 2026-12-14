@@ -227,6 +227,20 @@ test('resume score: match counts only skills you have, and every lost point has 
   assert.ok(n.total >= 90);
 });
 
+test('requirement map: each deciding requirement shows the bullet that proves it, or what to do', () => {
+  const P = { skills: [{ value: 'Python, SQL, Tableau' }], experience: [{ id: 'w', tech: 'Python, SQL, Tableau', points: [] }] };
+  const a = { requiredSkills: ['Python', 'SQL', 'Tableau', 'Kafka'], preferredSkills: ['Java | Python'], keywords: [] };
+  const bullets = [{ id: 'b1', text: 'Built a Python ETL job that loads 2,000 records nightly' }, { id: 'b2', text: 'Rewrote SQL queries with window functions, cutting runtime 40%' }];
+  const r = C.requirementMap(RES(bullets), { analysis: a, skills: C.skillSet(P, {}) });
+  const by = Object.fromEntries(r.rows.map((x) => [x.term, x]));
+  assert.equal(by.Python.status, 'proven'); assert.equal(by.Python.bullet, 'b1');
+  assert.equal(by.SQL.bullet, 'b2');
+  assert.equal(by.Tableau.status, 'add');      // in the Profile, not on the page
+  assert.equal(by.Kafka.status, 'gap');        // not in the Profile: never suggested as a claim
+  assert.equal(r.required, 4); assert.equal(r.provenRequired, 2);
+  assert.equal(C.requirementMap(RES(bullets), {}), null);
+});
+
 test('enrollment requirements are answered from the Profile', () => {
   const P = { preferences: { degreePursuing: 'Master', graduation: '2028-05' }, skills: [{ value: 'Python' }] };
   const e = (enrollment, term) => C.fit(P, { requiredSkills: ['Python'], audience: { degreeLevels: ['Master'], enrollment }, timing: { term: term || 'Summer 2027' } }, { settings: {} }).eligibility.find((x) => x.key === 'enrollment');
