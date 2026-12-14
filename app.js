@@ -623,7 +623,7 @@ const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0)
 const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
 const ring = (n, kind) => kind === 'fit'
   ? ringH(n, 'sm fit', 'Fit').replace(/title="Fit (\d+) of 100 · (\w+)"/, 'title="Fit $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone. Analyze the posting for a Fit.">~${n}</span>`;
+  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone · Analyze to measure the Fit"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -1640,7 +1640,7 @@ R.inbox = () => {
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
-    const ab = isOpen && ['new', 'top'].includes(k) ? analyzeBar(items) : '';
+    const ab = ['new', 'top', 'more', 'results'].includes(k) ? analyzeBar(items) : '';
     return `<section class="lsec" aria-label="${esc(title)}"><div class="lsec-hrow${ab ? ' has-ab' : ''}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>${ab}</div>
       ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}</div>`;

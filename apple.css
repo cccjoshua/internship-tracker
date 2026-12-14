@@ -2176,3 +2176,13 @@ div.rv-opts{padding:8px 0}
 .chart .legend>span,.chart .legend>.sub{font-size:12px;line-height:16px;display:inline-flex;align-items:center;color:var(--muted)}
 .chart .legend i{flex:none;margin:0 6px 0 0}
 .rs-canvas+#ltChecks{margin-top:14px}
+
+/* 0.21.0 Estimate marker: a dashed ring with no arc. Same footprint and shape as a measured Fit ring, so rows line up;
+   the dashes say "not measured yet" (the convention of a tentative calendar event), and with no arc it does not pretend to a precision it lacks. */
+.est{position:relative;font-weight:400}
+.est>svg.est-r{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.est>svg.est-r circle{fill:none;stroke:var(--tertiary);stroke-width:1.5;stroke-dasharray:3 3;stroke-linecap:round}
+.est>span{position:relative}
+@media (prefers-contrast:more){.est>svg.est-r circle{stroke:var(--muted)}}
+/* A skill list that does not fit ends in an ellipsis (full list in the tooltip), never a cut-off word. */
+.lrow .lc-fit .lc2{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

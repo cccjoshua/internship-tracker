@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.21.0 · Estimates look like estimates (Dec 14, 2026)
+- An estimated score is a dashed ring with no arc; a measured Fit keeps its solid ring with an arc. Same size, so rows line up.
+- "Analyze N" sits in every listing section that has postings to read (New since the last refresh, Top priority, Worth a look, search results), open or closed.
+- A skill list that does not fit ends in an ellipsis instead of a cut-off word.
+
 ## 0.20.4 · The letter on its own desk (Dec 14, 2026)
 - The cover letter preview sits on the same gray canvas as the resume, so the page's edges and size are clear in light and dark.
 
