@@ -6,6 +6,9 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.24.2 · The chart right under the numbers (Dec 15, 2026)
+- Insights order: Results, then Applications by week sent (pace and outcomes in one chart), then Waiting for a reply, Plan and what is linked to progress.
+
 ## 0.24.1 · Written answers, a card of their own (Dec 14, 2026)
 - "Why <company>?" moves out of the copy-and-paste answers into its own card, Written answers, in the Apply step's left column under your application kit: writing is a different task from copying profile facts.
 - The question is the block's title, edited in place to match the form. "+ Add your own reason" opens the optional line only when you want it; length is a compact 100 · 150 · 250 control beside the one primary button.

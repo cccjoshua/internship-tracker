@@ -1186,9 +1186,9 @@ R.insights = () => {
     <p class="print-only ins-print-h">Internship Tracker · Insights · ${esc(label)} · ${fmt(iso(TODAY))}</p>
     ${offerCompare()}
     <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
+    ${activity}
     ${waiting}
     ${planPanel(appliedA)}
-    ${activity}
     ${st.slice(1).some(([, v]) => v) ? funnel : ''}
     ${insightsPanel()}
     <details class="panel ins-about"><summary><h2>About these numbers <small>data gaps, scoring check and the raw data · for tuning and your own analysis</small></h2></summary>
