@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.20.2 · Analyze answers every click (Dec 14, 2026)
+- Analyze reads up to three postings at a time, so five take about as long as two did.
+- The header button counts progress ("Analyzing 2 of 5…") with a turning ring, and each row being read says "Analyzing".
+- A click while a run is going, or after the list changed, gets a toast instead of doing nothing.
+- Postings the site would not let us read leave the header's "Analyze N" for the session (their row keeps Analyze), so one button no longer retries the same failures.
+- Tests: the a11y gate builds its demo data in a temp folder; the e2e flow waits for Profile to render.
+
 ## 0.20.1 · No statistic from a handful (Dec 14, 2026)
 DESIGN.md §32.
 - Typical reply time waits for 5 replies; the Results share bar waits for 10 applications and says the counts in words until then.

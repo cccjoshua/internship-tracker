@@ -473,7 +473,7 @@ function findDup(company, role, url, exceptId) {
 }
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
-const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null };
+const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anIds: null, anProg: null };
 /* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
    to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
 function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
@@ -1757,18 +1757,13 @@ function analyzeAppsBtn(rows) {
   const todo = rows.filter(canAnalyzeApp).slice(0, 8); if (!todo.length) return '';
   return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
-async function runAnalyzeApps(ids) {
-  if (UI.analyzing || !HOOKS.analyzeListings) return;
-  const apps = ids.map((id) => S.apps.find((a) => a.id === id)).filter(Boolean);
-  if (!apps.length) return;
-  UI.analyzing = true; render();
-  try { await HOOKS.analyzeListings(apps); } finally { UI.analyzing = false; render(); }
-}
+function runAnalyzeApps(ids) { return analyzeRun(ids.map((id) => S.apps.find((a) => a.id === id)).filter(Boolean)); }
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
-  const todo = items.filter(canAnalyze).slice(0, 8); if (!todo.length) return '';
+  if (UI.analyzing && UI.anProg && items.some((l) => UI.anIds && UI.anIds.has(l.id))) return `<button class="btn sm lsec-ab busy" type="button" disabled aria-live="polite"><span class="an-spin" aria-hidden="true"></span>Analyzing ${UI.anProg.done} of ${UI.anProg.total}…</button>`;
+  const todo = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, 8); if (!todo.length) return '';
   /* One compact button in the section header; what Analyze does is in its tooltip (the page subtitle says the rest). */
-  return `<button class="btn sm lsec-ab" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring). Priority reads only the listing.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length === 1 ? '1' : todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+  return `<button class="btn sm lsec-ab" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring). Priority reads only the listing.">Analyze ${todo.length}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
@@ -1780,7 +1775,7 @@ function lrow(l) {
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and compute the Fit (about $0.002)" ${UI.analyzing ? 'disabled' : ''}>Analyze</button>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? `<button class="btn sm ghost an-btn busy" type="button" disabled><span class="an-spin" aria-hidden="true"></span>Analyzing</button>` : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and compute the Fit (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -2478,13 +2473,18 @@ function trackListings(ids, status) {
   toast(added.length > 1 ? `${added.length} listings saved to Applications${over}` : status === 'applied' ? `${added[0]} added to Applications as Applied today · ${appliedOn(iso(TODAY))}/${+S.settings.dailyGoal || 3} today` : `${added[0]} saved to Applications › Saved${over}`, true, ['#board', 'Show']);
   notifyCheck();
 }
-async function runAnalyze(ids) {
-  if (UI.analyzing || !HOOKS.analyzeListings) return;
-  const L = scored(), ls = ids.map((id) => L.find((x) => x.id === id)).filter(Boolean);
-  if (!ls.length) return;
-  UI.analyzing = true; render();
-  try { await HOOKS.analyzeListings(ls); } finally { UI.analyzing = false; render(); }
+/* One analysis run at a time. Every click gets an answer: progress on the button and row while it runs, a toast when it
+   cannot start. Postings the server could not read stay out of the header's "Analyze N" for the session so the same
+   button does not keep retrying them; their own row still offers Analyze. */
+async function analyzeRun(xs) {
+  if (!HOOKS.analyzeListings) return;
+  if (UI.analyzing) { toast(`Already analyzing ${UI.anProg ? `${UI.anProg.done} of ${UI.anProg.total}` : ''}… the rest waits until it finishes`); return; }
+  if (!xs.length) { toast('Nothing to analyze here any more · the list changed, so it was refreshed'); render(); return; }
+  UI.analyzing = true; UI.anIds = new Set(xs.map((x) => x.id)); UI.anProg = { done: 0, total: xs.length }; render();
+  const prog = (done, failedIds) => { UI.anProg = { done, total: xs.length }; for (const id of failedIds || []) UI.anFailed.add(id); render(); };
+  try { await HOOKS.analyzeListings(xs, prog); } finally { UI.analyzing = false; UI.anIds = null; UI.anProg = null; render(); }
 }
+function runAnalyze(ids) { const L = scored(); return analyzeRun(ids.map((id) => L.find((x) => x.id === id)).filter(Boolean)); }
 /* Analyses whose posting text changed: the job is a saved application or a listing; either carries what the call needs. */
 async function reanalyzeKeys(keys) {
   if (UI.analyzing || !HOOKS.analyzeListings) return;

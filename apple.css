@@ -2167,3 +2167,8 @@ div.rv-opts{padding:8px 0}
 /* Insights: legend items keep their spacing; KPI tiles align their lines */
 .chart .legend,.omix-l{gap:6px 16px}
 .ins-kpi small{display:block}
+
+/* Analyze progress (0.20.2): a small ring that turns while postings are read, so a long run is visibly working. */
+.an-spin{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.lsec-ab.busy,.an-btn.busy{opacity:1!important;cursor:progress}
+@media (prefers-reduced-motion:reduce){.an-spin{animation:none;border-right-color:currentColor;opacity:.6}}

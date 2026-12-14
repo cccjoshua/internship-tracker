@@ -312,6 +312,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // Profile holds facts about you: the old Settings › Work authorization link opens Profile › Work authorization
   await p.goto(base + '/#settings/workauth', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => location.hash), '#profile/auth');
+  await p.locator('#s-auth').waitFor({ timeout: 10000 }); // Profile renders after its data loads; wait instead of racing it
   assert.match(await p.locator('#s-auth').innerText(), /F-1 timeline/);
   assert.equal(await p.locator('.settings:not(.pf) [data-wa]').count(), 0, 'no work-authorization fields left in Settings');
   // Dashboard Results: the cells add up to the number sent

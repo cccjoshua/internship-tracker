@@ -2392,16 +2392,22 @@ I.HOOKS.afterRender.push((v) => {
 });
 /* ---------- analyze listings from New listings (one or a few, one call each) ---------- */
 I.HOOKS.aiReady = () => aiReady();
-I.HOOKS.analyzeListings = async (ls) => {
-  let n = 0, cost = 0; const failed = []; let stop = '';
-  for (let i = 0; i < ls.length; i++) {
-    const l = ls[i];
-    I.toast(`Analyzing ${ls.length > 1 ? `${i + 1} of ${ls.length}: ` : ''}${l.company}…`);
-    try {
-      const r = await api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
-      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
-    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } failed.push(l.company); }
-  }
+/* Up to three postings at a time: each call waits mostly on the posting site and the model, so a batch of five takes about
+   as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
+I.HOOKS.analyzeListings = async (ls, progress) => {
+  let n = 0, cost = 0, done = 0, next = 0, stop = '';
+  const failed = [], failedIds = [], tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const worker = async () => {
+    while (!stop && next < ls.length) {
+      const l = ls[next++]; tell(l);
+      try {
+        const r = await api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+        AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+      } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else { failed.push(l.company); failedIds.push(l.id); } }
+      done++; if (progress) progress(done, failedIds.splice(0));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, ls.length) }, worker));
   await I.loadKit();
   I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · could not read ${failed.join(', ')} (open it to paste the text)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
 };
