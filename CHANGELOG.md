@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.24.0 · People before applications (Dec 14, 2026)
+- "Add contact" opens a form straight away; the application is an optional field (pre-filled when the company has exactly one open application). People with no application yet (a career-fair recruiter, an alum at a company with no opening) stay on the Contacts page, saved with your data, in backups and in Undo.
+- Who could refer you: your Saved and Top priority companies with nobody on your list yet, each with a LinkedIn search for alumni of your school and an Add contact button. Shown on an empty Contacts page and under the table.
+- A contact's "Follow up on" date shows in Dashboard › Needs attention for people without an application too (it already did for contacts inside an application).
+
 ## 0.23.0 · Insights that wait for evidence (Dec 14, 2026)
 - Order follows what you can act on: Results, Waiting for a reply, Plan, Applications by week, then what is linked to progress.
 - "Where applications stop" appears once any application gets past Sent; before that it was a column of empty bars.

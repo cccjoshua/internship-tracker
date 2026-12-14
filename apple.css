@@ -2255,3 +2255,13 @@ div.rv-opts{padding:8px 0}
 .ins-about-b>.panel{box-shadow:none;border:0;border-radius:0;background:none;padding:18px 0 4px;margin:0;border-top:.5px solid var(--line)}
 .ins-about-b h2{font-size:15px}
 @media print{.ins-about{display:none}}
+
+/* 0.24.0 Contacts: "Who could refer you" leads, and the contact form. */
+.c-leads{margin-top:16px}
+.c-leads-l{list-style:none;margin:0;padding:0}
+.c-leads-l li{display:flex;align-items:center;gap:10px;padding:10px 0}
+.c-leads-l li+li{border-top:.5px solid var(--line)}
+.cl-co{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cl-co b{font-weight:600}
+.cl-co .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#personForm .switch.full{grid-column:1/-1}

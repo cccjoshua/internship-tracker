@@ -486,7 +486,7 @@ def validate_state(data):
     for k in ("settings", "ui"):
         if k in data and data[k] is not None and not isinstance(data[k], dict):
             out.append(f"{k}: must be an object")
-    for k in ("manualListings", "dismissed", "dismissLog"):
+    for k in ("manualListings", "dismissed", "dismissLog", "people"):
         if k in data and data[k] is not None and not isinstance(data[k], list):
             out.append(f"{k}: must be a list")
     return out
