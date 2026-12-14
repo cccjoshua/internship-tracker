@@ -832,7 +832,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _studio(self, method, path):
         """Profile, Claude API and resume endpoints. Returns True when handled."""
         routes = {("PUT", "/api/profile"), ("PUT", "/api/resume"), ("PUT", "/api/base"), ("POST", "/api/ai/base"), ("POST", "/api/ai/key"), ("POST", "/api/ai/config"), ("POST", "/api/ai/verify"),
-                  ("POST", "/api/job/text"), ("POST", "/api/ai/analyze"), ("POST", "/api/ai/tailor"), ("POST", "/api/ai/rewrite"), ("POST", "/api/ai/cover"), ("PUT", "/api/letter"), ("POST", "/api/ai/claude-check"), ("POST", "/api/h1b"), ("POST", "/api/lca"),
+                  ("POST", "/api/job/text"), ("POST", "/api/ai/analyze"), ("POST", "/api/ai/tailor"), ("POST", "/api/ai/rewrite"), ("POST", "/api/ai/cover"), ("POST", "/api/ai/why"), ("PUT", "/api/letter"), ("POST", "/api/ai/claude-check"), ("POST", "/api/h1b"), ("POST", "/api/lca"),
                   ("POST", "/api/resume/fit"), ("POST", "/api/export"), ("POST", "/api/submitted")}
         if (method, path) not in routes:
             return False
@@ -909,6 +909,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result, row = ai.cover(job_meta(b), profile, g("track") or "SWE", g("resumeText"), g("recipient"), g("why"), g("emphasis"), g("availability"), g("instructions"))
                 job = result.pop("_job", None)
                 return self._json(200, {"result": result, "job": job, "usage": row, "status": ai.status()}) or True
+            if path == "/api/ai/why":
+                profile = load_profile()
+                if not profile:
+                    raise ai.AIError("Fill in your Profile first: it is the only source of facts about you.", 409)
+                g = lambda k: str(b.get(k) or "")
+                try:
+                    words = int(b.get("words") or 150)
+                except (TypeError, ValueError):
+                    words = 150
+                result, row = ai.why_answer(job_meta(b), profile, g("track") or "SWE", g("resumeText"), g("reason"), words, g("question"))
+                return self._json(200, {"result": result, "usage": row, "status": ai.status()}) or True
             if path == "/api/base":
                 track = str(b.get("track") or "")
                 if track not in ai.TRACK_BRIEF or not isinstance(b.get("resume"), dict):

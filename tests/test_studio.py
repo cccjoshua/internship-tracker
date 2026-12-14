@@ -47,6 +47,11 @@ LETTER = {"recipientLines": ["Hiring Manager", "Acme"], "reLine": "Re: Data Inte
           "closing": "Sincerely,", "keywordsUsed": ["SQL"], "notes": [], "questions": []}
 
 
+WHY = {"answer": "I want to intern at Acme because I use its data tools to plan my week. At Acme Corp I wrote SQL queries for reporting. "
+       "I would bring careful SQL and testing, and I want to learn how the team runs data pipelines in production.",
+       "source": "acme.1", "companyPoint": "Acme's data tools", "notes": [], "selfCheck": {"copiedFromPosting": [], "unsupportedClaims": []}}
+
+
 class StudioTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -62,7 +67,7 @@ class StudioTest(unittest.TestCase):
         def fake(body, key, timeout=180):
             self.calls.append(body)
             props = body["output_config"]["format"]["schema"]["properties"]
-            out = (ANALYSIS if "audience" in props else TAILORED if "sectionOrder" in props else LETTER if "salutation" in props
+            out = (ANALYSIS if "audience" in props else TAILORED if "sectionOrder" in props else LETTER if "salutation" in props else WHY if "companyPoint" in props
                    else {"options": [{"text": "x", "keywordsUsed": []}] * 3})
             return {"content": [{"type": "text", "text": json.dumps(out)}], "stop_reason": "end_turn",
                     "usage": {"input_tokens": 1000, "output_tokens": 500, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}
@@ -344,6 +349,23 @@ class StudioTest(unittest.TestCase):
         # The stub letter breaks a letter rule (a paragraph whose first sentence has no "I"), so each letter gets one fixing pass.
         self.assertIn("broke these letter rules", user)
         self.assertEqual(self.j("GET", "/api/ai/status")[1]["usage"]["byTask"]["cover"]["calls"], 4)
+
+    def test_why_answer_uses_own_reason_resume_and_posting(self):
+        self.req("POST", "/api/ai/key", {"key": KEY})
+        self.req("PUT", "/api/profile", {"profile": PROFILE, "baseRev": 0})
+        code, r = self.j("POST", "/api/ai/why", self.job(track="DA", reason="I use Acme every day", resumeText="RESUME TEXT HERE", words=100, question="Why Acme?"))
+        self.assertEqual(code, 200)
+        res = r["result"]
+        self.assertTrue(res["answer"].startswith("I want to intern at Acme"))
+        self.assertTrue(res["hasReason"])
+        self.assertEqual(res["question"], "Why Acme?")
+        self.assertNotIn("—", res["answer"])
+        body = self.calls[-1]
+        user = body["messages"][0]["content"]
+        for part in ("I use Acme every day", "RESUME TEXT HERE", "Why Acme?", "about 100 words", "<posting>"):
+            self.assertIn(part, user)
+        self.assertNotIn("SECRET UNCONFIRMED CLAIM", " ".join(b["text"] for b in body["system"]))
+        self.assertEqual(body["model"], "claude-sonnet-5-5")  # the cover-letter model and provider
 
     def test_letter_rule_checks(self):
         posting = "Forward Networks builds a digital twin. Our agents answer questions against a precise model of the network."

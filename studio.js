@@ -1404,6 +1404,7 @@ function applyPanel(J, st, appliedOn) {
         ['Graduation and availability', answers.filter(([k]) => SCHOOL.includes(k)), false], ['Contact and links', answers.filter(([k]) => CONTACT.includes(k)), false]].filter((g) => g[1].length);
       return groups.map(([t, rows, op]) => `<details class="qa-g"${op ? ' open' : ''}><summary>${t} <span class="cnt">${rows.length}</span></summary><dl class="qa">${rows.map(([k, v]) => copyRow(k, v)).join('')}</dl></details>`).join('');
     })() : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
+    ${whyPanel(J)}
     ${pr.authStatement ? '' : '<p class="sub">Tip: write how you answer work-authorization questions in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button> so it is here every time.</p>'}
     <h3 class="qa-h">Professional experience <small>${esc(exp.from)}</small></h3>
     ${exp.items.length ? exp.items.map((x) => `<div class="qa-exp"><div class="qa-exp-h"><b>${esc(x.head)}</b><button class="btn sm" type="button" data-jcopy="${esc(x.all)}" aria-label="Copy the whole entry">Copy all</button></div>
@@ -1615,6 +1616,40 @@ function letterPanel(J, st) {
       <div class="rs-right"><div class="rs-sticky"><div class="row rs-exp"><span id="ltFit"></span><span class="grow"></span><div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-lt="docx">.docx</button><button type="button" data-lt="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-lt="copy">Copy text</button></div>
         <div class="rs-canvas"><div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div></div><div id="ltChecks">${checksBox(letterChecks(LT.model, LT.fit, J.company), 'Cover letter checklist')}</div></div></div></div></section>
     ${stepNav(J, 'resume', [['apply', true]])}`;
+}
+/* ---------- Short answers: "Why <company>?" (written by Claude from the posting, this job's resume and your own reason) ---------- */
+const WHY = { busy: false, len: 150, reason: {}, q: {} };
+const whyOf = (J) => (J.app && J.app.why) || WHY[J.key] || null;
+function whyPanel(J) {
+  const w = whyOf(J), co = J.company || 'this company', key = J.key;
+  const q = WHY.q[key] ?? (w && w.q) ?? `Why ${co}?`, reason = WHY.reason[key] ?? (w && w.reason) ?? '', len = (w && !WHY.lenSet ? w.len : WHY.len) || 150;
+  const can = ready('cover') && !WHY.busy, tip = !ready('cover') ? notReadyTip('cover') : '';
+  const eW = est('cover', 9000, 700);
+  const n = w ? (w.text || '').trim().split(/\s+/).filter(Boolean).length : 0;
+  return `<details class="qa-g why-g" open><summary>Short answers <span class="cnt">1</span></summary>
+    <div class="why-box">
+      <label class="field"><span>Question on the form</span><input id="whyQ" type="text" value="${esc(q)}" maxlength="300"></label>
+      <label class="field"><span>Your own reason <small class="sub">optional, one line; it becomes the core of the answer</small></span><input id="whyR" type="text" value="${esc(reason)}" maxlength="600" placeholder="I use their app to plan my runs, and I want to work on the data behind it"></label>
+      <div class="why-act"><div class="stagef" role="group" aria-label="Length">${[100, 150, 250].map((x) => `<button type="button" data-whylen="${x}" aria-pressed="${len === x}">${x} words</button>`).join('')}</div>
+        <button class="btn ${w ? '' : 'primary'}" type="button" data-why="write" ${can ? '' : 'disabled'}>${WHY.busy ? 'Writing…' : w ? 'Write again' : 'Write with Claude'}</button><span class="sub">${tip ? esc(tip) : costLabel('cover', eW)}</span></div>
+      ${w ? `<div class="why-out"><textarea id="whyT" rows="${Math.max(5, Math.ceil(n / 14))}" aria-label="Answer">${esc(w.text)}</textarea>
+        <div class="why-foot"><span class="sub" id="whyN">${n} words${w.len ? ` · target ${w.len}` : ''}</span><span class="grow"></span><button class="btn sm" type="button" data-why="copy">Copy</button></div>
+        ${w.point ? `<p class="sub">Built on: ${esc(w.point)}${w.hasReason ? ' and your own reason' : ''}.</p>` : ''}
+        ${!w.hasReason ? '<p class="sub why-hint">Add one line of your own reason above and write again: an answer with a reason only you have reads far stronger than one built from the posting alone.</p>' : ''}
+        ${(w.issues || []).filter((x) => !/^\d+ words:/.test(x)).length ? `<ul class="why-iss">${w.issues.filter((x) => !/^\d+ words:/.test(x)).slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : ''}
+    </div></details>`;
+}
+async function writeWhy(J) {
+  const q = (($('#whyQ') || {}).value || '').trim(), reason = (($('#whyR') || {}).value || '').trim(), len = WHY.lenSet ? WHY.len : ((whyOf(J) || {}).len || WHY.len);
+  WHY.q[J.key] = q; WHY.reason[J.key] = reason; WHY.busy = true; I.render();
+  try {
+    const r = await api('POST', 'api/ai/why', Object.assign(meta(J), { track: J.track, question: q, reason, words: len, resumeText: ST.model && ST.key === J.key ? resumeText(ST.model) : '' }));
+    AI.status = r.status; const x = r.result;
+    if (x.posting && (x.posting.analyzed || x.posting.changed)) I.loadKit();
+    const rec = { q: x.question || q, reason, len, text: x.answer || '', point: x.companyPoint || '', hasReason: !!x.hasReason, issues: x.issues || [], at: new Date().toISOString() };
+    if (J.app) { I.checkpoint(); J.app.why = rec; I.save(); } else WHY[J.key] = rec;
+    I.toast(`Answer written · ${x.words} words · ${r.usage.provider === 'pro' ? 'Claude Pro' : money(r.usage.cost || 0)}`);
+  } catch (e) { I.toast(e.message); } finally { WHY.busy = false; I.render(); }
 }
 async function writeLetter() {
   const J = JOB, fm = LT.form;
@@ -2138,6 +2173,12 @@ document.addEventListener('click', async (e) => {
   const pfa = t.closest('[data-pfa]'); if (pfa) { e.preventDefault(); return profileAction(pfa.dataset.pfa, pfa); }
   const toc = t.closest('[data-pftoc]'); if (toc) { e.preventDefault(); history.replaceState(null, '', '#profile/' + toc.dataset.pftoc); rProfile.scrolled = true; I.render(); window.scrollTo(0, 0); const h = document.querySelector('#s-' + toc.dataset.pftoc + ' h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
   const jb = t.closest('[data-jb]'); if (jb) { e.preventDefault(); return jobAction(jb.dataset.jb); }
+  const wl = t.closest('[data-whylen]'); if (wl) { e.preventDefault(); WHY.len = +wl.dataset.whylen; WHY.lenSet = true; return I.render(); }
+  const wy = t.closest('[data-why]'); if (wy && JOB) {
+    e.preventDefault();
+    if (wy.dataset.why === 'write') return writeWhy(JOB);
+    if (wy.dataset.why === 'copy') { const v = (($('#whyT') || {}).value || '').trim(); if (!v) return; try { await navigator.clipboard.writeText(v); I.toast('Answer copied'); } catch (_) { I.toast('Copy failed: select the text and copy it'); } return; }
+  }
   const fz = t.closest('[data-freeze]'); if (fz) { e.preventDefault(); const r = (DOCS.list || []).find((x) => x.key === fz.dataset.freeze); try { await api('POST', 'api/submitted', { key: fz.dataset.freeze, company: r ? r.company : '', role: r ? r.role : '' }); DOCS.list = null; await loadDocs(); I.toast('Recorded as the version you submitted'); I.render(); } catch (err) { I.toast(err.message); } return; }
   const sd = t.closest('[data-subdl]'); if (sd) { e.preventDefault(); return subDownload(sd.dataset.subdl); }
   const sc2 = t.closest('[data-subcmp]'); if (sc2) { e.preventDefault(); const v = submittedOf((JOBS.get(JOB.key) || {}).resume); if (v) I.openDialog(diffDialog(v), 'wide'); return; }
@@ -2358,6 +2399,13 @@ document.addEventListener('click', (e) => {
 });
 /* Keep typed-but-unsent text through background re-renders (refresh checks, saves). */
 document.addEventListener('input', (e) => { if (e.target.id === 'jbPaste') ST.pasteText = e.target.value; });
+/* Edits to an answer are kept with the application (saved on pause); the word count follows as you type. */
+document.addEventListener('input', (e) => {
+  const id = e.target.id; if (!JOB) return;
+  if (id === 'whyQ') WHY.q[JOB.key] = e.target.value;
+  if (id === 'whyR') WHY.reason[JOB.key] = e.target.value;
+  if (id === 'whyT') { const w = whyOf(JOB); if (!w) return; w.text = e.target.value; const n = $('#whyN'); if (n) n.textContent = `${w.text.trim().split(/\s+/).filter(Boolean).length} words${w.len ? ` · target ${w.len}` : ''}`; clearTimeout(WHY.t); WHY.t = setTimeout(() => { if (JOB && JOB.app) I.save(); }, 600); }
+});
 document.addEventListener('input', (e) => { if (e.target.id === 'docQ') { DOCS.q = e.target.value; clearTimeout(DOCS.t); DOCS.t = setTimeout(() => { I.render(); const i = $('#docQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 150); } });
 
 /* ---------- register ---------- */

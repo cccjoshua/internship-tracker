@@ -2215,3 +2215,15 @@ div.rv-opts{padding:8px 0}
 .lsec-all .cost{margin-left:8px;padding-left:8px;border-left:.5px solid color-mix(in srgb,currentColor 35%,transparent);font-weight:400;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.lsec-hrow .lsec-abs{right:34px}.lsec-abs .lsec-all .cost{display:none}}
 .lsec-hrow:has(.lsec-abs)>.lsec-h{padding-right:340px}
+
+/* 0.22.0 Short answers ("Why <company>?") on the Apply step. */
+.why-box{display:flex;flex-direction:column;gap:12px;padding:4px 0 12px}
+.why-box .field{margin:0}
+.why-box .field>span small{font-weight:400;margin-left:6px}
+.why-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.why-out{display:flex;flex-direction:column;gap:8px}
+.why-out textarea{width:100%;resize:vertical;font:15px/1.55 var(--f-ui);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.why-out textarea:focus-visible{outline:2px solid var(--tint);outline-offset:1px}
+.why-foot{display:flex;align-items:center;gap:8px}
+.why-hint{padding:8px 10px;border-radius:8px;background:var(--fill)}
+.why-iss{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}

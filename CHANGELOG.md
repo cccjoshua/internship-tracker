@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.22.0 · Why this company, in your words (Dec 14, 2026)
+- Apply step › Short answers: "Why <company>?" written by Claude from the posting (and its company description), this job's resume and your own one-line reason, in the voice of your past letters. Pick about 100, 150 or 250 words; edit it in place (kept with the application); copy it.
+- Same truth rules as the cover letter: facts about you only from your Profile, facts about the company only from the posting, no copied posting phrases, no stock praise. One automatic fixing pass when a draft breaks a rule; anything left is listed under the answer.
+- Without your own reason the answer says so and asks for one line; if the posting cannot be read it answers from the role and tells you to paste the description.
+- Uses the cover letter's model and provider (Claude Pro when set, so no API cost).
+
 ## 0.21.2 · Measured before guessed (Dec 14, 2026)
 - Priority order puts an analyzed Fit before an estimate, then the higher score, in New listings and in Today's queue. An estimated 73 no longer outranks a measured 72: they are different rulers.
 - New view: Deadline soonest (open deadlines, nearest first; the rest after, by priority). A listing with a deadline says "due Dec 23" on its row, bold within 7 days.
