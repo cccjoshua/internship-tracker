@@ -550,3 +550,59 @@ test('outcome insights: leads are corrected for many comparisons (Holm), so a bo
   const clear = C.outcomeInsights([...Array(8)].map(() => oa({ track: 'DA' })).concat([...Array(8)].map(() => rej({ track: 'SWE' }))), {});
   assert.equal(clear.levers.find((x) => x.key === 'track').lead.k, 'DA');
 });
+
+test('OPT unemployment: counted from the EAD start, every day without 20+ hours of work, 90 then 150 with STEM', () => {
+  const U = (wa, t) => C.optUnemployment(Object.assign({ status: 'F-1' }, wa), t);
+  assert.equal(U({}, '2028-07-01').ready, false);                                  // no OPT start: nothing counts
+  const before = U({ optStart: '2028-06-01' }, '2028-05-20');
+  assert.equal(before.started, false); assert.equal(before.used, 0); assert.equal(before.startsIn, 12);
+  const none = U({ optStart: '2028-06-01' }, '2028-06-10');
+  assert.equal(none.used, 10);                                                    // inclusive of the start day and today, weekends too
+  assert.equal(none.limitOn, '2028-08-29');                                        // 80 more days
+  const job = U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-11', hours: 40 }] }, '2028-07-31');
+  assert.equal(job.used, 10); assert.equal(job.now, null);
+  // two part-time jobs add up; one alone under 20 hours counts as unemployment
+  assert.equal(U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 12 }] }, '2028-06-30').used, 30);
+  assert.equal(U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 12 }, { start: '2028-06-01', hours: 8, paid: false }] }, '2028-06-30').used, 0);
+  // STEM: unpaid or non-E-Verify work stops counting as employment; the limit becomes 150 including the OPT days
+  const wa = { optStart: '2028-06-01', stem: true, jobs: [{ start: '2028-07-01', hours: 40, paid: false }] };
+  const s = U(wa, '2029-06-10');
+  assert.equal(s.phase, 'stem'); assert.equal(s.allowed, 150);
+  assert.equal(s.usedOpt, 30); assert.equal(s.usedStem, 10); assert.equal(s.used, 40);
+  assert.equal(s.gaps[s.gaps.length - 1].why, 'stem');
+  // on OPT with a STEM extension ahead, the projected limit is still the 90 on OPT
+  assert.equal(U({ optStart: '2028-06-01', stem: true }, '2028-06-30').limitOn, '2028-08-29');
+  // reaching the limit, and the 10-day reporting reminder
+  assert.equal(U({ optStart: '2028-06-01' }, '2028-09-15').alerts[0][0], 'bad');
+  const r = U({ optStart: '2028-06-01', jobs: [{ employer: 'Acme', start: '2028-06-05', hours: 40 }] }, '2028-06-08');
+  assert.equal(r.report.length, 1); assert.equal(r.report[0].due, '2028-06-15');
+  // after the authorization ends: a final count, no "unemployed now"
+  const end = U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 40 }] }, '2029-08-01');
+  assert.equal(end.phase, 'ended'); assert.equal(end.used, 0); assert.equal(end.now, null);
+  assert.equal(U({ status: 'Other', optStart: '2028-06-01' }, '2028-07-01').ready, false);
+});
+
+test('work-authorization questions: what a form asks, and the answer international offices advise for F-1', () => {
+  const Q = require('../extension/authq.js');
+  const k = (q) => Q.classify(q);
+  assert.equal(k('Are you legally authorized to work in the United States?'), 'authorized');
+  assert.equal(k('Will you now or in the future require sponsorship for employment visa status (e.g., H-1B)?'), 'sponsor');
+  assert.equal(k('Will you now, or in the future, require Acme to sponsor an immigration case in order to employ you?'), 'sponsor');
+  assert.equal(k('Are you able to work in the United States without the need for current or future sponsorship?'), 'unrestricted');
+  assert.equal(k('Are you legally eligible to work in the US for any employer?'), 'unrestricted');
+  assert.equal(k('Do you require sponsorship to begin employment with us?'), 'sponsorNow');
+  assert.equal(k('Are you a U.S. citizen or permanent resident?'), 'citizen');
+  assert.equal(k('What is your current visa status?'), 'status');
+  assert.equal(k('If yes, please explain your sponsorship needs'), 'explain');
+  assert.equal(k('Are you currently authorized to work in the country where this job is located?'), null); // not sure it is the U.S.
+  assert.equal(k('How did you hear about us?'), null);
+  const f1 = Q.answers({ cptOpt: true }, { status: 'F-1', programEnd: '2028-05-15' });
+  assert.deepEqual(['authorized', 'sponsor', 'unrestricted', 'sponsorNow', 'citizen'].map((x) => f1[x].short), ['Yes', 'Yes', 'No', 'No', 'No']);
+  assert.ok(Q.CONFIRM.includes('sponsorNow'));
+  assert.equal(Q.answers({ cptOpt: true, needsSponsorship: false }, {}).sponsor.short, 'No');      // your own answer wins
+  const us = Q.answers({ usCitizen: true }, {});
+  assert.deepEqual(['authorized', 'sponsor', 'unrestricted', 'citizen'].map((x) => us[x].short), ['Yes', 'No', 'Yes', 'Yes']);
+  assert.equal(Q.answers({}, { status: 'Other' }).authorized.value, null);                        // never guessed
+  assert.equal(Q.pick(['Select…', 'Yes, I am authorized', 'No'], f1.authorized), 1);
+  assert.equal(Q.pick(['U.S. Citizen', 'F1 Student Visa', 'H-1B'], f1.status, 'status'), 1);
+});

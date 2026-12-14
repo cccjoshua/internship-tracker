@@ -1120,6 +1120,77 @@
     for (const it of out.items) if ((it.state === 'now' || it.state === 'soon') && ['opt-window', 'stem-apply', 'h1b'].includes(it.key)) out.alerts.push(['warn', `${it.title}: ${it.state === 'now' ? 'open now, until ' + it.to : 'opens ' + (it.next || it.from)}`]);
     return out;
   }
+  /* ---------- OPT unemployment days (8 CFR 214.2(f)(10)(ii)(E), SEVIS unemployment counter) ----------
+     How SEVIS counts, and so how this counts: from the OPT start date on the EAD, every calendar day (weekends too)
+     without qualifying employment is a day of unemployment. Qualifying: work related to your degree for at least 20
+     hours a week, from one job or several together; paid or unpaid (volunteer, unpaid intern) on post-completion OPT,
+     but on the STEM extension only paid work for an E-Verify employer counts. Limits: 90 days on OPT; 150 in total
+     with STEM OPT, the OPT days included. Days before the EAD start are not counted. Employment is reported in the
+     SEVP Portal within 10 days of a change. This is an estimate from what you enter: SEVIS's own counter, shown in the
+     SEVP Portal, is the record, and your DSO has the final word. */
+  const OPT_LIMIT = 90, STEM_LIMIT = 150, MIN_HOURS = 20, REPORT_DAYS = 10;
+  function optUnemployment(wa, today) {
+    wa = wa || {};
+    const t = isoOk(today) ? today : '';
+    const out = { started: false, ready: false, phase: 'none', used: 0, usedOpt: 0, usedStem: 0, allowed: OPT_LIMIT, remaining: OPT_LIMIT, gaps: [], now: null, limitOn: '', alerts: [], report: [], from: '', to: '', authEnd: '' };
+    if ((wa.status && wa.status !== 'F-1') || !isoOk(wa.optStart) || !t) return out;
+    out.ready = true;
+    const optStart = wa.optStart, optEnd = isoOk(wa.optEnd) && wa.optEnd >= optStart ? wa.optEnd : isoAdd(optStart, -1, 12);
+    const stem = !!wa.stem, stemStart = stem ? (isoOk(wa.stemStart) && wa.stemStart > optStart ? wa.stemStart : isoAdd(optEnd, 1)) : '';
+    const stemEnd = stem ? (isoOk(wa.stemEnd) && wa.stemEnd >= stemStart ? wa.stemEnd : isoAdd(stemStart, -1, 24)) : '';
+    out.from = optStart; out.authEnd = stem ? stemEnd : optEnd;
+    if (t < optStart) { out.phase = 'before'; out.startsIn = daysBetween(t, optStart); return out; }
+    out.started = true;
+    const jobs = (wa.jobs || []).filter((j) => j && isoOk(j.start)).map((j) => ({ employer: String(j.employer || '').trim(), start: j.start, end: isoOk(j.end) ? j.end : '',
+      hours: Number.isFinite(+j.hours) && String(j.hours).trim() !== '' ? +j.hours : 40, paid: j.paid !== false, everify: j.everify !== false }));
+    const last = t < out.authEnd ? t : out.authEnd;
+    out.to = last;
+    /* One pass over the days. A day's reason when it is not covered: no job, under 20 hours, or (STEM) not paid E-Verify work. */
+    let d = optStart, gap = null;
+    const close = () => { if (gap) { out.gaps.push(gap); gap = null; } };
+    while (d <= last) {
+      const inStem = stem && d >= stemStart;
+      const on = jobs.filter((j) => j.start <= d && (!j.end || j.end >= d));
+      const ok = on.filter((j) => !inStem || (j.paid && j.everify));
+      const hrs = ok.reduce((s, j) => s + j.hours, 0);
+      const covered = hrs >= MIN_HOURS;
+      if (!covered) {
+        const why = !on.length ? 'none' : ok.length < on.length && on.reduce((s, j) => s + j.hours, 0) >= MIN_HOURS ? 'stem' : 'hours';
+        if (inStem) out.usedStem++; else out.usedOpt++;
+        if (gap && gap.why === why && gap.stem === inStem) { gap.to = d; gap.days++; } else { close(); gap = { from: d, to: d, days: 1, why, stem: inStem }; }
+      } else close();
+      d = isoAdd(d, 1);
+    }
+    close();
+    out.used = out.usedOpt + out.usedStem;
+    const stemReached = stem && last >= stemStart;
+    out.phase = t > out.authEnd ? 'ended' : stemReached ? 'stem' : 'opt';
+    out.allowed = stemReached ? STEM_LIMIT : OPT_LIMIT;
+    out.remaining = Math.max(0, out.allowed - out.used);
+    /* Unemployed today: the day the count would reach the limit if nothing changes (counting from tomorrow). */
+    const lastGap = out.gaps[out.gaps.length - 1];
+    if (out.phase !== 'ended' && lastGap && lastGap.to === t) {
+      out.now = lastGap;
+      if (out.remaining > 0) {
+        /* On OPT, reaching 90 ends the count even if a STEM extension would later add 60: the 90 must not be passed first. */
+        const left = stem && !stemReached ? Math.min(out.remaining, OPT_LIMIT - out.usedOpt) : out.remaining;
+        out.limitOn = isoAdd(t, left);
+      }
+    }
+    // reporting: a job that started or ended in the last 10 days must be in the SEVP Portal (STEM: through your DSO, with a new I-983 for a new employer)
+    for (const j of jobs) for (const [k, day] of [['start', j.start], ['end', j.end]]) {
+      if (!day || day > t) continue;
+      const due = isoAdd(day, REPORT_DAYS), left = daysBetween(t, due);
+      if (left >= 0) out.report.push({ employer: j.employer, kind: k, day, due, left });
+    }
+    const lim = out.allowed, md = (v) => { const x = new Date(v + 'T00:00:00Z'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
+    if (out.used >= lim) out.alerts.push(['bad', `${out.used} days of unemployment: the ${lim}-day limit is reached. Talk to your DSO today.`]);
+    else if (out.now && out.remaining <= 30) out.alerts.push([out.remaining <= 10 ? 'bad' : 'warn', `${out.remaining} unemployment days left (${out.used} of ${lim} used). If nothing changes, the limit is reached on ${md(out.limitOn)}.`]);
+    else if (out.now) out.alerts.push(['warn', `No qualifying job since ${md(out.now.from)}: ${out.used} of ${lim} unemployment days used, ${out.remaining} left.`]);
+    for (const r of out.report) out.alerts.push(['warn', `Report ${r.kind === 'start' ? 'your new job' : 'the end of your job'}${r.employer ? ' at ' + r.employer : ''} by ${md(r.due)} (within ${REPORT_DAYS} days of the change).`]);
+    return out;
+  }
+
   function companyLoad(apps) {
     const m = new Map();
     for (const a of apps || []) if (OPEN_STAGES.indexOf(a.status) >= 0) { const k = coKey(a.company); if (k) m.set(k, (m.get(k) || 0) + 1); }
@@ -1242,7 +1313,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, optUnemployment, OPT_LIMIT, STEM_LIMIT, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

@@ -546,7 +546,7 @@ def import_h1b(data, filename=""):
 
 
 # ---------------------------------------------------------------- DOL LCA disclosure data
-# USCIS stopped publishing yearly H-1B Employer Data Hub files after FY2023. The Department of Labor publishes every
+# USCIS's yearly H-1B Employer Data Hub files have been irregular since FY2023 (check_sponsor_data looks for a newer one). The Department of Labor publishes every
 # certified Labor Condition Application (the filing an employer makes before each H-1B petition) each quarter, with
 # the occupation code. Counting an employer's certified H-1B LCAs in computer and math occupations (SOC 15-xxxx)
 # over the last 12 months is the most current public signal that it sponsors software and data roles now.
@@ -683,10 +683,118 @@ def import_lca(data, filename=""):
     with gzip.open(tmp, "wt", encoding="utf-8") as f:
         json.dump(part, f, separators=(",", ":"))
     os.replace(tmp, os.path.join(_lca_dir(), name + ".json.gz"))
+    # DOL's disclosure files are cumulative within a fiscal year (Q3 holds Q1 and Q2), so an earlier quarter of the
+    # same year adds nothing once a later one is here. It is dropped only when the new file really holds every one of
+    # its cases, so a file that is not cumulative never loses data.
+    if m:
+        ids = {c[0] for c in part if c[0]}
+        for q in range(1, int(m.group(2))):
+            old = os.path.join(_lca_dir(), f"FY{m.group(1)}_Q{q}.json.gz")
+            if not os.path.exists(old):
+                continue
+            try:
+                with gzip.open(old, "rt", encoding="utf-8") as f:
+                    prev = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if prev and all(c[0] and c[0] in ids for c in prev):
+                os.remove(old)
     meta = _rebuild_lca()
     meta["lastFile"] = os.path.basename(filename or "")[:120]
     _write_json(os.path.join(CACHE, "lca_meta.json"), meta)
     return meta
+
+
+# ---------------------------------------------------------------- newer sponsorship data, on request
+# DOL publishes each quarter's LCA disclosure file about six weeks after the quarter ends, as one cumulative .xlsx per
+# fiscal year (Q4 = October 1 to September 30). USCIS's H-1B Employer Data Hub yearly exports have used one address
+# pattern; a newer year is picked up when USCIS posts one there. Nothing is downloaded without your click.
+LCA_LINK = re.compile(r"""href=["']([^"']*LCA_Disclosure_Data_FY(20\d\d)_Q([1-4])\.xlsx)["']""", re.I)
+LCA_GUESS = ("https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY{fy}_Q{q}.xlsx",
+             "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/FY{yy}Q{q}/LCA_Disclosure_Data_FY{fy}_Q{q}.xlsx")
+H1B_EXPORT = "https://www.uscis.gov/sites/default/files/document/data/h1b_datahubexport-{y}.csv"
+
+
+def lca_releases(html):
+    """The LCA disclosure files linked on DOL's page, newest first: [(fiscal year, quarter, absolute url)]."""
+    found = {}
+    for m in LCA_LINK.finditer(html or ""):
+        found.setdefault((int(m.group(2)), int(m.group(3))), urllib.parse.urljoin(LCA_PAGE, m.group(1)))
+    return [(fy, q, u) for (fy, q), u in sorted(found.items(), reverse=True)]
+
+
+def lca_have():
+    """(fiscal year, quarter) of every imported DOL file."""
+    out = []
+    for f in lca_meta().get("files") or []:
+        m = re.match(r"FY(20\d\d)_Q([1-4])$", f)
+        if m:
+            out.append((int(m.group(1)), int(m.group(2))))
+    return sorted(out)
+
+
+def expected_quarter(today):
+    """The newest fiscal-year quarter DOL should have published by today (about 7 weeks after it ends)."""
+    d = today - dt.timedelta(days=49)
+    fy = d.year + (1 if d.month >= 10 else 0)
+    # the quarter that ended before d: Oct-Dec = Q1, Jan-Mar = Q2, Apr-Jun = Q3, Jul-Sep = Q4
+    ends = [(fy - 1, 4, dt.date(fy - 1, 9, 30)), (fy, 1, dt.date(fy - 1, 12, 31)), (fy, 2, dt.date(fy, 3, 31)), (fy, 3, dt.date(fy, 6, 30)), (fy, 4, dt.date(fy, 9, 30))]
+    done = [(y, qq) for y, qq, end in ends if end <= d]
+    return done[-1] if done else (fy - 1, 4)
+
+
+def probe(url, timeout=20):
+    """True when a public file exists at url (reads a few bytes only)."""
+    check_public_url(url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=0-3"})
+    try:
+        with _PUBLIC_OPENER.open(req, timeout=timeout) as r:
+            r.read(4)
+            return r.status in (200, 206)
+    except Exception:
+        return False
+
+
+def check_sponsor_data(today=None, get=None, exists=None):
+    """What is newer than what you have: {"lca": {...}, "h1b": {...}}. get(url) -> page bytes; exists(url) -> bool
+    (both replaceable in tests)."""
+    today = today or now_local().date()
+    get = get or (lambda u: http_get(u, timeout=30, public_only=True)[2])
+    exists = exists or probe
+    have = lca_have()
+    lca = {"have": [f"FY{y} Q{q}" for y, q in have], "page": LCA_PAGE}
+    rel = []
+    try:
+        rel = lca_releases(get(LCA_PAGE).decode("utf-8", "replace"))
+    except Exception as e:
+        lca["pageError"] = str(e)[:200]
+    if not rel:  # the page lists its files in a way we could not read: try the addresses DOL uses
+        fy, q = expected_quarter(today)
+        for tries in range(3):
+            hit = next((t.format(fy=fy, q=q, yy=str(fy)[2:]) for t in LCA_GUESS if exists(t.format(fy=fy, q=q, yy=str(fy)[2:]))), None)
+            if hit:
+                rel = [(fy, q, hit)]
+                break
+            fy, q = (fy, q - 1) if q > 1 else (fy - 1, 4)
+    if rel:
+        fy, q, url = rel[0]
+        lca.update(latest=f"FY{fy} Q{q}", url=url, file=url.rsplit("/", 1)[-1], newer=not have or (fy, q) > have[-1],
+                   covers=f"Oct {fy - 1} – {['Dec', 'Mar', 'Jun', 'Sep'][q - 1]} {fy - 1 if q == 1 else fy}")
+    else:
+        lca["error"] = "Could not find DOL's LCA file. Open the DOL page and import it by hand."
+    cur = h1b_meta().get("label") or H1B_LABEL
+    m = re.search(r"(20\d\d)", cur)
+    start = int(m.group(1)) if m else 2023
+    h1b = {"have": cur, "tried": []}
+    for y in range(today.year, start, -1):
+        u = H1B_EXPORT.format(y=y)
+        h1b["tried"].append(y)
+        if exists(u):
+            h1b.update(latest=f"FY{y}", url=u, newer=True)
+            break
+    else:
+        h1b["newer"] = False
+    return {"lca": lca, "h1b": h1b, "checkedAt": now_local().isoformat(timespec="seconds")}
 
 
 class LCA(EmployerIndex):

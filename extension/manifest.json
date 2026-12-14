@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Internship Tracker Clipper",
   "short_name": "Tracker Clipper",
-  "version": "1.4.0",
-  "description": "Add the job you are viewing (LinkedIn, Handshake, company career sites, boards in Japan and Europe) to your local Internship Tracker in one click.",
+  "version": "1.5.0",
+  "description": "Add the job you are viewing to your local Internship Tracker in one click, and fill work-authorization questions on application forms from your Profile.",
   "action": {
     "default_title": "Add this job to Internship Tracker",
     "default_popup": "popup.html",

@@ -1324,21 +1324,20 @@ function applyPanel(J, st, appliedOn) {
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
-  const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
-    ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
-  /* F-1 answers the forms keep asking, from Profile › Work authorization. Truthful by construction: the internship is
-     on CPT (no sponsorship now), the future needs one. Shown only for an F-1 status with a program end date. */
+  /* Work-authorization answers come from extension/authq.js, the same rules the Chrome extension uses to fill forms,
+     so the page and the form never disagree. Then the F-1 dates, then contact details. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
+  const AQ = window.IATAuthQ ? window.IATAuthQ.answers(pr, wa) : {};
+  const answers = ['authorized', 'sponsor', 'unrestricted', 'sponsorNow', 'citizen', 'status', 'optcpt', 'explain'].map((k) => AQ[k]).filter((x) => x && x.value).map((x) => [x.label, x.value]);
+  const nAuth = answers.length;
   if (wa.status === 'F-1' && wa.programEnd && pr.usCitizen !== true) {
     const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
-    const f1 = [['U.S. citizen or permanent resident?', 'No'], ['Current immigration status', 'F-1 student'],
-      ['Sponsorship needed for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
-      ['Eligible for OPT after graduation?', `Yes: 12 months of OPT${wa.stem ? ', plus the 24-month STEM OPT extension with an E-Verify employer' : ''}.`],
-      ['Work authorization through (estimate)', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : ''],
-      ['One line for a recruiter', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`]].filter(([, v]) => v);
-    const at = answers.findIndex(([k]) => k === 'Graduation');
-    answers.splice(at < 0 ? answers.length : at, 0, ...f1);
+    answers.push(['Eligible for OPT after graduation?', `Yes: 12 months of OPT${wa.stem ? ', plus the 24-month STEM OPT extension with an E-Verify employer' : ''}.`]);
+    if (wp.authEnd) answers.push(['Work authorization through (estimate)', `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B`]);
   }
+  const nWa = answers.length;
+  answers.push(...[['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
+    ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v));
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">✓</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
@@ -1347,7 +1346,8 @@ function applyPanel(J, st, appliedOn) {
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   const exp = experienceAnswers(J);
   const qa = `<section class="panel"><h2>Answers for the application form <small>from your Profile · copy and paste</small></h2>
-    ${answers.length ? `<dl class="qa">${answers.map(([k, v]) => copyRow(k, v)).join('')}</dl>` : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
+    ${answers.length ? `${nWa ? `<h3 class="qa-h">Work authorization</h3><dl class="qa">${answers.slice(0, nWa).map(([k, v]) => copyRow(k, v)).join('')}</dl>${nAuth ? '<p class="sub qa-tip">Tracker Clipper can fill these on the application form itself: open the form, click the extension, check its answers, then <b>Fill</b>. Nothing is submitted for you.</p>' : ''}` : ''}
+      ${answers.length > nWa ? `<h3 class="qa-h">About you</h3><dl class="qa">${answers.slice(nWa).map(([k, v]) => copyRow(k, v)).join('')}</dl>` : ''}` : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
     ${pr.authStatement ? '' : '<p class="sub">Tip: write how you answer work-authorization questions in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button> so it is here every time.</p>'}
     <h3 class="qa-h">Professional experience <small>${esc(exp.from)}</small></h3>
     ${exp.items.length ? exp.items.map((x) => `<div class="qa-exp"><div class="qa-exp-h"><b>${esc(x.head)}</b><button class="btn sm" type="button" data-jcopy="${esc(x.all)}" aria-label="Copy the whole entry">Copy all</button></div>
@@ -1356,7 +1356,7 @@ function applyPanel(J, st, appliedOn) {
   const submit = appliedOn
     ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">✓</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div><span class="grow"></span><button class="btn sm" type="button" data-open="${J.app.id}">Edit application</button></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Open the posting, apply with the files above, then mark it here so reminders and your daily goal count it.</span></div><span class="grow"></span>
-      ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
+      ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">Mark applied</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">Mark applied</button>`}</section>`;
   return `<div class="apply"><div class="apply-main">${kit}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
 /* The latest resume's Professional Experience, ready for application forms: structured fields from the Profile
@@ -1915,11 +1915,12 @@ function dataChecks() {
     /* USCIS stopped publishing yearly employer files after FY2023, so an old USCIS year is not something you can fix.
        Current sponsorship comes from DOL's quarterly LCA files: ask for one when none is loaded or the newest is
        more than two quarters behind (DOL publishes about six weeks after each quarter ends). */
-    const lm = (AI.status && AI.status.lca) || {}, DOL = '<a class="btn xs" href="https://www.dol.gov/agencies/eta/foreign-labor/performance" target="_blank" rel="noopener">Open DOL data ↗</a><button class="btn xs" type="button" data-ai="lcapick">Import file…</button>';
+    const lm = (AI.status && AI.status.lca) || {}, dc = (AI.status && AI.status.dataCheck) || {}, DOL = '<a class="btn xs" href="#settings/sponsor">Sponsorship data</a>';
     const lagDays = lm.to ? (Date.now() - new Date(lm.to + 'T12:00:00').getTime()) / 864e5 : 0;
-    if (AI.status && !lm.to) add('warn', 'Listings', `Sponsorship counts use USCIS approvals from ${f.h1b || 'FY2023'}, the last year USCIS published. Import DOL’s latest quarterly LCA file to see which employers filed for software and data H-1Bs in the last 12 months`, DOL);
-    else if (lagDays > 200) add('warn', 'Listings', `The newest DOL filing data ends ${I.fmt(lm.to)}. A newer quarter is out; import it`, DOL);
-    else if (lm.partial) add('info', 'Listings', `DOL filing counts cover ${lm.label}, less than 12 months. Import the earlier quarters of the same year for full-year counts`, DOL);
+    if (AI.status && !lm.to) add('warn', 'Listings', `Sponsorship counts use USCIS approvals from ${f.h1b || 'FY2023'} only. Update to DOL’s latest file to see which employers filed for software and data H-1Bs in the last 12 months`, DOL);
+    else if (dc.lca && dc.lca.newer) add('warn', 'Listings', `DOL has published ${dc.lca.latest}; your filing data ends ${I.fmt(lm.to)}. Update it`, DOL);
+    else if (lagDays > 200) add('warn', 'Listings', `The newest DOL filing data ends ${I.fmt(lm.to)}. Check for a newer file`, DOL);
+    else if (lm.partial) add('info', 'Listings', `DOL filing counts cover ${lm.label}, less than 12 months. Import last fiscal year’s Q4 file as well for full 12-month counts`, DOL);
     const unread = F.listings.filter((l) => l.source === 'simplify' && !l.textRead).length;
     if (unread) add('info', 'Listings', `${plural(unread, 'listing')} could not be read (the career site blocked it), so skills, deadline and sponsorship come from the feed only`, '');
   }
@@ -1933,17 +1934,42 @@ function dataCheckPanel() {
     <p class="sub">Checks your applications, resumes, Profile and listings for missing, contradictory or stale data. Runs every time you open this page; nothing is changed until you press a button.</p>
     ${L.length ? `<ul class="fixlist dcheck">${L.map((x) => `<li><span class="fix-w"><b><span class="dc-sev ${SEV[x.sev][0]}">${SEV[x.sev][1]}</span> ${esc(x.area)}</b><span class="fix-t">${esc(x.text)}</span></span><span class="fix-a">${x.fix}</span></li>`).join('')}</ul>` : '<p class="pos">No missing, contradictory or stale data found.</p>'}</section>`;
 }
-/* ---------- settings: DOL LCA filings (current sponsorship signal) ---------- */
-function lcaField(m) {
-  const n = (x) => Number(x || 0).toLocaleString('en-US');
-  return `<div class="field" id="s-lca"><span>Recent H-1B filings <span class="hint">U.S. Department of Labor · the current signal that an employer sponsors software and data roles</span></span>
-    <div class="row">${m.to ? `<span class="chip v-yes">${esc(m.label)}</span><span class="sub">${n(m.techFilings)} tech filings (SOC 15-) of ${n(m.filings)} certified H-1B filings · ${n(m.employers)} employers · ${esc((m.files || []).join(', ').replace(/_/g, ' '))}</span>` : '<span class="chip tag">Not imported</span><span class="sub">Listings use USCIS approvals only</span>'}
-      <button class="btn sm" type="button" data-ai="lcapick">Import a DOL quarter…</button><input type="file" id="lcaFile" accept=".xlsx,.csv" hidden></div>
-    <details class="why"><summary>How to import and what the number means</summary><ol class="jb-ul">
-      <li>Open DOL’s <a href="https://www.dol.gov/agencies/eta/foreign-labor/performance" target="_blank" rel="noopener noreferrer">OFLC performance data</a> page, Disclosure Data, LCA Programs (H-1B, H-1B1, E-3).</li>
-      <li>Download the newest quarter (for example LCA_Disclosure_Data_FY2026_Q4.xlsx). Files are large; import as many quarters as you like, a case is counted once.</li>
-      <li>Import it here. Reading takes about a minute; every listing updates right away.</li></ol>
-      <p class="sub">Counted: certified H-1B Labor Condition Applications in computer and math occupations (software, data, analytics: SOC 15-xxxx) in the 12 months up to the newest decision date. An LCA is filed before every H-1B petition, so it shows an employer sponsoring these roles now. It is not an approved visa and includes transfers and extensions, and a posting’s own words about sponsorship always override it.</p></details></div>`;
+/* ---------- settings: Sponsorship data (DESIGN.md §28) ----------
+   The two public records behind every H-1B number on a listing, how old each is, and a one-click update: the server
+   finds DOL's newest LCA file (cumulative for the fiscal year) and any newer USCIS year, and downloads only when you
+   press Update. Importing a file by hand stays available. */
+const DATA = { checking: false, updating: '' };
+function rSponsorData() {
+  const st = AI.status;
+  if (!st) return `<section class="panel" id="s-sponsor"><h2>Sponsorship data</h2><p class="empty">Start the local server (python3 server.py) to see and update the H-1B data.</p></section>`;
+  const m = st.lca || {}, h = st.h1b || {}, k = st.dataCheck || null, n = (x) => Number(x || 0).toLocaleString('en-US');
+  const ageMo = (iso) => iso ? Math.max(0, Math.round((Date.now() - new Date(iso + 'T12:00:00').getTime()) / (30.44 * 864e5))) : null;
+  const lcaAge = ageMo(m.to), hy = +((/(20\d\d)/.exec(h.label || 'FY2023') || [])[1] || 2023), hAge = new Date().getFullYear() - hy;
+  const upd = (what, label) => `<button class="btn sm primary" type="button" data-data-update="${what}" ${DATA.updating ? 'disabled' : ''}>${DATA.updating === what ? 'Downloading and reading…' : label}</button>`;
+  const lcaNew = k && k.lca && k.lca.newer && k.lca.url, h1bNew = k && k.h1b && k.h1b.newer && k.h1b.url;
+  const row = (title, source, chip, tone, detail, action) => `<div class="sd-row"><div class="sd-b"><b>${title}</b><span class="sub">${source}</span></div>
+    <div class="sd-s"><span class="chip ${tone}">${esc(chip)}</span><span class="sub">${detail}</span></div><div class="sd-a">${action || ''}</div></div>`;
+  const lcaRow = row('Recent H-1B filings', 'U.S. Department of Labor · certified Labor Condition Applications, last 12 months',
+    m.to ? m.label : 'Not imported', m.to ? (lcaAge > 6 ? 'v-warn' : 'v-yes') : 'tag',
+    m.to ? `${n(m.techFilings)} software and data filings · ${n(m.employers)} employers · ends ${I.fmt(m.to)}${lcaAge !== null ? ` (${lcaAge} month${lcaAge === 1 ? '' : 's'} ago)` : ''}` : 'Listings use the USCIS approvals below only',
+    lcaNew ? upd('lca', `Update to ${k.lca.latest}`) : '');
+  const h1bRow = row('H-1B approvals', 'USCIS H-1B Employer Data Hub · approved petitions per employer',
+    h.label || 'FY2023', hAge >= 2 ? 'v-warn' : 'v-yes', `${h.employers ? `${n(h.employers)} employers · ` : ''}${hAge >= 2 ? `${hAge} years old: a reference for long-time sponsors, not current hiring` : 'recent'}`,
+    h1bNew ? upd('h1b', `Update to ${k.h1b.latest}`) : '');
+  const when = k && k.checkedAt ? new Date(k.checkedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const verdict = !k ? 'Not checked yet.' : [
+    k.lca && k.lca.error ? `DOL: ${esc(k.lca.error)}` : lcaNew ? `DOL has published <b>${esc(k.lca.latest)}</b> (${esc(k.lca.covers)}). One file covers the whole fiscal year so far; it is large (often 100–200 MB) and takes a few minutes to download and read.` : k.lca && k.lca.latest ? `DOL: you have the newest file (${esc(k.lca.latest)}).` : '',
+    h1bNew ? `USCIS has a newer yearly file: <b>${esc(k.h1b.latest)}</b>.` : `USCIS: no newer yearly file than ${esc(h.label || 'FY2023')} at its usual address.`].filter(Boolean).join(' ');
+  return `<section class="panel" id="s-sponsor"><h2>Sponsorship data <small>the public records behind every H-1B number on a listing</small></h2>
+    <div class="sd">${lcaRow}${h1bRow}</div>
+    <div class="row sd-check"><button class="btn sm" type="button" data-data-check ${DATA.checking || DATA.updating ? 'disabled' : ''}>${DATA.checking ? 'Checking…' : 'Check for newer data'}</button><span class="sub">${verdict}${when ? ` · checked ${esc(when)}` : ''}</span></div>
+    <details class="why"><summary>Import a file by hand</summary>
+      <div class="row"><button class="btn sm" type="button" data-ai="lcapick">Import a DOL LCA file…</button><input type="file" id="lcaFile" accept=".xlsx,.csv" hidden>
+        <button class="btn sm" type="button" data-ai="h1bpick">Import a USCIS file…</button><input type="file" id="h1bFile" accept=".csv,.xlsx,.txt,text/csv" hidden></div>
+      <ol class="jb-ul"><li>DOL: on the <a href="https://www.dol.gov/agencies/eta/foreign-labor/performance" target="_blank" rel="noopener noreferrer">OFLC performance data</a> page, Disclosure Data, LCA Programs (H-1B, H-1B1, E-3), download the newest file (for example LCA_Disclosure_Data_FY2026_Q4.xlsx).</li>
+        <li>USCIS: the <a href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer">H-1B Employer Data Hub</a>, a full download of one fiscal year (all employers, CSV or Excel).</li></ol></details>
+    <details class="why"><summary>What the numbers mean</summary>
+      <p class="sub">DOL files are cumulative within a fiscal year (October to September): the Q4 file holds the whole year, so an earlier quarter of the same year is dropped once a later file that contains it is imported, and a case is counted once. Counted: certified H-1B Labor Condition Applications in computer and math occupations (SOC 15-xxxx) in the 12 months up to the newest decision date. An employer files one before every H-1B petition, so it shows sponsorship of these roles now; it is not an approved visa and includes transfers and extensions. USCIS approvals are past outcomes. A posting's own words about sponsorship always override both.</p></details></section>`;
 }
 /* ---------- settings: Claude API ---------- */
 function autoField(u) {
@@ -1967,8 +1993,8 @@ function rSettings() {
         : `<span class="chip v-yes">Ready</span><span class="sub">Claude Code ${esc(cc.version)} · ${esc(cc.method)}</span>`;
   const PROV = [['analyze', 'Job analysis', 'API recommended: ~$0.001, fast, guaranteed format'], ['tailor', 'Resume tailoring', 'Pro saves ~$0.04 each'], ['cover', 'Cover letters', 'Pro saves ~$0.03 each'], ['rewrite', 'Bullet and paragraph rewrites', 'API recommended: under $0.001 and faster']];
   const provSel = (k) => `<select data-ai-prov="${k}" aria-label="Who runs ${esc(k)}"><option value="api" ${c.providers[k] !== 'pro' ? 'selected' : ''}>Claude API · billed per token</option><option value="pro" ${c.providers[k] === 'pro' ? 'selected' : ''}>Claude Pro · via Claude Code, no API cost</option></select>`;
-  const h = st.h1b || {}, ch = st.changes || {};
-  return `<section class="panel" id="s-claude"><h2>Claude <small>who writes, API key, models, usage and data sources</small></h2>
+  const ch = st.changes || {};
+  return `<section class="panel" id="s-claude"><h2>Claude <small>who writes, API key, models and usage</small></h2>
     <div class="field"><span>Claude Pro through Claude Code</span><div class="row">${ccLine}<button class="btn sm ghost" type="button" data-ai="cccheck">Check again</button></div>
       <span class="hint">Runs on this Mac with your own Pro plan: no API charges, but it shares your Pro usage limits with claude.ai and takes about a minute. For your own use only.</span></div>
     <div class="field"><span>Who runs each task</span><div class="prov">${PROV.map(([k, l, hint]) => `<label class="field"><span>${l} <span class="hint">${hint}</span></span>${provSel(k)}</label>`).join('')}</div>
@@ -1988,11 +2014,6 @@ function rSettings() {
       <div class="share"><span class="prog ${pct >= 90 ? '' : 'done'}"><span style="width:${pct}%"></span></span>${money(u.spend)} of ${budget ? money(budget) : 'no limit'}</div>
       <table class="calib" tabindex="0"><thead><tr><th>Task</th><th>Calls</th><th>Via Pro</th><th>Input</th><th>Cached</th><th>Output</th><th>API cost</th><th>Saved by Pro</th></tr></thead><tbody>${Object.entries(u.byTask).map(([k, b]) => `<tr><td>${esc(st.taskLabels[k] || k)}</td><td class="n">${b.calls}</td><td class="n">${b.proCalls || 0}</td><td class="n">${(b.in + b.cacheWrite).toLocaleString('en-US')}</td><td class="n">${b.cacheRead.toLocaleString('en-US')}</td><td class="n">${b.out.toLocaleString('en-US')}</td><td class="n">${money(b.cost)}</td><td class="n">${b.saved ? money(b.saved) : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No calls yet this month.</td></tr>'}</tbody></table>
       ${u.recent.length ? `<details class="why"><summary>Last ${u.recent.length} calls · ${money(u.allTime)} all time</summary><ul class="snaps">${u.recent.map((r) => `<li><span class="mono">${esc(r.at.slice(5, 16).replace('T', ' '))}</span><span>${esc(st.taskLabels[r.task] || r.task)} · ${esc(r.target)}</span><span class="mono" style="margin-left:auto">${money(r.cost)}</span></li>`).join('')}</ul></details>` : ''}</div>
-    ${lcaField(st.lca || {})}
-    <div class="field"><span>USCIS H-1B approvals <span class="hint">past outcomes; the stronger of the two records counts in listing scores</span></span>
-      <div class="row"><span class="chip ${h.label && h.label !== 'FY2023' ? 'v-yes' : 'tag'}">${esc(h.label || 'FY2023')}</span><span class="sub">${h.employers ? `${Number(h.employers).toLocaleString('en-US')} employers · imported ${esc((h.importedAt || '').slice(0, 10))}` : 'USCIS archive file: the last year USCIS published as a file'}</span>
-        <button class="btn sm ghost" type="button" data-ai="h1bpick">Import a USCIS file…</button><input type="file" id="h1bFile" accept=".csv,.xlsx,.txt,text/csv" hidden></div>
-      <span class="hint">USCIS has not published an employer file after FY2023. If the <a href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer">Employer Data Hub</a> offers a newer year as a full download (all employers, Excel or CSV), import it here.</span></div>
     <div class="field"><span>Posting change checks <span class="hint">free · once a day, analyzed postings are re-read (no Claude call)</span></span>
       <span class="sub">${ch.lastRun ? `Last run ${esc(ch.lastRun)}: ${ch.checked} read, ${ch.changed} changed, ${ch.closed} closed.` : 'Runs after the next listings refresh.'}</span></div>
     <div class="field"><span>Fit score weights ${I.eff(true)} <span class="hint">relative; the job page’s match breakdown</span></span><div class="weights" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr) 70px);max-width:720px">${C.FIT_KEYS.map((k) => `<label for="fw-${k}">${C.FIT_LABEL[k]}</label><input id="fw-${k}" type="number" min="0" max="100" step="5" data-fitw="${k}" value="${fw[k]}">`).join('')}</div></div>
@@ -2105,7 +2126,7 @@ document.addEventListener('click', async (e) => {
       }
       if (k === 'cccheck') { ai.disabled = true; AI.status = await api('POST', 'api/ai/claude-check', {}); I.render(); return I.toast(ccOK() ? 'Claude Code is ready with your Claude plan' : 'Claude Code is not ready yet'); }
       if (k === 'h1bpick') { const fi = $('#h1bFile'); fi.value = ''; return fi.click(); }
-      if (k === 'lcapick') { const fi = $('#lcaFile'); if (!fi) { location.hash = '#settings/claude'; return; } fi.value = ''; return fi.click(); }
+      if (k === 'lcapick') { const fi = $('#lcaFile'); if (!fi) { location.hash = '#settings/sponsor'; return; } fi.value = ''; return fi.click(); }
       if (k === 'verify') { ai.disabled = true; const r = await api('POST', 'api/ai/verify', {}); const want = Object.values(AI.status.config.models); const miss = want.filter((m) => !r.models.includes(m)); return I.toast(miss.length ? `Key works, but these models are not available to it: ${miss.join(', ')}` : `Key works · ${r.models.length} models available`); }
     } catch (err) { I.toast(err.message); } finally { ai.disabled = false; }
   }
@@ -2311,6 +2332,23 @@ I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 
 I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
+I.HOOKS.sponsorData = rSponsorData;
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-data-check]'), u = e.target.closest('[data-data-update]');
+  if (!c && !u) return;
+  if (c) {
+    DATA.checking = true; I.render();
+    try { const r = await api('POST', 'api/data/check', {}); AI.status.dataCheck = r; I.toast(r.lca && r.lca.newer ? `DOL has published ${r.lca.latest}` : r.h1b && r.h1b.newer ? `USCIS has ${r.h1b.latest}` : 'Your sponsorship data is the newest available'); }
+    catch (err) { I.toast(err.message); } finally { DATA.checking = false; I.render(); }
+    return;
+  }
+  const what = u.dataset.dataUpdate;
+  DATA.updating = what; I.render(); I.toast(what === 'lca' ? 'Downloading the DOL file… this takes a few minutes; you can keep working' : 'Downloading the USCIS file…');
+  try {
+    const r = await api('POST', 'api/data/update', { what }); AI.status = r.status; AI.status.dataCheck = r.check; await I.refreshFeed();
+    I.toast(r.unchanged ? 'Already up to date' : what === 'lca' ? `DOL filings updated: ${r.lca.label} · ${Number(r.lca.techFilings).toLocaleString('en-US')} software and data filings · listings re-scored` : `H-1B approvals updated to ${r.h1b.label} · listings re-scored`);
+  } catch (err) { I.toast(err.message); } finally { DATA.updating = ''; I.render(); }
+});
 I.HOOKS.dataCheck = dataCheckPanel;
 I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
 /* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */

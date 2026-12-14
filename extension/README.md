@@ -28,6 +28,10 @@ If the tracker runs on another port, set it under **Tracker address** at the bot
 4. **Warns about duplicates:** if the tracker already has this posting (same link, or same company and role), it says so instead of adding it twice.
 5. **Saves** it as "Save for later" or "I applied today", and can ask Claude to analyze the posting right away (about $0.001).
 
+6. **Fills work-authorization questions on application forms** (new in 1.5). On an application page the popup lists the questions it found, such as “Are you legally authorized to work in the U.S.?”, “Will you now or in the future require sponsorship?”, “Authorized to work without restriction?”, “U.S. citizen or permanent resident?” and “Current visa status”. Next to each one it shows your answer from Profile › Work authorization, and why that is the answer. **Fill** selects those answers in the form (radio buttons, yes/no buttons, drop-downs, and an explanation box when it is empty). It works on Greenhouse, Lever, Ashby and similar forms, including forms embedded in frames the extension may read.
+   - **The answers** follow what international student offices tell F-1 students (Carnegie Mellon OIE, University of Colorado ISSS, NACE). Authorized to work: Yes, because CPT and OPT are work authorization. Sponsorship now or in the future: Yes, unless your Profile says otherwise. Authorized without restriction: No. The rules are in `authq.js`, which the tracker’s Apply page uses too, so the page and the form always agree.
+   - **You stay in control.** “Do you *currently* need sponsorship?” is offered but not filled with the rest, because employers word it differently; tick it if it fits. A custom drop-down (Workday's “Select One”) gets a **Copy** button instead. Every filled field is outlined so you can check it. Nothing is ever submitted, and only these answer fields are sent from the tracker: no name, contact details or resume.
+
 **Right-click a job link:** the extension reads the job card around the link (title, company, location, posted date; LinkedIn and Indeed links are turned into their stable job address) and saves it. The tracker then reads the posting from the link in the background, and Claude analyzes it if "Analyze with Claude after saving" is on. When the card does not show the company or the role, the extension's own popup opens under its toolbar icon with what was found (no new window), instead of saving a half-filled job. **Right-click the page → Add this page to Internship Tracker** opens the same popup for the page.
 
 The tracker queues each clip and removes it from the queue only after it is safely in `tracker.json`, so a clip is never lost if the page is closed.
@@ -36,7 +40,7 @@ The tracker queues each clip and removes it from the queue only after it is safe
 
 | Permission | Why |
 |---|---|
-| `activeTab`, `scripting` | Read the posting in the tab you clicked on, only when you open the popup. No background access to other tabs or sites. |
+| `activeTab`, `scripting` | Read the posting in the tab you clicked on, and fill the work-authorization answers you approve, only when you open the popup. No background access to other tabs or sites. |
 | `contextMenus` | The right-click items “Add this job to Internship Tracker” (on links) and “Add this page…”. Clicking one grants access to that tab only, like opening the popup. |
 | `storage` | Remember the tracker address and the "analyze after saving" choice. |
 | optional `https://*/*` | Never granted up front. Asked only when you press **Read the embedded posting**, and only for that one job board’s site. Remove it any time under the extension’s Details. |
@@ -51,7 +55,9 @@ The server accepts clips only from the extension and its own page, and only on 1
 | `manifest.json` | Manifest V3, permissions, shortcut |
 | `background.js` | Right-click menu: reads the job card around a link, saves it, shows a note in the page |
 | `extract.js` | Runs in the page: JSON-LD, site readers, fallbacks |
-| `popup.html`, `popup.css`, `popup.js` | The form, duplicate check, save and status |
+| `popup.html`, `popup.css`, `popup.js` | The form, duplicate check, save and status, work-authorization answers |
+| `authq.js` | What a work-authorization question asks, and your answer (shared with the tracker page) |
+| `formfill.js` | Runs in the page: finds those questions and fills the answers you approve |
 | `icons/` | The Waypoint mark at 16–128 px |
 
-Tests: `tests/test_extension.py` (server side of the clip queue) and `tests/test_clips.py`.
+Tests: `tests/test_extension.py` (server side of the clip queue), `tests/test_clips.py`, `tests/ext/formfill.test.js` (finding and filling the questions on Greenhouse-, Lever-, Ashby- and Workday-shaped forms) and the work-authorization rules in `tests/core.test.js`.

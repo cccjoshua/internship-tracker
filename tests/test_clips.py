@@ -46,6 +46,21 @@ class ClipTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"null"), e.headers
 
+    def test_answers_endpoint_sends_only_work_authorization_fields(self):
+        server.save_profile({"basics": {"name": "Alex Rivera", "email": "alex@example.org"},
+                             "preferences": {"usCitizen": False, "cptOpt": True, "needsSponsorship": True, "authStatement": "F-1 on CPT", "graduation": "2028-05"}}, None)
+        server._write(server.STATE, {"settings": {"workAuth": {"status": "F-1", "programEnd": "2028-05-15", "stem": True, "optStart": "2028-06-01", "jobs": [{"employer": "Acme"}]}}})
+        code, r, _ = self.j("GET", "/api/clip/answers", headers=EXT)
+        self.assertEqual(code, 200)
+        self.assertEqual(r["prefs"], {"usCitizen": False, "cptOpt": True, "needsSponsorship": True, "authStatement": "F-1 on CPT"})
+        self.assertEqual(r["workAuth"], {"status": "F-1", "programEnd": "2028-05-15", "stem": True})  # no name, email, jobs or dates beyond these
+        code, _, _ = self.j("GET", "/api/clip/answers", headers={"Origin": "https://evil.example"})
+        self.assertEqual(code, 403)
+
+    def test_page_loads_the_shared_answer_rules(self):
+        with urllib.request.urlopen(self.base + "/authq.js") as res:
+            self.assertIn(b"IATAuthQ", res.read())
+
     def test_canonical_urls_collapse_tracking_and_job_ids(self):
         self.assertEqual(clips.canonical_url("https://www.linkedin.com/jobs/view/software-engineer-intern-at-acme-4012345678/?trk=public&refId=x"), "https://www.linkedin.com/jobs/view/4012345678/")
         self.assertEqual(clips.canonical_url("https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=intern"), "https://www.linkedin.com/jobs/view/4012345678/")

@@ -1,4 +1,5 @@
 import { extractJob } from './extract.js';
+import { scanAuthQuestions, fillAuthAnswers } from './formfill.js';
 
 const $ = (s) => document.querySelector(s);
 const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
@@ -114,6 +115,67 @@ async function readPage() {
   fill(S.job);
   showEmbed();
   if (!S.job.company || !S.job.role) { $('#pageNote').textContent = `Some details were not found on this ${S.job.source || 'page'}. Fill in the highlighted fields.`; $('#pageNote').hidden = false; }
+}
+
+/* ---------- work-authorization questions on an application form ----------
+   The page is scanned for the questions (formfill.js, with the shared rules in authq.js); answers come from your
+   Profile through the tracker. Questions whose wording varies (IATAuthQ.CONFIRM) are offered, not filled with the rest;
+   custom dropdowns get a Copy button. Nothing is ever submitted. */
+const AQ = { found: [], answers: null, tab: null };
+async function scanForm(tab) {
+  if (!tab || !/^https?:/.test(tab.url || '')) return;
+  let res = [];
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['authq.js'] });
+    res = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: scanAuthQuestions });
+  } catch (_) {
+    try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['authq.js'] }); res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scanAuthQuestions }); } catch (__) { return; }
+  }
+  AQ.tab = tab;
+  AQ.found = res.flatMap((r) => ((r.result && r.result.questions) || []).map((q) => Object.assign({ frameId: r.frameId }, q)));
+  if (!AQ.found.length) return;
+  if (S.online) { try { const r = await api('/api/clip/answers'); AQ.answers = self.IATAuthQ.answers(r.prefs || {}, r.workAuth || {}); } catch (_) { AQ.answers = null; } }
+  renderAq();
+}
+function renderAq(results) {
+  const box = $('#aq'), list = $('#aqList'), Q = self.IATAuthQ, done = new Map((results || []).map((r) => [r.frameId + ':' + r.id, r]));
+  box.hidden = false;
+  $('#aqN').textContent = `${AQ.found.length} on this page`;
+  if (!AQ.answers) {
+    list.innerHTML = AQ.found.map((q) => `<li><span class="aq-q">${esc(q.question)}</span></li>`).join('');
+    $('#aqNote').textContent = S.online ? 'Your answers could not be loaded from the tracker.' : 'Start the tracker to fill these from your Profile.';
+    $('#aqFill').disabled = true; return;
+  }
+  list.innerHTML = AQ.found.map((q, i) => {
+    const a = AQ.answers[q.kind] || {}, shown = a.value || '', confirm = Q.CONFIRM.includes(q.kind), r = done.get(q.frameId + ':' + q.id);
+    const state = r ? (r.ok ? `<span class="aq-ok">Filled${r.chose && r.chose !== 'typed' ? ': ' + esc(r.chose) : ''}</span>` : `<span class="aq-no">${esc(r.why)}</span>`) : '';
+    const ctl = !shown ? '' : q.type === 'custom' ? `<button class="btn sm" type="button" data-aq-copy="${i}">Copy</button>`
+      : confirm ? `<label class="check aq-c"><input type="checkbox" data-aq-on="${i}"${q.on ? ' checked' : ''}> <span>Fill this one too</span></label>` : '';
+    const long = shown && !a.short && shown.length > 14;
+    return `<li class="${[shown ? '' : 'none', long ? 'long' : ''].join(' ').trim()}"><span class="aq-q">${esc(q.question)}</span>
+      <span class="aq-a"><b>${shown ? esc(a.short || shown) : 'Not in your Profile'}</b>${ctl}</span>
+      <span class="aq-why">${esc(a.why || '')}</span>${state}</li>`;
+  }).join('');
+  const fillable = AQ.found.filter((q) => (AQ.answers[q.kind] || {}).value && q.type !== 'custom' && (!Q.CONFIRM.includes(q.kind) || q.on));
+  $('#aqFill').disabled = !fillable.length;
+  $('#aqFill').textContent = fillable.length ? `Fill ${fillable.length} answer${fillable.length > 1 ? 's' : ''}` : 'Nothing to fill automatically';
+  $('#aqNote').textContent = 'Answers from your Profile, as international student offices advise. Check each one before you submit; nothing is submitted for you.';
+}
+async function fillAq() {
+  const Q = self.IATAuthQ, todo = AQ.found.filter((q) => (AQ.answers[q.kind] || {}).value && q.type !== 'custom' && (!Q.CONFIRM.includes(q.kind) || q.on));
+  const byFrame = new Map();
+  for (const q of todo) { const a = AQ.answers[q.kind]; if (!byFrame.has(q.frameId)) byFrame.set(q.frameId, []); byFrame.get(q.frameId).push({ id: q.id, kind: q.kind, type: q.type, short: a.short, value: a.value }); }
+  const results = [];
+  for (const [frameId, items] of byFrame) {
+    try {
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: AQ.tab.id, frameIds: [frameId] }, func: fillAuthAnswers, args: [items] });
+      results.push(...(r.result || []).map((x) => Object.assign({ frameId }, x)));
+    } catch (e) { results.push(...items.map((x) => ({ frameId, id: x.id, ok: false, why: 'The page blocked it: ' + e.message }))); }
+  }
+  renderAq(results);
+  const ok = results.filter((r) => r.ok).length;
+  $('#aqFill').textContent = ok ? `Filled ${ok} · check them on the page` : 'Nothing could be filled';
+  $('#aqFill').disabled = true;
 }
 
 /* ---------- Claude reads the page when the rules are unsure ----------
@@ -242,6 +304,7 @@ async function submit(e) {
   const pref = await store.get('analyze', true); S.anPref = pref;
   S.autoRead = await store.get('autoRead', true); $('#autoRead').checked = S.autoRead;
   await Promise.all([connect(), readPage()]);
+  scanForm(S.tab);
   $('#analyze').checked = pref && !$('#analyze').disabled;
   $('#readAi').hidden = !S.claude || !(S.job && S.job.pageText);
   await checkDup();
@@ -256,6 +319,9 @@ $('#track').addEventListener('change', () => { S.trackTouched = true; });
 for (const id of ['company', 'role']) $('#' + id).addEventListener('change', checkDup);
 $('#url').addEventListener('change', () => { S.url = val('url'); checkDup(); });
 $('#readEmbed').addEventListener('click', readEmbed);
+$('#aqFill').addEventListener('click', fillAq);
+$('#aqList').addEventListener('change', (e) => { const i = e.target.dataset.aqOn; if (i !== undefined) { AQ.found[+i].on = e.target.checked; renderAq(); } });
+$('#aqList').addEventListener('click', async (e) => { const i = e.target.dataset.aqCopy; if (i === undefined) return; const a = AQ.answers[AQ.found[+i].kind] || {}; try { await navigator.clipboard.writeText(a.short || a.value || ''); e.target.textContent = 'Copied'; } catch (_) { e.target.textContent = 'Copy failed'; } });
 $('#readAi').addEventListener('click', () => readWithClaude(false));
 $('#autoRead').addEventListener('change', () => { S.autoRead = $('#autoRead').checked; store.set('autoRead', S.autoRead); });
 for (const id of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'jobId', 'description']) $('#' + id).addEventListener('input', () => S.edited.add(id));
