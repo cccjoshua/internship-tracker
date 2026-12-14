@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.20.1 · No statistic from a handful (Dec 14, 2026)
+DESIGN.md §32.
+- Typical reply time waits for 5 replies; the Results share bar waits for 10 applications and says the counts in words until then.
+- "See the season ›" is a button; the rate tile reads "advanced", so the tiles line up; the off-scale goal note moved to the legend.
+
 ## 0.20.0 · Key requirements in Review (Dec 14, 2026)
 DESIGN.md §31.
 - **Key requirements → proof.** Review now lists the posting's deciding requirements and, for each, the bullet that proves it, or what to do: name it (you have it), back it with a bullet (only in Skills), or leave it out (not in your Profile). Bullets proving a requirement in the lower half of the page are flagged. Free: computed locally.

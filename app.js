@@ -815,7 +815,6 @@ function weekSvg(width) {
   }
   for (const m of (UI.week.marks || [])) { const x = cx(m.i) - bw / 2; svg += `<g class="mark"><title>${fmt(m.d)}: ${m.what.join(', ')} changed</title><line x1="${x}" x2="${x}" y1="${T - 4}" y2="${T + ph}"/><path d="M${x - 4} ${T - 10}h8l-4 6z"/></g>`; }
   if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
-  else if (goalW) svg += `<text class="goal-l" x="${W - Rp}" y="${T - 6}" text-anchor="end">Goal ${goalW}/week, above this scale</text>`;
   return svg + '</svg>';
 }
 function fitChart() {
@@ -1037,6 +1036,8 @@ function insDelta(cur, prev, kind) {
 const pct0 = (x) => x === null ? '—' : Math.round(x * 100) + '%';
 /* A rate is shown only from this many decided applications; below it the honest answer is "too few to tell" (DESIGN.md §27). */
 const RATE_MIN_N = 10;
+/* A typical reply time needs at least this many replies; with fewer, one fast or slow reply is the whole answer. */
+const MED_MIN_N = 5;
 const ciText = (ci) => ci ? `${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}%` : '';
 /* "0 of 37": with no successes the honest statement is an upper bound (the 95% Wilson upper limit). */
 function rateLine(k, n, ci) {
@@ -1049,22 +1050,24 @@ R.insights = () => {
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
   const c = insStats(cur), p = prev ? insStats(prev) : null, season = insStats(appliedA);
-  const seeSeason = k !== 'all' && season.dec >= RATE_MIN_N ? ' · see Season' : '';
+  const seeSeason = k !== 'all' && season.dec >= RATE_MIN_N ? '<button type="button" class="linkbtn see-season" data-insp="all">See the season ›</button>' : '';
   const seg = `<div class="segctl ins-seg" role="group" aria-label="Period">${INS_PERIODS.map(([x, l]) => `<button type="button" data-insp="${x}" aria-pressed="${x === k}">${l}</button>`).join('')}</div>`;
   const tile = (v, l, d, tip, cls) => `<div role="listitem" title="${esc(tip)}"${cls ? ` class="${cls}"` : ''}><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
   /* One bar, four parts: the whole period at a glance, with the counts in the legend. */
   /* When most of the period is still "too early", a bar of hatching says nothing: draw only what has a result, and say the rest in words. */
   const mostlyEarly = c.n && c.early > c.n / 2, decN = c.n - c.early, barO = OUTCOMES.filter(([o]) => !(mostlyEarly && o === 'early'));
-  const mix = c.n ? `${!mostlyEarly || decN ? `<div class="omix" role="img" aria-label="${barO.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${barO.map(([o, l, col]) => c[o] ? `<span style="flex:${c[o]};background:${col}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>` : ''}
-    ${mostlyEarly && decN ? `<p class="omix-note">The bar shows the ${plural(decN, 'application')} with a result; the other ${c.early} are too early to tell.</p>` : ''}
+  /* A bar of shares needs enough applications behind it: one rejection drawn full width reads as "everything fails". */
+  const barN = mostlyEarly ? decN : c.n, showBar = barN >= RATE_MIN_N;
+  const mix = c.n ? `${showBar ? `<div class="omix" role="img" aria-label="${barO.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${barO.map(([o, l, col]) => c[o] ? `<span style="flex:${c[o]};background:${col}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>` : ''}
+    ${mostlyEarly && decN && showBar ? `<p class="omix-note">The bar shows the ${plural(decN, 'application')} with a result; the other ${c.early} are too early to tell.</p>` : !showBar && c.n ? `<p class="omix-note">${decN ? `${plural(decN, 'application has', 'applications have')} a result so far` : 'No results yet'}${c.early ? `; ${c.early} ${c.early === 1 ? 'is' : 'are'} too early to tell` : ''}. The share bar appears from ${RATE_MIN_N}.</p>` : ''}
     <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
   const kpis = `<div class="outcomes ins-kpi" role="list">
     ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
-    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'reached an assessment or interview', rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
-      : tile('—', 'reached an assessment or interview', (c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
+    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'advanced', rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Advanced = reached an online assessment or an interview. Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
+      : tile('—', 'advanced', (c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `Advanced = reached an online assessment or an interview. A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
     ${c.dec >= RATE_MIN_N ? tile(pct0(c.rejR), 'rejected', `${c.rej} of ${c.dec} decided`, 'A reply, but not progress')
       : tile('—', 'rejected', (c.dec ? `${c.rej} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications.`)}
-    ${tile(c.med === null ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
+    ${tile(c.med === null || c.nWaits < MED_MIN_N ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits && c.nWaits < MED_MIN_N ? `${plural(c.nWaits, 'reply', 'replies')} so far · too few to tell` : c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
     ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
     ${mix}`;
   /* Funnel of progress only (a rejection is not a stage), each step from the one before. */
@@ -1090,7 +1093,7 @@ R.insights = () => {
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
   const activity = `<section class="panel chart"><h2>Applications by week sent <small>last 12 weeks · ${last4} in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${c.n ? '<span class="sub">Colors as in Results</span>' : OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW && UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? '<span><i class="dash"></i>Weekly goal</span>' : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    <div class="legend">${c.n ? '<span class="sub">Colors as in Results</span>' : OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? (UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? '<span><i class="dash"></i>Weekly goal</span>' : `<span class="sub">Goal ${UI.week.goalW}/week, above this scale</span>`) : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
     ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications, colored by what has happened to them since; select a bar to see them. Recent weeks are mostly “too early”, so read results from the older weeks${marks.length ? ', and compare the weeks before and after a resume change' : ''}.</p></details>`}</section>`;
   /* Waiting for a reply, by age: what to follow up on and what to close. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
@@ -1146,7 +1149,7 @@ function planPanel(appliedA) {
   const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
     : s.dec < RATE_MIN_N ? `${plural(s.dec, 'application has', 'applications have')} been decided so far (${s.adv} reached an assessment or interview). A projection appears from ${RATE_MIN_N}, when one reply no longer swings the rate.`
     : s.adv ? `At your season rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
-    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. More of the same is unlikely to change that: change what you send (see What is linked to progress below) before adding volume.`;
+    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. Sending more of the same alone is unlikely to change that; look at what differs in the applications that do progress (What is linked to progress, below) before adding volume.`;
   const need = s.dec >= RATE_MIN_N && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
   return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks · pace from the last 4 weeks, rate from the whole season (${plural(s.dec, 'decided application')})</small></h2>
     <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;

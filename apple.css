@@ -2163,3 +2163,7 @@ div.rv-opts{padding:8px 0}
 .rq-add .rq-i{background:var(--hl-soft);color:var(--warn)}
 .rq-add .rq-s{color:var(--warn)}
 .rs-req{margin-top:14px}
+.ins-kpi .see-season{display:block;margin-top:2px;font-size:12px}
+/* Insights: legend items keep their spacing; KPI tiles align their lines */
+.chart .legend,.omix-l{gap:6px 16px}
+.ins-kpi small{display:block}
