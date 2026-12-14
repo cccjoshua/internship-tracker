@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.17.0 · One accent, quiet controls (Dec 14, 2026)
+DESIGN.md §28.
+- **One accent color.** Apple blue is the only accent: actions, selection, focus and strong scores (blue arc with a soft blue disc). Yellow is gone; orange is back only for warnings, always with an exclamation mark or a word.
+- **Quieter screens.** Secondary buttons are gray with ink labels; row actions in lists turn blue only on hover or selection. "Tailor first" is a gray chip, a date due soon is bold ink and an overdue one red, the sidebar badge is blue.
+- **Icons.** Checkmark, xmark, exclamation and question glyphs are drawn as SF Symbols-style strokes instead of text characters (eligibility list, checklists, steps, the job page summary, the preview's close button).
+- README screenshots regenerated.
+
 ## 0.16.0 · Apple palette, score rings and honest charts (Dec 14, 2026)
 DESIGN.md §27.
 - **Colors follow Apple's system palette** in Light, Dark and **Increase Contrast**. Apple's system yellow replaces orange for "needs you" (Tailor first, close deadlines, highlights), always as a fill under black text or as dark yellow words. Red no longer tints backgrounds, so nothing reads as pink. Dark cards are #1C1C1E on black.

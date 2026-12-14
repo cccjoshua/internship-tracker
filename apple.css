@@ -23,9 +23,9 @@
   --tint:#0071E3; --sel:color-mix(in srgb,#0071E3 10%,transparent); --sel-strong:color-mix(in srgb,#0071E3 16%,transparent);
   /* Application stages: grey → blue → indigo → purple → green, like system colours */
   --st-saved:#6E6E73; --st-applied:#0066CC; --st-oa:#5856D6; --st-interview:#5856D6; --st-offer:#1E7A34; --st-rejected:#6E6E73; --st-withdrawn:#6E6E73;
-  /* Status: Apple system colors (accessible variants where the default misses 4.5:1). Yellow replaces orange: a fill under
-     black text (#FFCC00, 11.1:1) or yellow ink for words (#6B4C00, 7.9:1); never a thin line or text on white. */
-  --good:#1E7A34; --warn:#6B4C00; --bad:#D70015; --hl:#FFCC00; --hl-soft:#FFF4C2; --yellow:#FFCC00; --on-yellow:#1D1D1F;
+  /* Status: Apple system colors (accessible variants where the default misses 4.5:1). One accent (blue) carries every
+     action and every strong score; orange is only for warnings, and always comes with a "!" or a word (DESIGN.md §28). */
+  --good:#1E7A34; --warn:#B25000; --bad:#D70015; --hl:#FF9F0A; --hl-soft:#FFF1DC;
   --bad-soft:var(--fill);
   /* Scores and charts: arc track, tertiary marks, chart grays (each mark >= 3:1 on its surface) */
   --track:#E8E8ED; --tertiary:#86868B; --ch-rej:#48484A; --ch-none:#86868B;
@@ -49,7 +49,7 @@
   --ink:#F5F5F7; --muted:#AEAEB2; --faint:#A1A1A6; --line:#38383A; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
   --accent:#0071E3; --accent-ink:#FFFFFF; --accent-soft:#0B2A4A; --tint:#2997FF; --sel:color-mix(in srgb,#2997FF 22%,transparent); --sel-strong:color-mix(in srgb,#2997FF 30%,transparent); --accent-text:#2997FF; --link:#2997FF;
   --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#7D7AFF; --st-interview:#7D7AFF; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
-  --good:#30D158; --warn:#FFD60A; --bad:#FF6961; --hl:#FFD60A; --hl-soft:#3A3000; --yellow:#FFD60A; --on-yellow:#000000;
+  --good:#30D158; --warn:#FF9F0A; --bad:#FF6961; --hl:#FF9F0A; --hl-soft:#3A2708;
   --bad-soft:var(--fill);
   --track:#3A3A3C; --tertiary:#8E8E93; --ch-rej:#C7C7CC; --ch-none:#757579;
   --card-shadow:none; --lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);
@@ -61,7 +61,7 @@
   --ink:#F5F5F7; --muted:#AEAEB2; --faint:#A1A1A6; --line:#38383A; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
   --accent:#0071E3; --accent-ink:#FFFFFF; --accent-soft:#0B2A4A; --tint:#2997FF; --sel:color-mix(in srgb,#2997FF 22%,transparent); --sel-strong:color-mix(in srgb,#2997FF 30%,transparent); --accent-text:#2997FF; --link:#2997FF;
   --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#7D7AFF; --st-interview:#7D7AFF; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
-  --good:#30D158; --warn:#FFD60A; --bad:#FF6961; --hl:#FFD60A; --hl-soft:#3A3000; --yellow:#FFD60A; --on-yellow:#000000;
+  --good:#30D158; --warn:#FF9F0A; --bad:#FF6961; --hl:#FF9F0A; --hl-soft:#3A2708;
   --bad-soft:var(--fill);
   --track:#3A3A3C; --tertiary:#8E8E93; --ch-rej:#C7C7CC; --ch-none:#757579;
   --card-shadow:none; --lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);
@@ -2046,7 +2046,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 
 /* ---- Dec 14, 2026: Apple palette, score rings, honest charts (DESIGN.md §27) ---- */
 /* Score ring: SVG arc with rounded caps from 12 o'clock over a quiet track. Arc color: ink (strong), secondary (okay),
-   tertiary (low); each is at least 3:1 on its surface. A strong score adds a yellow coin with black figures. */
+   tertiary (low); each is at least 3:1 on its surface. A strong score is blue with a soft blue disc behind the figures. */
 .ring{position:relative;--rc:var(--tertiary);background:none!important;box-shadow:none!important}
 .ring>svg.rg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .ring .rg-t{fill:none;stroke:var(--track);stroke-width:3}
@@ -2056,7 +2056,8 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ring.b2{--rc:var(--muted)}
 .ring.b3{--rc:var(--tertiary)}
 .ring.b3>span{color:var(--muted);font-weight:500}
-.ring.b1>span{width:64%!important;height:64%!important;background:var(--yellow)!important;color:var(--on-yellow)!important}
+.ring.b1{--rc:var(--tint)}
+.ring.b1>span{width:64%!important;height:64%!important;background:var(--accent-soft)!important;color:var(--accent-text)!important}
 /* Not a score: no ring, just the sign (red xmark, or an em dash) */
 .ring.blocked>svg{width:44%;height:44%;fill:none;stroke:var(--bad);stroke-width:2.2;stroke-linecap:round}
 .ring.none>span{color:var(--muted);font-weight:400}
@@ -2075,15 +2076,42 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 /* Increase Contrast (macOS Accessibility › Display): Apple's accessible variants, ≥7:1 for text where the hue allows */
 @media (prefers-contrast: more){
   :root{--muted:#4A4A4F;--faint:#4A4A4F;--line:#86868B;--line-strong:#6E6E73;--accent:#0040DD;--accent-text:#0040DD;--link:#0040DD;--tint:#0040DD;
-    --good:#17612B;--warn:#5C4100;--bad:#B0000F;--st-oa:#3634A3;--st-interview:#3634A3;--st-offer:#17612B;--tertiary:#6E6E73;--track:#C7C7CC;--ch-none:#6E6E73;--ch-rej:#1D1D1F}
+    --good:#17612B;--warn:#874000;--bad:#B0000F;--st-oa:#3634A3;--st-interview:#3634A3;--st-offer:#17612B;--tertiary:#6E6E73;--track:#C7C7CC;--ch-none:#6E6E73;--ch-rej:#1D1D1F}
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --muted:#C7C7CC;--faint:#C7C7CC;--line:#636366;--line-strong:#8E8E93;--tint:#409CFF;--accent-text:#409CFF;--link:#409CFF;
-  --good:#30DB5B;--warn:#FFE066;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--yellow:#FFD426;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
+  --good:#30DB5B;--warn:#FFB340;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
 @media (prefers-contrast: more){:root[data-theme="dark"]{
   --muted:#C7C7CC;--faint:#C7C7CC;--line:#636366;--line-strong:#8E8E93;--tint:#409CFF;--accent-text:#409CFF;--link:#409CFF;
-  --good:#30DB5B;--warn:#FFE066;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--yellow:#FFD426;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
+  --good:#30DB5B;--warn:#FFB340;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
 /* Red never tints a background (it reads as pink): a gray chip with red words */
 .chip.v-no{background:var(--fill)!important;color:var(--bad)!important}
-/* "Due soon" reads as yellow, not brown text: a soft yellow capsule with yellow ink (7.1:1) */
-.due.soon{background:var(--hl-soft);color:var(--warn);padding:2px 8px;border-radius:999px}
+
+/* ---- Dec 14, 2026 (0.17.0): one accent, quiet controls (DESIGN.md §28) ---- */
+/* Secondary buttons are gray with ink labels, like macOS; only the one primary action per view is blue. */
+.btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger):not(.tint):not(.on){background:var(--fill);color:var(--ink);box-shadow:none;font-weight:500}
+.btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger):not(.tint):not(.on):hover{background:var(--fill-2);color:var(--ink)}
+body:has(#view .btn.primary) #addBtn{background:var(--fill);color:var(--ink)}
+body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--ink)}
+/* Recommendations and "new" marks are neutral or blue; orange is kept for real warnings */
+.act.tailor{background:var(--fill);color:var(--ink)}
+.chip.new,.chip.kw-can{background:var(--accent-soft);color:var(--accent-text)}
+.eff.later{background:var(--fill);color:var(--muted)}
+.nav .n.hot{background:var(--accent);color:var(--accent-ink)}
+/* Dates: soon is bold ink (as in Reminders), overdue is red */
+.due.soon{background:none;padding:0;color:var(--ink);font-weight:600}
+/* Row actions in lists stay quiet until hovered, so a screen of rows is not a screen of blue capsules */
+.tmatch li .lacts .s-main .btn.primary{background:var(--fill);color:var(--ink)}
+.tmatch li:hover .lacts .s-main .btn.primary,.tmatch li.peeking .lacts .s-main .btn.primary{background:var(--sel);color:var(--accent-text)}
+/* Status glyphs drawn as SF Symbols-style strokes (checkmark, xmark, exclamationmark), never text characters */
+:root{
+  --g-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+  --g-x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 3l6 6M9 3L3 9'/%3E%3C/svg%3E");
+  --g-bang:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 2.4v4.6M6 9.4v.1'/%3E%3C/svg%3E")}
+.vd-checks li::before,.vd-checks li.warn::before,.vd-checks li.bad::before,.kit-warn li::before,.act.blocked::before{content:"";display:inline-block;width:11px;height:11px;background:currentColor;-webkit-mask:var(--g-check) center/contain no-repeat;mask:var(--g-check) center/contain no-repeat}
+.vd-checks li::before{top:5px}
+.vd-checks li.warn::before,.kit-warn li::before{-webkit-mask-image:var(--g-bang);mask-image:var(--g-bang)}
+.vd-checks li.bad::before,.act.blocked::before{-webkit-mask-image:var(--g-x);mask-image:var(--g-x)}
+.kit-warn li::before{margin-right:6px;vertical-align:-1px}
+.act.blocked::before{margin-right:5px;vertical-align:-1px}
+.kit-ic svg,.ck-i svg,.el-i svg,.sn svg{display:block}

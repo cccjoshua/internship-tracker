@@ -986,7 +986,11 @@ function fitRing(f) {
   if (f.total === null) return `<span class="ring none" role="img" aria-label="No score: not enough information" title="Not enough information"><span aria-hidden="true">—</span></span>`;
   return I.ringH(f.total, '', 'Fit');
 }
-const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], risk: ['warn', '!', 'Risk'], na: ['na', '–', 'Not required'] };
+/* SF Symbols-style glyphs (checkmark, xmark, questionmark, exclamationmark, minus) drawn as 1.8px strokes, so every
+   status icon has the same weight; the word beside it carries the meaning (DESIGN.md §28). */
+const EG = (d) => `<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ELIG_ICON = { meets: ['ok', EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), 'Meets'], fails: ['bad', EG('<path d="M3 3l6 6M9 3L3 9"/>'), 'Does not meet'],
+  unknown: ['warn', EG('<path d="M4.3 4.2a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.6-.8 1.2"/><path d="M6 9.4v.1"/>'), 'To confirm'], risk: ['warn', EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), 'Risk'], na: ['na', EG('<path d="M3.2 6h5.6"/>'), 'Not required'] };
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
   /* The posting's words: shown where a check fails or needs you; folded away where it is met, and never repeated. */
@@ -1318,7 +1322,7 @@ function applyPanel(J, st, appliedOn) {
   const unv = checkCount(ST.model);
   const ks = a && ST.model ? C.keywordScore(resumeText(ST.model), a.keywords || []).score : null;
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
-  const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? '!' : '✓') : '○'}</span>
+  const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>') : EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')) : ''}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
     <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
@@ -1342,7 +1346,7 @@ function applyPanel(J, st, appliedOn) {
   }
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
-    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">✓</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
+    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
     ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
@@ -1355,7 +1359,7 @@ function applyPanel(J, st, appliedOn) {
       <dl class="qa">${[['Company', x.company], ['Job title', x.title], ['Location', x.location], ['Start', x.start], ['End', x.end]].filter(([, v]) => v).map(([k, v]) => copyRow(k, v)).join('')}${x.desc ? copyRow('Description', x.desc, true) : ''}</dl></div>`).join('')
       : `<p class="empty">${ST.model ? 'This resume has no Professional Experience entries.' : 'Build the resume first: this section copies its latest Professional Experience.'}</p>`}</section>`;
   const submit = appliedOn
-    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">✓</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div><span class="grow"></span><button class="btn sm" type="button" data-open="${J.app.id}">Edit application</button></section>`
+    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div><span class="grow"></span><button class="btn sm" type="button" data-open="${J.app.id}">Edit application</button></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Open the posting, apply with the files above, then mark it here so reminders and your daily goal count it.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
   return `<div class="apply"><div class="apply-main">${kit}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
@@ -1426,7 +1430,7 @@ function resumeChecks(m, f) {
 function checksBox(items, title) {
   const bad = items.filter((x) => !x.ok).length;
   return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">Rice CCD guide · free</span></summary>
-    <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? '✓' : '!'}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
+    <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>') : EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>')}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
 /* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
 const CLICHE = /i am writing to (express|apply)|passionate|perfect fit|esteemed|to whom it may concern|dream (company|job)|thrilled|excited to apply|leverag(e|ing) my|fast-paced|dynamic (team|environment)|cutting-edge|unique blend|proven track record|hit the ground running|aligns? perfectly|i am confident that|\bdelve|tapestry|team player|detail-oriented|—/i;
