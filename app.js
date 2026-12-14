@@ -1406,9 +1406,9 @@ function card(a) {
   if (a.nextText) meta += `<span class="next">→ ${esc(a.nextText)}${a.nextDate ? ' · ' + fmt(a.nextDate) : ''}</span>`;
   if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = `<span class="pay" title="${a.pay ? 'Pay you entered' : 'Pay as the posting states it'}">${esc(payOf(a))}</span>` + meta;
   return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
-    <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${prio(a.priority)}</div>
+    <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${(() => { const sc = appScore(a); return sc ? ring(sc.n, sc.kind) : ''; })()}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
-    <div class="chips">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
+    <div class="chips">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
     <div class="meta">${meta}</div>
     ${a.status === 'saved' ? `<div class="qacts">${primaryFor('a:' + a.id, 'btn sm').replace('btn sm tint', 'btn sm plain')}${moreBtn('a:' + a.id, a.company)}</div>` : ''}
     <select class="move" data-status-for="${a.id}" aria-label="Move ${esc(a.company)} to stage">${opts(STAGES, a.status)}</select></li>`;
@@ -1987,6 +1987,7 @@ R.settings = () => {
 
   <section class="panel" id="s-goals"><h2>Goals and reminders ${eff(true)}</h2>
     <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}
+      ${(() => { const d = +S.settings.dailyGoal || 3, w = +S.settings.weeklyGoal || 10; return d * 5 !== w ? `<p class="sub goal-sync" style="grid-column:1/-1">At ${d} a day, five weekdays make ${d * 5}; your weekly goal is ${w}, so the two tiles on the Dashboard disagree. <button type="button" class="linkbtn" data-action="sync-goals">Set the weekly goal to ${d * 5}</button></p>` : ''; })()}
       ${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
       ${numField('p-maxage', 'Close saved jobs not sent once the posting is older than (days)', 'maxPostAge', 7, 120, 'Interview chances fall as a posting ages. Closed as “Missed deadline”, never deleted; a future deadline keeps a job open.')}
       <label class="switch"><input type="checkbox" id="p-autoclose" ${st.autoCloseOld !== false ? 'checked' : ''}> Close them automatically once a day, with Undo (off: the Dashboard asks first)</label>
@@ -2634,6 +2635,7 @@ document.addEventListener('click', (e) => {
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
+    if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }
     if (k === 'table-more') { UI.tableLimit += 25; return render(); }
     if (k === 'undo') return undo();

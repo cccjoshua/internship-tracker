@@ -6,6 +6,15 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.21.1 · One mark, one meaning (Dec 14, 2026)
+- Board cards show the same score mark as every list (solid ring = Fit, dashed ring = estimate) instead of priority bars; your own "high priority" is a word chip.
+- A job you already applied to offers "Record the resume you sent" first; tailoring is still there for interview prep.
+- Application-form answers come in three groups (work authorization open; graduation and contact one click away); a website equal to GitHub is not listed twice; the CPT question says it is about the internship, not after graduation.
+- One "Edit application" on the Apply step, in the page header.
+- Settings › Goals says when the daily and weekly goals disagree, with a one-click fix.
+- "N filtered out ›" reads as a link with its arrow after the words.
+- Documents hides its filter bar until there is a document to filter.
+
 ## 0.21.0 · Estimates look like estimates (Dec 14, 2026)
 - An estimated score is a dashed ring with no arc; a measured Fit keeps its solid ring with an arc. Same size, so rows line up.
 - "Analyze N" sits in every listing section that has postings to read (New since the last refresh, Top priority, Worth a look, search results), open or closed.

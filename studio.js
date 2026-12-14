@@ -1251,6 +1251,18 @@ function studioPanel(J, st) {
   const busy = ST.busy === 'tailor', canTailor = ready('tailor') && (a || ready('analyze')) && !ST.busy;
   const why = !ready('tailor') ? notReadyTip('tailor') : !a && !ready('analyze') ? 'Analyze the posting first (step 1)' : '';
   if (!ST.model) {
+    /* Already sent: a new tailored resume cannot change this application, so recording what was sent comes first. */
+    const sentOn = J.app && !['saved'].includes(J.app.status) && I.S && J.app.applied ? J.app.applied : '';
+    if (sentOn) return `<section class="panel rs-start" id="studio"><h2>Resume for this job</h2>
+      <p class="sub">You applied on ${esc(new Date(sentOn + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}. A new resume will not change this application; keep a copy of what you sent so you can prepare for interviews from it.</p>
+      <div class="choices">
+        <div class="choice rec"><div class="ch-h"><b>Record the resume you sent</b><span class="chip tag">Free</span></div>
+          <p>Starts from your master resume for ${esc(J.track)}; edit it to match what you submitted. It is kept with this job in Documents.</p>
+          <div class="ch-act"><button class="btn primary" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Start from master resume</button><span class="sub">no Claude call</span></div></div>
+        <div class="choice"><div class="ch-h"><b>Tailor with Claude anyway</b></div>
+          <p>Useful before an interview: a version focused on this posting to rehearse from.</p>
+          <div class="ch-act"><button class="btn" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? 'Tailoring…' : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>
+      </div></section>${stepNav(J, 'overview', [])}`;
     return `<section class="panel rs-start" id="studio"><h2>Build the resume for this job</h2>
       ${!P.data || !P.data.basics.name ? '<div class="notice warn"><span>Your Profile is empty, and it is the only source of facts. <a href="#profile">Fill it in first ›</a></span></div>' : ''}
       <div class="choices">
@@ -1363,14 +1375,14 @@ function applyPanel(J, st, appliedOn) {
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
-    ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website]].filter(([, v]) => v);
+    ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter(([, v]) => v);
   /* F-1 answers the forms keep asking, from Profile › Work authorization. Truthful by construction: the internship is
      on CPT (no sponsorship now), the future needs one. Shown only for an F-1 status with a program end date. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
   if (wa.status === 'F-1' && wa.programEnd && pr.usCitizen !== true) {
     const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
     const f1 = [['U.S. citizen or permanent resident?', 'No'], ['Current immigration status', 'F-1 student'],
-      ['Sponsorship needed for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
+      ['Sponsorship needed for this internship (not after graduation)?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
       ['Eligible for OPT after graduation?', `Yes: 12 months of OPT${wa.stem ? ', plus the 24-month STEM OPT extension with an E-Verify employer' : ''}.`],
       ['Work authorization through (estimate)', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : ''],
       ['One line for a recruiter', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`]].filter(([, v]) => v);
@@ -1385,14 +1397,20 @@ function applyPanel(J, st, appliedOn) {
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   const exp = experienceAnswers(J);
   const qa = `<section class="panel"><h2>Answers for the application form <small>from your Profile · copy and paste</small></h2>
-    ${answers.length ? `<dl class="qa">${answers.map(([k, v]) => copyRow(k, v)).join('')}</dl>` : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
+    ${answers.length ? (() => {
+      /* Three groups in the order forms ask them; work authorization first and open, the rest one click away. */
+      const CONTACT = ['Email', 'Phone', 'LinkedIn', 'GitHub', 'Website'], SCHOOL = ['Graduation', 'Availability'];
+      const groups = [['Work authorization', answers.filter(([k]) => !CONTACT.includes(k) && !SCHOOL.includes(k)), true],
+        ['Graduation and availability', answers.filter(([k]) => SCHOOL.includes(k)), false], ['Contact and links', answers.filter(([k]) => CONTACT.includes(k)), false]].filter((g) => g[1].length);
+      return groups.map(([t, rows, op]) => `<details class="qa-g"${op ? ' open' : ''}><summary>${t} <span class="cnt">${rows.length}</span></summary><dl class="qa">${rows.map(([k, v]) => copyRow(k, v)).join('')}</dl></details>`).join('');
+    })() : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
     ${pr.authStatement ? '' : '<p class="sub">Tip: write how you answer work-authorization questions in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button> so it is here every time.</p>'}
     <h3 class="qa-h">Professional experience <small>${esc(exp.from)}</small></h3>
     ${exp.items.length ? exp.items.map((x) => `<div class="qa-exp"><div class="qa-exp-h"><b>${esc(x.head)}</b><button class="btn sm" type="button" data-jcopy="${esc(x.all)}" aria-label="Copy the whole entry">Copy all</button></div>
       <dl class="qa">${[['Company', x.company], ['Job title', x.title], ['Location', x.location], ['Start', x.start], ['End', x.end]].filter(([, v]) => v).map(([k, v]) => copyRow(k, v)).join('')}${x.desc ? copyRow('Description', x.desc, true) : ''}</dl></div>`).join('')
       : `<p class="empty">${ST.model ? 'This resume has no Professional Experience entries.' : 'Build the resume first: this section copies its latest Professional Experience.'}</p>`}</section>`;
   const submit = appliedOn
-    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div><span class="grow"></span><button class="btn sm" type="button" data-open="${J.app.id}">Edit application</button></section>`
+    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Open the posting, apply with the files above, then mark it here so reminders and your daily goal count it.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
   return `<div class="apply"><div class="apply-main">${kit}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
@@ -2205,9 +2223,9 @@ function rDocs() {
     <details class="why tb-why"><summary>How base resumes work</summary><p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></details></section>` : '';
   const nN = DOCS.list.filter(needs).length;
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
-  return `${base}<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
+  return `${base}${DOCS.list.length ? '' : `<div style="height:${base ? 16 : 0}px"></div>`}${!DOCS.list.length ? '' : `<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
       <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${DOCS.kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
-      <span class="hint">File names follow Profile › Basics</span></div>
+      <span class="hint">File names follow Profile › Basics</span></div>`}
     ${DOCS.list.length ? (rows.length ? `<div class="dgrps">${tables}</div>` : '<div class="panel"><p class="empty">Nothing matches.</p></div>')
       : `<div class="panel" style="align-items:flex-start"><h2>No job documents yet</h2><p class="empty">Open a job from New listings or Applications, then build its resume (step 2) or cover letter (step 3). Every draft shows up here, grouped by track, with one-click downloads.</p><div class="row"><a class="btn tint" href="#inbox">Go to New listings</a></div></div>`}`;
 }
