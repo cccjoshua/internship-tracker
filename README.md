@@ -32,9 +32,9 @@ The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions an
 
 - **Find:** a scheduled refresh of 17,000+ public SimplifyJobs listings, filtered by your Profile (term, U.S. region, degree level, target fields, no citizenship-only roles). **[Tracker Clipper](extension/README.md)**, a Chrome extension, adds a posting from LinkedIn, Workday, Greenhouse, Lever, Ashby or any career site in one click.
 - **Rank without AI:** a 0–100 listing priority from weights you set (skill overlap 35, recency 25, role fit 20, location 10, sponsorship evidence 10; degree level is a filter, not a score), with a per-component breakdown. The same formula runs in the browser and the terminal and is parity-tested.
-- **Sponsorship evidence from public data:** USCIS H-1B approvals and Department of Labor LCA filings in software and data occupations, matched to employer legal names. A posting's own "no sponsorship" wording always wins.
+- **Sponsorship evidence from public data:** USCIS H-1B approvals and Department of Labor LCA filings in software and data occupations, matched to employer legal names. **Settings › Sponsorship data** checks weekly for a newer DOL or USCIS file and updates in one click. A posting's own "no sponsorship" wording always wins.
 - **Employer checks for the path after the internship:** record whether an employer is enrolled in E-Verify (required for the STEM OPT extension) from USCIS's official search in two clicks, and whether it files H-1B petitions outside the lottery (universities and affiliated nonprofits). One answer covers every job at that employer.
-- **For F-1 students:** a path-to-stay rating per employer (and a strategy that hides dead ends), legal-name lookup of sponsorship records, LCA wage levels, a work-authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) with dashboard reminders, and ready answers for the work-authorization questions on application forms.
+- **For F-1 students:** an **OPT unemployment counter** that counts days the way SEVIS does (90 days, 150 with STEM OPT, the 20-hour rule, 10-day reporting reminders), the Chrome extension **filling work-authorization questions** on application forms the way international student offices advise (never submitting), a path-to-stay rating per employer (and a strategy that hides dead ends), legal-name lookup of sponsorship records, LCA wage levels, a work-authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) with dashboard reminders, and ready answers for the work-authorization questions on application forms.
 - **Contacts and referrals:** a Contacts page with everyone from every application, who referred you, when you last wrote and when to follow up, a copyable intro message and a follow-up email; Insights compares referrals with cold applications.
 - **Watchlist:** companies you want the moment they open. When the feed has a new internship from one, the Dashboard says so; a usual opening date reminds you to check the careers page.
 - **Decide:** Claude reads the current posting once and returns structured requirements with quotes; the app then checks **eligibility** (degree, graduation window, CPT/OPT, sponsorship, citizenship) separately from **fit**, so "not eligible" is never hidden behind a good score.
@@ -73,6 +73,8 @@ I designed the product, wrote the requirements, chose the filtering rules and sc
 ## Four scores, kept apart
 
 Different questions get different numbers, and none of them claims to be an employer's ATS score or a chance of an offer.
+
+On the page the two you see most never look alike: **Fit** is a coloured ring, **listing priority** a grey rounded square.
 
 | Score | Answers | Where it comes from |
 |---|---|---|

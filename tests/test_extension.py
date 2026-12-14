@@ -18,7 +18,7 @@ class ExtensionTest(unittest.TestCase):
         # sites beyond the tracker are only optional: asked per site, for an embedded job board
         self.assertEqual(m.get("optional_host_permissions"), ["https://*/*"])
         self.assertEqual(m["background"], {"service_worker": "background.js"})
-        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js", "background.js"]
+        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js", "background.js", "authq.js", "formfill.js"]
         for f in files:
             self.assertTrue(os.path.exists(os.path.join(EXT, f)), f)
 
@@ -32,7 +32,7 @@ class ExtensionTest(unittest.TestCase):
         probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, env=env)
         if probe.returncode:
             self.skipTest("Playwright not installed for Node")
-        for t in ("extract.test.js", "card.test.js"):
+        for t in ("extract.test.js", "card.test.js", "formfill.test.js"):
             r = subprocess.run(["node", os.path.join(ROOT, "tests", "ext", t)], capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

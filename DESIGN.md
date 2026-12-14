@@ -274,3 +274,29 @@ On the selected fill, small grey and orange text is mixed halfway toward the ink
 
 The tables fit the space beside the preview. Each section is a size container, so the table responds to its own width rather than the window's: under 900px it keeps every column with tighter spacing and wrapping roles; under 690px (the narrowest width In progress needs as a table) each row becomes the labelled phone card. All sections share that breakpoint, so one page never mixes tables and cards. The earlier rule that hid Saved, Resume and Visa below a 1100px window is gone: nothing is hidden, it only changes shape. From 1100px the list makes room for the preview (padding equal to its width); below 1100px the preview stays a sheet over the list. A test checks 1280, 1440 and 1600px with the preview open.
 
+
+## 27. Two scores, two shapes; rates only where the sample allows (Dec 14, 2026)
+
+**Fit and priority never look alike.** Fit (your Profile against the full posting, after analysis) stays a ring whose coloured arc shows the value. Listing priority (an estimate from the listing alone) is now a grey rounded square with no arc. Before, both were circles and only the line weight differed, so in Today's queue an 85 Fit sat beside 79/77/75 priorities that read as the same kind of number. The Dashboard queue now carries the same legend as New listings (*Fit · Priority (estimate)*), and the Top priority group says *Fit or priority 75+*, because an analyzed listing is placed by its Fit.
+
+**Commands read as commands.** *Applied ✓* looked like a status ("you applied") next to *Save*; it is the action *Mark applied*.
+
+**Small samples show counts.** Under 10 decided applications, Results shows *2 of 3* instead of a headline *67%* (whose 95% range is 21–94%), the Plan makes no projection, and the period comparison is not drawn. *Where applications stop* now divides by decided applications, like Results, so the page no longer shows 67% in one panel and 40% in the next for the same thing, and the *Biggest drop* no longer counts last week's applications as failures. The Plan's hint says *assessments or interviews*, which is the rate it uses.
+
+**Comparisons are corrected for how many were made.** *What is linked to progress* tests up to six levers, each picking its best and worst group. A lead is now named only after a Bonferroni factor for the group pairs and Holm's correction across levers; six uncorrected tests at p < 0.05 would name a chance "lead" about a quarter of the time.
+
+**Places match as places.** A preferred place matches whole words, and a two-letter state code only as a state (", CA" or "California"). Before, "CA" matched Chicago, "NY" Sunnyvale, "CO" San Francisco and "IN" every "Remote in USA". The Fit's region check finds the country first, so "London, UK" is no longer inside a "United States" region. Page and terminal share the rule (parity-tested).
+
+**An extraction that contradicts its own quote is a question, not a verdict.** If Claude lists only Bachelor's but its quote names your level ("Pursuing a BS or MS"), the degree check is *to confirm*, never *Not eligible* on the list alone. The demo's Cobalt Payments example had exactly this contradiction; its quote now says Bachelor's only.
+
+Smaller: the priority breakdown on a job page hides components with weight 0 (Degree showed "0/0") and uses the same labels as New listings; the *Waiting for a reply* bars were grey on a near-identical grey track, so a 0 looked filled.
+
+## 28. OPT days, form answers and sponsorship data (Dec 14, 2026)
+
+**OPT unemployment** sits in Profile › Work authorization, under the timeline it belongs to. One meter, the way Screen Time shows a limit: the used count large on the left, what is left on the right, and a single bar. Amber means 30 days or fewer are left; red means 10 or fewer, or the limit is reached. On STEM OPT a tick marks the 90 that apply on OPT. The jobs are entered the way they are reported in the SEVP Portal: employer, dates, hours a week, paid, and E-Verify on STEM. Each job takes two lines, so the employer name is never cut off. The count follows the SEVIS counter: from the EAD start date, every calendar day without 20 or more hours of qualifying work. Paid or unpaid work counts on OPT; only paid E-Verify work counts on STEM. The limit is 90 days, or 150 in total. The panel says it is an estimate, that the SEVP Portal counter is the record, and that the DSO has the final word.
+
+**Work authorization on the Dashboard** is its own group in Needs attention, above *To tidy up*. Staying in status is not housekeeping. A status risk is the only row with a red fill.
+
+**Form answers** come from one rule file, `extension/authq.js`, used by both the extension and the Apply page, so they never disagree. The popup lists each question it found on the form, with your answer and one line on why, then a single **Fill N answers** button. Answers stay in the ink colour, because "Yes" to sponsorship is neither good nor bad. A question whose meaning varies (*Do you currently need sponsorship?*) is offered with a checkbox instead of being filled with the rest. A custom drop-down gets **Copy**. Filled fields are outlined in the page, and nothing is ever submitted.
+
+**Sponsorship data** has its own Settings pane next to Listings feed. It used to sit inside the Claude pane, but it has nothing to do with Claude. The pane is laid out like Software Update: one row per record, showing what it is, how current it is (green when recent, amber when old) and, only when something newer exists, a single **Update** button. **Check for newer data** reads one DOL page and probes a few addresses, and downloads nothing. Importing a file by hand is folded below.

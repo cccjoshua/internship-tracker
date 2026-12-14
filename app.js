@@ -663,7 +663,7 @@ function kitLine(x, always) {
 const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 0 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
-const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
+const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Mark applied</button>`;
 const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app="${a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button>`;
 /* ---------- employer checks (E-Verify you confirmed on USCIS's search; H-1B cap) ---------- */
 const EV_SEARCH = 'https://bigdataanalyticspub-sb.uscis.dhs.gov/views/E-VerifyEmployerSearch_17259895596010/Dashboard?:embed=y&:showVizHome=no&:toolbar=bottom';
@@ -893,11 +893,14 @@ R.dashboard = () => {
     tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
       btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
   }
-  for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'Timeline' });
+  /* Work authorization is about staying in status, not tidying: its own group, above To tidy up, most urgent first. */
+  const waAl = [...C.optUnemployment(waOf(), iso(TODAY)).alerts.map(([c, t]) => ({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'OPT days' })),
+    ...waPlan().alerts.map(([c, t]) => ({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'Timeline' }))].sort((x, y) => (x.tone === 'bad' ? 0 : 1) - (y.tone === 'bad' ? 0 : 1));
   const quietN = cleanupLists().quiet.length;
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${quietLimit()}+ days. Closing the ones you have given up on keeps your rates honest.`, action: 'cleanup', label: 'Clean up' });
-  const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
-  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
+  const todoLi = (t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`;
+  const tidyList = (waAl.length ? `<h3 class="att-h">Work authorization</h3><ul class="todo-l">${waAl.map(todoLi).join('')}</ul>` : '') + (tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map(todoLi).join('')}</ul>` : '');
+  const attPanel = items.length || tidy.length || waAl.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
     : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
   if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
@@ -908,8 +911,8 @@ R.dashboard = () => {
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
   ${strip}
-  <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length <= 4 ? 'res-right' : 'res-left'}">
-    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A filled ring is your Fit; an outlined ring is an estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small></h2>${topPanel}</section>
+  <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length + waAl.length <= 4 ? 'res-right' : 'res-left'}">
+    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A coloured ring is your Fit; a grey square is a priority estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small>${picks.length ? `<span class="legend q-leg" title="The number is the score that orders the queue"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>Priority (estimate)</span>` : ''}</h2>${topPanel}</section>
     ${attPanel}
     ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
       /* The same outcomes as Insights (DESIGN.md §20), so the cells add up to the number sent. */
@@ -981,6 +984,9 @@ const sentOn = (a) => stageDate(a, 'applied');
 const firstReply = (a) => REPLY_S.map((st) => stageDate(a, st)).filter(Boolean).sort()[0] || '';
 const median = (xs) => { if (!xs.length) return null; const v = xs.slice().sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 const MATURE = 30; // when an application's result counts (Insights); giving up comes later, at quietLimit()
+/* Below this many decided applications a rate is shown as a count ("2 of 3"), never as a headline percentage, and no
+   projection is made from it: at n = 3 the 95% range of a 67% rate is 21–94%. Same threshold as "What is linked to progress". */
+const RATE_MIN = 10;
 const sentAge = (a) => -daysFrom(sentOn(a) || iso(TODAY));
 /* An imported reply date is a placeholder: marked est, or a Notion record whose reply falls on the day it was sent. */
 const estReply = (a) => { const f = firstReply(a); return !!f && ((a.history || []).some((h) => h.d === f && h.est && REPLY_S.includes(h.s)) || (a.source === 'notion' && f === sentOn(a))); };
@@ -1027,7 +1033,7 @@ R.insights = () => {
   if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application. Mark one as applied from Applications or a job page.</p></div>`;
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
-  const c = insStats(cur), p = prev ? insStats(prev) : null;
+  const c = insStats(cur), p = prev ? insStats(prev) : null, few = c.dec < RATE_MIN;
   const seg = `<div class="segctl ins-seg" role="group" aria-label="Period">${INS_PERIODS.map(([x, l]) => `<button type="button" data-insp="${x}" aria-pressed="${x === k}">${l}</button>`).join('')}</div>`;
   const tile = (v, l, d, tip, cls) => `<div role="listitem" title="${esc(tip)}"${cls ? ` class="${cls}"` : ''}><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
   /* One bar, four parts: the whole period at a glance, with the counts in the legend. */
@@ -1035,8 +1041,8 @@ R.insights = () => {
     <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
   const kpis = `<div class="outcomes ins-kpi" role="list">
     ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
-    ${tile(pct0(c.advR), 'reached an assessment or interview', rateLine(c.adv, c.dec, c.ci) + (p && p.dec ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')}
-    ${tile(pct0(c.rejR), 'rejected', c.dec ? `${c.rej} of ${c.dec} decided` : '', 'A reply, but not progress')}
+    ${tile(few ? (c.dec ? `${c.adv}<small class="of"> of ${c.dec}</small>` : '—') : pct0(c.advR), 'reached an assessment or interview', few ? (c.dec ? `too few for a rate (${RATE_MIN} decided needed) · likely ${c.adv ? ciText(c.ci) : 'under ' + Math.max(1, Math.round(c.ci[1] * 100)) + '%'}` : 'No decided applications yet') : rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.${few ? ` Under ${RATE_MIN} decided applications a percentage swings too much to read, so the count is shown.` : ''}`, c.adv ? 'pos' : '')}
+    ${tile(few ? (c.dec ? `${c.rej}<small class="of"> of ${c.dec}</small>` : '—') : pct0(c.rejR), 'rejected', c.dec ? (few ? 'decided applications' : `${c.rej} of ${c.dec} decided`) : '', 'A reply, but not progress')}
     ${tile(c.med === null ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
     ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
     ${mix}`;
@@ -1044,13 +1050,14 @@ R.insights = () => {
   const st = [['Sent', c.n], ['Assessment or further', c.adv], ['Interview', c.iv], ['Offer', c.off]];
   let worst = null;
   const frows = st.map(([l, v], i) => {
-    const fromPrev = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-    if (i && st[i - 1][1] >= 3 && fromPrev !== null && (!worst || fromPrev < worst.r)) worst = { r: fromPrev, a: st[i - 1][0], b: l };
-    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.n ? ` · ${pct0(v / c.n)} of sent` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pct0(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
+    /* The first step is out of the decided applications, as in Results: one sent last week has had no chance yet. */
+    const base = i === 1 ? c.dec : i ? st[i - 1][1] : 0, fromPrev = i ? (base ? v / base : null) : null;
+    if (i && base >= 3 && fromPrev !== null && (!worst || fromPrev < worst.r)) worst = { r: fromPrev, a: st[i - 1][0], b: l };
+    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.dec ? ` · ${pct0(v / c.dec)} of decided` : ''}${!i && c.early ? ` · ${c.early} too early` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pct0(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
   }).join('');
   const advice = (w) => w.a === 'Sent' ? 'This is the resume screen: aim at stronger fits, tailor to the required skills, apply in the first week, and look for referrals.' : w.b === 'Interview' ? 'Assessments are where they stop: practice timed problems for your tracks.' : w.b === 'Offer' ? 'Interviews are where they stop: a mock interview for your track may help.' : '';
   const funnel = `<section class="panel"><h2>Where applications stop <small>${label.toLowerCase()} · ${plural(c.n, 'application')} sent</small></h2>
-    ${c.n ? `<div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} do not move on${c.early && worst.a === 'Sent' ? ` (${c.early} still too early to tell)` : ''}. ${advice(worst)}</p>` : ''}` : '<p class="empty">No applications sent in this period.</p>'}</section>`;
+    ${c.n ? `<div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} of ${worst.a === 'Sent' ? 'decided applications' : 'them'} do not move on${c.early && worst.a === 'Sent' ? ` (${c.early} more still too early to tell)` : ''}. ${advice(worst)}</p>` : ''}` : '<p class="empty">No applications sent in this period.</p>'}</section>`;
   /* Cohorts: each week's applications, coloured by what has happened to them since. Pace and results in one chart. */
   const W = 12, start = weekStart(); start.setDate(start.getDate() - 7 * (W - 1));
   const wk = Array.from({ length: W }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0, seg: { adv: 0, rej: 0, none: 0, early: 0 } }; });
@@ -1117,11 +1124,12 @@ function planPanel(appliedA) {
   const expect = (n, r) => Math.round(n * r);
   const line1 = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace: about <b>${next}</b> more in the next 4 weeks${s.early ? `, plus ${s.early} still too early to tell` : ''}.`;
   const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
+    : s.dec < RATE_MIN ? `Only ${plural(s.dec, 'decided application')} so far (${s.adv} reached an assessment or interview): too few to project from, since the likely rate spans ${s.adv ? ciText(s.ci) : '0–' + Math.round(hi * 100) + '%'}. The estimate appears at ${RATE_MIN}.`
     : s.adv ? `At your rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
     : `None of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. More of the same is unlikely to change that: change what you send (see What is linked to progress below) before adding volume.`;
-  const need = s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
+  const need = s.dec >= RATE_MIN && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
   return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks, from your own numbers</small></h2>
-    <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
+    <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 assessments or interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
 }
 /* Data check: the gaps that make the numbers above less accurate, each with a way to fix it. */
 function dataQualityPanel(appliedA) {
@@ -1584,7 +1592,7 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g legend" title="The number is the score that orders the list"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>estimate</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
+    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g legend" title="The number is the score that orders the list"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>Priority (estimate)</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
@@ -1596,7 +1604,7 @@ R.inbox = () => {
   const fOn = filtersOn();
   const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
-    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
+    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `Fit or priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
     ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
     ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
@@ -1696,7 +1704,7 @@ function visaCol(l) {
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
-    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}. Settings › Sponsorship data checks for newer DOL and USCIS files.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const pth = pathFor(l), et = [...(pth && pth.level === 'strong' ? [['pos', 'Path to stay', pth.reasons.join(' · ')]] : []), ...empTags(l.company).filter((x) => !(pth && pth.level === 'strong' && /cap-exempt/i.test(x[1])))], etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
@@ -1919,7 +1927,7 @@ function renderPeek() {
 /* Grouped the way macOS System Settings groups its sidebar: what you look for, how it is ranked, your routine, the app. */
 /* Settings is how the app works for you; facts about you (preferences, work authorization, resume versions) live in
    Profile (DESIGN.md §21). Grouped like System Settings: the feed, ranking, your routine, the app. */
-const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring', 1], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
+const SECTIONS = [['search', 'Listings feed'], ['sponsor', 'Sponsorship data'], ['scoring', 'Scoring', 1], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
@@ -1940,6 +1948,7 @@ R.settings = () => {
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
     <p class="empty">The refresh runs on your Mac with no AI calls. The Mac must be awake; a missed run happens within 5 minutes of waking.</p></section>
+  ${HOOKS.sponsorData ? HOOKS.sponsorData() : ''}
 
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
@@ -2076,7 +2085,7 @@ function render() {
 }
 /* Settings are panes, one per category (like System Settings): the sidebar list picks the pane. */
 /* ---------- work authorization (F-1): your dates in, the windows and limits out ---------- */
-const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
+const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [], jobs: [] }, S.settings.workAuth || {});
 const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
 /* Shown in Profile › Work authorization (moved from Settings, DESIGN.md §21). */
 function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>`; }
@@ -2091,7 +2100,7 @@ function workAuthPane() {
     <label><span>Employer</span><input type="text" data-cpt-f="employer" value="${esc(c.employer || '')}" placeholder="e.g. Acme"></label><label class="switch"><input type="checkbox" data-cpt-f="full" ${c.full ? 'checked' : ''}> Full-time</label>
     <button class="btn xs plain danger" type="button" data-cpt-del="${i}" aria-label="Remove this CPT period">Remove</button></li>`;
   const st = { past: 'Done', now: 'Now', soon: 'Soon', later: '' };
-  const tl = pl.items.length ? `<ol class="wa-tl">${pl.items.map((it) => `<li class="wa-${it.state}"><div class="wa-when">${esc(fmt(it.from))}${it.to && it.key !== 'h1b' ? ' – ' + esc(fmt(it.to)) : ''}${it.est ? ' <span class="wa-est" title="Estimated from your program end date. Enter your OPT start date when you have it.">est.</span>' : ''}</div><div class="wa-what"><b>${esc(it.title)}</b>${st[it.state] ? ` <span class="wa-st">${st[it.state]}</span>` : ''}<span class="sub">${esc(it.detail)}</span></div></li>`).join('')}</ol>`
+  const tl = pl.items.length ? `<ol class="wa-tl">${pl.items.map((it) => `<li class="wa-${it.state}"><div class="wa-when">${esc(fmt(it.from))}${it.to && it.key !== 'h1b' ? ' – ' + esc(fmt(it.to)) : ''}${it.est ? ' <span class="wa-est" title="Estimated from your program end date. Enter your OPT start date when you have it.">est.</span>' : ''}</div><div class="wa-what"><span class="wa-t"><b>${esc(it.title)}</b>${st[it.state] ? ` <span class="wa-st">${st[it.state]}</span>` : ''}</span><span class="sub">${esc(it.detail)}</span></div></li>`).join('')}</ol>`
     : '<p class="empty">Enter your program end date (on your I-20) to see your OPT window, STEM OPT and H-1B seasons.</p>';
   return `<div class="wa-body"><h3 class="sub-h">F-1 timeline <small>dates from your I-20 and EAD</small></h3>
     <div class="dgrid"><label class="field"><span>Status</span><select data-wa="status"><option value="F-1"${f1 ? ' selected' : ''}>F-1 student</option><option value="Other"${f1 ? '' : ' selected'}>Not on F-1 (no timeline)</option></select></label>
@@ -2101,8 +2110,42 @@ function workAuthPane() {
     ${f1 ? `<h3 class="sub-h">CPT used <small>${pl.cptFullMonths} months full-time · ${pl.cptPartMonths} part-time</small></h3>
     <ul class="cpt-l">${(wa.cpt || []).map(row).join('')}</ul><button class="btn sm" type="button" data-cpt-add>Add a CPT period</button>
     ${pl.alerts.map(([c, t]) => `<div class="notice ${c === 'bad' ? 'bad' : 'warn'}"><span>${esc(t)}</span></div>`).join('')}
-    <h3 class="sub-h">Your timeline</h3>${tl}` : ''}
+    <h3 class="sub-h">Your timeline</h3>${tl}${optUnemploymentBlock(wa)}` : ''}
     <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></div>`;
+}
+/* OPT unemployment days (core.optUnemployment): the jobs you report in the SEVP Portal in, the SEVIS-style count out. */
+const OU_WHY = { none: 'No job', hours: 'Under 20 hours a week', stem: 'Not paid E-Verify work (needed on STEM OPT)' };
+function optUnemploymentBlock(wa) {
+  const u = C.optUnemployment(wa, iso(TODAY)), stem = !!wa.stem, jobs = wa.jobs || [];
+  const head = `<h3 class="sub-h" id="ou">OPT unemployment <small>counted the way SEVIS counts it</small></h3>`;
+  const rules = `<details class="why"><summary>How the days are counted</summary><ul class="jb-ul">
+      <li>The count starts on the OPT start date on your EAD. Every calendar day without qualifying work counts, weekends included.</li>
+      <li>Qualifying work is related to your degree and adds up to at least 20 hours a week, from one job or several. On OPT it can be unpaid (volunteer or unpaid intern); on the STEM extension it must be paid work for an E-Verify employer.</li>
+      <li>The limit is 90 days on OPT, and 150 in total with STEM OPT (the OPT days count toward the 150).</li>
+      <li>Report a new job, or the end of one, within 10 days: in the SEVP Portal on OPT, through your DSO on STEM OPT.</li></ul>
+      <p class="sub">An estimate from what you enter here. Your SEVP Portal shows SEVIS's own counter, which is the record; your DSO has the final word.</p></details>`;
+  if (!u.ready) return `${head}<p class="empty">Enter your OPT start date above (it is on your EAD card) to count unemployment days. Until then nothing counts.</p>${rules}`;
+  const dates = `<div class="dgrid"><label class="field"><span>OPT end date <span class="hint">on your EAD</span></span><input type="date" data-wa="optEnd" value="${esc(wa.optEnd || '')}"></label>
+    ${stem ? `<label class="field"><span>STEM OPT start date <span class="hint">on the new EAD</span></span><input type="date" data-wa="stemStart" value="${esc(wa.stemStart || '')}"></label>` : ''}</div>
+    <p class="sub ou-blank">Blank${stem ? ' dates use' : ' uses'} 12 months from the OPT start${stem ? ', and the day after OPT ends for STEM OPT' : ''}.</p>`;
+  const pct = Math.min(100, u.used / u.allowed * 100), tone = u.used >= u.allowed || u.remaining <= 10 ? 'bad' : u.remaining <= 30 ? 'warn' : '';
+  const meter = u.started ? `<div class="ou-meter ${tone}" role="group" aria-label="OPT unemployment">
+      <div class="ou-top"><span class="ou-num"><b>${u.used}</b> of ${u.allowed} days used</span><span class="ou-left"><b>${u.remaining}</b> left</span></div>
+      <div class="ou-bar" role="meter" aria-valuemin="0" aria-valuemax="${u.allowed}" aria-valuenow="${u.used}" aria-label="${u.used} of ${u.allowed} unemployment days used"><span style="width:${pct}%"></span>${u.allowed === 150 ? '<i style="left:60%" title="90: the OPT part"></i>' : ''}</div>
+      <p class="sub">${u.phase === 'ended' ? `Authorization ended ${fmt(u.authEnd)}: final count.` : u.now ? `No qualifying job since ${fmt(u.now.from)}.${u.limitOn ? ` If nothing changes, the limit is reached on <b>${fmt(u.limitOn)}</b>.` : ''}` : `Working now. Counted ${fmt(u.from)} – ${fmt(u.to)}${u.phase === 'stem' ? ` · ${u.usedOpt} on OPT, ${u.usedStem} on STEM OPT` : ''}.`}</p></div>`
+    : `<div class="ou-meter"><div class="ou-top"><span class="ou-num"><b>0</b> of ${u.allowed} days used</span><span class="ou-left">starts ${fmt(u.from)} · in ${plural(u.startsIn, 'day')}</span></div><div class="ou-bar"><span style="width:0"></span></div><p class="sub">Nothing counts before your EAD start date. Have a job lined up to report on day one if you can.</p></div>`;
+  const row = (j, i) => `<li class="ou-row" data-ou="${i}"><label class="ou-emp"><span>Employer</span><input type="text" data-ou-f="employer" value="${esc(j.employer || '')}" placeholder="e.g. Acme"></label>
+    <label><span>From</span><input type="date" data-ou-f="start" value="${esc(j.start || '')}"></label><label><span>To <i class="hint">· blank if current</i></span><input type="date" data-ou-f="end" value="${esc(j.end || '')}"></label>
+    <label><span>Hours a week</span><input type="number" min="1" max="80" step="1" inputmode="numeric" data-ou-f="hours" value="${esc(j.hours === undefined || j.hours === '' ? 40 : j.hours)}"></label>
+    <div class="ou-opts"><label class="switch"><input type="checkbox" data-ou-f="paid" ${j.paid !== false ? 'checked' : ''}> Paid</label>
+    ${stem ? `<label class="switch"><input type="checkbox" data-ou-f="everify" ${j.everify !== false ? 'checked' : ''}> Employer uses E-Verify</label>` : ''}
+    <span class="grow"></span><button class="btn xs plain danger" type="button" data-ou-del="${i}" aria-label="Remove the job${j.employer ? ' at ' + esc(j.employer) : ''}">Remove</button></div></li>`;
+  const gaps = u.gaps.length ? `<details class="why ou-gaps"><summary>Days counted <span class="sub">${plural(u.gaps.length, 'period')}</span></summary><ul class="ou-gl">${u.gaps.map((g) => `<li><span class="mono">${fmt(g.from)}${g.to !== g.from ? ' – ' + fmt(g.to) : ''}</span><b class="mono">${plural(g.days, 'day')}</b><span class="sub">${OU_WHY[g.why]}${g.stem ? ' · STEM OPT' : ''}</span></li>`).join('')}</ul></details>` : '';
+  const notes = u.alerts.filter(([, t]) => /^Report /.test(t)).map(([, t]) => `<div class="notice warn"><span>${esc(t)}</span></div>`).join('');
+  return `${head}${dates}${meter}${notes}
+    <h4 class="ou-h">Jobs on OPT <small>as you report them in the SEVP Portal</small></h4>
+    ${jobs.length ? `<ul class="cpt-l ou-l">${jobs.map(row).join('')}</ul>` : '<p class="sub">No jobs yet: every day since your OPT start counts.</p>'}
+    <button class="btn sm" type="button" data-ou-add>Add a job</button>${gaps}${rules}`;
 }
 function setWa(patch) { checkpoint(true); S.settings.workAuth = Object.assign(waOf(), patch); save(); render(); }
 function settingsPaneNow() { const sub = (location.hash.split('/')[1] || '').trim(); if (MOVED_TO_PROFILE[sub]) { setTimeout(() => go('#profile/' + MOVED_TO_PROFILE[sub]), 0); return 'search'; } return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
@@ -2727,6 +2770,7 @@ document.addEventListener('change', (e) => {
     if (t.classList.contains('move')) focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
   }
   if (t.dataset.wa) { const k = t.dataset.wa; return setWa({ [k]: t.type === 'checkbox' ? t.checked : t.value }); }
+  if (t.dataset.ouF) { const i = +t.closest('[data-ou]').dataset.ou, jobs = (waOf().jobs || []).map((j) => Object.assign({}, j)); jobs[i] = Object.assign(jobs[i] || {}, { [t.dataset.ouF]: t.type === 'checkbox' ? t.checked : t.dataset.ouF === 'hours' ? (t.value === '' ? '' : Math.max(1, Math.min(80, Math.round(+t.value) || 0))) : t.value }); return setWa({ jobs }); }
   if (t.dataset.cptF) { const i = +t.closest('[data-cpt]').dataset.cpt, cpt = (waOf().cpt || []).map((c) => Object.assign({}, c)); cpt[i] = Object.assign(cpt[i] || {}, { [t.dataset.cptF]: t.type === 'checkbox' ? t.checked : t.value }); return setWa({ cpt }); }
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
@@ -2895,6 +2939,8 @@ document.addEventListener('click', (e) => {
     copyText(msg).then(() => toast('Intro message copied. Edit it before you send it.')).catch(() => toast('Could not copy. Select the text and copy it yourself.'));
     return;
   }
+  if (e.target.closest('[data-ou-add]')) { setWa({ jobs: [...(waOf().jobs || []), { id: uid(), employer: '', start: '', end: '', hours: 40, paid: true, everify: true }] }); const r = $$('.ou-row'); if (r.length) r[r.length - 1].querySelector('input').focus(); return; }
+  const od = e.target.closest('[data-ou-del]'); if (od) { const jobs = (waOf().jobs || []).filter((_, i) => i !== +od.dataset.ouDel); setWa({ jobs }); return toast('Job removed', true); }
   if (e.target.closest('[data-cpt-add]')) { setWa({ cpt: [...(waOf().cpt || []), { id: uid(), start: '', end: '', full: false, employer: '' }] }); const r = $$('.cpt-row'); if (r.length) r[r.length - 1].querySelector('input').focus(); return; }
   const cd = e.target.closest('[data-cpt-del]'); if (cd) { const cpt = (waOf().cpt || []).filter((_, i) => i !== +cd.dataset.cptDel); setWa({ cpt }); return toast('CPT period removed', true); }
   const le = e.target.closest('[data-legal-edit]');

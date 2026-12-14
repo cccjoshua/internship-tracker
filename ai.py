@@ -235,6 +235,7 @@ def status():
             "prices": PRICES, "modelLabels": MODEL_LABEL, "usage": usage_summary(), "taskLabels": TASK_LABEL, "claudeCode": claude_code(),
             "h1b": dict(fetcher.h1b_meta(), loaded=os.path.exists(os.path.join(fetcher.CACHE, "h1b_index.json"))),
             "lca": fetcher.lca_meta(),
+            "dataCheck": fetcher._read_json(os.path.join(fetcher.CACHE, "data_check.json")) or None,
             "changes": _read(_p("ai", "changes.json"), {}) or {}}
 
 

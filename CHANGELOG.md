@@ -6,6 +6,25 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.17.0 · OPT days, form answers, current sponsorship data (Dec 14, 2026)
+DESIGN.md §28.
+- **OPT unemployment counter** (Profile › Work authorization). It counts days the way SEVIS does: every calendar day from the OPT start date on your EAD without at least 20 hours a week of qualifying work, from one job or several. On STEM OPT, only paid work for an E-Verify employer counts. The limit is 90 days, or 150 in total with STEM OPT. The meter shows days used and left, and the date you would reach the limit if nothing changes. A list shows the periods that counted and why. A reminder appears when a new or ended job must be reported within 10 days.
+- **Work authorization on the Dashboard:** the OPT count and timeline reminders get their own group above *To tidy up*. A status risk is the one red row.
+- **Tracker Clipper 1.5 fills work-authorization questions** on Greenhouse, Lever, Ashby and similar forms. It finds them, shows your answer and why, and fills them after you check. Answers follow international student office guidance (CMU, University of Colorado, NACE). *Do you currently need sponsorship?* is offered but not filled with the rest. Nothing is submitted for you. The same rules (`extension/authq.js`) drive the Apply page's answers, now grouped into *Work authorization* and *About you*.
+- **Settings › Sponsorship data** (moved out of the Claude pane). Both public records are shown with how current each is. **Check for newer data** finds DOL's newest LCA file and any newer USCIS year. **Update** downloads and imports it after your click. A weekly check runs in the background (one page and a few byte probes, never a download). DOL files are cumulative within a fiscal year, so an earlier quarter is dropped once a later file that contains it is imported.
+- The *Applied ✓* / *I applied ✓* buttons left on the Apply step read *Mark applied*.
+- Tests: the OPT count (20-hour rule, combined jobs, STEM, limits, reporting), question classification and answers, form finding and filling in Chromium (never submits), the answers endpoint sending only work-authorization fields, and DOL/USCIS release detection and quarter pruning.
+
+## 0.16.0 · Strict review: honest numbers, clearer scores (Dec 14, 2026)
+DESIGN.md §27.
+- **Fit and priority look different.** Fit stays a coloured ring; listing priority is a grey rounded square. The Dashboard queue gets the same legend as New listings, and *Top priority* says *Fit or priority 75+*.
+- **Small samples show counts, not percentages.** Under 10 decided applications Results shows *2 of 3*, the Plan makes no projection, and comparisons wait. *Where applications stop* uses decided applications like Results (no more 67% here, 40% there), and the Plan's hint names the rate it uses (assessments or interviews).
+- **Fewer false "leads".** *What is linked to progress* corrects for the group pairs (Bonferroni) and for testing several levers (Holm).
+- **Place matching fixed** (page and terminal): "CA" no longer matches Chicago, "NY" Sunnyvale, "CO" San Francisco, "IN" "Remote in USA". "London, UK" is no longer inside a "United States" region in the Fit.
+- **Degree check:** when Claude's list leaves out your level but its own quote names it, the check is *to confirm*, not *Not eligible*. The demo listing that showed this contradiction is fixed.
+- *Applied ✓* buttons read *Mark applied*; the job page's priority breakdown hides weight-0 parts; Waiting-for-a-reply bars are visible against their track.
+- Tests: place rule (unit and JS/Python parity), non-U.S. region, degree-quote guard, multiple-comparison correction.
+
 ## 0.15.1 · The list fits beside the preview (Dec 12, 2026)
 DESIGN.md §26.
 - **No sideways scrolling with the preview open.** The Applications tables follow the width of their own section, not the window: with less room every column stays, spacing tightens and long roles wrap; when even that does not fit (under 690px, e.g. a 1280px window), every row becomes the labelled card used on a phone, with all its facts. Both sections switch together, so a page never mixes the two.

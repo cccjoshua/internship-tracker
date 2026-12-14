@@ -21,6 +21,12 @@
   <p class="hint" id="pageNote" hidden></p>
   <div class="notice" id="embed" hidden><b>This page embeds a job board.</b><span id="embedTxt"></span><button class="btn sm" type="button" id="readEmbed">Read the embedded posting</button></div>
   <div class="signals" id="signals" hidden></div>
+  <section class="aq" id="aq" hidden aria-labelledby="aqTitle">
+    <div class="aq-h"><h2 id="aqTitle">Work-authorization questions</h2><span class="aq-n" id="aqN"></span></div>
+    <ul class="aq-l" id="aqList"></ul>
+    <p class="hint" id="aqNote">Answers from your Profile, as international student offices advise. Check each one before you submit; nothing is submitted for you.</p>
+    <div class="acts aq-acts"><button class="btn primary" type="button" id="aqFill">Fill work-authorization answers</button></div>
+  </section>
   <div class="ai-row"><p class="ai-state" id="aiState" role="status" hidden></p><button class="btn sm ghost" type="button" id="readAi" hidden title="Claude reads this page and fills in what is missing or only guessed (about $0.002)">Read with Claude</button></div>
 
   <form id="f" novalidate>
@@ -79,6 +85,7 @@
     <label class="check"><input type="checkbox" id="autoRead" checked> <span>Let Claude read the page when the details are unclear <span class="hint">(≈ $0.002 a page; pages with structured job data are read for free)</span></span></label>
   </details>
 </footer>
+<script src="authq.js"></script>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

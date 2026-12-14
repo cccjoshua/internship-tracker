@@ -505,3 +505,104 @@ test('work authorization plan: CPT limit, OPT and STEM OPT windows, H-1B seasons
   assert.ok(!o.items.some((i) => i.key === 'stem'));
   assert.deepEqual(C.workAuthPlan({ status: 'Other', programEnd: '2028-05-15' }, '2026-12-11').items, []);
 });
+
+test('preferred places match whole words; a state code matches only as a state', () => {
+  const loc = (where, places) => C.components(L({ locations: [where] }), { places }, '2026-10-28').v.location;
+  assert.equal(loc('Sunnyvale, CA', ['CA']), 1);
+  assert.equal(loc('Los Angeles, California', ['CA']), 1);
+  assert.equal(loc('Chicago, IL', ['CA']), 0.5);       // was a hit: the "ca" in "Chicago"
+  assert.equal(loc('Sunnyvale, CA', ['NY']), 0.5);     // was a hit: the "ny" in "Sunnyvale"
+  assert.equal(loc('San Francisco, CA', ['CO']), 0.5); // was a hit: the "co" in "Francisco"
+  assert.equal(loc('Houston, Texas', ['TX']), 1);
+  assert.equal(loc('Remote in USA', ['Remote']), 1);
+  assert.equal(loc('Remote in USA', ['IN']), 0.5);     // Indiana, not the word "in"
+  assert.equal(loc('Seattle, WA', ['Seattle']), 1);
+});
+
+test('fit location: a non-U.S. place is not inside a "United States" region', () => {
+  const P = { preferences: { regions: ['United States'] } };
+  const at = (place) => C.fit(P, { location: { workMode: 'onsite', places: [place] } }, { settings: { places: ['Remote'] }, role: 'Data Analyst Intern' }).parts.find((p) => p.k === 'location').v;
+  assert.equal(at('Boston, MA'), 0.7);
+  assert.equal(at('London, UK'), 0.3); // two letters after a comma used to read as a U.S. state
+});
+
+test('degree: a quote that names your level never yields "Not eligible" on the list alone', () => {
+  const P = { preferences: { degreePursuing: 'Master', degreesHeld: ['Bachelor'] } };
+  const deg = (levels, evidence) => C.fit(P, { audience: { degreeLevels: levels, evidence } }, { role: 'Data Analyst Intern' }).eligibility.find((e) => e.key === 'degree').status;
+  assert.equal(deg(['Bachelor'], 'Pursuing a BS or MS in Computer Science'), 'unknown');
+  assert.equal(deg(['Bachelor'], "Open to students pursuing a Bachelor's degree"), 'fails');
+  assert.equal(deg(['Bachelor'], 'Pursuing a BS; proficiency in MS Excel'), 'fails'); // MS Excel is not a degree
+  assert.equal(deg(['Bachelor', 'Master'], 'BS or MS'), 'meets');
+});
+
+test('outcome insights: leads are corrected for many comparisons (Holm), so a borderline gap is not named', () => {
+  const app = (o) => Object.assign({ status: 'applied', history: [{ s: 'applied', d: '2026-10-10' }], posted: '2026-10-08', contacts: [] }, o);
+  const rej = (o) => app(Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'rejected', d: '2026-10-20' }] }, o));
+  const oa = (o) => app(Object.assign({ status: 'oa', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'oa', d: '2026-10-14' }] }, o));
+  // 5 of 7 vs 0 of 6 is p = 0.021 alone, but it is the best and worst of three tracks (three pairs): not named
+  const apps = [...Array(5)].map(() => oa({ track: 'DA' })).concat([...Array(2)].map(() => rej({ track: 'DA' })),
+    [...Array(6)].map(() => rej({ track: 'SWE' })), [...Array(2)].map(() => oa({ track: 'DE' })), [...Array(3)].map(() => rej({ track: 'DE' })));
+  const r = C.outcomeInsights(apps, {});
+  const tr = r.levers.find((x) => x.key === 'track');
+  assert.ok(C.fisherP(5, 2, 0, 6) < 0.05);
+  assert.equal(tr.lead, null);
+  // a clear gap still shows: 8 of 8 vs 0 of 8
+  const clear = C.outcomeInsights([...Array(8)].map(() => oa({ track: 'DA' })).concat([...Array(8)].map(() => rej({ track: 'SWE' }))), {});
+  assert.equal(clear.levers.find((x) => x.key === 'track').lead.k, 'DA');
+});
+
+test('OPT unemployment: counted from the EAD start, every day without 20+ hours of work, 90 then 150 with STEM', () => {
+  const U = (wa, t) => C.optUnemployment(Object.assign({ status: 'F-1' }, wa), t);
+  assert.equal(U({}, '2028-07-01').ready, false);                                  // no OPT start: nothing counts
+  const before = U({ optStart: '2028-06-01' }, '2028-05-20');
+  assert.equal(before.started, false); assert.equal(before.used, 0); assert.equal(before.startsIn, 12);
+  const none = U({ optStart: '2028-06-01' }, '2028-06-10');
+  assert.equal(none.used, 10);                                                    // inclusive of the start day and today, weekends too
+  assert.equal(none.limitOn, '2028-08-29');                                        // 80 more days
+  const job = U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-11', hours: 40 }] }, '2028-07-31');
+  assert.equal(job.used, 10); assert.equal(job.now, null);
+  // two part-time jobs add up; one alone under 20 hours counts as unemployment
+  assert.equal(U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 12 }] }, '2028-06-30').used, 30);
+  assert.equal(U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 12 }, { start: '2028-06-01', hours: 8, paid: false }] }, '2028-06-30').used, 0);
+  // STEM: unpaid or non-E-Verify work stops counting as employment; the limit becomes 150 including the OPT days
+  const wa = { optStart: '2028-06-01', stem: true, jobs: [{ start: '2028-07-01', hours: 40, paid: false }] };
+  const s = U(wa, '2029-06-10');
+  assert.equal(s.phase, 'stem'); assert.equal(s.allowed, 150);
+  assert.equal(s.usedOpt, 30); assert.equal(s.usedStem, 10); assert.equal(s.used, 40);
+  assert.equal(s.gaps[s.gaps.length - 1].why, 'stem');
+  // on OPT with a STEM extension ahead, the projected limit is still the 90 on OPT
+  assert.equal(U({ optStart: '2028-06-01', stem: true }, '2028-06-30').limitOn, '2028-08-29');
+  // reaching the limit, and the 10-day reporting reminder
+  assert.equal(U({ optStart: '2028-06-01' }, '2028-09-15').alerts[0][0], 'bad');
+  const r = U({ optStart: '2028-06-01', jobs: [{ employer: 'Acme', start: '2028-06-05', hours: 40 }] }, '2028-06-08');
+  assert.equal(r.report.length, 1); assert.equal(r.report[0].due, '2028-06-15');
+  // after the authorization ends: a final count, no "unemployed now"
+  const end = U({ optStart: '2028-06-01', jobs: [{ start: '2028-06-01', hours: 40 }] }, '2029-08-01');
+  assert.equal(end.phase, 'ended'); assert.equal(end.used, 0); assert.equal(end.now, null);
+  assert.equal(U({ status: 'Other', optStart: '2028-06-01' }, '2028-07-01').ready, false);
+});
+
+test('work-authorization questions: what a form asks, and the answer international offices advise for F-1', () => {
+  const Q = require('../extension/authq.js');
+  const k = (q) => Q.classify(q);
+  assert.equal(k('Are you legally authorized to work in the United States?'), 'authorized');
+  assert.equal(k('Will you now or in the future require sponsorship for employment visa status (e.g., H-1B)?'), 'sponsor');
+  assert.equal(k('Will you now, or in the future, require Acme to sponsor an immigration case in order to employ you?'), 'sponsor');
+  assert.equal(k('Are you able to work in the United States without the need for current or future sponsorship?'), 'unrestricted');
+  assert.equal(k('Are you legally eligible to work in the US for any employer?'), 'unrestricted');
+  assert.equal(k('Do you require sponsorship to begin employment with us?'), 'sponsorNow');
+  assert.equal(k('Are you a U.S. citizen or permanent resident?'), 'citizen');
+  assert.equal(k('What is your current visa status?'), 'status');
+  assert.equal(k('If yes, please explain your sponsorship needs'), 'explain');
+  assert.equal(k('Are you currently authorized to work in the country where this job is located?'), null); // not sure it is the U.S.
+  assert.equal(k('How did you hear about us?'), null);
+  const f1 = Q.answers({ cptOpt: true }, { status: 'F-1', programEnd: '2028-05-15' });
+  assert.deepEqual(['authorized', 'sponsor', 'unrestricted', 'sponsorNow', 'citizen'].map((x) => f1[x].short), ['Yes', 'Yes', 'No', 'No', 'No']);
+  assert.ok(Q.CONFIRM.includes('sponsorNow'));
+  assert.equal(Q.answers({ cptOpt: true, needsSponsorship: false }, {}).sponsor.short, 'No');      // your own answer wins
+  const us = Q.answers({ usCitizen: true }, {});
+  assert.deepEqual(['authorized', 'sponsor', 'unrestricted', 'citizen'].map((x) => us[x].short), ['Yes', 'No', 'Yes', 'Yes']);
+  assert.equal(Q.answers({}, { status: 'Other' }).authorized.value, null);                        // never guessed
+  assert.equal(Q.pick(['Select…', 'Yes, I am authorized', 'No'], f1.authorized), 1);
+  assert.equal(Q.pick(['U.S. Citizen', 'F1 Student Visa', 'H-1B'], f1.status, 'status'), 1);
+});

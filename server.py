@@ -55,7 +55,8 @@ STATIC = {"/core.js": ("core.js", "text/javascript; charset=utf-8"), "/app.js": 
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
           "/base.css": ("base.css", "text/css; charset=utf-8"), "/apple.css": ("apple.css", "text/css; charset=utf-8"),
           "/search.js": ("search.js", "text/javascript; charset=utf-8"), "/palette.js": ("palette.js", "text/javascript; charset=utf-8"), "/tour.js": ("tour.js", "text/javascript; charset=utf-8"),
-          "/icon.svg": ("icon.svg", "image/svg+xml"), "/favicon.svg": ("favicon.svg", "image/svg+xml")}
+          "/icon.svg": ("icon.svg", "image/svg+xml"), "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+          "/authq.js": (os.path.join("extension", "authq.js"), "text/javascript; charset=utf-8")}
 FONT = re.compile(r"^/fonts/([a-z0-9-]+\.woff2)$")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKUP_EVERY = dt.timedelta(minutes=30)
@@ -65,6 +66,7 @@ MAX_BODY = 20 * 1024 * 1024  # 20 MB
 BACKUP_NAME = re.compile(r"^tracker-\d{4}-\d{2}-\d{2}(-\d{6})?\.json$")
 LOCK = threading.Lock()           # tracker.json
 PROFILE_LOCK = threading.Lock()   # profile.json
+DATA_UPDATE = threading.Lock()    # one sponsorship-data download at a time
 LISTINGS_LOCK = threading.Lock()  # listings.json
 FETCH_LOCK = threading.Lock()     # one refresh at a time
 
@@ -318,14 +320,36 @@ def scheduler():
             if now_wall - last_changes >= 300:
                 last_changes = now_wall
                 ai.check_changes(log=lambda m: print(m, flush=True))  # once a day: did analyzed postings change or close? (no AI calls)
+                weekly_data_check()
         except Exception:
             print(traceback.format_exc(), flush=True)
         time.sleep(TICK)
 
 
+def weekly_data_check():
+    """Once a week, ask whether DOL or USCIS published newer sponsorship data (one page and a few byte probes, never a
+    download). The answer shows in Settings › Sponsorship data and Data check; downloading waits for your click."""
+    path = os.path.join(fetcher.CACHE, "data_check.json")
+    last = (fetcher._read_json(path) or {}).get("checkedAt") or ""
+    try:
+        if last and dt.datetime.now().astimezone() - dt.datetime.fromisoformat(last) < dt.timedelta(days=7):
+            return
+    except (ValueError, TypeError):
+        pass
+    try:
+        _write(path, fetcher.check_sponsor_data())
+    except Exception as e:
+        print("Sponsorship data check failed:", e, flush=True)
+
+
 def import_h1b(data, filename):
     """Load a USCIS H-1B Employer Data Hub file and update every listing's H-1B count right away."""
     meta = fetcher.import_h1b(data, filename)
+    path = os.path.join(fetcher.CACHE, "data_check.json")
+    chk = fetcher._read_json(path) or {}
+    if (chk.get("h1b") or {}).get("latest") and str(meta.get("label", "")).startswith("FY") and chk["h1b"]["latest"] <= meta["label"]:
+        chk["h1b"].update(newer=False, have=meta["label"])
+        _write(path, chk)
     h1b = fetcher.H1B(lambda m: None)
     with LISTINGS_LOCK:
         cur = load_listings()
@@ -341,6 +365,15 @@ def import_h1b(data, filename):
 def import_lca(data, filename):
     """Add a quarterly DOL LCA disclosure file and update every listing's recent-filings count right away."""
     meta = fetcher.import_lca(data, filename)
+    # a file imported by hand may be the one the last check called newer: keep Settings and Data check truthful
+    path = os.path.join(fetcher.CACHE, "data_check.json")
+    chk = fetcher._read_json(path) or {}
+    m = re.match(r"FY(20\d\d) Q([1-4])$", str((chk.get("lca") or {}).get("latest") or ""))
+    have = fetcher.lca_have()
+    if m and have:
+        chk["lca"]["newer"] = (int(m.group(1)), int(m.group(2))) > have[-1]
+        chk["lca"]["have"] = [f"FY{y} Q{q}" for y, q in have]
+        _write(path, chk)
     lca = fetcher.LCA()
     with LISTINGS_LOCK:
         cur = load_listings()
@@ -647,7 +680,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _clip(self, method, path):
         """Returns True when handled."""
-        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract")}
+        ext = {("GET", "/api/clip/ping"), ("GET", "/api/clip/answers"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
         if (method, path) not in ext | page:
             return False
@@ -658,6 +691,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clip/ping":
                 st = ai.status()
                 return self._json(200, {"ok": True, "app": "Internship Tracker", "claude": bool(st.get("configured")), "tracks": ["SWE", "DE", "DA", "DS", "BIE"]}) or True
+            if path == "/api/clip/answers":
+                # Only what the work-authorization answers need: no name, contact details or resume facts leave the server.
+                try:
+                    pr = (read_checked(PROFILE) or {}).get("preferences") or {}
+                    wa = ((read_checked(STATE) or {}).get("settings") or {}).get("workAuth") or {}
+                except Corrupt as e:
+                    return self._json(503, {"error": str(e)}) or True
+                keep = ("usCitizen", "needsSponsorship", "needsCptOpt", "cptOpt", "stemOpt", "authStatement")
+                return self._json(200, {"prefs": {k: pr[k] for k in keep if k in pr},
+                                        "workAuth": {k: wa.get(k) for k in ("status", "programEnd", "stem") if k in wa}}) or True
             if path == "/api/clips":
                 return self._json(200, {"pending": clips.pending()}) or True
             b = self._body(200 * 1024)
@@ -833,7 +876,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """Profile, Claude API and resume endpoints. Returns True when handled."""
         routes = {("PUT", "/api/profile"), ("PUT", "/api/resume"), ("PUT", "/api/base"), ("POST", "/api/ai/base"), ("POST", "/api/ai/key"), ("POST", "/api/ai/config"), ("POST", "/api/ai/verify"),
                   ("POST", "/api/job/text"), ("POST", "/api/ai/analyze"), ("POST", "/api/ai/tailor"), ("POST", "/api/ai/rewrite"), ("POST", "/api/ai/cover"), ("PUT", "/api/letter"), ("POST", "/api/ai/claude-check"), ("POST", "/api/h1b"), ("POST", "/api/lca"),
-                  ("POST", "/api/resume/fit"), ("POST", "/api/export"), ("POST", "/api/submitted")}
+                  ("POST", "/api/data/check"), ("POST", "/api/data/update"), ("POST", "/api/resume/fit"), ("POST", "/api/export"), ("POST", "/api/submitted")}
         if (method, path) not in routes:
             return False
         if not self._same_origin():
@@ -851,6 +894,40 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except Exception as e:  # a corrupt .xlsx (zipfile.BadZipFile, ParseError)
                     raise ai.AIError(f"Could not read that file as a DOL LCA disclosure spreadsheet ({type(e).__name__}).")
                 return self._json(200, {"ok": True, "lca": meta, "status": ai.status()}) or True
+            if path == "/api/data/check":  # one small page and a few byte probes; nothing downloaded
+                try:
+                    res = fetcher.check_sponsor_data()
+                except Exception as e:
+                    raise ai.AIError(f"Could not check for newer data: {e}.", 502)
+                _write(os.path.join(fetcher.CACHE, "data_check.json"), res)
+                return self._json(200, res) or True
+            if path == "/api/data/update":  # you pressed Update: download the newest file and import it
+                what = str((self._body() or {}).get("what") or "")
+                if what not in ("lca", "h1b"):
+                    raise ai.AIError("Choose lca or h1b.")
+                if not DATA_UPDATE.acquire(blocking=False):
+                    raise ai.AIError("An update is already running.", 409)
+                try:
+                    chk = fetcher.check_sponsor_data()
+                    info = chk[what]
+                    if not info.get("url") or not info.get("newer"):
+                        return self._json(200, {"ok": True, "unchanged": True, "check": chk, "status": ai.status()}) or True
+                    try:
+                        _, _, data = fetcher.http_get(info["url"], timeout=900, public_only=True)
+                    except Exception as e:
+                        raise ai.AIError(f"Could not download {info['url'].rsplit('/', 1)[-1]}: {e}.", 502)
+                    name = info["url"].rsplit("/", 1)[-1]
+                    try:
+                        meta = import_lca(data, name) if what == "lca" else import_h1b(data, name)
+                    except (ValueError, KeyError, OSError) as e:
+                        raise ai.AIError(f"Downloaded {name}, but could not read it: {e}. Import it by hand from Settings.")
+                    except Exception as e:
+                        raise ai.AIError(f"Downloaded {name}, but could not read it ({type(e).__name__}). Import it by hand from Settings.")
+                    chk = fetcher.check_sponsor_data()
+                    _write(os.path.join(fetcher.CACHE, "data_check.json"), chk)
+                    return self._json(200, {"ok": True, what: meta, "check": chk, "status": ai.status()}) or True
+                finally:
+                    DATA_UPDATE.release()
             if path == "/api/h1b":  # raw file upload
                 length = self._length()
                 if length <= 0 or length > 80 * 1024 * 1024:
