@@ -1121,13 +1121,16 @@ R.insights = () => {
     <p class="print-only ins-print-h">Internship Tracker · Insights · ${esc(label)} · ${fmt(iso(TODAY))}</p>
     ${offerCompare()}
     <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
+    ${waiting}
     ${planPanel(appliedA)}
     ${activity}
-    ${funnel}
+    ${st.slice(1).some(([, v]) => v) ? funnel : ''}
     ${insightsPanel()}
-    ${waiting}
-    ${dataQualityPanel(appliedA)}
-    ${agreementPanel()}
+    <details class="panel ins-about"><summary><h2>About these numbers <small>data gaps, scoring check and the raw data · for tuning and your own analysis</small></h2></summary>
+      <div class="ins-about-b">${dataQualityPanel(appliedA)}${agreementPanel()}
+      <section class="panel ins-raw"><h2>Raw data <small>one row per sent application, the fields these charts use</small></h2>
+        <p class="sub">For your own analysis in Python, R or a spreadsheet: outcome, dates, days to the first reply, track, source, referral, tailoring and Fit. Dates you did not record stay empty; estimated reply dates are flagged.</p>
+        <div class="row"><button type="button" class="btn sm" data-action="ins-csv">Download data (.csv)</button></div></section></div></details>
   </div>`;
 };
 /* One week's applications, opened from its bar: what each became, with what you sent. */
@@ -1292,6 +1295,14 @@ function insightsPanel() {
   /* Shown only with enough to say something; until then, say how much more is needed. */
   if (T.n < 10) return `<section class="panel a-ins"><h2>What is linked to progress <small>season</small></h2><p class="empty">Comparisons appear at 10 decided applications (sent ${MATURE}+ days ago or already answered). You have ${T.n}${T.n ? ', so ' + (10 - T.n) + ' more to go' : ''}.</p></section>`;
   const tips = insightTips(I0);
+  /* Until one application advances, every group reads 0% with a wide range: a table of zeros says nothing a sentence cannot.
+     Show the evidence in one line and what will unlock the comparison; the tracked factors are named so you know what is coming. */
+  if (!T.adv) {
+    const hi = C.wilson(0, T.n)[1];
+    return `<section class="panel a-ins"><h2>What is linked to progress <small>season · ${plural(T.n, 'decided application')}</small></h2>
+    ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p></li>`).join('')}</ul>` : ''}
+    <p class="ins-wait"><b>No comparison yet.</b> 0 of ${T.n} decided applications reached an assessment or interview (likely under ${Math.max(1, Math.round(hi * 100))}% for now), so every group would read 0%. Once one advances, this compares ${I0.levers.filter((L) => L.groups.length).map((L) => esc(L.label.toLowerCase())).join(', ')}, each with its 95% range.</p></section>`;
+  }
   /* Rate and its 95% range drawn on one 0–100% scale (a forest plot), so overlapping ranges read as "no clear difference". */
   const range = (g) => {
     if (g.advRate === null) return `<span class="na-s">Needs ${I0.minGroup - g.n} more</span>`;
@@ -1301,10 +1312,10 @@ function insightsPanel() {
   /* A comparison needs two groups with enough applications; the rest wait in one line below the table. */
   const ready = (L) => L.groups.filter((g) => g.n >= I0.minGroup).length >= 2;
   const waiting = I0.levers.filter((L) => L.groups.length && !ready(L));
-  const rows = I0.levers.filter((L) => L.groups.length && ready(L)).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td class="gl">${esc(g.label)}</td><td class="n">${g.n}<span class="ph"> decided</span></td><td class="n rj">${g.n >= I0.minGroup ? pct0((g.rep - g.adv) / g.n) : '<span class="na-s">—</span>'}</td><td class="fpc">${range(g)}</td></tr>`).join('')).join('');
+  const rows = I0.levers.filter((L) => L.groups.length && ready(L)).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td class="gl">${esc(g.label)}</td><td class="n">${g.n}<span class="ph"> decided</span></td><td class="fpc">${range(g)}</td></tr>`).join('')).join('');
   return `<section class="panel a-ins"><h2>What is linked to progress <small>season · ${plural(T.n, 'decided application')}</small></h2>
     ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
-    ${rows ? `<div class="tscroll"><table class="calib ins-t ins-fp" tabindex="0"><thead><tr><th scope="col">Compared by</th><th scope="col">Group</th><th scope="col" class="n">Decided</th><th scope="col" class="n">Rejected</th><th scope="col">Reached an assessment or interview <span class="sub">· 95% range</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    ${rows ? `<div class="tscroll"><table class="calib ins-t ins-fp" tabindex="0"><thead><tr><th scope="col">Compared by</th><th scope="col">Group</th><th scope="col" class="n">Decided</th><th scope="col">Reached an assessment or interview <span class="sub">· 95% range</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
     ${waiting.length ? `<p class="ins-wait"><b>Not enough data yet:</b> ${waiting.map((L) => `${esc(L.label)} (${L.groups.map((g) => `${esc(g.label)}: ${g.n}`).join(', ')})`).join('; ')}. Each needs ${I0.minGroup} decided applications in at least two groups.</p>` : ''}
     <p class="hint">Applications sent ${MATURE}+ days ago or already answered. Rates show from ${I0.minGroup} per group. Where two ranges overlap, the difference could be chance; a group is highlighted only when Fisher’s exact test gives p &lt; 0.05. These are associations, not causes: older applications, for example, also differ in when they were sent.</p></section>`;
 }
@@ -2457,6 +2468,26 @@ function doExport() {
   const io = $('#io'); if (io) io.value = j;
   toast('Exported. The file is in your Downloads folder.');
 }
+/* Analysis dataset (Insights › About these numbers): tidy, one row per sent application, every field the charts use.
+   Outcome codes match the charts: advanced | rejected | no_reply | too_early. Unknown values are empty, never guessed. */
+function insCsv() {
+  const A = S.apps.filter((a) => reached(a, 'applied'));
+  const OUT = { adv: 'advanced', rej: 'rejected', none: 'no_reply', early: 'too_early' };
+  const furthest = (a) => ['offer', 'interview', 'oa', 'rejected', 'applied'].find((st) => reached(a, st)) || 'applied';
+  const days = (x, y) => { const d0 = parse(x), d1 = parse(y); return d0 && d1 ? Math.round((d1 - d0) / 864e5) : ''; };
+  const fit = (a) => { const v = eligOf(a); return v && typeof v.total === 'number' ? v.total : ''; };
+  const cols = [['company', (a) => a.company], ['role', (a) => a.role], ['track', (a) => a.track || ''], ['sent_date', sentOn], ['sent_week', (a) => { const d = parse(sentOn(a)); if (!d) return ''; const w = new Date(d); w.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(w); }],
+    ['posted_date', (a) => a.posted || ''], ['days_posted_to_sent', (a) => days(a.posted, sentOn(a))], ['outcome', (a) => OUT[outcomeOf(a)]], ['furthest_stage', furthest], ['status_now', (a) => a.status],
+    ['first_reply_date', firstReply], ['days_to_first_reply', (a) => firstReply(a) ? days(sentOn(a), firstReply(a)) : ''], ['reply_date_estimated', (a) => firstReply(a) ? (estReply(a) ? 'yes' : 'no') : ''],
+    ['source', (a) => a.source === 'notion' ? 'import' : a.source && !['simplify', 'example'].includes(a.source) ? 'careers_site' : 'app'],
+    ['referral', (a) => (a.contacts || []).some((c) => c && c.referred) || a.referral ? 'yes' : 'no'], ['contacts', (a) => (a.contacts || []).length],
+    ['resume', (a) => { const t = tailoredOf(a); return t === true ? 'tailored' : t === false ? 'master' : ''; }], ['fit', fit], ['priority_score', (a) => typeof a.score === 'number' ? a.score : ''],
+    ['followed_up', (a) => (a.followLog || []).length ? 'yes' : 'no'], ['location', (a) => a.location || ''], ['url', (a) => a.url || '']];
+  const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [cols.map((c) => c[0]).join(','), ...A.map((a) => cols.map(([, f]) => cell(f(a))).join(','))];
+  download(`internship-outcomes-${iso(TODAY)}.csv`, '﻿' + lines.join('\r\n'), 'text/csv');
+  toast(`Downloaded ${plural(A.length, 'sent application')} as CSV`);
+}
 function csvExport() {
   const cols = [['Company', 'company'], ['Role', 'role'], ['Track', 'track'], ['Status', (a) => LABEL[a.status]], ['Priority', (a) => ['', 'Low', 'Medium', 'High'][a.priority]], ['Location', 'location'], ['Pay', (a) => payOf(a)], ['Link', 'url'], ['Deadline', 'deadline'], ['Applied', 'applied'], ['Next step', 'nextText'], ['Next step date', 'nextDate'], ['Followed up', 'followedUp'], ['Visa', (a) => SPONSOR[a.sponsor]], ['Resume', 'resume'], ['Match score', (a) => a.score ?? ''], ['Interview rounds', (a) => (a.rounds || []).length], ['Notes', 'notes']];
   const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -2648,6 +2679,7 @@ document.addEventListener('click', (e) => {
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
+    if (k === 'ins-csv') return insCsv();
     if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }
     if (k === 'table-more') { UI.tableLimit += 25; return render(); }

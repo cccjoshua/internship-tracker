@@ -6,6 +6,13 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.23.0 · Insights that wait for evidence (Dec 14, 2026)
+- Order follows what you can act on: Results, Waiting for a reply, Plan, Applications by week, then what is linked to progress.
+- "Where applications stop" appears once any application gets past Sent; before that it was a column of empty bars.
+- "What is linked to progress" shows no table while nothing has advanced (every group would read 0%): one line with the evidence (0 of N, likely under X%), the factors it will compare, and the action cards.
+- The comparison table drops the rejected-share column, which read like a success rate next to the progress rate.
+- Data quality and Scoring check move into "About these numbers", closed by default, with a new Raw data download: one row per sent application (outcome, dates, days to first reply and whether it was estimated, track, source, referral, tailoring, Fit, priority score), for analysis in Python, R or a spreadsheet.
+
 ## 0.22.1 · The form answers you actually paste (Dec 14, 2026)
 - Work authorization is four short answers on one line each (Authorized? Yes · Sponsorship now or later? Yes · Citizen or PR? No · Visa status F-1), with a quiet note that is never copied.
 - Longer answers for text boxes (explain your authorization, CPT for the internship, authorized until) are their own group, closed by default; the duplicate profile statement and the separate OPT line are folded in.

@@ -2243,3 +2243,15 @@ div.rv-opts{padding:8px 0}
 .qa2-c{border:0;background:none;padding:4px 2px;min-height:24px;font:500 13px/1 var(--f-ui);color:var(--tint-text);cursor:pointer;border-radius:6px}
 .qa2-c:hover{text-decoration:underline}
 .qa2-c:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+
+/* 0.23.0 Insights › About these numbers: the checks and the raw data, one click away and out of the reading path. */
+.ins-about>summary{cursor:pointer;list-style:none;display:flex;align-items:center}
+.ins-about>summary::-webkit-details-marker{display:none}
+.ins-about>summary h2{margin:0;flex:1}
+.ins-about>summary::after{content:"";width:8px;height:8px;margin-left:12px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s var(--ease)}
+.ins-about[open]>summary::after{transform:rotate(45deg)}
+.ins-about>summary:focus-visible{outline:2px solid var(--tint);outline-offset:4px;border-radius:6px}
+.ins-about-b{display:flex;flex-direction:column;margin-top:8px}
+.ins-about-b>.panel{box-shadow:none;border:0;border-radius:0;background:none;padding:18px 0 4px;margin:0;border-top:.5px solid var(--line)}
+.ins-about-b h2{font-size:15px}
+@media print{.ins-about{display:none}}
