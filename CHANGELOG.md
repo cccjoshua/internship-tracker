@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.19.0 · Find it, fix it, move on (Dec 14, 2026)
+DESIGN.md §30.
+- **Click a line on the page, land on its field.** The editor now scrolls the field to the middle of the window (it used to stop at the bottom edge), focuses it and outlines it in blue.
+- **Suggest a fix, right in Review.** Each bullet fix in Biggest gains writes 3 options from that bullet's source facts; one click uses it, with Undo. Options that fail the fact check are never the suggested one.
+- **Tailoring plans before it writes.** The 5 requirements most likely to decide an interview are each proven by a bullet in the top half of the page, and each entry leads with its most relevant bullet.
+
 ## 0.18.0 · Review fixes and an accessibility gate (Dec 14, 2026)
 DESIGN.md §29.
 - **Insights you can trust at a glance.** The Plan states its basis (pace from the last 4 weeks, rate from the season); "too few to tell" tiles point to Season; a period that is mostly "too early" no longer draws a bar of hatching; the weekly chart's axis fits your data and names a goal above it; outcome colors are keyed once; a resume change is marked in neutral ink.

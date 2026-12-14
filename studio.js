@@ -290,11 +290,17 @@ function applyGoto() {
   GOTO.pending = null;
   if (g.open) el.querySelectorAll('details').forEach((d) => { d.open = true; });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  /* Scroll after the frame that switches panes: an earlier scroll (the pane's own "back to top") would cancel a smooth one,
+     leaving the field at the bottom edge of the window. Centered, so the line and its neighbours are readable. */
   const box = g.self ? el : el.closest('li, .pf-entry, .field, section') || el;
   box.classList.remove('goto-flash'); void box.offsetWidth; box.classList.add('goto-flash');
+  /* Focus first (without scrolling), then scroll: a focus change while a smooth scroll runs cancels it, which left the
+     field at the bottom edge of the window. The short wait lets the click that started this finish moving focus. */
   const f = g.focus === true ? el : g.focus ? el.querySelector(g.focus) : null;
-  if (f) setTimeout(() => { f.focus({ preventScroll: true }); if (f.setSelectionRange && typeof f.value === 'string') f.setSelectionRange(f.value.length, f.value.length); }, reduce ? 0 : 350);
+  setTimeout(() => {
+    if (f) { f.focus({ preventScroll: true }); if (f.setSelectionRange && typeof f.value === 'string') f.setSelectionRange(f.value.length, f.value.length); }
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, 60);
 }
 /* Everything in the Profile that still needs you: unconfirmed points (never sent to Claude until confirmed). */
 function toConfirm(p) {
@@ -1173,6 +1179,15 @@ function fixRef(f) {
   if (r.goto === 'basics') return `<button type="button" class="linkbtn" data-goto="fld:basics.linkedin">Profile › Basics</button>`;
   return '';
 }
+/* Rewrite options for one fix, shown in the Review list itself: pick one and it replaces the bullet (Undo above). */
+function reviewOptions(bid) {
+  const r = ST.rw, b = findBullet(bid); if (!b) return '';
+  if (r.busy) return '<div class="rv-opts sub" role="status">Writing 3 options from this bullet’s source facts…</div>';
+  if (!r.options) return '';
+  /* The first option that passes the fact check is the suggested one; an option stating something its facts do not show is never the default. */
+  const iss = r.options.map((o) => factIssues({ text: o.text, src: b.src })), best = iss.findIndex((x) => !x.length);
+  return `<ol class="rv-opts">${r.options.map((o, i) => `<li><span>${esc(o.text)}${iss[i].length ? `<small class="src no fc">${esc(iss[i].join(' · '))}</small>` : ''}</span><button class="btn sm${i === best ? ' primary' : iss[i].length ? ' ghost' : ''}" type="button" data-rsa="rwuse:${esc(bid)}:${i}">${iss[i].length ? 'Use anyway' : 'Use'}</button></li>`).join('')}<li class="rv-x"><button class="btn sm ghost" type="button" data-rsa="rw:${esc(bid)}">Keep mine</button></li></ol>`;
+}
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
@@ -1181,7 +1196,8 @@ function scorePanel() {
     <details class="rs-break" ${r.total !== null && r.total >= 90 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>
     <ul class="rs-parts">${r.parts.filter((x) => x.v !== null).map((x) => `<li><span class="rs-pl">${esc(x.label)} <small>${x.weight}</small></span><span class="bar"><span style="width:${Math.round(x.v * 100)}%"></span></span><span class="rs-pv">${Math.round(x.v * 100)}</span><span class="sub rs-pn">${esc(x.note)}</span></li>`).join('')}</ul></details>
     ${(() => { const k = kwPanel(true); return k ? `<details class="rs-kwd"><summary><b>Posting keywords</b> <span class="sub">what the Match part counts, and what you could add to your Profile</span></summary>${k}</details>` : ''; })()}
-    ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${r.fixes.length} fix${r.fixes.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${fixRef(f)}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
+    ${ST.lastFix ? `<div class="rv-undo" role="status"><span>Updated 1 bullet</span><button type="button" class="btn sm ghost" data-rsa="rvundo">Undo</button></div>` : ''}
+    ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${r.fixes.length} fix${r.fixes.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f, fi) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${f.ref && f.ref.bullet && findBullet(f.ref.bullet) ? `<button type="button" class="btn sm" data-rsa="rvfix:${esc(f.ref.bullet)}:${fi}" ${ready('rewrite') && !(ST.rw && ST.rw.busy) ? '' : 'disabled'}>Suggest a fix</button> ` : ''}${fixRef(f)}${f.ref && f.ref.bullet && ST.rw && ST.rw.inReview && ST.rw.id === f.ref.bullet ? reviewOptions(f.ref.bullet) : ''}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
 }
 
 /* Technical Skills items that nothing in your Profile backs (Claude may add a fair-sounding skill: it is still a claim). */
@@ -1725,7 +1741,7 @@ async function rewrite(bid) {
   const st = JOBS.get(J.key), a = st.job && st.job.analysis;
   const ins = { stronger: 'Use a stronger action verb and make the impact clearer', shorter: 'Make it fit on one line (under 120 characters) without losing the key fact', specific: 'Make it more specific using the source facts' }[r.mode] || '';
   const kw = r.mode === 'keyword' ? ($('#rwKw') || {}).value : '';
-  r.custom = ($('#rwCustom') || {}).value || '';
+  const ci = $('#rwCustom'); if (ci) r.custom = ci.value || '';
   const instruction = [ins, kw ? `Work in the keyword "${kw}" only if the source facts truthfully support it` : '', r.custom].filter(Boolean).join('. ');
   const srcs = (b.src || '').split(',').map((x) => pointText(x.trim())).filter(Boolean);
   r.busy = true; rerenderKeepFocus();
@@ -1772,8 +1788,10 @@ function rsAction(a, el) {
   if (k === 'rw') { ST.rw = ST.rw && ST.rw.id === r[0] ? null : { id: r[0], mode: 'stronger', options: null }; return rerenderKeepFocus(); }
   if (k === 'rwm') { ST.rw.mode = r[0]; ST.rw.custom = ($('#rwCustom') || {}).value || ''; return rerenderKeepFocus(); }
   if (k === 'rwgo') return rewrite(r[0]);
+  if (k === 'rvfix') { const f = (rsScore(ST.model, JOB) || { fixes: [] }).fixes[n[1]]; ST.rw = { id: r[0], mode: 'review', custom: f ? f.text : '', options: null, inReview: true }; return rewrite(r[0]); }
+  if (k === 'rvundo') { const lf = ST.lastFix, b = lf && findBullet(lf.id); if (b) b.text = lf.text; ST.lastFix = null; scheduleSave(); scheduleFit(); return rerenderKeepFocus(); }
   if (k === 'okb') { const b = findBullet(r[0]); if (b) b.unverified = false; I.toast('Marked as checked'); }
-  else if (k === 'rwuse') { const b = findBullet(r[0]); b.text = ST.rw.options[n[1]].text; ST.rw = null; }
+  else if (k === 'rwuse') { const b = findBullet(r[0]); ST.lastFix = ST.rw.inReview ? { id: b.id, text: b.text } : null; b.text = ST.rw.options[n[1]].text; ST.rw = null; }
   else if (k === 'mvb') mv(m.sections[n[0]].entries[n[1]].bullets, n[2], n[3]);
   else if (k === 'hideb') { const b = m.sections[n[0]].entries[n[1]].bullets[n[2]]; b.hidden = !b.hidden; }
   else if (k === 'delb') m.sections[n[0]].entries[n[1]].bullets.splice(n[2], 1);

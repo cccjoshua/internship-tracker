@@ -780,9 +780,9 @@ dialog.modal.tbd{width:min(1040px,calc(100vw - 32px));max-height:calc(100vh - 48
 button.src{all:unset;font-family:var(--f-code);font-size:11px;cursor:pointer;color:var(--good);border-radius:3px}
 button.src:hover{text-decoration:underline}
 button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
-@keyframes gotoFlash{0%,35%{box-shadow:0 0 0 3px color-mix(in srgb,var(--hl) 70%,transparent);background:var(--hl-soft)}100%{box-shadow:0 0 0 3px transparent}}
+@keyframes gotoFlash{0%,35%{box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 45%,transparent);background:var(--accent-soft)}100%{box-shadow:0 0 0 3px transparent}}
 .goto-flash{animation:gotoFlash 1.8s var(--ease, ease) 1;border-radius:var(--r-row)}
-@media (prefers-reduced-motion: reduce){.goto-flash{animation:none;box-shadow:0 0 0 2px var(--hl)}}
+@media (prefers-reduced-motion: reduce){.goto-flash{animation:none;box-shadow:0 0 0 2px var(--tint)}}
 /* Apply: professional experience, ready to paste */
 .qa-h{font-size:15px;font-weight:600;margin:18px 0 8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .qa-h small{font-weight:400;font-size:12px;color:var(--muted)}
@@ -2139,3 +2139,14 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 .switch input[type=checkbox]::after{width:20px;height:20px}
 .tmatch .what:focus-visible,.lrow .what:focus-visible,.todo .what:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:6px;box-shadow:none}
 .t-contacts td.co>button,.t-contacts td button.linkbtn{min-height:24px}
+/* Review: fix a bullet in place (DESIGN.md §30) */
+.rv-opts{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:6px}
+.rv-opts>li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--fill-3)}
+.rv-opts>li>span{flex:1;font-size:13px;line-height:1.45;color:var(--ink)}
+.rv-opts>li>span small{display:block;margin-top:4px;color:var(--bad)}
+.rv-opts>li.rv-x{background:none;padding:0 2px}
+div.rv-opts{padding:8px 0}
+.rv-undo{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent-text);font-size:13px}
+.rv-undo .btn{margin-left:auto}
+/* The editor can bring its last bullets to the middle of the window, too */
+.rs-split[data-pane="edit"] #rsp-edit::after{content:"";display:block;height:28vh}

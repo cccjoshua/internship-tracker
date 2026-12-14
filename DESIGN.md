@@ -306,3 +306,11 @@ A design review (usability, hierarchy, consistency) and two audits (WCAG 2.2 AA,
 **Accessibility gate.** `npm run test:a11y` runs axe-core (WCAG 2.0–2.2 A/AA) over 12 views in Light, Dark and Increase Contrast and fails on any violation. Accessible names contain the visible text (2.5.3); controls are at least 24px (2.5.8); every row control shows a focus ring; nothing scrolls sideways at 200% zoom.
 
 **Tokens.** Dead rules for the old legend and outlined rings are removed; one-off dark blues are the `--tint-text` token; the type scale is 11 / 12 / 13 / 15 / 17 / 22 / 28.
+
+## 30. Tailoring review: find it, fix it, move on (Dec 14, 2026)
+
+**Page to editor.** Clicking a line on the page opens its field in the editor, centered in the window, focused and briefly outlined in blue. The scroll now waits for focus to settle: a focus change during a smooth scroll cancelled it and left the field at the bottom edge. The editor ends with room to spare, so its last bullets can reach the middle of the window too.
+
+**Fix from Review.** Every "Biggest gains" item about a bullet has **Suggest a fix**: three rewrites written from that bullet's own source facts with the fix as the instruction, shown in the list itself. The first option that passes the fact check is the suggested one; an option that states something its facts do not show says "Use anyway". **Use** replaces the bullet and leaves an Undo at the top of Review, so a whole list of fixes can be worked through without leaving the tab.
+
+**Tailoring prompt.** Before writing, Claude picks the 5 requirements most likely to decide an interview; each one the Profile truthfully supports must be proven by a bullet in the top half of the page, and inside each entry the bullet proving the most important requirement comes first (a recruiter skims the first bullet of each entry).
