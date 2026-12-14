@@ -2227,3 +2227,19 @@ div.rv-opts{padding:8px 0}
 .why-foot{display:flex;align-items:center;gap:8px}
 .why-hint{padding:8px 10px;border-radius:8px;background:var(--fill)}
 .why-iss{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}
+
+/* 0.22.1 Application-form answers: one compact row per question. Short answers sit on one line (question | answer | Copy);
+   long ones wrap under the question. The small note after a short answer explains it and is never copied. */
+.qa2{display:flex;flex-direction:column}
+.qa2-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 16px;padding:9px 0;border-top:.5px solid var(--line)}
+.qa2-r:first-child{border-top:0}
+.qa2-k{font-size:14px;color:var(--muted)}
+.qa2-v{font-size:14px;font-weight:600;color:var(--ink);text-align:right}
+.qa2-v small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.qa2-r.long{grid-template-columns:minmax(0,1fr) auto}
+.qa2-r.long .qa2-k{grid-column:1/-1}
+.qa2-r.long .qa2-v{grid-column:1;font-weight:400;text-align:left;line-height:1.5}
+.qa2-r.long .qa2-c{grid-column:2;grid-row:2;align-self:start}
+.qa2-c{border:0;background:none;padding:4px 2px;min-height:24px;font:500 13px/1 var(--f-ui);color:var(--tint-text);cursor:pointer;border-radius:6px}
+.qa2-c:hover{text-decoration:underline}
+.qa2-c:focus-visible{outline:2px solid var(--tint);outline-offset:2px}

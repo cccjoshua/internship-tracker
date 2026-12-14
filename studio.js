@@ -1374,36 +1374,37 @@ function applyPanel(J, st, appliedOn) {
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
     rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
-  const answers = [['Work authorization', pr.authStatement], ['Legally authorized to work in the U.S.?', pr.usCitizen === true ? 'Yes' : pr.cptOpt === true ? 'Yes (F-1 student: CPT for internships, OPT after graduation)' : ''], ['Will you now or in the future require sponsorship?', pr.needsSponsorship === null || pr.needsSponsorship === undefined ? '' : pr.needsSponsorship ? 'Yes' : 'No'], ['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability],
-    ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter(([, v]) => v);
-  /* F-1 answers the forms keep asking, from Profile › Work authorization. Truthful by construction: the internship is
-     on CPT (no sponsorship now), the future needs one. Shown only for an F-1 status with a program end date. */
+  /* The questions application forms actually ask, in their order: four short work-authorization answers, the longer
+     explanations for free-text boxes, then school and contact details. Each copies exactly what goes in the box. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
-  if (wa.status === 'F-1' && wa.programEnd && pr.usCitizen !== true) {
-    const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
-    const f1 = [['U.S. citizen or permanent resident?', 'No'], ['Current immigration status', 'F-1 student'],
-      ['Sponsorship needed for this internship (not after graduation)?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
-      ['Eligible for OPT after graduation?', `Yes: 12 months of OPT${wa.stem ? ', plus the 24-month STEM OPT extension with an E-Verify employer' : ''}.`],
-      ['Work authorization through (estimate)', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : ''],
-      ['One line for a recruiter', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`]].filter(([, v]) => v);
-    const at = answers.findIndex(([k]) => k === 'Graduation');
-    answers.splice(at < 0 ? answers.length : at, 0, ...f1);
-  }
+  const f1 = wa.status === 'F-1' && pr.usCitizen !== true;
+  const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const yn = (v) => v === null || v === undefined ? '' : v ? 'Yes' : 'No';
+  const authShort = [
+    ['Authorized to work in the U.S.?', pr.usCitizen === true || pr.cptOpt === true ? 'Yes' : '', f1 && pr.cptOpt === true ? 'F-1: CPT now, OPT after graduation' : ''],
+    ['Need sponsorship now or in the future?', yn(pr.needsSponsorship), f1 && pr.needsSponsorship ? 'H-1B after OPT' : ''],
+    ['U.S. citizen or permanent resident?', pr.usCitizen === true ? 'Yes' : f1 ? 'No' : ''],
+    ['Visa status', pr.usCitizen === true ? '' : f1 ? 'F-1' : '']].filter((r) => r[1]);
+  const authLong = (f1 && wa.programEnd ? [
+    ['Explain your work authorization', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`],
+    ['Sponsorship for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
+    ['Authorized to work until', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : '']] : [['Explain your work authorization', pr.authStatement]]).filter((r) => r[1]);
+  const school = [['Graduation', ymLong(pr.graduation)], ['Available from', (p.coverLetter || {}).availability || pr.availability]].filter((r) => r[1]);
+  const contact = [['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter((r) => r[1]);
+  const answers = [...authShort, ...authLong, ...school, ...contact];
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
     ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
+  /* One line per answer: question, answer (with a quiet note that is not copied), copy. Long answers wrap under the question. */
+  const qaRow = ([k, v, note]) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}${note ? ` <small>${esc(note)}</small>` : ''}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
   const exp = experienceAnswers(J);
   const qa = `<section class="panel"><h2>Answers for the application form <small>from your Profile · copy and paste</small></h2>
-    ${answers.length ? (() => {
-      /* Three groups in the order forms ask them; work authorization first and open, the rest one click away. */
-      const CONTACT = ['Email', 'Phone', 'LinkedIn', 'GitHub', 'Website'], SCHOOL = ['Graduation', 'Availability'];
-      const groups = [['Work authorization', answers.filter(([k]) => !CONTACT.includes(k) && !SCHOOL.includes(k)), true],
-        ['Graduation and availability', answers.filter(([k]) => SCHOOL.includes(k)), false], ['Contact and links', answers.filter(([k]) => CONTACT.includes(k)), false]].filter((g) => g[1].length);
-      return groups.map(([t, rows, op]) => `<details class="qa-g"${op ? ' open' : ''}><summary>${t} <span class="cnt">${rows.length}</span></summary><dl class="qa">${rows.map(([k, v]) => copyRow(k, v)).join('')}</dl></details>`).join('');
-    })() : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
+    ${answers.length ? [['Work authorization', authShort, true], ['Longer answers for text boxes', authLong, false], ['Graduation and availability', school, false], ['Contact and links', contact, false]]
+      .filter((g) => g[1].length).map(([t, rows, op]) => `<details class="qa-g"${op ? ' open' : ''}><summary>${t} <span class="cnt">${rows.length}</span></summary><div class="qa2">${rows.map(qaRow).join('')}</div></details>`).join('')
+      : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
     ${whyPanel(J)}
     ${pr.authStatement ? '' : '<p class="sub">Tip: write how you answer work-authorization questions in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button> so it is here every time.</p>'}
     <h3 class="qa-h">Professional experience <small>${esc(exp.from)}</small></h3>

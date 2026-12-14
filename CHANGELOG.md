@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.22.1 · The form answers you actually paste (Dec 14, 2026)
+- Work authorization is four short answers on one line each (Authorized? Yes · Sponsorship now or later? Yes · Citizen or PR? No · Visa status F-1), with a quiet note that is never copied.
+- Longer answers for text boxes (explain your authorization, CPT for the internship, authorized until) are their own group, closed by default; the duplicate profile statement and the separate OPT line are folded in.
+- Every row is question, answer, Copy; long answers wrap under their question.
+
 ## 0.22.0 · Why this company, in your words (Dec 14, 2026)
 - Apply step › Short answers: "Why <company>?" written by Claude from the posting (and its company description), this job's resume and your own one-line reason, in the voice of your past letters. Pick about 100, 150 or 250 words; edit it in place (kept with the application); copy it.
 - Same truth rules as the cover letter: facts about you only from your Profile, facts about the company only from the posting, no copied posting phrases, no stock praise. One automatic fixing pass when a draft breaks a rule; anything left is listed under the answer.
