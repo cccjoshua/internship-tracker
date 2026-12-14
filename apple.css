@@ -2265,3 +2265,32 @@ div.rv-opts{padding:8px 0}
 .cl-co b{font-weight:600}
 .cl-co .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #personForm .switch.full{grid-column:1/-1}
+
+/* 0.24.1 Written answers: its own card in the Apply step. The question is the block's title (editable in place);
+   settings fold away once an answer exists; one primary action per block. */
+.wa-panel{display:flex;flex-direction:column;gap:4px}
+.wa-ph{display:flex;align-items:baseline;gap:12px}
+.wa-ph h2{flex:1;margin:0}
+.wa-q{padding:14px 0 6px;border-top:.5px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.wa-ph+.wa-q{border-top:0;padding-top:10px}
+.wa-h{display:flex;align-items:center;gap:8px}
+.wa-title{flex:1;min-width:0;font:600 16px/1.3 var(--f-ui);color:var(--ink);border:0;border-bottom:1px solid transparent;background:none;padding:4px 0;border-radius:0}
+.wa-title:hover{border-bottom-color:var(--line)}
+.wa-title:focus{outline:none;border-bottom-color:var(--tint)}
+.wa-title:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:4px}
+.wa-set{display:flex;flex-direction:column;gap:10px}
+.wa-set .field{margin:0}
+.wa-add-r{align-self:flex-start;font-size:14px}
+.wa-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wa-act .stagef.sm button{min-height:28px;padding:0 10px;font-size:13px}
+.wa-unit{font-size:13px;color:var(--muted);padding:0 8px 0 2px;align-self:center}
+.wa-cost{margin:-2px 0 0}
+.wa-out{display:flex;flex-direction:column;gap:8px}
+.wa-out textarea{width:100%;resize:vertical;font:15px/1.55 var(--f-ui);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.wa-out textarea:focus-visible{outline:2px solid var(--tint);outline-offset:1px}
+.wa-foot{display:flex;align-items:center;gap:8px}
+.wa-hint{padding:8px 10px;border-radius:8px;background:var(--fill);margin:0}
+.wa-iss{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}
+.wa-panel input.wa-title[type=text]{border:0;border-bottom:1px solid transparent;border-radius:0;background:none;box-shadow:none;padding:4px 0;min-height:0;height:auto;font:600 16px/1.3 var(--f-ui)}
+.wa-panel input.wa-title[type=text]:hover{border-bottom-color:var(--line)}
+.wa-panel input.wa-title[type=text]:focus{border-bottom-color:var(--tint);box-shadow:none}

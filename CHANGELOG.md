@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.24.1 · Written answers, a card of their own (Dec 14, 2026)
+- "Why <company>?" moves out of the copy-and-paste answers into its own card, Written answers, in the Apply step's left column under your application kit: writing is a different task from copying profile facts.
+- The question is the block's title, edited in place to match the form. "+ Add your own reason" opens the optional line only when you want it; length is a compact 100 · 150 · 250 control beside the one primary button.
+- Once an answer exists the settings fold away: the answer, its word count, Copy and Write again are what is left.
+- "+ Add question" adds Why this role?, a project you are proud of, or what you hope to learn, each written the same way. Answers are kept with the application (an earlier "Why" answer carries over).
+
 ## 0.24.0 · People before applications (Dec 14, 2026)
 - "Add contact" opens a form straight away; the application is an optional field (pre-filled when the company has exactly one open application). People with no application yet (a career-fair recruiter, an alum at a company with no opening) stay on the Contacts page, saved with your data, in backups and in Undo.
 - Who could refer you: your Saved and Top priority companies with nobody on your list yet, each with a LinkedIn search for alumni of your school and an Add contact button. Shown on an empty Contacts page and under the table.
