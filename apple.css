@@ -2175,3 +2175,4 @@ div.rv-opts{padding:8px 0}
 /* 0.20.3: every legend entry, notes included, sits on one baseline and one size. */
 .chart .legend>span,.chart .legend>.sub{font-size:12px;line-height:16px;display:inline-flex;align-items:center;color:var(--muted)}
 .chart .legend i{flex:none;margin:0 6px 0 0}
+.rs-canvas+#ltChecks{margin-top:14px}

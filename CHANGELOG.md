@@ -6,6 +6,9 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.20.4 · The letter on its own desk (Dec 14, 2026)
+- The cover letter preview sits on the same gray canvas as the resume, so the page's edges and size are clear in light and dark.
+
 ## 0.20.3 · A weekly chart that explains itself (Dec 14, 2026)
 - The axis rounds up to 2, 4, 10, 20… with room above the tallest bar, so its number never touches a gridline or a note.
 - The legend names every color shown (Rejected, No reply after 30 days, Too early, and Assessment or interview when there is one) instead of pointing to Results.
