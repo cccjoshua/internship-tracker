@@ -577,7 +577,9 @@ const quietDays = (a) => -daysFrom(maxDate(lastDate(a), a.followedUp));
 const snoozed = (a) => a.snoozeUntil && daysFrom(a.snoozeUntil) > 0;
 function staleApps() { const sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= sd); }
 function followUps() { const fu = +S.settings.followUpDays || 14, sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= fu && quietDays(a) < sd); }
-const band = (s, kind) => { const c = kind === 'fit' || !UI.cut ? { top: +S.settings.topScore || 75, low: +S.settings.minScore || 55 } : UI.cut; return s >= c.top ? 'b1' : s >= c.low ? 'b2' : 'b3'; };
+/* Score bands use your own Top and Minimum scores (Settings › Scoring), never today's relative cut-offs: one rule for every ring. */
+const band = (s) => { const top = +S.settings.topScore || 75, low = +S.settings.minScore || 55; return s >= top ? 'b1' : s >= low ? 'b2' : 'b3'; };
+const BAND_WORD = { b1: 'strong', b2: 'okay', b3: 'low' };
 const resumeFor = (l) => (S.settings.resumes || DEFAULTS.resumes)[l.t || l.track] || 'SWE';
 const appliedOn = (d) => S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && h.d === d)).length;
 function weekStart() { const s = new Date(TODAY); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
@@ -615,10 +617,13 @@ const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v =
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
 const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect from the next listings refresh">applies at the next refresh</span>';
+/* A ring means a measured score (DESIGN.md §27): the arc's length is the score, rounded caps from 12 o'clock; a strong score
+   (your Top score and up) gets a yellow coin inside. An estimate from the listing alone never wears a ring: it is "~62". */
+const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0))); return `<svg class="rg" viewBox="0 0 36 36" aria-hidden="true"><circle class="rg-t" cx="18" cy="18" r="15.5"/>${v ? `<circle class="rg-a" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${v} 100"/>` : ''}</svg>`; };
+const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
 const ring = (n, kind) => kind === 'fit'
-  ? `<span class="ring sm fit ${band(n, 'fit')}" style="--p:${n}" title="Fit ${n} of 100: your Profile against Claude’s reading of the posting" aria-label="Fit ${n}"><span>${n}</span></span>`
-  /* Priority is an estimate from the listing alone: a plain outlined circle, so it never looks like a Fit at a glance. */
-  : `<span class="ring sm pri ${band(n)}" style="--p:${n}" title="Listing priority ${n} of 100: a quick estimate from the listing alone, before analysis (not your fit)" aria-label="Priority ${n}, estimate"><span>${n}</span></span>`;
+  ? ringH(n, 'sm fit', 'Fit').replace(/title="Fit (\d+) of 100 · (\w+)"/, 'title="Fit $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
+  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone. Analyze the posting for a Fit.">~${n}</span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -783,7 +788,9 @@ function weekSvg(width) {
   const W = Math.max(280, Math.round(width)), H = 160, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
   const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (UI.week.stacked ? `. Reached an assessment or interview: ${wk.map((w) => w.seg.adv).join(', ')}` : '') + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
   /* With selectable weeks the chart is a group of buttons, not a picture (an image cannot hold controls). */
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`
+    + '<defs><pattern id="iat-hatch" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4.5" height="4.5" style="fill:var(--surface)"/><rect width="1.5" height="4.5" style="fill:var(--tertiary)"/></pattern>'
+    + '<pattern id="iat-hatch-now" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4.5" height="4.5" style="fill:var(--surface)"/><rect width="1.5" height="4.5" style="fill:var(--tint)"/></pattern></defs>';
   for (const g of [0, top / 2, top]) svg += `<line class="gl" x1="${L}" x2="${W - Rp}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
   const cx = (i) => L + bw * i + bw / 2;
   const stacked = UI.week && UI.week.stacked;
@@ -795,7 +802,7 @@ function weekSvg(width) {
       const tip = `${w.c} sent the week of ${w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ` + OUTCOMES.filter(([o]) => w.seg[o]).map(([o, l]) => `${w.seg[o]} ${l.toLowerCase()}`).join(', ');
       const on = UI.week.sel === iso(w.d);
       svg += `<g class="stk${UI.week.sel && !on ? ' dim' : ''}${on ? ' on' : ''}" data-wk="${iso(w.d)}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(tip)}. Show these applications."><title>${tip}</title><rect class="hit" x="${cx(i) - bw / 2 + 2}" y="${T}" width="${bw - 4}" height="${ph}" rx="4"/>`;
-      for (const [o, , col] of OUTCOMES) { const n = w.seg[o]; if (!n) continue; const hh = ph * (n / top); y0 -= hh; svg += `<rect x="${x}" y="${y0}" width="${bwid}" height="${Math.max(0, hh - 1)}" style="fill:${col}"/>`; }
+      for (const [o, , , fill] of OUTCOMES) { const n = w.seg[o]; if (!n) continue; const hh = ph * (n / top); y0 -= hh; svg += `<rect class="seg-${o}" x="${x}" y="${y0}" width="${bwid}" height="${Math.max(0, hh - 2)}" style="fill:${fill}"/>`; }
       svg += '</g>';
     } else svg += `<rect class="bar${i === last ? ' now' : ''}" x="${x}" y="${T + ph - h}" width="${bwid}" height="${h}" rx="2"><title>${w.c} sent${hasR ? ` · ${w.r} reached an assessment or interview` : ''}</title></rect>`;
     if (w.c) svg += `<text class="val" x="${cx(i)}" y="${T + ph - h - 5}" text-anchor="middle">${w.c}</text>`;
@@ -909,7 +916,7 @@ R.dashboard = () => {
   return `<div class="dashwrap">
   ${strip}
   <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length <= 4 ? 'res-right' : 'res-left'}">
-    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A filled ring is your Fit; an outlined ring is an estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small></h2>${topPanel}</section>
+    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A ring is your Fit, measured by analysis; “~62” is an estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small></h2>${topPanel}</section>
     ${attPanel}
     ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
       /* The same outcomes as Insights (DESIGN.md §20), so the cells add up to the number sent. */
@@ -990,8 +997,11 @@ function outcomeOf(a) {
   if (a.status === 'applied' && sentAge(a) < MATURE) return 'early';
   return 'none';
 }
-const OUTCOMES = [['adv', 'Assessment or interview', 'var(--st-oa)'], ['rej', 'Rejected', 'color-mix(in srgb,var(--bad) 55%,var(--surface))'],
-  ['none', `No reply after ${MATURE} days`, 'var(--line-strong)'], ['early', `Too early: sent under ${MATURE} days ago`, 'color-mix(in srgb,var(--tint) 30%,var(--surface))']];
+/* Outcomes (DESIGN.md §27): the one outcome you want is the only hue; a rejection is information, not an error, so it is dark
+   gray, not red; "too early" is a hatch because it is not an outcome yet. Third field: CSS background; fourth: SVG fill. */
+const HATCH_CSS = 'repeating-linear-gradient(135deg,var(--tertiary) 0 1.5px,var(--surface) 1.5px 4.5px);box-shadow:inset 0 0 0 1px var(--tertiary)';
+const OUTCOMES = [['adv', 'Assessment or interview', 'var(--st-oa)', 'var(--st-oa)'], ['rej', 'Rejected', 'var(--ch-rej)', 'var(--ch-rej)'],
+  ['none', `No reply after ${MATURE} days`, 'var(--ch-none)', 'var(--ch-none)'], ['early', `Too early: sent under ${MATURE} days ago`, HATCH_CSS, 'url(#iat-hatch)']];
 const INS_PERIODS = [['30', '30 days'], ['90', '90 days'], ['all', 'Season']];
 function insPeriod() { const k = (S.ui && S.ui.insP) || 'all'; return INS_PERIODS.some(([x]) => x === k) ? k : 'all'; }
 function insStats(A) {
@@ -1016,6 +1026,8 @@ function insDelta(cur, prev, kind) {
   return `<span class="dl0"><span aria-hidden="true">${up ? '↑' : '↓'}</span><span class="sr">${up ? 'up' : 'down'}</span> ${Math.abs(diff)}${unit} vs. previous</span>`;
 }
 const pct0 = (x) => x === null ? '—' : Math.round(x * 100) + '%';
+/* A rate is shown only from this many decided applications; below it the honest answer is "too few to tell" (DESIGN.md §27). */
+const RATE_MIN_N = 10;
 const ciText = (ci) => ci ? `${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}%` : '';
 /* "0 of 37": with no successes the honest statement is an upper bound (the 95% Wilson upper limit). */
 function rateLine(k, n, ci) {
@@ -1035,8 +1047,10 @@ R.insights = () => {
     <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
   const kpis = `<div class="outcomes ins-kpi" role="list">
     ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
-    ${tile(pct0(c.advR), 'reached an assessment or interview', rateLine(c.adv, c.dec, c.ci) + (p && p.dec ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')}
-    ${tile(pct0(c.rejR), 'rejected', c.dec ? `${c.rej} of ${c.dec} decided` : '', 'A reply, but not progress')}
+    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'reached an assessment or interview', rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
+      : tile('—', 'reached an assessment or interview', c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet', `A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
+    ${c.dec >= RATE_MIN_N ? tile(pct0(c.rejR), 'rejected', `${c.rej} of ${c.dec} decided`, 'A reply, but not progress')
+      : tile('—', 'rejected', c.dec ? `${c.rej} of ${c.dec} decided · too few to tell` : 'none decided yet', `A rate appears from ${RATE_MIN_N} decided applications.`)}
     ${tile(c.med === null ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
     ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
     ${mix}`;
@@ -1117,9 +1131,10 @@ function planPanel(appliedA) {
   const expect = (n, r) => Math.round(n * r);
   const line1 = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace: about <b>${next}</b> more in the next 4 weeks${s.early ? `, plus ${s.early} still too early to tell` : ''}.`;
   const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
+    : s.dec < RATE_MIN_N ? `${plural(s.dec, 'application has', 'applications have')} been decided so far (${s.adv} reached an assessment or interview). A projection appears from ${RATE_MIN_N}, when one reply no longer swings the rate.`
     : s.adv ? `At your rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
     : `None of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. More of the same is unlikely to change that: change what you send (see What is linked to progress below) before adding volume.`;
-  const need = s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
+  const need = s.dec >= RATE_MIN_N && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
   return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks, from your own numbers</small></h2>
     <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
 }
@@ -1584,7 +1599,7 @@ R.inbox = () => {
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g legend" title="The number is the score that orders the list"><i class="lg-fit" aria-hidden="true"></i>Fit <i class="lg-pri" aria-hidden="true"></i>estimate</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
+    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
@@ -2865,6 +2880,7 @@ document.addEventListener('click', (e) => {
   const nb = $(`[data-insp="${b.dataset.insp}"]`); if (nb) nb.focus();
 });
 window.IAT = {
+  ringH, ringSvg,
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
   trackListings, openDrawer, workAuthPane, strategyField, resumeVersionsField, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),

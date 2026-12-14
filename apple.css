@@ -22,9 +22,13 @@
   /* System blue for tints, selection and focus (never for text on white: 4.0:1). --accent is the filled-button blue (4.7:1 with white). */
   --tint:#0071E3; --sel:color-mix(in srgb,#0071E3 10%,transparent); --sel-strong:color-mix(in srgb,#0071E3 16%,transparent);
   /* Application stages: grey → blue → indigo → purple → green, like system colours */
-  --st-saved:#77777C; --st-applied:#0066CC; --st-oa:#5856D6; --st-interview:#5856D6; --st-offer:#1E7A34; --st-rejected:#77777C; --st-withdrawn:#77777C;
-  --good:#1E7A34; --warn:#C93400; --bad:#D70015; --hl:#FF9F0A; --hl-soft:#FFF4E5;
-  --score-hi:#34C759; --score-mid:#FF9F0A; --score-lo:#AEAEB2;
+  --st-saved:#6E6E73; --st-applied:#0066CC; --st-oa:#5856D6; --st-interview:#5856D6; --st-offer:#1E7A34; --st-rejected:#6E6E73; --st-withdrawn:#6E6E73;
+  /* Status: Apple system colors (accessible variants where the default misses 4.5:1). Yellow replaces orange: a fill under
+     black text (#FFCC00, 11.1:1) or yellow ink for words (#6B4C00, 7.9:1); never a thin line or text on white. */
+  --good:#1E7A34; --warn:#6B4C00; --bad:#D70015; --hl:#FFCC00; --hl-soft:#FFF4C2; --yellow:#FFCC00; --on-yellow:#1D1D1F;
+  --bad-soft:var(--fill);
+  /* Scores and charts: arc track, tertiary marks, chart grays (each mark >= 3:1 on its surface) */
+  --track:#E8E8ED; --tertiary:#86868B; --ch-rej:#48484A; --ch-none:#86868B;
   /* Elevation and materials */
   --card-shadow:0 0 0 1px rgba(0,0,0,.08);
   --lift-shadow:0 0 0 .5px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.08);
@@ -41,26 +45,28 @@
   --ease:cubic-bezier(.25,.1,.25,1);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#000000; --surface:#272729; --sunk:#2A2A2C; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32); --fill-3:rgba(118,118,128,.16);
-  --ink:#F5F5F7; --muted:#CCCCCC; --faint:#A1A1A6; --line:#3A3A3C; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
+  --bg:#000000; --surface:#1C1C1E; --sunk:#2C2C2E; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32); --fill-3:rgba(118,118,128,.16);
+  --ink:#F5F5F7; --muted:#AEAEB2; --faint:#A1A1A6; --line:#38383A; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
   --accent:#0071E3; --accent-ink:#FFFFFF; --accent-soft:#0B2A4A; --tint:#2997FF; --sel:color-mix(in srgb,#2997FF 22%,transparent); --sel-strong:color-mix(in srgb,#2997FF 30%,transparent); --accent-text:#2997FF; --link:#2997FF;
-  --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#5E5CE6; --st-interview:#5E5CE6; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
-  --good:#30D158; --warn:#FF9F0A; --bad:#FF6961; --hl:#FF9F0A; --hl-soft:#3A2A10;
-  --score-hi:#30D158; --score-mid:#FF9F0A; --score-lo:#636366;
+  --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#7D7AFF; --st-interview:#7D7AFF; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
+  --good:#30D158; --warn:#FFD60A; --bad:#FF6961; --hl:#FFD60A; --hl-soft:#3A3000; --yellow:#FFD60A; --on-yellow:#000000;
+  --bad-soft:var(--fill);
+  --track:#3A3A3C; --tertiary:#8E8E93; --ch-rej:#C7C7CC; --ch-none:#757579;
   --card-shadow:none; --lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);
   --shadow:0 0 0 .5px rgba(255,255,255,.1), 0 20px 60px rgba(0,0,0,.6);
-  --material:rgba(22,22,23,.8); --material-strong:rgba(42,42,44,.82);
+  --material:rgba(22,22,23,.8); --material-strong:rgba(28,28,30,.85);
   --focus:0 0 0 2px #2997FF; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000000; --surface:#272729; --sunk:#2A2A2C; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32); --fill-3:rgba(118,118,128,.16);
-  --ink:#F5F5F7; --muted:#CCCCCC; --faint:#A1A1A6; --line:#3A3A3C; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
+  --bg:#000000; --surface:#1C1C1E; --sunk:#2C2C2E; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32); --fill-3:rgba(118,118,128,.16);
+  --ink:#F5F5F7; --muted:#AEAEB2; --faint:#A1A1A6; --line:#38383A; --line-strong:#48484A; --hair:rgba(255,255,255,.1);
   --accent:#0071E3; --accent-ink:#FFFFFF; --accent-soft:#0B2A4A; --tint:#2997FF; --sel:color-mix(in srgb,#2997FF 22%,transparent); --sel-strong:color-mix(in srgb,#2997FF 30%,transparent); --accent-text:#2997FF; --link:#2997FF;
-  --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#5E5CE6; --st-interview:#5E5CE6; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
-  --good:#30D158; --warn:#FF9F0A; --bad:#FF6961; --hl:#FF9F0A; --hl-soft:#3A2A10;
-  --score-hi:#30D158; --score-mid:#FF9F0A; --score-lo:#636366;
+  --st-saved:#98989D; --st-applied:#2997FF; --st-oa:#7D7AFF; --st-interview:#7D7AFF; --st-offer:#30D158; --st-rejected:#8E8E93; --st-withdrawn:#8E8E93;
+  --good:#30D158; --warn:#FFD60A; --bad:#FF6961; --hl:#FFD60A; --hl-soft:#3A3000; --yellow:#FFD60A; --on-yellow:#000000;
+  --bad-soft:var(--fill);
+  --track:#3A3A3C; --tertiary:#8E8E93; --ch-rej:#C7C7CC; --ch-none:#757579;
   --card-shadow:none; --lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);
   --shadow:0 0 0 .5px rgba(255,255,255,.1), 0 20px 60px rgba(0,0,0,.6);
-  --material:rgba(22,22,23,.8); --material-strong:rgba(42,42,44,.82);
+  --material:rgba(22,22,23,.8); --material-strong:rgba(28,28,30,.85);
   --focus:0 0 0 2px #2997FF; color-scheme:dark}
 
 /* ---------------------------------------------------------------- base type */
@@ -320,7 +326,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 .el+.el{border-top:.5px solid var(--hair)}
 .el-i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;margin-top:1px;background:var(--fill-2);color:var(--muted)}
 .el.ok .el-i{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
-.el.bad .el-i{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.el.bad .el-i{background:var(--bad-soft);color:var(--bad)}
 .el.warn .el-i{background:color-mix(in srgb,var(--hl) 22%,transparent);color:var(--warn)}
 .el-l{display:flex;flex-direction:column;gap:1px;min-width:0}
 .el-l b{font-weight:600}
@@ -336,7 +342,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 .chip.inferred{border-style:dashed}
 
 /* Listing label for an analyzed job that fails an eligibility check */
-.act.blocked{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.act.blocked{background:var(--bad-soft);color:var(--bad)}
 .act.blocked::before{content:"✕ ";font-weight:600}
 
 /* Verdict actions when not eligible: a quiet secondary choice, no primary push */
@@ -676,7 +682,7 @@ html{background:var(--bg)}
 .checks label:hover{background:var(--fill-3)!important}
 
 /* Save problems: a banner above the page until solved */
-.saveissue{display:flex;align-items:flex-start;gap:16px;padding:10px 14px;margin:0 0 12px;border-radius:var(--r-row);background:color-mix(in srgb,var(--bad) 8%,var(--surface));box-shadow:0 0 0 .5px color-mix(in srgb,var(--bad) 30%,transparent)}
+.saveissue{display:flex;align-items:flex-start;gap:16px;padding:10px 14px;margin:0 0 12px;border-radius:var(--r-row);background:var(--bad-soft);box-shadow:0 0 0 .5px color-mix(in srgb,var(--bad) 30%,transparent)}
 .saveissue .si-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
 .saveissue .si-t span{color:var(--muted);font-size:12px}
 .saveissue details{font-size:12px;color:var(--muted)}.saveissue ul{margin:4px 0 0;padding-left:18px}
@@ -719,7 +725,7 @@ a.brand:active .brand-mark{filter:brightness(.95)}
 .brand-t{display:flex;flex-direction:column;gap:1px;min-width:0}
 .brand-t b{font-size:15px;font-weight:600;letter-spacing:-.016em;white-space:nowrap;color:var(--ink)}
 .brand-t span{font-size:12px;color:var(--faint)}
-.job-err{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;background:color-mix(in srgb,var(--bad) 8%,var(--surface));color:var(--ink)}
+.job-err{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;background:var(--bad-soft);color:var(--ink)}
 .job-err b{color:var(--bad)}
 .busy-t{color:var(--accent-text)}
 
@@ -1026,7 +1032,7 @@ h1{font-weight:600;letter-spacing:-.374px}
 .btn.ghost.icon{background:transparent}
 .btn.ghost.icon:hover{background:var(--fill-3)}
 .btn.danger{box-shadow:inset 0 0 0 1px var(--bad);color:var(--bad)}
-.btn.danger:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.btn.danger:hover{background:var(--bad-soft)}
 .btn.ghost.danger{box-shadow:none}
 .btn.on,.rb-acts .btn.on{background:var(--sel);color:var(--link)}
 .btn:focus-visible,.btn.primary:focus-visible{box-shadow:var(--focus)}
@@ -1364,7 +1370,7 @@ details.panel[open]>summary{margin-bottom:8px}
 .btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger){background:var(--sel);color:var(--accent-text);box-shadow:none;font-weight:500}
 .btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger):hover{background:var(--sel-strong);color:var(--accent-text)}
 .btn.primary{font-weight:500}
-.btn.danger,.btn.danger:hover{box-shadow:none;background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+.btn.danger,.btn.danger:hover{box-shadow:none;background:var(--bad-soft);color:var(--bad)}
 .btn.icon.sm{width:28px;height:28px;min-height:28px}
 /* The header "+ Add application" steps down to secondary when the page already has its own primary action. */
 body:has(#view .btn.primary) #addBtn{background:var(--sel);color:var(--accent-text)}
@@ -1478,7 +1484,7 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 .wa-est{font-size:11px;color:var(--muted);border-bottom:1px dotted var(--muted);cursor:help}
 @media (max-width:760px){.cpt-row{grid-template-columns:1fr 1fr}.cpt-row label:nth-child(3){grid-column:1/-1}.wa-tl li{grid-template-columns:1fr}}
 .todo-l li.bad{box-shadow:inset 3px 0 0 var(--bad)}
-.notice.bad{border:0;background:color-mix(in srgb,var(--bad) 10%,var(--surface));color:var(--ink);box-shadow:none}
+.notice.bad{border:0;background:var(--bad-soft);color:var(--ink);box-shadow:none}
 #s-workauth .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
 #s-workauth .wa-stem{grid-column:1/-1;justify-self:start;padding-bottom:0}
 #s-workauth [data-cpt-add]{justify-self:start;align-self:flex-start;width:auto;display:inline-flex}
@@ -2037,3 +2043,47 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 @media (max-width:760px){.tsec tr.peeking{background:var(--sel-strong)}.tsec tr.peeking>td{background:transparent}}
 /* Between 1100 and 1279px the preview no longer covers the right side of Applications: the list makes room for it */
 @media (min-width:1100px) and (max-width:1279px){body.peek-open:has(.tsec,.board) main{padding-right:calc(440px + 24px)}}
+
+/* ---- Dec 14, 2026: Apple palette, score rings, honest charts (DESIGN.md §27) ---- */
+/* Score ring: SVG arc with rounded caps from 12 o'clock over a quiet track. Arc color: ink (strong), secondary (okay),
+   tertiary (low); each is at least 3:1 on its surface. A strong score adds a yellow coin with black figures. */
+.ring{position:relative;--rc:var(--tertiary);background:none!important;box-shadow:none!important}
+.ring>svg.rg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring .rg-t{fill:none;stroke:var(--track);stroke-width:3}
+.ring .rg-a{fill:none;stroke:var(--rc);stroke-width:3;stroke-linecap:round}
+.ring>span{position:relative;background:transparent!important;color:var(--ink);font-family:var(--f-round);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring.b1{--rc:var(--ink)}
+.ring.b2{--rc:var(--muted)}
+.ring.b3{--rc:var(--tertiary)}
+.ring.b3>span{color:var(--muted);font-weight:500}
+.ring.b1>span{width:64%!important;height:64%!important;background:var(--yellow)!important;color:var(--on-yellow)!important}
+/* Not a score: no ring, just the sign (red xmark, or an em dash) */
+.ring.blocked>svg{width:44%;height:44%;fill:none;stroke:var(--bad);stroke-width:2.2;stroke-linecap:round}
+.ring.none>span{color:var(--muted);font-weight:400}
+/* Estimate from the listing alone: plain secondary text with a tilde, same footprint as a small ring so columns line up */
+.est{flex:none;align-self:center;width:38px;height:38px;display:inline-grid;place-items:center;font:500 13px/1 var(--f-ui);color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.tsec td.sc-c>.est{width:38px;height:38px}
+
+/* Weekly chart: past weeks solid (no washed-out bars below 3:1); the unfinished week is hatched */
+.chart .bar{fill:var(--tint);opacity:1}
+.chart .bar.now{fill:url(#iat-hatch-now);stroke:var(--tint);stroke-width:1;opacity:1}
+.chart .seg-early{stroke:var(--tertiary);stroke-width:1}
+.chartbox .mark line{stroke:var(--warn)}
+.chartbox .mark path{fill:var(--warn)}
+.omix{background:none}
+
+/* Increase Contrast (macOS Accessibility › Display): Apple's accessible variants, ≥7:1 for text where the hue allows */
+@media (prefers-contrast: more){
+  :root{--muted:#4A4A4F;--faint:#4A4A4F;--line:#86868B;--line-strong:#6E6E73;--accent:#0040DD;--accent-text:#0040DD;--link:#0040DD;--tint:#0040DD;
+    --good:#17612B;--warn:#5C4100;--bad:#B0000F;--st-oa:#3634A3;--st-interview:#3634A3;--st-offer:#17612B;--tertiary:#6E6E73;--track:#C7C7CC;--ch-none:#6E6E73;--ch-rej:#1D1D1F}
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --muted:#C7C7CC;--faint:#C7C7CC;--line:#636366;--line-strong:#8E8E93;--tint:#409CFF;--accent-text:#409CFF;--link:#409CFF;
+  --good:#30DB5B;--warn:#FFE066;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--yellow:#FFD426;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
+@media (prefers-contrast: more){:root[data-theme="dark"]{
+  --muted:#C7C7CC;--faint:#C7C7CC;--line:#636366;--line-strong:#8E8E93;--tint:#409CFF;--accent-text:#409CFF;--link:#409CFF;
+  --good:#30DB5B;--warn:#FFE066;--bad:#FF6961;--st-oa:#A5A3FF;--st-interview:#A5A3FF;--yellow:#FFD426;--tertiary:#AEAEB2;--track:#545456;--ch-none:#AEAEB2;--ch-rej:#E5E5EA}}
+/* Red never tints a background (it reads as pink): a gray chip with red words */
+.chip.v-no{background:var(--fill)!important;color:var(--bad)!important}
+/* "Due soon" reads as yellow, not brown text: a soft yellow capsule with yellow ink (7.1:1) */
+.due.soon{background:var(--hl-soft);color:var(--warn);padding:2px 8px;border-radius:999px}

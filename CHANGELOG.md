@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.16.0 · Apple palette, score rings and honest charts (Dec 14, 2026)
+DESIGN.md §27.
+- **Colors follow Apple's system palette** in Light, Dark and **Increase Contrast**. Apple's system yellow replaces orange for "needs you" (Tailor first, close deadlines, highlights), always as a fill under black text or as dark yellow words. Red no longer tints backgrounds, so nothing reads as pink. Dark cards are #1C1C1E on black.
+- **Score rings redesigned.** A ring is always a measured score, drawn with rounded caps; a strong score (your Top score and up) gets a yellow coin. A listing estimate is plain "~62" with no ring, so the Fit/estimate legend is gone. Not eligible is a red xmark, not a red ring. Bands use your own Top and Minimum scores everywhere.
+- **Charts.** Outcomes: indigo for assessment or interview, dark gray for rejected, gray for no reply, a hatch for too early; 2px gaps between segments. Weekly bars are solid, the current week hatched. Fit breakdown bars are one neutral color instead of green/orange/red.
+- **Honest numbers.** Interview and rejection rates appear from 10 decided applications; before that the tile says "too few to tell" and the Plan does not project from a handful.
+- README screenshots regenerated.
+
 ## 0.15.1 · The list fits beside the preview (Dec 12, 2026)
 DESIGN.md §26.
 - **No sideways scrolling with the preview open.** The Applications tables follow the width of their own section, not the window: with less room every column stays, spacing tightens and long roles wrap; when even that does not fit (under 690px, e.g. a 1280px window), every row becomes the labelled card used on a phone, with all its facts. Both sections switch together, so a page never mixes the two.

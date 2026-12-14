@@ -854,7 +854,7 @@ function kwPanel(compact) {
   const ks = C.keywordScore(txt, all.filter((k) => !SOFT(k))), soft = C.keywordScore(txt, all.filter(SOFT)), Sk = C.skillSet(P.data, I.S.settings);
   const can = ks.miss.filter((k) => C.claimable(k.term, Sk)), cannot = ks.miss.filter((k) => !C.claimable(k.term, Sk));
   const softChips = [...soft.hit.map((k) => `<span class="chip v-yes">${esc(k.term)}</span>`), ...soft.miss.map((k) => `<span class="chip">${esc(k.term)}</span>`)].join('');
-  return `${compact ? '' : `<div class="kw-head"><span class="ring sm ${I.band(ks.score)}" style="--p:${ks.score}"><span>${ks.score}</span></span><div><b>Keyword coverage ${ks.score}%</b><div class="sub">${ks.hit.length} of ${ks.hit.length + ks.miss.length} technical keywords from the posting appear in this resume, weighted by importance. Wording only: it does not change your fit, and it is not any employer’s ATS score</div></div></div>`}
+  return `${compact ? '' : `<div class="kw-head">${I.ringH(ks.score, 'sm', 'Keyword coverage')}<div><b>Keyword coverage ${ks.score}%</b><div class="sub">${ks.hit.length} of ${ks.hit.length + ks.miss.length} technical keywords from the posting appear in this resume, weighted by importance. Wording only: it does not change your fit, and it is not any employer’s ATS score</div></div></div>`}
     ${can.length ? `<div class="kw-l"><span class="sk-l">In your profile, not on this resume</span>${can.map((k) => `<span class="chip kw-can" title="Importance ${k.importance}">${esc(k.term)}</span>`).join('')}</div>` : ''}
     ${ks.negated.length ? `<p class="sub">Not counted because the resume negates them (“no …”, “without …”): ${ks.negated.map((k) => esc(k.term)).join(', ')}</p>` : ''}
     ${ks.hit.length ? `<div class="kw-l"><span class="sk-l">Covered</span>${ks.hit.map((k) => `<span class="chip v-yes">${esc(k.term)}</span>`).join('')}</div>` : ''}
@@ -920,11 +920,11 @@ function matchPanel(J, a) {
         : `<section class="panel jb-match"><h2>Match</h2><p class="empty">Added by hand, so there is no listing score. Analyze the posting to get a fit score.</p></section>`;
     }
     return `<section class="panel jb-match"><h2>Listing priority <small>what to look at first · not your fit · before analysis</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">From the title, skills named in the posting, H-1B history, recency, degree and location.</div></div></div>
-      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:${v >= 0.8 ? 'var(--score-hi)' : v >= 0.5 ? 'var(--score-mid)' : 'var(--bad)'}"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
+      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
   }
   const f = fitOf(J, a);
   const bar = (p) => p.known
-    ? `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${Math.round(p.v * 100)}%"><span style="width:${Math.round(p.v * 100)}%;background:${p.v >= 0.8 ? 'var(--score-hi)' : p.v >= 0.5 ? 'var(--score-mid)' : 'var(--bad)'}"></span></span><span class="num fp-n">${Math.round(p.v * 100)}%</span><span class="fp-note">${esc(p.note)}</span></div>`
+    ? `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${Math.round(p.v * 100)}%"><span style="width:${Math.round(p.v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.v * 100)}%</span><span class="fp-note">${esc(p.note)}</span></div>`
     : `<div class="fp unknown"><span class="fp-l">${esc(p.label)}</span><span class="fbar"></span><span class="num fp-n">n/a</span><span class="fp-note">${esc(p.note)} · not counted</span></div>`;
   const inferred = new Set((f.skills.inferred || []).map((x) => x.term));
   const depth = new Map((f.skills.evidence || []).map((x) => [x.term, x.depth]));
@@ -981,9 +981,10 @@ async function markReviewed(kind) {
 /* ---------- fit helpers (shared by the job page panels) ---------- */
 function fitOf(J, a) { return C.fit(P.data, a, { settings: I.S.settings, role: J.role, track: J.track, h1b: J.h1b, h1bYear: (AI.status && AI.status.h1b && AI.status.h1b.label) || '', lca: J.lca, lcaPeriod: (AI.status && AI.status.lca && AI.status.lca.label) || '', locations: J.locations }); }
 function fitRing(f) {
-  if (f.verdict === 'blocked') return `<span class="ring blocked" style="--p:100" title="Not eligible: ${esc(f.blockers.join('; '))}"><span aria-hidden="true">✕</span><span class="sr">Not eligible</span></span>`;
-  if (f.total === null) return `<span class="ring none" title="Not enough information"><span>—</span></span>`;
-  return `<span class="ring ${I.band(f.total)}" style="--p:${f.total}" title="Fit ${f.total} of 100"><span>${f.total}</span></span>`;
+  /* Not eligible and not enough information are not scores, so they never wear a ring (DESIGN.md §27). */
+  if (f.verdict === 'blocked') return `<span class="ring blocked" role="img" aria-label="Not eligible" title="Not eligible: ${esc(f.blockers.join('; '))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></span>`;
+  if (f.total === null) return `<span class="ring none" role="img" aria-label="No score: not enough information" title="Not enough information"><span aria-hidden="true">—</span></span>`;
+  return I.ringH(f.total, '', 'Fit');
 }
 const ELIG_ICON = { meets: ['ok', '✓', 'Meets'], fails: ['bad', '✕', 'Does not meet'], unknown: ['warn', '?', 'To confirm'], risk: ['warn', '!', 'Risk'], na: ['na', '–', 'Not required'] };
 function eligibilityList(f) {
@@ -1171,7 +1172,7 @@ function fixRef(f) {
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
-  return `<div class="rscore"><div class="kw-head"><span class="ring sm ${r.total === null ? '' : I.band(r.total)}" style="--p:${r.total || 0}"><span>${r.total === null ? '–' : r.total}</span></span>
+  return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
       <div><b>Resume score ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">How ready this page is for this posting: wording and evidence only. Your fit for the job is on the Analyze step.</div></div></div>
     <details class="rs-break" ${r.total !== null && r.total >= 90 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>
     <ul class="rs-parts">${r.parts.filter((x) => x.v !== null).map((x) => `<li><span class="rs-pl">${esc(x.label)} <small>${x.weight}</small></span><span class="bar"><span style="width:${Math.round(x.v * 100)}%"></span></span><span class="rs-pv">${Math.round(x.v * 100)}</span><span class="sub rs-pn">${esc(x.note)}</span></li>`).join('')}</ul></details>
