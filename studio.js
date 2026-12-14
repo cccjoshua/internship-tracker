@@ -920,7 +920,7 @@ function matchPanel(J, a) {
         : `<section class="panel jb-match"><h2>Match</h2><p class="empty">Added by hand, so there is no listing score. Analyze the posting to get a fit score.</p></section>`;
     }
     return `<section class="panel jb-match"><h2>Listing priority <small>what to look at first · not your fit · before analysis</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">From the title, skills named in the posting, H-1B history, recency, degree and location.</div></div></div>
-      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:${v >= 0.8 ? 'var(--score-hi)' : v >= 0.5 ? 'var(--score-mid)' : 'var(--bad)'}"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
+      <div class="fps">${l.parts.filter((p) => p.max > 0).map((p) => { const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship evidence', recency: 'Recency', degree: 'Degree', location: 'Preferred location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:${v >= 0.8 ? 'var(--score-hi)' : v >= 0.5 ? 'var(--score-mid)' : 'var(--bad)'}"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
   }
   const f = fitOf(J, a);
   const bar = (p) => p.known
@@ -1284,7 +1284,7 @@ function rJob() {
   const a = st.job && st.job.analysis, app = J.app;
   const appliedOn = app ? ((app.history || []).find((h) => h.s === 'applied') || {}).d || '' : '';
   const head = `<div class="jb-head"><div class="jb-info">${J.track ? `<span class="chip tag">${esc(J.track)}</span>` : ''}${J.location ? `<span>${esc(J.location.split('; ').slice(0, 3).join('; '))}</span>` : ''}${J.posted ? `<span>Posted ${I.ago(J.posted)}</span>` : ''}${J.deadline ? `<span>Deadline ${I.fmt(J.deadline)}</span>` : ''}${app ? I.stChip(app.status) : ''}</div>
-    <div class="row">${I.link(J.url, 'Posting ↗', 'btn sm ghost')}${app ? `<button class="btn sm" type="button" data-open="${app.id}">Edit application</button>` : `<button class="btn sm" type="button" data-trackl="${esc(J.l.id)}" title="Save to Applications">Save</button><button class="btn sm" type="button" data-appliedl="${esc(J.l.id)}" title="Add to Applications as applied today">Applied ✓</button>`}</div></div>`;
+    <div class="row">${I.link(J.url, 'Posting ↗', 'btn sm ghost')}${app ? `<button class="btn sm" type="button" data-open="${app.id}">Edit application</button>` : `<button class="btn sm" type="button" data-trackl="${esc(J.l.id)}" title="Save to Applications">Save</button><button class="btn sm" type="button" data-appliedl="${esc(J.l.id)}" title="Add to Applications as applied today">Mark applied</button>`}</div></div>`;
   if (st.loading) return `<div class="jb">${head}<div class="panel"><p class="empty">Loading…</p></div></div>`;
   if (LT.key !== J.key) { LT.key = J.key; LT.model = null; LT.notes = null; LT.fit = null; LT.rw = null; LT.showForm = false; }
   if (!LT.model && st.letter && st.letter.current) { LT.model = I.clone(st.letter.current); LT.notes = st.letter.notes || null; letterFit(); }

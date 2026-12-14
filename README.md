@@ -74,6 +74,8 @@ I designed the product, wrote the requirements, chose the filtering rules and sc
 
 Different questions get different numbers, and none of them claims to be an employer's ATS score or a chance of an offer.
 
+On the page the two you see most never look alike: **Fit** is a coloured ring, **listing priority** a grey rounded square.
+
 | Score | Answers | Where it comes from |
 |---|---|---|
 | **A. Listing priority** | Which posting should I look at first? | Freshness, your target tracks and places, skills the posting names, sponsorship signals (`core.js` `score()`; the terminal mirrors it exactly, checked by `tests/test_parity.py`) |

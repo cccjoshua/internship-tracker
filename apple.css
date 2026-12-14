@@ -2037,3 +2037,20 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 @media (max-width:760px){.tsec tr.peeking{background:var(--sel-strong)}.tsec tr.peeking>td{background:transparent}}
 /* Between 1100 and 1279px the preview no longer covers the right side of Applications: the list makes room for it */
 @media (min-width:1100px) and (max-width:1279px){body.peek-open:has(.tsec,.board) main{padding-right:calc(440px + 24px)}}
+
+/* ---- 0.16 review: two scores, two shapes (DESIGN.md §27) ----
+   Fit (your Profile against the full posting) stays a coloured ring. Listing priority (an estimate from the listing
+   alone) is a grey rounded square with no arc: a different shape, not only a thinner line, so the two never read alike
+   in the queue, the listings or Applications. The same two marks form the legend wherever both can appear. */
+.ring.pri{border-radius:10px;background:var(--fill);box-shadow:none}
+.ring.pri>span{border-radius:8px;background:transparent;color:var(--muted);font-weight:500}
+.ring.pri.b1{background:var(--fill-2);box-shadow:none}
+.ring.pri.b1>span{color:var(--ink);font-weight:600}
+.legend .lg-pri{border-radius:3px;background:var(--fill-2);box-shadow:none}
+.q-leg{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+.a-top>h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+/* A rate from under 10 decided applications is shown as a count: "2 of 3", never a headline percentage. */
+.outcomes b small.of{font-size:15px;font-weight:500;color:var(--muted)}
+/* Waiting for a reply: the filled part was #C7C7CC on a near-identical grey track, so a 0 read like a full bar. */
+.ins-age .fbar{background:var(--fill-3)}
+.ins-age .fbar span{background:color-mix(in srgb,var(--ink) 42%,var(--surface))}
