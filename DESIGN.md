@@ -292,3 +292,17 @@ Reviewed against Apple's own apps and well-regarded product sites, the yellow of
 **Quiet controls.** Secondary buttons are gray with ink labels, as in macOS; only the one primary action per view is blue. Row actions in lists are gray until the row is hovered or selected, so a list of rows is not a column of blue capsules. "Tailor first" is a gray chip, "New" and "keywords you can add" are soft blue, a date due soon is bold ink (as in Reminders) and an overdue one is red. The sidebar's attention badge is blue.
 
 **Icons.** Status glyphs (checkmark, xmark, exclamationmark, questionmark, minus) are SF Symbols-style strokes of one weight, drawn as SVG or CSS masks, never text characters whose shape depends on the font. Each status keeps one glyph everywhere, and a word sits beside it.
+
+## 29. Review fixes and the accessibility gate (Dec 14, 2026)
+
+A design review (usability, hierarchy, consistency) and two audits (WCAG 2.2 AA, design tokens) before release.
+
+**Insights.** One page, one stated basis per number: Results follow the 30 days / 90 days / Season control; the Plan says outright that its pace is the last 4 weeks and its rate the whole season, with the decided count. A "too few to tell" tile points to Season when the season has enough. When most of a period is "too early", the Results bar shows only what has a result and says the rest in words, instead of a bar of hatching. The weekly chart's axis fits the data; a goal far above it is named ("Goal 30/week, above this scale") instead of squashing the bars, and its legend entry appears only when the line is drawn. Outcome colors are keyed once, in Results. The reading note is a "How to read this chart" disclosure. A base-resume change is marked in neutral ink: it is an event, not a warning.
+
+**Lists.** Every row action is gray until its row is hovered or open, the next step for a saved job included. Dividers are straight hairlines inset to the text. Every queue row has the same three lines (company, role, then deadline, saved date or location), and the queue's subtitle says how it is actually ordered.
+
+**Empty states.** Centered: an outline icon, one line of purpose, one primary action. Contacts can be added from the Contacts page: pick the application, and its contact form opens.
+
+**Accessibility gate.** `npm run test:a11y` runs axe-core (WCAG 2.0–2.2 A/AA) over 12 views in Light, Dark and Increase Contrast and fails on any violation. Accessible names contain the visible text (2.5.3); controls are at least 24px (2.5.8); every row control shows a focus ring; nothing scrolls sideways at 200% zoom.
+
+**Tokens.** Dead rules for the old legend and outlined rings are removed; one-off dark blues are the `--tint-text` token; the type scale is 11 / 12 / 13 / 15 / 17 / 22 / 28.

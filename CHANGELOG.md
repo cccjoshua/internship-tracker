@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.18.0 · Review fixes and an accessibility gate (Dec 14, 2026)
+DESIGN.md §29.
+- **Insights you can trust at a glance.** The Plan states its basis (pace from the last 4 weeks, rate from the season); "too few to tell" tiles point to Season; a period that is mostly "too early" no longer draws a bar of hatching; the weekly chart's axis fits your data and names a goal above it; outcome colors are keyed once; a resume change is marked in neutral ink.
+- **Quieter lists.** Every row action is gray until hovered, straight inset dividers, three lines per queue row, and a subtitle that matches the real order.
+- **Contacts.** Add a contact from the Contacts page; a centered empty state with one primary action.
+- **Accessibility.** New `npm run test:a11y`: axe-core finds 0 WCAG 2.2 AA violations across 12 views in Light, Dark and Increase Contrast. Fixed accessible names that did not include the visible text, 24px minimum targets, focus rings on queue rows.
+- Design tokens tidied (dead rules removed, one-off colors folded into tokens, one type scale). README screenshots regenerated.
+
 ## 0.17.0 · One accent, quiet controls (Dec 14, 2026)
 DESIGN.md §28.
 - **One accent color.** Apple blue is the only accent: actions, selection, focus and strong scores (blue arc with a soft blue disc). Yellow is gone; orange is back only for warnings, always with an exclamation mark or a word.

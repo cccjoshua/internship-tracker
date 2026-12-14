@@ -784,7 +784,8 @@ const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa
 function weekSvg(width) {
   const { wk, goalW } = UI.week || { wk: [], goalW: 0 }; if (!wk.length) return '';
   const N = wk.length, last = N - 1, hasR = wk.some((w) => 'r' in w);
-  const mx = Math.max(goalW, ...wk.map((w) => Math.max(w.c, w.r || 0))), top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2;
+  /* The axis fits the data, not the goal: a goal far above the bars would squash them into the bottom third. */
+  const dmx = Math.max(...wk.map((w) => Math.max(w.c, w.r || 0))), mx = goalW && goalW <= dmx * 1.25 ? Math.max(goalW, dmx) : dmx, top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2, goalIn = goalW && goalW <= top;
   const W = Math.max(280, Math.round(width)), H = 160, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
   const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (UI.week.stacked ? `. Reached an assessment or interview: ${wk.map((w) => w.seg.adv).join(', ')}` : '') + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
   /* With selectable weeks the chart is a group of buttons, not a picture (an image cannot hold controls). */
@@ -813,7 +814,8 @@ function weekSvg(width) {
     wk.forEach((w, i) => { if (w.r) svg += `<circle class="prog-d" cx="${cx(i)}" cy="${y(w.r)}" r="3"/>`; });
   }
   for (const m of (UI.week.marks || [])) { const x = cx(m.i) - bw / 2; svg += `<g class="mark"><title>${fmt(m.d)}: ${m.what.join(', ')} changed</title><line x1="${x}" x2="${x}" y1="${T - 4}" y2="${T + ph}"/><path d="M${x - 4} ${T - 10}h8l-4 6z"/></g>`; }
-  if (goalW) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
+  if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
+  else if (goalW) svg += `<text class="goal-l" x="${W - Rp}" y="${T - 6}" text-anchor="end">Goal ${goalW}/week, above this scale</text>`;
   return svg + '</svg>';
 }
 function fitChart() {
@@ -851,7 +853,7 @@ R.dashboard = () => {
   const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
   const qli = (x) => x.kind === 'app'
     ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + x.a.id}"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek" aria-expanded="${UI.peek === 'l:' + x.l.id}"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
+    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek" aria-expanded="${UI.peek === 'l:' + x.l.id}"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : '', !x.l.deadline && !x.l.permit ? esc(firstLoc(x.l.location) || '') : ''])}</button>${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
   const QMAX = 8, shownQ = picks.slice(0, QMAX);
   /* Row actions are never filled (DESIGN.md §6); the queue order already puts the next action first. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x) => qli(x)).join('')}</ul>
@@ -876,7 +878,7 @@ R.dashboard = () => {
   const wDone = appliedThisWeek(), wG = goalW || 10;
   const due3 = items.filter((i) => i.n <= 3), overdue = due3.filter((i) => i.n < 0 && !i.fu).length;
   const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono"><button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;
-  const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n} of ${g}, edit ${k} goal">${n}<span>/${g}</span></button>`;
+  const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${g}, edit your ${k} goal">${n}<span>/${g}</span></button>`;
   const meter = (n, g) => `<span class="meter${n >= g ? ' done' : ''}" aria-hidden="true"><i style="width:${Math.min(100, n / g * 100)}%"></i></span>`;
   /* One quiet status line instead of hero tiles: today's pace, the week, what needs you, what you saved. */
   const strip = `<div class="strip" role="group" aria-label="Today">
@@ -916,7 +918,7 @@ R.dashboard = () => {
   return `<div class="dashwrap">
   ${strip}
   <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length <= 4 ? 'res-right' : 'res-left'}">
-    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A ring is your Fit, measured by analysis; “~62” is an estimate from the listing alone.">${plural(picks.length, 'pick')} · deadlines first</small></h2>${topPanel}</section>
+    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A ring is your Fit, measured by analysis; “~62” is an estimate from the listing alone.">${plural(picks.length, 'pick')} · ${picks.some((x) => (x.a || x.l).deadline) ? 'deadlines first' : 'saved jobs first, then new listings'}</small></h2>${topPanel}</section>
     ${attPanel}
     ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
       /* The same outcomes as Insights (DESIGN.md §20), so the cells add up to the number sent. */
@@ -956,11 +958,18 @@ function contactList() {
   }
   return out.sort((x, y) => (y.due - x.due) || ((x.n ?? 1e9) - (y.n ?? 1e9)) || String(y.c.contacted || '').localeCompare(String(x.c.contacted || '')) || String(x.c.name || '').localeCompare(String(y.c.name || '')));
 }
+/* Add a contact from the Contacts page: choose the application it belongs to, then the contact form opens there. */
+function contactAdder(primary) {
+  const A = S.apps.slice().sort((x, y) => (CLOSED.includes(x.status) - CLOSED.includes(y.status)) || String(x.company).localeCompare(String(y.company)));
+  if (!A.length) return `<div class="row"><button class="btn${primary ? ' primary' : ''}" type="button" data-action="new-app">Add an application first</button></div>`;
+  return `<div class="row c-adder"><label class="sr" for="c-app">Application for the new contact</label><select id="c-app">${A.map((a) => `<option value="${a.id}">${esc(a.company)} · ${esc(a.role)}</option>`).join('')}</select><button class="btn${primary ? ' primary' : ' sm'}" type="button" data-action="add-contact">Add contact</button></div>`;
+}
 R.contacts = () => {
   const all = contactList();
-  if (!all.length) return `<div class="panel empty-panel"><h2>No contacts yet</h2><p class="sub">Add the people you meet to an application: recruiters, referrals, alumni, interviewers. Open an application, then <b>Contacts</b> › <b>Add contact</b>. They all appear here, with follow-up dates and who referred you.</p><div class="row"><a class="btn" href="#${appsView()}">Open Applications</a></div></div>`;
+  if (!all.length) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 6.5a3 3 0 0 1 0 6M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>
+    <h2>No contacts yet</h2><p class="sub">Recruiters, referrals, alumni and interviewers you meet, with follow-up dates and who referred you.</p>${contactAdder(true)}</div>`;
   const f = CF[S.ui.cf] ? S.ui.cf : 'all', rows = all.filter(CF[f][1]);
-  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show contacts">${Object.entries(CF).map(([k, [l, fn, tip]]) => `<button type="button" data-cf="${k}" aria-pressed="${k === f}" title="${tip}">${l}<span class="c">${all.filter(fn).length}</span></button>`).join('')}</div><span class="grow"></span><span class="sub">Edit a person inside their application</span></div>`;
+  const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show contacts">${Object.entries(CF).map(([k, [l, fn, tip]]) => `<button type="button" data-cf="${k}" aria-pressed="${k === f}" title="${tip}">${l}<span class="c">${all.filter(fn).length}</span></button>`).join('')}</div><span class="grow"></span>${contactAdder(false)}</div>`;
   const ago = (d) => { const n = -daysFrom(d); return n <= 0 ? 'today' : n + 'd ago'; };
   const cols = [['name', 'Name'], ['co', 'Company · Role'], ['last', 'Last contacted'], ['fu', 'Follow up'], ['ref', 'Referred'], ['', '']];
   const tr = ({ c, a, n, due }) => `<tr><td class="co"><button type="button" data-open="${a.id}" title="Open ${esc(a.company)} to edit ${esc(c.name || 'this contact')}">${esc(c.name || c.email || 'Unnamed')}</button><span class="sub2">${esc(c.title || '')}</span></td>
@@ -1039,18 +1048,22 @@ R.insights = () => {
   if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application. Mark one as applied from Applications or a job page.</p></div>`;
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
-  const c = insStats(cur), p = prev ? insStats(prev) : null;
+  const c = insStats(cur), p = prev ? insStats(prev) : null, season = insStats(appliedA);
+  const seeSeason = k !== 'all' && season.dec >= RATE_MIN_N ? ' · see Season' : '';
   const seg = `<div class="segctl ins-seg" role="group" aria-label="Period">${INS_PERIODS.map(([x, l]) => `<button type="button" data-insp="${x}" aria-pressed="${x === k}">${l}</button>`).join('')}</div>`;
   const tile = (v, l, d, tip, cls) => `<div role="listitem" title="${esc(tip)}"${cls ? ` class="${cls}"` : ''}><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
   /* One bar, four parts: the whole period at a glance, with the counts in the legend. */
-  const mix = c.n ? `<div class="omix" role="img" aria-label="${OUTCOMES.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${OUTCOMES.map(([o, l, col]) => c[o] ? `<span style="flex:${c[o]};background:${col}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>
+  /* When most of the period is still "too early", a bar of hatching says nothing: draw only what has a result, and say the rest in words. */
+  const mostlyEarly = c.n && c.early > c.n / 2, decN = c.n - c.early, barO = OUTCOMES.filter(([o]) => !(mostlyEarly && o === 'early'));
+  const mix = c.n ? `${!mostlyEarly || decN ? `<div class="omix" role="img" aria-label="${barO.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${barO.map(([o, l, col]) => c[o] ? `<span style="flex:${c[o]};background:${col}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>` : ''}
+    ${mostlyEarly && decN ? `<p class="omix-note">The bar shows the ${plural(decN, 'application')} with a result; the other ${c.early} are too early to tell.</p>` : ''}
     <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
   const kpis = `<div class="outcomes ins-kpi" role="list">
     ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
     ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'reached an assessment or interview', rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
-      : tile('—', 'reached an assessment or interview', c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet', `A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
+      : tile('—', 'reached an assessment or interview', (c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
     ${c.dec >= RATE_MIN_N ? tile(pct0(c.rejR), 'rejected', `${c.rej} of ${c.dec} decided`, 'A reply, but not progress')
-      : tile('—', 'rejected', c.dec ? `${c.rej} of ${c.dec} decided · too few to tell` : 'none decided yet', `A rate appears from ${RATE_MIN_N} decided applications.`)}
+      : tile('—', 'rejected', (c.dec ? `${c.rej} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications.`)}
     ${tile(c.med === null ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
     ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
     ${mix}`;
@@ -1077,8 +1090,8 @@ R.insights = () => {
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
   const activity = `<section class="panel chart"><h2>Applications by week sent <small>last 12 weeks · ${last4} in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? '<span><i class="dash"></i>Weekly goal</span>' : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
-    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<p class="hint">Each bar is one week’s applications, coloured by what has happened to them since; select a bar to see them. Recent weeks are mostly “too early”, so read results from the older weeks${marks.length ? ', and compare the weeks before and after a resume change' : ''}.</p>`}</section>`;
+    <div class="legend">${c.n ? '<span class="sub">Colors as in Results</span>' : OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW && UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? '<span><i class="dash"></i>Weekly goal</span>' : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications, colored by what has happened to them since; select a bar to see them. Recent weeks are mostly “too early”, so read results from the older weeks${marks.length ? ', and compare the weeks before and after a resume change' : ''}.</p></details>`}</section>`;
   /* Waiting for a reply, by age: what to follow up on and what to close. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
   const age = (a) => sentAge(a);
@@ -1132,10 +1145,10 @@ function planPanel(appliedA) {
   const line1 = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace: about <b>${next}</b> more in the next 4 weeks${s.early ? `, plus ${s.early} still too early to tell` : ''}.`;
   const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
     : s.dec < RATE_MIN_N ? `${plural(s.dec, 'application has', 'applications have')} been decided so far (${s.adv} reached an assessment or interview). A projection appears from ${RATE_MIN_N}, when one reply no longer swings the rate.`
-    : s.adv ? `At your rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
-    : `None of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. More of the same is unlikely to change that: change what you send (see What is linked to progress below) before adding volume.`;
+    : s.adv ? `At your season rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
+    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. More of the same is unlikely to change that: change what you send (see What is linked to progress below) before adding volume.`;
   const need = s.dec >= RATE_MIN_N && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
-  return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks, from your own numbers</small></h2>
+  return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks · pace from the last 4 weeks, rate from the whole season (${plural(s.dec, 'decided application')})</small></h2>
     <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
 }
 /* Data check: the gaps that make the numbers above less accurate, each with a way to fix it. */
@@ -1659,7 +1672,7 @@ function primaryFor(ref, cls = 'btn sm') {
   const [k, id] = ref.split(':');
   if (k === 'l') return `<button class="${cls}" type="button" data-trackl="${esc(id)}" title="Save to your applications. Undo is available.">Save</button>`;
   const a = S.apps.find((x) => x.id === id); if (!a) return '';
-  if (a.status === 'saved') { const [nl, step, tip] = nextStep(a); return `<a class="${cls} tint" href="${jobHref(a.id, step)}" title="${esc(tip)}">${nl}</a>`; }
+  if (a.status === 'saved') { const [nl, step, tip] = nextStep(a); return `<a class="${cls}" href="${jobHref(a.id, step)}" title="${esc(tip)}">${nl}</a>`; }
   return `<a class="${cls}" href="${jobHref(a.id)}" title="Job page: analysis, resume and cover letter">Open</a>`;
 }
 const peekCls = (ref) => UI.peek === ref ? ' peeking' : '';
@@ -2600,6 +2613,8 @@ document.addEventListener('click', (e) => {
   if (act) {
     const k = act.dataset.action;
     if (k === 'close') return closeDrawer();
+    if (k === 'add-contact') { const id = ($('#c-app') || {}).value; if (!id) return; openDrawer(id); const d = $('#drawer details.dsec:has(#contacts)'); if (d) d.open = true; const b = $('#drawer [data-add="contact"]'); if (b) b.click(); return; }
+    if (k === 'new-app') { openDrawer(null); return; }
     if (k === 'show-saved') { S.ui.stage = 'todo'; S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); return go('table'); }
     if (k === 'pick-import') { $('#fileImport').value = ''; return $('#fileImport').click(); }
     if (k === 'pick-restore') { $('#fileRestore').value = ''; return $('#fileRestore').click(); }

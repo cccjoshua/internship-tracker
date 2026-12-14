@@ -95,7 +95,7 @@ h1{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.022em}
 .nav .n{font-size:12px;font-weight:600;color:var(--muted);background:var(--fill);border-radius:999px;padding:0 7px;min-width:22px;text-align:center;line-height:19px}
 .nav .n:empty{display:none}
 .nav a[aria-current="page"] .n{color:var(--muted)}
-.nav .n.hot{background:var(--hl);color:#1D1D1F}
+.nav .n.hot{background:var(--accent);color:var(--accent-ink)}
 .rail-foot{border-top:.5px solid var(--hair);color:var(--faint)}
 
 /* ---------------------------------------------------------------- canvas */
@@ -1004,7 +1004,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
    Reference alignment: Apple DESIGN.md from VoltAgent/awesome-design-md
    (copy in docs/reference/apple-DESIGN.md). Last layer, so it wins over the rules above.
    - Colour: a single Action Blue (#0066CC light, #2997FF on dark) for links, outline pills and
-     selection; #0071E3 for the solid focus ring. Dark mode = true black canvas + #272729 tiles.
+     selection; #0071E3 for the solid focus ring. Dark mode = true black canvas + #1C1C1E tiles (0.16.0).
    - Depth: no shadows on cards. Cards sit on a 1px hairline; shadow stays on floating layers only.
    - Shape: three radii and the pill. 8 compact controls · 11 rows and small cards · 18 panels,
      sheets and dialogs · capsule for buttons, segmented controls and search.
@@ -1146,7 +1146,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 /* A Fit ring (analyzed: your Profile against the posting) is solid-edged and labelled; a listing priority is not */
 /* "FIT" sits inside the ring under the number, so it never spills into the next row */
 .ring.fit>span{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.ring.fit .rk-fit{font:600 7px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);font-style:normal;margin-top:1px}
 
 /* Listing rows: company + role stay inside their column (they used to run under the next column when long).
    Up to two lines, then an ellipsis; the full title is in the tooltip. */
@@ -1224,7 +1223,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .a-att .att-h:first-child{margin-top:0}
 .todo-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .todo-l li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:11px;background:var(--fill-3);font-size:13px;line-height:1.4}
-.todo-l li.warn{box-shadow:inset 3px 0 0 var(--warn,#C93400)}
+.todo-l li.warn{box-shadow:inset 3px 0 0 var(--warn)}
 .todo-l li.info{box-shadow:inset 3px 0 0 var(--tint)}
 .todo-l li > span{min-width:0}
 .todo-l li .btn{flex:none}
@@ -1308,10 +1307,6 @@ input[type=number]{min-height:28px}
 
 /* ---- Dec 2026 review: one look per score, outcomes at a glance, diagnostics folded ---- */
 /* Listing priority is an estimate: an outlined circle with no arc. Fit keeps the coloured arc and its FIT label. */
-.ring.pri{background:none;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-.ring.pri>span{background:transparent;color:var(--muted);font-weight:500}
-.ring.pri.b1{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 55%,var(--line-strong))}
-.ring.pri.b1>span{color:var(--ink)}
 .outcomes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 2px}
 .outcomes>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 60%,transparent)}
 .outcomes b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
@@ -1336,8 +1331,6 @@ details.panel[open]>summary{margin-bottom:8px}
    plain circle = priority estimate. A small legend sits in the queue header. */
 .legend{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:4px;vertical-align:-1px}
-.legend .lg-fit{background:conic-gradient(var(--tint) 70%,var(--fill-2) 0);-webkit-mask:radial-gradient(circle,transparent 2.5px,#000 3px);mask:radial-gradient(circle,transparent 2.5px,#000 3px)}
-.legend .lg-pri{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 /* "Posting says" links: 4.28:1 (light) and 4.14:1 (dark) were under 4.5:1; a touch toward the ink colour passes in both. */
 .el-q > summary{color:color-mix(in srgb,var(--accent-text) 82%,var(--ink))}
 /* Targets at least 24 by 24 px (WCAG 2.5.8): the goal counters and the preview zoom segments. */
@@ -1377,8 +1370,8 @@ body:has(#view .btn.primary) #addBtn{background:var(--sel);color:var(--accent-te
 body:has(#view .btn.primary) #addBtn:hover{background:var(--sel-strong);filter:none}
 /* Secondary text a shade deeper in light mode so it stays at 4.5:1 on grey cards and the page background. */
 :root{--btn2-text:#0058B0}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--btn2-text:#85C4FF}}
-:root[data-theme="dark"]{--btn2-text:#85C4FF}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--btn2-text:var(--tint-text)}}
+:root[data-theme="dark"]{--btn2-text:var(--tint-text)}
 .btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger),.btn:not(.primary):not(.plain):not(.ghost):not(.icon):not(.danger):hover,
 body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 
@@ -1503,8 +1496,8 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 .card .qacts .btn.plain{flex:0 0 auto;justify-content:flex-start}
 .card .qacts > :last-child{flex:0 0 auto}
 /* dark: small link buttons on the tinted step hero need a lighter blue for 4.5:1 */
-:root[data-theme="dark"] .step-hero .linkbtn{color:#64B5FF}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .step-hero .linkbtn{color:#64B5FF}}
+:root[data-theme="dark"] .step-hero .linkbtn{color:var(--tint-text)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .step-hero .linkbtn{color:var(--tint-text)}}
 
 /* ---- New listings: status line and rows (scan at 1024–1440) ---- */
 .inbox-head .ih-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 auto 0 0;color:var(--muted);font-size:13px;min-width:0}
@@ -1712,7 +1705,6 @@ details.why[open]>summary::before,details.pf-todo[open]>summary::before{transfor
 .legend{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .legend i+*,.legend i{margin-left:2px}
 .inbox-head .legend{color:var(--muted);font-size:12px;gap:4px}
-.inbox-head .legend .lg-pri{margin-left:8px}
 @media (prefers-reduced-motion:reduce){details.why>summary::before,details.pf-todo>summary::before{transition:none}}
 /* Pay and offers (Dec 12, 2026) */
 .pay{font-variant-numeric:tabular-nums}
@@ -1880,7 +1872,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .omix-l b{color:var(--ink);font-weight:600;margin-left:2px}
 .ins-kpi>div.pos b{color:color-mix(in srgb,var(--st-oa) 72%,var(--ink))}
 .chartbox .stk rect{shape-rendering:crispEdges}
-.ins-plan p{margin:0 0 6px;font-size:14px;line-height:20px;color:var(--ink);text-wrap:pretty}
+.ins-plan p{margin:0 0 6px;font-size:15px;line-height:22px;color:var(--ink);text-wrap:pretty}
 .ins-plan p b{font-variant-numeric:tabular-nums}
 .ins-plan .hint{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .ins-fp td.fpc{min-width:260px}
@@ -2115,3 +2107,35 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 .kit-warn li::before{margin-right:6px;vertical-align:-1px}
 .act.blocked::before{margin-right:5px;vertical-align:-1px}
 .kit-ic svg,.ck-i svg,.el-i svg,.sn svg{display:block}
+
+/* ---- 0.18.0: review fixes (DESIGN.md §29) ---- */
+/* A base-resume change is an event, not a warning: neutral ink, not orange */
+.chartbox .mark line{stroke:var(--muted)!important}
+.chartbox .mark path{fill:var(--muted)!important}
+.legend i.mk{border-top-color:var(--muted)!important}
+.omix-note{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.chart-why{margin-top:10px}
+.chart-why p{margin:6px 0 0;font-size:13px;color:var(--muted);max-width:72ch}
+/* List rows: straight hairline dividers inset to the text, never the curved top of a rounded row */
+.tmatch li,.todo li{position:relative;border-top:0!important}
+.tmatch li+li::before,.todo li+li::before{content:"";position:absolute;left:12px;right:12px;top:0;height:.5px;background:var(--line);pointer-events:none}
+.tmatch li.peeking::before,.tmatch li.peeking+li::before,.todo li.peeking::before,.todo li.peeking+li::before,
+.tmatch li:hover::before,.tmatch li:hover+li::before,.todo li:hover::before,.todo li:hover+li::before{opacity:0}
+/* Every row action is quiet until its row is hovered or open */
+.tmatch li:hover .lacts .s-main .btn,.tmatch li.peeking .lacts .s-main .btn{background:var(--sel);color:var(--accent-text)}
+/* The More button keeps a 32px hit area (WCAG 2.5.8) */
+.more-btn{min-width:32px;min-height:32px}
+/* Empty states: centered, one line of purpose, one primary action */
+.empty-panel.center{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px}
+.empty-panel.center .ep-ic{color:var(--tertiary);margin-bottom:12px}
+.empty-panel.center .sub{max-width:420px;margin:0 auto}
+.empty-panel.center .row{justify-content:center}
+.c-adder{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.c-adder select{max-width:280px}
+/* WCAG 2.2 target size (2.5.8, 24px) and a visible focus on every row control */
+.strip .sv{min-width:24px;min-height:28px;text-align:center}
+.contacts-t td button,.ctab td button,table td button[data-open]{min-height:24px}
+.switch input[type=checkbox]{width:40px;height:24px}
+.switch input[type=checkbox]::after{width:20px;height:20px}
+.tmatch .what:focus-visible,.lrow .what:focus-visible,.todo .what:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:6px;box-shadow:none}
+.t-contacts td.co>button,.t-contacts td button.linkbtn{min-height:24px}

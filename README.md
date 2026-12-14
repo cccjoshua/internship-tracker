@@ -169,6 +169,7 @@ python3 -m unittest discover -s tests          # server, fetcher, Claude endpoin
 node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js
 npm ci && npx playwright install chromium      # once, for the browser tests
 tests/e2e/run.sh                               # full flow in Chromium on throwaway demo data with stubbed Claude
+npm run test:a11y                              # axe-core WCAG 2.2 AA scan of 12 views in Light, Dark and Increase Contrast
 ```
 
 - `tests/fixtures/jobs.json` is a fixed set of synthetic postings: eligible, weak, ineligible for five different reasons, and too thin to score. Its labels are provisional judgments written during the review. Tests check verdicts, ranking order, score ranges, monotonicity and determinism.
