@@ -505,3 +505,48 @@ test('work authorization plan: CPT limit, OPT and STEM OPT windows, H-1B seasons
   assert.ok(!o.items.some((i) => i.key === 'stem'));
   assert.deepEqual(C.workAuthPlan({ status: 'Other', programEnd: '2028-05-15' }, '2026-12-11').items, []);
 });
+
+test('preferred places match whole words; a state code matches only as a state', () => {
+  const loc = (where, places) => C.components(L({ locations: [where] }), { places }, '2026-10-28').v.location;
+  assert.equal(loc('Sunnyvale, CA', ['CA']), 1);
+  assert.equal(loc('Los Angeles, California', ['CA']), 1);
+  assert.equal(loc('Chicago, IL', ['CA']), 0.5);       // was a hit: the "ca" in "Chicago"
+  assert.equal(loc('Sunnyvale, CA', ['NY']), 0.5);     // was a hit: the "ny" in "Sunnyvale"
+  assert.equal(loc('San Francisco, CA', ['CO']), 0.5); // was a hit: the "co" in "Francisco"
+  assert.equal(loc('Houston, Texas', ['TX']), 1);
+  assert.equal(loc('Remote in USA', ['Remote']), 1);
+  assert.equal(loc('Remote in USA', ['IN']), 0.5);     // Indiana, not the word "in"
+  assert.equal(loc('Seattle, WA', ['Seattle']), 1);
+});
+
+test('fit location: a non-U.S. place is not inside a "United States" region', () => {
+  const P = { preferences: { regions: ['United States'] } };
+  const at = (place) => C.fit(P, { location: { workMode: 'onsite', places: [place] } }, { settings: { places: ['Remote'] }, role: 'Data Analyst Intern' }).parts.find((p) => p.k === 'location').v;
+  assert.equal(at('Boston, MA'), 0.7);
+  assert.equal(at('London, UK'), 0.3); // two letters after a comma used to read as a U.S. state
+});
+
+test('degree: a quote that names your level never yields "Not eligible" on the list alone', () => {
+  const P = { preferences: { degreePursuing: 'Master', degreesHeld: ['Bachelor'] } };
+  const deg = (levels, evidence) => C.fit(P, { audience: { degreeLevels: levels, evidence } }, { role: 'Data Analyst Intern' }).eligibility.find((e) => e.key === 'degree').status;
+  assert.equal(deg(['Bachelor'], 'Pursuing a BS or MS in Computer Science'), 'unknown');
+  assert.equal(deg(['Bachelor'], "Open to students pursuing a Bachelor's degree"), 'fails');
+  assert.equal(deg(['Bachelor'], 'Pursuing a BS; proficiency in MS Excel'), 'fails'); // MS Excel is not a degree
+  assert.equal(deg(['Bachelor', 'Master'], 'BS or MS'), 'meets');
+});
+
+test('outcome insights: leads are corrected for many comparisons (Holm), so a borderline gap is not named', () => {
+  const app = (o) => Object.assign({ status: 'applied', history: [{ s: 'applied', d: '2026-10-10' }], posted: '2026-10-08', contacts: [] }, o);
+  const rej = (o) => app(Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'rejected', d: '2026-10-20' }] }, o));
+  const oa = (o) => app(Object.assign({ status: 'oa', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'oa', d: '2026-10-14' }] }, o));
+  // 5 of 7 vs 0 of 6 is p = 0.021 alone, but it is the best and worst of three tracks (three pairs): not named
+  const apps = [...Array(5)].map(() => oa({ track: 'DA' })).concat([...Array(2)].map(() => rej({ track: 'DA' })),
+    [...Array(6)].map(() => rej({ track: 'SWE' })), [...Array(2)].map(() => oa({ track: 'DE' })), [...Array(3)].map(() => rej({ track: 'DE' })));
+  const r = C.outcomeInsights(apps, {});
+  const tr = r.levers.find((x) => x.key === 'track');
+  assert.ok(C.fisherP(5, 2, 0, 6) < 0.05);
+  assert.equal(tr.lead, null);
+  // a clear gap still shows: 8 of 8 vs 0 of 8
+  const clear = C.outcomeInsights([...Array(8)].map(() => oa({ track: 'DA' })).concat([...Array(8)].map(() => rej({ track: 'SWE' }))), {});
+  assert.equal(clear.levers.find((x) => x.key === 'track').lead.k, 'DA');
+});

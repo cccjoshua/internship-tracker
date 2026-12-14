@@ -139,6 +139,22 @@
   const listingIsInternship = (l) => l.source === 'simplify' || /\bintern(ship)?s?\b|\bco-?op\b/i.test(String(l.role || ''));
   const locationsOf = (l) => Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location ? [l.location] : []);
   const num = (x, d) => { const n = Number(x); return Number.isFinite(n) ? n : d; };
+  /* A preferred place matches a job location as a whole word, never inside another word. A two-letter U.S. state code
+     matches only as a state (", CA" or "California"): "CA" no longer matches the "ca" in "Chicago", "NY" the "ny" in
+     "Sunnyvale", or "CO" the "co" in "San Francisco". Mirrors fetcher.place_hit (tests/test_parity.py). */
+  const STATE_NAMES = { al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california', co: 'colorado', ct: 'connecticut', de: 'delaware',
+    dc: 'district of columbia', fl: 'florida', ga: 'georgia', hi: 'hawaii', id: 'idaho', il: 'illinois', in: 'indiana', ia: 'iowa', ks: 'kansas', ky: 'kentucky',
+    la: 'louisiana', me: 'maine', md: 'maryland', ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri', mt: 'montana',
+    ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey', nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio',
+    ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina', sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah',
+    vt: 'vermont', va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming' };
+  const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function placeHit(place, loc) {
+    const p = String(place || '').toLowerCase().trim(), x = String(loc || '').toLowerCase();
+    if (!p) return false;
+    if (STATE_NAMES[p]) return new RegExp(',\\s*' + p + '\\b').test(x) || new RegExp('\\b' + STATE_NAMES[p] + '\\b').test(x);
+    return new RegExp('(^|[^a-z0-9])' + reEsc(p) + '($|[^a-z0-9])').test(x);
+  }
 
   function settingsOf(s) {
     s = s || {};
@@ -190,7 +206,7 @@
 
     const places = s.places.map((p) => String(p).toLowerCase().trim()).filter(Boolean);
     const locs = locationsOf(l).map((x) => String(x).toLowerCase());
-    const hit = locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
+    const hit = locs.some((x) => places.some((p) => placeHit(p, x)));
     const location = hit ? 1.0 : 0.5;
 
     /* Outside the U.S. (every place names another country): CPT/OPT do not apply, so it needs a local work permit
@@ -348,6 +364,10 @@
   const MIN_COVERAGE = 0.6, BLOCKED_CAP = 35, IMPLIED_CREDIT = 0.5, SKILL_PRIOR = 0.5, SKILL_PRIOR_W = 2;
   /* An eligible job with a sponsorship risk (an internship that will not sponsor later) stays below the 75 "strong fit" band. */
   const RISK_CAP = 70;
+  /* A degree level named in the posting's own wording (the audience quote). "MS Office" / "MS Excel" are not degrees. */
+  const DEGREE_SAID = { Bachelor: /\b(bachelor'?s?|undergrad(uate)?s?|b\.?s\.?|b\.?a\.?)\b(?!\s*(office|excel|word))/i,
+    Master: /\b(master'?s?|graduate (students?|degree|program)|m\.?s\.?)\b(?!\s*(office|excel|word|sql|access|teams|azure|project))/i,
+    PhD: /\b(ph\.?\s?d|doctoral|doctorate)\b/i, MBA: /\bmba\b/i };
   const ALIAS = {
     'database systems': 'databases', 'relational databases': 'databases', 'database': 'databases', 'dbms': 'databases',
     js: 'javascript', 'node': 'node.js', nodejs: 'node.js', ts: 'typescript', py: 'python', postgres: 'postgresql', ml: 'machine learning',
@@ -570,6 +590,12 @@
     if (!levels.length) { v.education = null; notes.education = 'Degree not stated'; eligibility.push(elig('degree', 'Degree level', 'na', 'The posting does not state a degree level')); }
     else if (!pursuing) { v.education = null; notes.education = `${levels.join(' / ')} · add your degree in Profile`; eligibility.push(elig('degree', 'Degree level', 'unknown', `Asks for ${levels.join(' / ')}; your Profile does not say which degree you are pursuing`, au.evidence)); }
     else if (levels.indexOf(pursuing) >= 0) { v.education = 1; notes.education = `${levels.join(' / ')} accepted`; eligibility.push(elig('degree', 'Degree level', 'meets', `${pursuing}'s is accepted`, au.evidence)); }
+    else if (DEGREE_SAID[pursuing] && DEGREE_SAID[pursuing].test(String(au.evidence || ''))) {
+      /* The model's own quote names your level ("Pursuing a BS or MS") while its list leaves it out: the extraction
+         contradicts itself, so this is a question for you, never a "Not eligible" on its word alone. */
+      v.education = null; notes.education = `${levels.join(' / ')} listed, but the posting's wording also names a ${pursuing}'s`;
+      eligibility.push(elig('degree', 'Degree level', 'unknown', `Claude listed ${levels.join(' / ')} only, but the quoted wording also names a ${pursuing}'s degree. Check the posting`, au.evidence));
+    }
     else if (levels.some((l) => held.indexOf(l) >= 0)) { v.education = 0; notes.education = `Only ${levels.join(' / ')} students; you are in a ${pursuing}'s`; eligibility.push(elig('degree', 'Degree level', 'fails', `Only for ${levels.join(' / ')} students; you are pursuing a ${pursuing}'s`, au.evidence)); }
     else { v.education = 0; notes.education = `Only ${levels.join(' / ')}`; eligibility.push(elig('degree', 'Degree level', 'fails', `Only ${levels.join(' / ')} students`, au.evidence)); }
     const g = ym(pref.graduation), lo = ym(au.gradFrom), hi = ym(au.gradTo);
@@ -613,9 +639,10 @@
     const regions = (Array.isArray(pref.regions) ? pref.regions : []).map((r) => String(r).toLowerCase());
     if (!locs.length && mode === 'unknown') { v.location = null; notes.location = 'Location not stated'; }
     else {
-      const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
-      const usLike = locs.some((x) => /,\s*[a-z]{2}\b|united states|\busa?\b/.test(x)) || (mode === 'remote' && !locs.length);
-      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || locs.some((x) => x.indexOf(r) >= 0));
+      const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => placeHit(p, x)));
+      /* U.S. by country, not by "any two letters after a comma" (which read "London, UK" as a U.S. state). */
+      const usLike = locs.some((x) => countryOf(x.replace(/,\s*([a-z]{2})\b/g, (m0, c) => ', ' + c.toUpperCase())) === 'United States') || (mode === 'remote' && !locs.length);
+      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || locs.some((x) => placeHit(r, x)));
       v.location = preferred ? 1 : inRegion ? 0.7 : regions.length ? 0.3 : null;
       notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : regions.length ? 'outside your regions' : 'add your regions in Profile');
     }
@@ -1175,8 +1202,11 @@
         /* Compared on progress (assessment or further), not on replies: a rejection is a reply but not a result.
            A lead is named only when Fisher's exact test says the gap is unlikely to be chance (p < 0.05). */
         const by = ok.slice().sort((x, y) => y.advRate - x.advRate), hi = by[0], lo = by[by.length - 1];
-        const p = fisherP(hi.adv, hi.n - hi.adv, lo.adv, lo.n - lo.adv);
-        if (hi.advRate - lo.advRate >= 0.1 && p < 0.05) lead = { k: hi.k, label: hi.label, gap: Math.round((hi.advRate - lo.advRate) * 100), p };
+        /* Picking the best and worst of k groups is k(k-1)/2 comparisons, so the p-value is scaled by that (Bonferroni);
+           the levers are then corrected together below (Holm), since six tests at 0.05 would name a false lead about a
+           quarter of the time. */
+        const pairs = ok.length * (ok.length - 1) / 2, p = fisherP(hi.adv, hi.n - hi.adv, lo.adv, lo.n - lo.adv), pAdj = Math.min(1, p * pairs);
+        if (hi.advRate - lo.advRate >= 0.1) lead = { k: hi.k, label: hi.label, gap: Math.round((hi.advRate - lo.advRate) * 100), p, pAdj };
         const br = ok.slice().sort((x, y) => y.repRate - x.repRate), rh = br[0], rl = br[br.length - 1];
         replyTest = { hi: rh.k, lo: rl.k, p: fisherP(rh.rep, rh.n - rh.rep, rl.rep, rl.n - rl.rep) };
       }
@@ -1197,6 +1227,11 @@
       [['app', 'New listings or added by hand'], ['site', 'Clipped from a careers site'], ['import', 'Imported from Notion']]);
     /* Reply timing: imported records (Notion) often carry the import day as every date, so a same-day reply there
        is a placeholder, not a fact. Those are left out and counted. */
+    /* Holm–Bonferroni over every lever that could be tested: a lead is named only if it survives. */
+    const tested = levers.filter((L) => L.groups.filter((g) => g.n >= MIN_GROUP).length >= 2);
+    const cands = levers.filter((L) => L.lead).sort((x, y) => x.lead.pAdj - y.lead.pAdj);
+    let stop = false;
+    cands.forEach((L, i) => { const ok = !stop && L.lead.pAdj < 0.05 / (tested.length - i); if (!ok) { stop = true; L.lead = null; } });
     let placeholders = 0;
     const waits = A.map((a) => { const first = (a.history || []).filter((h) => REPLY_STAGES.indexOf(h.s) >= 0).map((h) => h.d).sort()[0]; if (!first) return null; const w = daysBetween(dateOf(a, 'applied'), first); if ((w === 0 && a.source === 'notion') || (a.history || []).some((h) => h.d === first && h.est && REPLY_STAGES.indexOf(h.s) >= 0)) { placeholders++; return null; } return w; })
       .filter((x) => x !== null && x >= 0).sort((x, y) => x - y);

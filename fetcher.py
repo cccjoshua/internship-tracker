@@ -1141,6 +1141,27 @@ def work_countries_of(v):
     return [str(x).strip().lower() for x in items if str(x).strip()]
 
 
+STATE_NAMES = {"al": "alabama", "ak": "alaska", "az": "arizona", "ar": "arkansas", "ca": "california", "co": "colorado", "ct": "connecticut", "de": "delaware",
+               "dc": "district of columbia", "fl": "florida", "ga": "georgia", "hi": "hawaii", "id": "idaho", "il": "illinois", "in": "indiana", "ia": "iowa",
+               "ks": "kansas", "ky": "kentucky", "la": "louisiana", "me": "maine", "md": "maryland", "ma": "massachusetts", "mi": "michigan", "mn": "minnesota",
+               "ms": "mississippi", "mo": "missouri", "mt": "montana", "ne": "nebraska", "nv": "nevada", "nh": "new hampshire", "nj": "new jersey",
+               "nm": "new mexico", "ny": "new york", "nc": "north carolina", "nd": "north dakota", "oh": "ohio", "ok": "oklahoma", "or": "oregon",
+               "pa": "pennsylvania", "ri": "rhode island", "sc": "south carolina", "sd": "south dakota", "tn": "tennessee", "tx": "texas", "ut": "utah",
+               "vt": "vermont", "va": "virginia", "wa": "washington", "wv": "west virginia", "wi": "wisconsin", "wy": "wyoming"}
+
+
+def place_hit(place, loc):
+    """A preferred place matches a location as a whole word; a two-letter state code only as a state (", CA" or
+    "California"), so "CA" is not the "ca" in "Chicago". Mirrors placeHit() in core.js."""
+    p = str(place or "").lower().strip()
+    x = str(loc or "").lower()
+    if not p:
+        return False
+    if p in STATE_NAMES:
+        return bool(re.search(r",\s*" + p + r"\b", x) or re.search(r"\b" + STATE_NAMES[p] + r"\b", x))
+    return bool(re.search(r"(^|[^a-z0-9])" + re.escape(p) + r"($|[^a-z0-9])", x))
+
+
 def listing_is_internship(l):
     """Simplify's feed lists internships only; others count when the title says so. Mirrors core.js listingIsInternship."""
     return l.get("source") == "simplify" or bool(re.search(r"\bintern(ship)?s?\b|\bco-?op\b", str(l.get("role") or ""), re.I))
@@ -1177,7 +1198,7 @@ def components(l, settings=None, today=None):
     places = [str(p).lower().strip() for p in s["places"] if str(p).strip()]
     locs = l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else [])
     locs = [str(x).lower() for x in locs]
-    hit = any(p in x or (p == "tx" and "texas" in x) for x in locs for p in places)
+    hit = any(place_hit(p, x) for x in locs for p in places)
     location = 1.0 if hit else 0.5
     # Outside the U.S.: CPT/OPT do not apply, so it needs a local work permit unless your Profile lists the country.
     abroad = foreign_only(l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else []))

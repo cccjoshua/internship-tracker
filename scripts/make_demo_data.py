@@ -95,9 +95,10 @@ PROFILE = {
 }
 
 
-def analysis(degree_levels, grad_from, grad_to, status, evidence, req, pref, keywords, places, mode="onsite"):
+def analysis(degree_levels, grad_from, grad_to, status, evidence, req, pref, keywords, places, mode="onsite",
+             audience="Pursuing a BS or MS in Computer Science or a related field."):
     return {"summary": "Synthetic analysis for the demo.", "audience": {"degreeLevels": degree_levels, "enrollment": "", "gradFrom": grad_from,
-            "gradTo": grad_to, "gradText": "", "majors": [], "yearsExperience": None, "evidence": "Pursuing a BS or MS in Computer Science or a related field."},
+            "gradTo": grad_to, "gradText": "", "majors": [], "yearsExperience": None, "evidence": audience},
             "timing": {"term": "Summer 2027", "start": "", "end": "", "duration": "12 weeks", "deadline": "", "evidence": ""},
             "location": {"workMode": mode, "places": places, "relocation": ""}, "pay": "$32–$40 per hour",
             "sponsorship": {"status": status, "evidence": evidence, "note": ""}, "requiredSkills": req, "preferredSkills": pref,
@@ -112,7 +113,8 @@ JOBS = {
                                   ("Statistics", 1, "skill"), ("Stakeholder communication", 1, "soft")], ["Houston, TX"]),
     LISTINGS[5]["url"]: analysis(["Bachelor"], "2026-12", "2027-06", "no_sponsorship",
                                  "Applicants must be authorized to work in the United States now and in the future without sponsorship.",
-                                 ["SQL", "Excel"], ["Tableau"], [("SQL", 3, "skill"), ("Excel", 3, "tool"), ("Tableau", 2, "tool")], ["Dallas, TX"]),
+                                 ["SQL", "Excel"], ["Tableau"], [("SQL", 3, "skill"), ("Excel", 3, "tool"), ("Tableau", 2, "tool")], ["Dallas, TX"],
+                                 audience="Open to undergraduate students pursuing a Bachelor's degree, graduating between December 2026 and June 2027."),
 }
 
 

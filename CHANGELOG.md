@@ -6,6 +6,16 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.16.0 · Strict review: honest numbers, clearer scores (Dec 14, 2026)
+DESIGN.md §27.
+- **Fit and priority look different.** Fit stays a coloured ring; listing priority is a grey rounded square. The Dashboard queue gets the same legend as New listings, and *Top priority* says *Fit or priority 75+*.
+- **Small samples show counts, not percentages.** Under 10 decided applications Results shows *2 of 3*, the Plan makes no projection, and comparisons wait. *Where applications stop* uses decided applications like Results (no more 67% here, 40% there), and the Plan's hint names the rate it uses (assessments or interviews).
+- **Fewer false "leads".** *What is linked to progress* corrects for the group pairs (Bonferroni) and for testing several levers (Holm).
+- **Place matching fixed** (page and terminal): "CA" no longer matches Chicago, "NY" Sunnyvale, "CO" San Francisco, "IN" "Remote in USA". "London, UK" is no longer inside a "United States" region in the Fit.
+- **Degree check:** when Claude's list leaves out your level but its own quote names it, the check is *to confirm*, not *Not eligible*. The demo listing that showed this contradiction is fixed.
+- *Applied ✓* buttons read *Mark applied*; the job page's priority breakdown hides weight-0 parts; Waiting-for-a-reply bars are visible against their track.
+- Tests: place rule (unit and JS/Python parity), non-U.S. region, degree-quote guard, multiple-comparison correction.
+
 ## 0.15.1 · The list fits beside the preview (Dec 12, 2026)
 DESIGN.md §26.
 - **No sideways scrolling with the preview open.** The Applications tables follow the width of their own section, not the window: with less room every column stays, spacing tightens and long roles wrap; when even that does not fit (under 690px, e.g. a 1280px window), every row becomes the labelled card used on a phone, with all its facts. Both sections switch together, so a page never mixes the two.

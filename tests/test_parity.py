@@ -116,6 +116,16 @@ class Parity(unittest.TestCase):
                 for a, b in zip([p["pts"] for p in py["parts"]], j["p"]):
                     self.assertAlmostEqual(a, b, places=9)
 
+    def test_place_rule_matches(self):
+        places = ["CA", "NY", "TX", "IN", "WA", "CO", "Remote", "Seattle", "Bay Area", "new york"]
+        locs = ["Chicago, IL", "Sunnyvale, CA", "San Francisco Bay Area", "Houston, Texas", "Remote in USA", "Ottawa, ON", "Washington, DC",
+                "New York, NY", "Seattle, WA", "Fort Collins, CO", "Indianapolis, IN", "San Francisco, CA"]
+        pairs = [[p, l] for p in places for l in locs]
+        js = run_node("const C=require('./core.js');const P=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+                      "console.log(JSON.stringify(P.map(([p,l])=>C.components({role:'Data Analyst Intern',locations:[l],source:'simplify'},{places:[p]},'2026-10-28').v.location)))", pairs)
+        py = [fetcher.components({"role": "Data Analyst Intern", "locations": [l], "source": "simplify"}, {"places": [p]}, dt.date(2026, 10, 28))["v"]["location"] for p, l in pairs]
+        self.assertEqual(js, py)
+
     def test_country_of_matches(self):
         places = ["London, UK", "Darlington, UK", "Markham, ON", "Winnipeg, MB, Canada", "Dublin, OH", "Dublin, Ireland", "Remote in USA", "Remote",
                   "Remote - UK", "Taipei, Taiwan", "Hsinchu", "Mexico, NY", "New Mexico", "Guadalajara, Mexico", "Paris, TX", "Paris, France",
