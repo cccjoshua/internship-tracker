@@ -595,7 +595,14 @@ function savedQueue() {
   return savedApps().filter((a) => !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
     .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || (y.score ?? -1) - (x.score ?? -1) || savedOn(x).localeCompare(savedOn(y)));
 }
-function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))).sort((a, b) => soonDl(a) - soonDl(b) || b.total - a.total); }
+/* Priority order: a measured Fit (posting read against your Profile) before an estimate from the listing alone, then the
+   higher score. The two scales are not the same ruler (a listing naming one skill you have scores its skills in full), so a
+   measured 72 is not put behind an estimated 73. */
+const byPriority = (a, b) => ((b.kind === 'fit') - (a.kind === 'fit')) || b.total - a.total;
+/* Deadline order: an open deadline first, the nearest first; no deadline (or one past) after, in priority order. */
+const dlKey = (l) => { const n = daysFrom(l.deadline); return n !== null && n >= 0 ? n : Infinity; };
+const dlCmp = (a, b) => { const x = dlKey(a), y = dlKey(b); return x === y ? 0 : x - y; };
+function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))).sort((a, b) => soonDl(a) - soonDl(b) || byPriority(a, b)); }
 /* Today's queue: saved applications before new picks; anything due within 7 days first of all. */
 function queueList() {
   const lim = Math.max(5, (+S.settings.dailyGoal || 3) + 2);
@@ -1611,15 +1618,16 @@ R.inbox = () => {
      so it does not vanish from under the pointer. */
   const gone = (l) => !!l.dup && !UI.justSaved.has(l.id);
   const relCmp = (a, b) => t ? (b._rel || 0) - (a._rel || 0) : 0;
-  L = L.slice().sort((a, b) => (gone(a) - gone(b)) || relCmp(a, b) || b.total - a.total);
-  if (S.ui.lsort === 'newest') L.sort((a, b) => (gone(a) - gone(b)) || relCmp(a, b) || (b.posted || '').localeCompare(a.posted || '') || b.total - a.total);
+  L = L.slice().sort((a, b) => (gone(a) - gone(b)) || relCmp(a, b) || byPriority(a, b));
+  if (S.ui.lsort === 'newest') L.sort((a, b) => (gone(a) - gone(b)) || relCmp(a, b) || (b.posted || '').localeCompare(a.posted || '') || byPriority(a, b));
+  if (S.ui.lsort === 'deadline') L.sort((a, b) => (gone(a) - gone(b)) || relCmp(a, b) || dlCmp(a, b) || byPriority(a, b));
   const ex = F.fetch && F.fetch.excluded ? Object.entries(F.fetch.excluded).sort((a, b) => b[1] - a[1]) : [];
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
   const head = `<div class="inbox-head" role="group" aria-label="Listings">
     <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
-    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
+    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : S.ui.lsort === 'deadline' ? 'Deadline' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
   const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications ›</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
   if (!L.length && A.length) return head + `<div style="margin-top:12px">${appsSec}<p class="empty" style="margin:12px 4px">No new listings match. Only the applications above do.</p></div>`;
@@ -1760,16 +1768,21 @@ function analyzeAppsBtn(rows) {
   return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
 function runAnalyzeApps(ids) { return analyzeRun(ids.map((id) => S.apps.find((a) => a.id === id)).filter(Boolean)); }
+const ANALYZE_ALL_MAX = 60; // one click spends at most about $0.12
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   if (UI.analyzing && UI.anProg && items.some((l) => UI.anIds && UI.anIds.has(l.id))) return `<button class="btn sm lsec-ab busy" type="button" disabled aria-live="polite"><span class="an-spin" aria-hidden="true"></span>Analyzing ${UI.anProg.done} of ${UI.anProg.total}…</button>`;
-  const todo = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, 8); if (!todo.length) return '';
-  /* One compact button in the section header; what Analyze does is in its tooltip (the page subtitle says the rest). */
-  return `<button class="btn sm lsec-ab" type="button" data-analyze-many="${esc(todo.map((l) => l.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring). Priority reads only the listing.">Analyze ${todo.length}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+  const all = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, ANALYZE_ALL_MAX), todo = all.slice(0, 8); if (!todo.length) return '';
+  /* The top 8 by default (about 30 s, under two cents); "All N" for clearing a section in one go. Same progress either way. */
+  const cost = (n) => `$${(n * 0.002).toFixed(3)}`, ids = (xs) => esc(xs.map((l) => l.id).join(','));
+  const tip = 'Read the full postings against your Profile for a measured Fit (solid ring). A dashed ring is an estimate from the listing alone.';
+  return all.length > todo.length
+    ? `<span class="lsec-abs"><button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze top 8 of ${all.length}<span class="cost">${cost(8)}</span></button><button class="btn sm ghost lsec-all" type="button" data-analyze-many="${ids(all)}" title="Analyze all ${all.length} in this section, three at a time">All ${all.length}<span class="cost">${cost(all.length)}</span></button></span>`
+    : `<button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze ${todo.length}<span class="cost">${cost(todo.length)}</span></button>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : ''].filter(Boolean).slice(0, 3);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, l.posted ? `<span>${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 4);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}
@@ -2651,12 +2664,12 @@ document.addEventListener('click', (e) => {
     if (k === 'view-menu') {
       const on = (b) => (b ? '✓ ' : '\u2003 ');
       return menuAt(t.closest('[data-action]'), 'View', [
-        { value: 'score', label: on(S.ui.lsort !== 'newest') + 'Highest priority first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
+        { value: 'score', label: on(!['newest', 'deadline'].includes(S.ui.lsort)) + 'Highest priority first', hint: 'Fit, then estimates' }, { value: 'deadline', label: on(S.ui.lsort === 'deadline') + 'Deadline soonest', hint: 'nearest first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
         { value: 'hide', label: on(S.settings.hideNoSponsor) + 'Hide listings without sponsorship', sep: true },
         { value: 'select', label: '\u2003 Select several…', hint: 'save or dismiss many at once', sep: true },
         { value: 'watch', label: '\u2003 Watch a company…', hint: 'know when it opens' }], (v) => {
         if (v === 'watch') return watchDialog('');
-        if (v === 'score' || v === 'newest') { S.ui.lsort = v; save(); return render(); }
+        if (v === 'score' || v === 'newest' || v === 'deadline') { S.ui.lsort = v; save(); return render(); }
         if (v === 'hide') { S.settings.hideNoSponsor = !S.settings.hideNoSponsor; save(); render(); return toast(S.settings.hideNoSponsor ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
         if (v === 'select') { UI.select = true; UI.lastPick = null; UI.peek = null; return render(); }
       });

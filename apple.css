@@ -2207,3 +2207,11 @@ div.rv-opts{padding:8px 0}
 .inbox-head .exl>summary{display:inline-flex;align-items:center;gap:4px;padding:0}
 .inbox-head .exl>summary::after{content:"›";display:inline-block;font-size:13px;line-height:1;transition:transform .15s var(--ease)}
 .inbox-head .exl[open]>summary::after{transform:rotate(90deg)}
+
+/* 0.21.2 Batch analyze: "Analyze top 8 of N" with a quieter "All N" beside it, both in the section header. */
+.lsec-hrow .lsec-abs{position:absolute;right:38px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
+.lsec-hrow.single .lsec-abs{right:14px}
+.lsec-abs .lsec-ab,.lsec-abs .lsec-all{position:static;transform:none;min-height:26px;padding:0 12px;gap:0}
+.lsec-all .cost{margin-left:8px;padding-left:8px;border-left:.5px solid color-mix(in srgb,currentColor 35%,transparent);font-weight:400;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.lsec-hrow .lsec-abs{right:34px}.lsec-abs .lsec-all .cost{display:none}}
+.lsec-hrow:has(.lsec-abs)>.lsec-h{padding-right:340px}

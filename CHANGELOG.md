@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.21.2 · Measured before guessed (Dec 14, 2026)
+- Priority order puts an analyzed Fit before an estimate, then the higher score, in New listings and in Today's queue. An estimated 73 no longer outranks a measured 72: they are different rulers.
+- New view: Deadline soonest (open deadlines, nearest first; the rest after, by priority). A listing with a deadline says "due Dec 23" on its row, bold within 7 days.
+- Batch analyze says what it does: "Analyze top 8 of 33" for the next batch and "All 33" to clear a section (at most 60, about $0.12), with the same progress.
+
 ## 0.21.1 · One mark, one meaning (Dec 14, 2026)
 - Board cards show the same score mark as every list (solid ring = Fit, dashed ring = estimate) instead of priority bars; your own "high priority" is a word chip.
 - A job you already applied to offers "Record the resume you sent" first; tailoring is still there for interview prep.
