@@ -2172,3 +2172,6 @@ div.rv-opts{padding:8px 0}
 .an-spin{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .lsec-ab.busy,.an-btn.busy{opacity:1!important;cursor:progress}
 @media (prefers-reduced-motion:reduce){.an-spin{animation:none;border-right-color:currentColor;opacity:.6}}
+/* 0.20.3: every legend entry, notes included, sits on one baseline and one size. */
+.chart .legend>span,.chart .legend>.sub{font-size:12px;line-height:16px;display:inline-flex;align-items:center;color:var(--muted)}
+.chart .legend i{flex:none;margin:0 6px 0 0}

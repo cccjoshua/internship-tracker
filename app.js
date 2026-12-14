@@ -785,8 +785,10 @@ function weekSvg(width) {
   const { wk, goalW } = UI.week || { wk: [], goalW: 0 }; if (!wk.length) return '';
   const N = wk.length, last = N - 1, hasR = wk.some((w) => 'r' in w);
   /* The axis fits the data, not the goal: a goal far above the bars would squash them into the bottom third. */
-  const dmx = Math.max(...wk.map((w) => Math.max(w.c, w.r || 0))), mx = goalW && goalW <= dmx * 1.25 ? Math.max(goalW, dmx) : dmx, top = mx <= 4 ? 4 : Math.ceil(mx / 2) * 2, goalIn = goalW && goalW <= top;
-  const W = Math.max(280, Math.round(width)), H = 160, L = 28, B = 24, T = 18, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
+  const dmx = Math.max(...wk.map((w) => Math.max(w.c, w.r || 0))), mx = goalW && goalW <= dmx * 1.25 ? Math.max(goalW, dmx) : dmx;
+  /* A round top with room above the tallest bar for its number: steps of 1, 2, 5 or 10 (three gridlines). */
+  const step = [1, 2, 5, 10, 20, 50].find((s) => s * 2 >= mx * 1.12) || Math.ceil(mx * 1.12 / 2 / 50) * 50, top = Math.max(2, step * 2), goalIn = goalW && goalW <= top;
+  const W = Math.max(280, Math.round(width)), H = 170, L = 28, B = 24, T = 16, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
   const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (UI.week.stacked ? `. Reached an assessment or interview: ${wk.map((w) => w.seg.adv).join(', ')}` : '') + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
   /* With selectable weeks the chart is a group of buttons, not a picture (an image cannot hold controls). */
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`
@@ -814,7 +816,7 @@ function weekSvg(width) {
     wk.forEach((w, i) => { if (w.r) svg += `<circle class="prog-d" cx="${cx(i)}" cy="${y(w.r)}" r="3"/>`; });
   }
   for (const m of (UI.week.marks || [])) { const x = cx(m.i) - bw / 2; svg += `<g class="mark"><title>${fmt(m.d)}: ${m.what.join(', ')} changed</title><line x1="${x}" x2="${x}" y1="${T - 4}" y2="${T + ph}"/><path d="M${x - 4} ${T - 10}h8l-4 6z"/></g>`; }
-  if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${W - Rp}" y="${y(goalW) - 6}" text-anchor="end">Goal ${goalW}/week</text>`;
+  if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/>`; // its label is in the legend, so it never sits on a bar's number
   return svg + '</svg>';
 }
 function fitChart() {
@@ -1093,8 +1095,8 @@ R.insights = () => {
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
   const activity = `<section class="panel chart"><h2>Applications by week sent <small>last 12 weeks · ${last4} in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${c.n ? '<span class="sub">Colors as in Results</span>' : OUTCOMES.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? (UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? '<span><i class="dash"></i>Weekly goal</span>' : `<span class="sub">Goal ${UI.week.goalW}/week, above this scale</span>`) : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
-    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications, colored by what has happened to them since; select a bar to see them. Recent weeks are mostly “too early”, so read results from the older weeks${marks.length ? ', and compare the weeks before and after a resume change' : ''}.</p></details>`}</section>`;
+    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? (UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? `<span><i class="dash"></i>Goal ${UI.week.goalW}/week</span>` : `<span class="sub">Goal ${UI.week.goalW}/week, above this scale</span>`) : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications, colored by what has happened to them since; select a bar to see them. The heights are exact counts. The colors are not final until an application is ${MATURE} days old, so recent weeks are mostly hatched “too early”: read results from the older weeks${marks.length ? '. A ▼ marks a base resume change; weeks before and after it differ in more than the resume (season, which roles), so treat a difference as a hint, not proof' : ''}.</p></details>`}</section>`;
   /* Waiting for a reply, by age: what to follow up on and what to close. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
   const age = (a) => sentAge(a);

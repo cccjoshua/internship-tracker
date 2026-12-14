@@ -6,6 +6,12 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.20.3 · A weekly chart that explains itself (Dec 14, 2026)
+- The axis rounds up to 2, 4, 10, 20… with room above the tallest bar, so its number never touches a gridline or a note.
+- The legend names every color shown (Rejected, No reply after 30 days, Too early, and Assessment or interview when there is one) instead of pointing to Results.
+- The goal label lives only in the legend, never on the plot.
+- "How to read this chart" says heights are exact counts, colors settle after 30 days, and a resume-change marker is a hint, not proof.
+
 ## 0.20.2 · Analyze answers every click (Dec 14, 2026)
 - Analyze reads up to three postings at a time, so five take about as long as two did.
 - The header button counts progress ("Analyzing 2 of 5…") with a turning ring, and each row being read says "Analyzing".
