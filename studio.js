@@ -1569,7 +1569,7 @@ function letterForm(J) {
   return `<div class="lt-form">
     <div class="dgrid"><label class="field"><span>Address it to <span class="hint">a name and title if you know it</span></span><input type="text" id="ltTo" value="${esc(fm.to || '')}" placeholder="e.g. Ms. Jane Lee, University Recruiter — or leave blank"></label>
       <label class="field"><span>Availability</span><input type="text" id="ltAvail" value="${esc(fm.avail !== undefined ? fm.avail : cl.availability || '')}" placeholder="e.g. May 18 – Aug 14, 2027; can relocate"></label></div>
-    <label class="field"><span>Why this company or team, in your words <span class="hint">the most persuasive part — Claude won’t invent it</span></span><textarea id="ltWhy" class="auto" rows="2" placeholder="e.g. I use Pinterest for project ideas and want to work on its recommendation experiments">${esc(fm.why || '')}</textarea></label>
+    <label class="field"><span>Why this company or team, in your words <span class="hint">the most persuasive part — Claude won’t invent it · shared with your Why ${esc(J.company || 'this company')} answer</span></span><textarea id="ltWhy" class="auto" rows="2" placeholder="e.g. I use Pinterest for project ideas and want to work on its recommendation experiments">${esc(fm.why !== undefined ? fm.why : myWhy(J))}</textarea></label>
     <details class="why lt-emph" ${(fm.emph || []).length ? 'open' : ''}><summary>Experiences to emphasize <span class="hint">optional · otherwise Claude picks the best fit${(fm.emph || []).length ? ` · ${fm.emph.length} chosen` : ''}</span></summary><div class="checks sm">${ents.map((n) => `<label><input type="checkbox" data-lt-emph value="${esc(n)}" ${(fm.emph || []).includes(n) ? 'checked' : ''}> ${esc(n.length > 48 ? n.slice(0, 46) + '…' : n)}</label>`).join('')}</div></details>
     <label class="field"><span>Other instructions <span class="hint">optional</span></span><input type="text" id="ltIns" value="${esc(fm.ins || '')}" placeholder="e.g. Keep it under 300 words; mention I can work on-site in Sunnyvale"></label>
     <div class="row"><button class="btn primary" type="button" data-lt="write" ${ready('cover') && !LT.busy ? '' : 'disabled'}>${LT.busy ? `Writing… (about ${usesPro('cover') ? '1 min' : '20–40 s'})` : `${LT.model ? 'Rewrite the letter' : 'Write with Claude'}`}</button>
@@ -1622,7 +1622,11 @@ function letterPanel(J, st) {
    one block: the question is its title (edit it to match the form), your own reason is one optional line behind a link,
    and once an answer exists the settings fold away and the answer, its length and Copy are what is left. Answers are
    kept with the application (app.answers); without an application they live for this visit only. */
-const WA = { busy: '', open: {}, why: {}, local: {} };
+const WA = { busy: '', open: {}, why: {}, local: {}, mine: {} };
+/* Your own reason for this company is one value per job, shared by the cover letter's "Why this company" and the
+   Why <company> answer: you write it once, both use it. */
+const myWhy = (J) => String((J.app ? J.app.myWhy : WA.mine[J.key]) || '');
+function setMyWhy(J, v) { if (J.app) J.app.myWhy = v; else WA.mine[J.key] = v; }
 const waList = (J) => {
   const own = J.app ? J.app : (WA.local[J.key] = WA.local[J.key] || {});
   if (!Array.isArray(own.answers)) {
@@ -1635,13 +1639,14 @@ const waWords = (t) => (t || '').trim().split(/\s+/).filter(Boolean).length;
 function waBlock(J, x, i) {
   const busy = WA.busy === x.id, has = !!(x.text || '').trim(), settings = !has || WA.open[x.id];
   const can = ready('cover') && !WA.busy, tip = !ready('cover') ? notReadyTip('cover') : '';
+  if (x.id === 'why' && myWhy(J)) x.reason = myWhy(J);
   const showWhy = WA.why[x.id] || !!(x.reason || '').trim(), n = waWords(x.text);
   const issues = (x.issues || []).filter((t) => !/^\d+ words:/.test(t));
   return `<div class="wa-q" data-wa="${esc(x.id)}">
     <div class="wa-h"><label class="sr" for="waQ-${esc(x.id)}">Question ${i + 1}</label><input class="wa-title" id="waQ-${esc(x.id)}" data-wa-q="${esc(x.id)}" type="text" value="${esc(x.q)}" maxlength="300" title="Edit to match the question on the form">
       ${i ? `<button class="btn sm ghost" type="button" data-wa-act="rm" data-id="${esc(x.id)}" aria-label="Remove this question">Remove</button>` : ''}</div>
     ${settings ? `<div class="wa-set">
-      ${showWhy ? `<label class="field"><span>Your own reason <span class="hint">optional · it becomes the core of the answer</span></span><input data-wa-r="${esc(x.id)}" type="text" value="${esc(x.reason || '')}" maxlength="600" placeholder="What draws you here, in your own words"></label>`
+      ${showWhy ? `<label class="field"><span>Your own reason <span class="hint">optional · it becomes the core of the answer${x.id === 'why' ? ' · shared with your cover letter' : ''}</span></span><input data-wa-r="${esc(x.id)}" type="text" value="${esc(x.reason || '')}" maxlength="600" placeholder="What draws you here, in your own words"></label>`
         : `<button class="linkbtn wa-add-r" type="button" data-wa-act="why" data-id="${esc(x.id)}">+ Add your own reason</button>`}
       <div class="wa-act"><div class="stagef sm" role="group" aria-label="Length">${[100, 150, 250].map((v) => `<button type="button" data-wa-len="${esc(x.id)}:${v}" aria-pressed="${(x.len || 150) === v}">${v}</button>`).join('')}<span class="wa-unit" aria-hidden="true">words</span></div>
         <button class="btn primary" type="button" data-wa-act="write" data-id="${esc(x.id)}" ${can ? '' : 'disabled'}>${busy ? 'Writing…' : has ? 'Write again' : 'Write with Claude'}</button>${has ? `<button class="btn ghost" type="button" data-wa-act="close" data-id="${esc(x.id)}">Cancel</button>` : ''}</div>
@@ -1686,7 +1691,7 @@ async function waAction(J, act, id) {
 }
 async function writeLetter() {
   const J = JOB, fm = LT.form;
-  fm.to = ($('#ltTo') || {}).value || ''; fm.avail = ($('#ltAvail') || {}).value || ''; fm.why = ($('#ltWhy') || {}).value || ''; fm.ins = ($('#ltIns') || {}).value || '';
+  fm.to = ($('#ltTo') || {}).value || ''; fm.avail = ($('#ltAvail') || {}).value || ''; fm.why = ($('#ltWhy') || {}).value ?? myWhy(J); fm.ins = ($('#ltIns') || {}).value || '';
   fm.emph = $$('[data-lt-emph]').filter((x) => x.checked).map((x) => x.value);
   LT.busy = true; I.render();
   try {
@@ -2134,7 +2139,7 @@ document.addEventListener('input', (e) => {
     clearTimeout(LT.liveT); LT.liveT = setTimeout(() => { const ck = $('#ltChecks'); if (ck) ck.innerHTML = checksBox(letterChecks(LT.model, LT.fit, JOB.company), 'Cover letter checklist'); }, 200);
     letterSave(); letterFit(); return;
   }
-  if (t.id === 'ltWhy') { autosize(t); LT.form.why = t.value; return; }
+  if (t.id === 'ltWhy') { autosize(t); LT.form.why = t.value; if (JOB) { setMyWhy(JOB, t.value); clearTimeout(WA.t); WA.t = setTimeout(() => { if (JOB && JOB.app) I.save(); }, 600); } return; }
   if (t.dataset.pf) {
     const v = t.dataset.pft === 'lines' ? lines(t.value) : t.dataset.pft === 'num' ? (t.value === '' ? '' : +t.value) : t.dataset.pft === 'bool' ? t.checked : t.dataset.pft === 'inv' ? !t.checked : t.value;
     setPath(P.data, t.dataset.pf, v); saveProfile(); if (t.classList.contains('auto')) autosize(t); return;
@@ -2433,7 +2438,7 @@ document.addEventListener('input', (e) => {
   const t = e.target; if (!JOB) return;
   const id = t.dataset.waQ || t.dataset.waR || t.dataset.waT; if (!id) return;
   const x = waList(JOB).find((y) => y.id === id); if (!x) return;
-  if (t.dataset.waQ) x.q = t.value; else if (t.dataset.waR) x.reason = t.value;
+  if (t.dataset.waQ) x.q = t.value; else if (t.dataset.waR) { x.reason = t.value; if (id === 'why') setMyWhy(JOB, t.value); }
   else { x.text = t.value; const n = document.querySelector(`[data-wa-n="${id}"]`); if (n) n.textContent = `${waWords(x.text)} words${x.len ? ` · target ${x.len}` : ''}`; }
   clearTimeout(WA.t); WA.t = setTimeout(() => waSave(JOB), 600);
 });

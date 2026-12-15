@@ -6,6 +6,11 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.24.3 · Review fixes (Dec 15, 2026)
+- A job abroad that needs a work permit you do not have is never "Apply now": relative mode's top-15% cut had let two Canada-only roles into Top priority and Today's queue.
+- Your own reason for a company is written once per job and shared by the cover letter ("Why this company") and the Why <company> answer; editing either updates both.
+- A listing row shows its pay as the posting states it, once the posting has been analyzed.
+
 ## 0.24.2 · The chart right under the numbers (Dec 15, 2026)
 - Insights order: Results, then Applications by week sent (pace and outcomes in one chart), then Waiting for a reply, Plan and what is linked to progress.
 

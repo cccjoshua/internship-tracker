@@ -243,6 +243,9 @@
   function action(scored, settings, cut) {
     const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
     if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
+    /* A job abroad that needs a work permit you do not have is never "Apply now", even when relative mode's top-15% cut
+       sits below its capped score. */
+    if (scored.permit) return ['low', 'Needs a work permit'];
     /* Missing skills hold a listing back only when they are a real share of what it asks: 2 of 7 missing is still a
        strong match, 2 of 3 is not. */
     const miss = (scored.missing || []).length, asked = miss + (scored.matched || []).length;

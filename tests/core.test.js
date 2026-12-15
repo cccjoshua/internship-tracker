@@ -519,3 +519,9 @@ test('work authorization plan: CPT limit, OPT and STEM OPT windows, H-1B seasons
   assert.ok(!o.items.some((i) => i.key === 'stem'));
   assert.deepEqual(C.workAuthPlan({ status: 'Other', programEnd: '2028-05-15' }, '2026-12-11').items, []);
 });
+
+test('a job that needs a foreign work permit is never Apply now, even in relative mode', () => {
+  const l = { total: 70, permit: true, matched: ['Python', 'SQL', 'Java'], missing: [], sponsor: 'unknown' };
+  assert.deepEqual(C.action(l, {}, { top: 60, low: 40 }), ['low', 'Needs a work permit']);
+  assert.equal(C.action(Object.assign({}, l, { permit: false }), {}, { top: 60, low: 40 })[0], 'now');
+});
