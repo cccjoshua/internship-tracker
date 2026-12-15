@@ -1013,7 +1013,7 @@ function stepHero(J) {
   const gets = [['Eligibility', 'degree, graduation window and sponsorship, with quotes from the posting'], ['Fit score', 'your Profile against its requirements'], ['Keywords', 'what your resume should cover'], ['Responsibilities', 'for your cover letter and interviews']];
   const act = ready('analyze')
     ? `<button class="btn primary lg" type="button" data-jb="analyze" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'analyze' ? 'Reading the posting…' : 'Analyze with Claude'}</button>
-      ${ST.busy === 'analyze' ? '<span class="sub busy-t" role="status">Claude is reading the posting. This usually takes 10–30 seconds; you can keep working.</span>' : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · saved, so it runs once per job</span>`}
+      ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Scoring your fit', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · saved, so it runs once per job</span>`}
       ${ST.err && ST.err.task === 'analyze' && ST.err.key === J.key && !ST.busy ? `<div class="job-err" role="alert"><b>The analysis did not finish.</b> <span>${esc(ST.err.msg)}</span></div>` : ''}
       <button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>`
     : `<a class="btn primary lg" href="#settings/claude">Connect Claude</a><span class="sub">${esc(notReadyTip('analyze'))}</span>`;
@@ -1204,12 +1204,30 @@ function reqPanel() {
   return `<details class="rs-req" open><summary><b>Key requirements</b> <span class="sub">${R.provenRequired} of ${R.required} required proven by a bullet${missReq ? ` · ${missReq} you could still show` : ''}</span></summary>
     <ul class="rq-list">${R.rows.map(row).join('')}</ul></details>`;
 }
+/* ATS check (DESIGN.md §35): the server reads the PDF this resume exports the way a parser does (text layer, order,
+   headings, contact, dates, symbols, size, pages); keyword coverage of the posting's required skills is added here,
+   since it needs the job's analysis. Runs on every tailor, revise and edit (it rides on the page-fit call). */
+function atsItems(f, m, J) {
+  const out = ((f && f.ats) || []).slice();
+  const st = J && JOBS.get(J.key), a = st && st.job && st.job.analysis;
+  if (a && m) {
+    const txt = resumeText(m), tech = (a.keywords || []).filter((k) => k.kind !== 'soft' && k.kind !== 'credential');
+    const ks = C.keywordScore(txt, tech), Sk = C.skillSet(P.data, I.S.settings);
+    const req = (a.requiredSkills || []).filter((x) => !C.keywordScore(txt, [{ term: x, importance: 3 }]).hit.length);
+    const can = req.filter((x) => C.claimable(x, Sk));
+    out.push({ k: 'kw', ok: ks.score >= 60 && !can.length, t: `Posting keywords ${ks.score}% covered${req.length ? ` · ${req.length} required not on the page${can.length ? ` (${can.slice(0, 3).join(', ')} in your Profile)` : ''}` : ''}`,
+      tip: can.length ? 'These are in your Profile: work them into a true bullet or the skills line (Ask Claude to revise).' : 'An ATS ranks on the posting’s own words; use them where they are true for you.' });
+  }
+  return out;
+}
+const atsSummary = (items) => { const bad = items.filter((x) => !x.ok).length; return items.length ? (bad ? `ATS check: ${plural(bad, 'item')} to look at (Review)` : 'ATS check passed') : ''; };
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
   return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
       <div><b>Resume score ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">How ready this page is for this posting: wording and evidence only. Your fit for the job is on the Analyze step.</div></div></div>
     ${reqPanel()}
+    ${ST.fit && ST.fit.ats ? `<div id="rsAts">${checksBox(atsItems(ST.fit, ST.model, JOB), 'ATS check', 'read from the PDF this exports · free')}</div>` : ''}
     <details class="rs-break" ${r.total !== null && r.total >= 70 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>
     <ul class="rs-parts">${r.parts.filter((x) => x.v !== null).map((x) => `<li><span class="rs-pl">${esc(x.label)} <small>${x.weight}</small></span><span class="bar"><span style="width:${Math.round(x.v * 100)}%"></span></span><span class="rs-pv">${Math.round(x.v * 100)}</span><span class="sub rs-pn">${esc(x.note)}</span></li>`).join('')}</ul></details>
     ${(() => { const k = kwPanel(true); return k ? `<details class="rs-kwd"><summary><b>Posting keywords</b> <span class="sub">what the Match part counts, and what you could add to your Profile</span></summary>${k}</details>` : ''; })()}
@@ -1273,7 +1291,7 @@ function studioPanel(J, st) {
         <div class="choice"><div class="ch-h"><b>Start from your master resume</b><span class="chip tag">Free</span></div>
           <p>Your Profile’s resume bullets, ordered for ${esc(J.track)} and fitted to one page. Instant; you edit it yourself. You can still tailor it with Claude later.</p>
           <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
-      </div></section>${stepNav(J, 'overview', [])}`;
+      </div>${busy ? busyCard('tailor:' + J.key, ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 6) : ''}</section>${stepNav(J, 'overview', [])}`;
   }
   const n = ST.notes, unv = checkCount(ST.model);
   const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : `<span class="chip tag">Master resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
@@ -1299,6 +1317,7 @@ function studioPanel(J, st) {
     </header>
     ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your master resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
       <div class="tn-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>` : ''}
+    ${busy || (ST.busy === 'revise' && ST.busyKey === J.key) ? busyCard((busy ? 'tailor:' : 'revise:') + J.key, busy ? ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'] : ['Reading your request and this draft', 'Rewriting the bullets it touches', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 3) : ''}
     <div class="rs-split" data-pane="${pane}">
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>
@@ -1479,9 +1498,9 @@ function resumeChecks(m, f) {
   out.push({ ok: /linkedin/i.test(m.header.contact || ''), k: 'li', t: /linkedin/i.test(m.header.contact || '') ? 'LinkedIn in the header' : 'No LinkedIn in the header', tip: 'Name, city/state, phone, email and LinkedIn on one line.' });
   return out;
 }
-function checksBox(items, title) {
+function checksBox(items, title, source) {
   const bad = items.filter((x) => !x.ok).length;
-  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">Rice CCD guide · free</span></summary>
+  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">${source || 'Rice CCD guide · free'}</span></summary>
     <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>') : EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>')}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
 /* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
@@ -1575,6 +1594,7 @@ function letterForm(J) {
     <div class="row"><button class="btn primary" type="button" data-lt="write" ${ready('cover') && !LT.busy ? '' : 'disabled'}>${LT.busy ? `Writing… (about ${usesPro('cover') ? '1 min' : '20–40 s'})` : `${LT.model ? 'Rewrite the letter' : 'Write with Claude'}`}</button>
       <span class="sub">${costLabel('cover', e)} · uses your Profile${(cl.samples || []).length ? ` and the style of ${plural(cl.samples.length, 'past letter')}` : ''}${ST.model ? ' and this job’s resume' : ''}</span>
       <span class="grow"></span>${LT.model ? '' : '<button class="btn ghost" type="button" data-lt="blank">Start from a template · free</button>'}</div>
+    ${LT.busy ? busyCard('letter:' + J.key, ['Reading the posting', 'Picking the experiences that answer it', 'Writing in the style of your letters', 'Checking facts and stock phrases'], usesPro('cover') ? 60 : 30, 5) : ''}
     ${(cl.samples || []).length ? '' : '<p class="sub">Tip: add one or two of your past letters in <a href="#profile/cover">Profile › Cover letters</a> so drafts sound like you.</p>'}</div>`;
 }
 function letterEditor(m) {
@@ -1622,6 +1642,29 @@ function letterPanel(J, st) {
    one block: the question is its title (edit it to match the form), your own reason is one optional line behind a link,
    and once an answer exists the settings fold away and the answer, its length and Copy are what is left. Answers are
    kept with the application (app.answers); without an application they live for this visit only. */
+/* Progress while Claude works (DESIGN.md §36): a placeholder shaped like the result, the stage it is probably at
+   (by elapsed time against the usual duration; the call itself reports nothing until it ends), and the time so far.
+   Stages are honest labels for what the request does, in order; the last one holds until the answer arrives. */
+const BUSY = { t0: {}, timer: null };
+function busyCard(id, stages, typical, lines) {
+  if (!BUSY.t0[id]) BUSY.t0[id] = Date.now();
+  if (!BUSY.timer) BUSY.timer = setInterval(() => {
+    const live = document.querySelectorAll('[data-busy-id]');
+    if (!live.length) { clearInterval(BUSY.timer); BUSY.timer = null; BUSY.t0 = {}; return; }
+    live.forEach((el) => {
+      const k = el.dataset.busyId, sec = Math.round((Date.now() - (BUSY.t0[k] || Date.now())) / 1000), st = JSON.parse(el.dataset.stages), ty = +el.dataset.typical;
+      const i = Math.min(st.length - 1, Math.floor(sec / Math.max(1, ty / st.length)));
+      const s1 = el.querySelector('.bz-stage'), s2 = el.querySelector('.bz-time');
+      if (s1 && s1.textContent !== st[i]) s1.textContent = st[i];
+      if (s2) s2.textContent = `${sec} s${sec > ty * 1.5 ? ' · taking longer than usual' : ''}`;
+    });
+  }, 1000);
+  return `<div class="busy-card" data-busy-id="${esc(id)}" data-stages="${esc(JSON.stringify(stages))}" data-typical="${typical}" role="status" aria-live="polite">
+    <div class="bz-head"><span class="bz-dot" aria-hidden="true"></span><b class="bz-stage">${esc(stages[0])}</b><span class="sub bz-time">0 s</span></div>
+    <div class="bz-lines" aria-hidden="true">${Array.from({ length: lines || 4 }, (_, i) => `<span style="width:${[92, 78, 86, 64, 72, 58][i % 6]}%"></span>`).join('')}</div>
+    <p class="sub">Usually about ${typical >= 60 ? Math.round(typical / 60) + ' min' : typical + ' s'}. You can keep working; this finishes in the background.</p></div>`;
+}
+const busyDone = (prefix) => { for (const k of Object.keys(BUSY.t0)) if (k.startsWith(prefix)) delete BUSY.t0[k]; };
 const WA = { busy: '', open: {}, why: {}, local: {}, mine: {} };
 /* Your own reason for this company is one value per job, shared by the cover letter's "Why this company" and the
    Why <company> answer: you write it once, both use it. */
@@ -1651,7 +1694,8 @@ function waBlock(J, x, i) {
       <div class="wa-act"><div class="stagef sm" role="group" aria-label="Length">${[100, 150, 250].map((v) => `<button type="button" data-wa-len="${esc(x.id)}:${v}" aria-pressed="${(x.len || 150) === v}">${v}</button>`).join('')}<span class="wa-unit" aria-hidden="true">words</span></div>
         <button class="btn primary" type="button" data-wa-act="write" data-id="${esc(x.id)}" ${can ? '' : 'disabled'}>${busy ? 'Writing…' : has ? 'Write again' : 'Write with Claude'}</button>${has ? `<button class="btn ghost" type="button" data-wa-act="close" data-id="${esc(x.id)}">Cancel</button>` : ''}</div>
       <p class="sub wa-cost">${tip ? esc(tip) : costLabel('cover', est('cover', 9000, 700))}</p></div>` : ''}
-    ${has ? `<div class="wa-out"><label class="sr" for="waT-${esc(x.id)}">Answer to ${esc(x.q)}</label><textarea id="waT-${esc(x.id)}" data-wa-t="${esc(x.id)}" rows="${Math.max(4, Math.ceil(n / 13))}">${esc(x.text)}</textarea>
+    ${busy ? busyCard('wa:' + x.id, ['Reading the posting and your resume', 'Writing the answer', 'Checking facts and length'], usesPro('cover') ? 40 : 20, 3) : ''}
+    ${has && !busy ? `<div class="wa-out"><label class="sr" for="waT-${esc(x.id)}">Answer to ${esc(x.q)}</label><textarea id="waT-${esc(x.id)}" data-wa-t="${esc(x.id)}" rows="${Math.max(4, Math.ceil(n / 13))}">${esc(x.text)}</textarea>
       <div class="wa-foot"><span class="sub" data-wa-n="${esc(x.id)}">${n} words${x.len ? ` · target ${x.len}` : ''}</span><span class="grow"></span>
         ${settings ? '' : `<button class="btn sm ghost" type="button" data-wa-act="again" data-id="${esc(x.id)}">Write again</button>`}<button class="btn sm" type="button" data-wa-act="copy" data-id="${esc(x.id)}">Copy</button></div>
       ${x.point ? `<p class="sub">Built on ${esc(x.point)}${x.hasReason ? ' and your own reason' : ''}.</p>` : ''}
@@ -1676,7 +1720,7 @@ async function waWrite(J, x) {
     Object.assign(x, { text: res.answer || '', point: res.companyPoint || '', hasReason: !!res.hasReason, issues: res.issues || [], at: new Date().toISOString() });
     WA.open[x.id] = false; waSave(J);
     I.toast(`Answer written · ${res.words} words · ${r.usage.provider === 'pro' ? 'Claude Pro' : money(r.usage.cost || 0)}`);
-  } catch (e) { I.toast(e.message); } finally { WA.busy = ''; I.render(); }
+  } catch (e) { I.toast(e.message); } finally { WA.busy = ''; busyDone('wa:'); I.render(); }
 }
 async function waAction(J, act, id) {
   const L = waList(J), x = L.find((y) => y.id === id);
@@ -1707,7 +1751,7 @@ async function writeLetter() {
     await letterVersion(`Claude · ${model}`, 'ai', J, letter, notes);
     if ((JOB && JOB.key === J.key)) { LT.model = letter; LT.notes = notes; LT.showForm = false; letterFit(); }
     I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)} · ${usedText(r.usage)}`);
-  } catch (e) { I.toast(e.message); } finally { LT.busy = false; I.render(); }
+  } catch (e) { I.toast(e.message); } finally { LT.busy = false; busyDone('letter:'); I.render(); }
 }
 async function letterAction(k, el) {
   const [a, ...r] = k.split(':'), m = LT.model, J = JOB;
@@ -1752,7 +1796,7 @@ async function analyze(pasted, refetch) {
     if (e.status === 422) ST.paste = true;
     ST.err = { task: 'analyze', key: J.key, msg: e.message || 'The local server did not answer.' }; // stays on the page until you retry
     I.toast(e.message);
-  } finally { ST.busy = ''; I.render(); }
+  } finally { ST.busy = ''; busyDone('analyze:'); I.render(); }
 }
 /* Fill empty application fields from the analysis (never overwrite what you entered). */
 function syncApp(app, a) {
@@ -1804,10 +1848,11 @@ async function runTailor(J, track, instructions, revise, fresh) {
     await saveVersion(`Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' + (instructions ? ': ' + instructions.slice(0, 32) : '') : fresh && cur ? ' · rebuilt from Profile' : instructions ? ' · ' + instructions.slice(0, 40) : ''}`, 'ai', J, model, notes);
     const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
+    let ats = ''; try { ats = ' · ' + atsSummary(atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J)); } catch (_) { ats = ''; }
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
+    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${ats}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
   } catch (e) { I.toast(e.message); }
-  finally { ST.busy = ''; ST.busyKey = null; I.render(); }
+  finally { ST.busy = ''; ST.busyKey = null; busyDone('tailor:'); busyDone('revise:'); I.render(); }
 }
 /* Ask Claude for a change in your own words, applied to the current draft. Sits under the resume header once there is a draft. */
 const REVISE_IDEAS = ['Use more of the posting’s required skills, where true', 'Stronger numbers and results', 'Shorten every bullet to one line', 'Swap in my most relevant project'];
@@ -1874,7 +1919,8 @@ async function exportDoc(model, fmt, template, after, kind) {
     if (after) await after(name);
     try { const d = await api('GET', 'api/job?key=' + encodeURIComponent(J.key)); const st = JOBS.get(J.key); if (st) { st.resume = d.resume; st.letter = d.letter; } } catch (_) { I.toast('Exported. The “exported” mark updates after a reload.'); }
     I.loadKit(); if (JOB && JOB.key === J.key) I.render();
-    I.toast(`Downloaded ${name}.${fmt} · a copy is in data/exports`);
+    const ab = +(r.headers.get('X-ATS-Issues') ?? -1);
+    I.toast(`Downloaded ${name}.${fmt} · a copy is in data/exports${ab === 0 ? ' · ATS check on the file passed' : ab > 0 ? ` · ATS check: ${plural(ab, 'item')} to look at (Review)` : ''}`);
   } catch (e) { I.toast(e.message); }
 }
 function exportAs(fmt) {
@@ -2498,18 +2544,25 @@ I.HOOKS.aiReady = () => aiReady();
    as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
 I.HOOKS.analyzeListings = async (ls, progress) => {
   let n = 0, cost = 0, done = 0, next = 0, stop = '';
-  const failed = [], failedIds = [], tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const failed = [], failedIds = [], again = [], tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const one = (l) => api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' })
+    .then((r) => { AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0; });
+  /* A passing failure (rate limit, server hiccup, timeout) is retried once at the end; a page that refuses us is not. */
+  const passing = (e) => !e.status || e.status === 429 || e.status >= 500;
   const worker = async () => {
     while (!stop && next < ls.length) {
       const l = ls[next++]; tell(l);
-      try {
-        const r = await api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
-        AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
-      } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else { failed.push(l.company); failedIds.push(l.id); } }
+      try { await one(l); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); } }
       done++; if (progress) progress(done, failedIds.splice(0));
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, ls.length) }, worker));
+  if (again.length && !stop) {
+    I.toast(`Retrying ${again.length === 1 ? again[0].company : again.length + ' postings'} in a few seconds…`);
+    await new Promise((r) => setTimeout(r, 4000));
+    for (const l of again) { try { await one(l); } catch (e) { failed.push(l.company); failedIds.push(l.id); } }
+    if (progress) progress(done, failedIds.splice(0));
+  }
   await I.loadKit();
   I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · could not read ${failed.join(', ')} (open it to paste the text)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
 };

@@ -525,3 +525,20 @@ test('a job that needs a foreign work permit is never Apply now, even in relativ
   assert.deepEqual(C.action(l, {}, { top: 60, low: 40 }), ['low', 'Needs a work permit']);
   assert.equal(C.action(Object.assign({}, l, { permit: false }), {}, { top: 60, low: 40 })[0], 'now');
 });
+
+test('skill share is pulled toward the middle when a listing names few skills', () => {
+  const base = { company: 'X', role: 'Data Science Intern', posted: '2026-12-01', location: 'Remote' };
+  const st = { mySkills: ['Python', 'SQL', 'Java', 'Spark', 'AWS', 'Docker', 'Tableau', 'Git', 'R'] };
+  const one = C.components(Object.assign({ skillsFound: ['Python'] }, base), st, '2026-12-02').v.skills;
+  const many = C.components(Object.assign({ skillsFound: ['Python', 'SQL', 'Java', 'Spark', 'AWS', 'Docker', 'Tableau', 'Git', 'Go'] }, base), st, '2026-12-02').v.skills;
+  assert.ok(Math.abs(one - 2 / 3) < 1e-9);
+  assert.ok(many > one, '8 of 9 outranks 1 of 1');
+});
+
+test('calibration: median Fit gap from 8+ unblocked pairs, capped at 15', () => {
+  assert.equal(C.calibration([{ priority: 70, fit: 60 }]), null);
+  const P = [60, 55, 58, 62, 50, 64, 59, 61].map((f) => ({ priority: 70, fit: f }));
+  assert.deepEqual(C.calibration(P), { n: 8, off: -10 }); // median of the gaps is −10.5, rounded
+  assert.equal(C.calibration(P.concat([{ priority: 70, fit: 0, blocked: true }])).n, 8);
+  assert.equal(C.calibration(P.map((p) => ({ priority: 90, fit: p.fit }))).off, -15);
+});

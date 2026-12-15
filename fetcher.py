@@ -1158,7 +1158,7 @@ def components(l, settings=None, today=None):
     mine = set(s["mySkills"])
     matched = [k for k in found if k in mine]
     missing = [k for k in found if k not in mine]
-    skills = (len(matched) + 0.5) / (len(found) + 1) if found else UNKNOWN_SKILLS  # mirrors core.js
+    skills = (len(matched) + 1) / (len(found) + 2) if found else UNKNOWN_SKILLS  # mirrors core.js (Laplace prior)
     sp = sponsor_of(l)
     sponsor = sponsor_evidence(l)
     if sp == "yes" or l.get("friendly"):
@@ -1232,6 +1232,8 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
         "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
         "optExcluded": bool((ana or {}).get("optExcluded")),
         "textRead": bool(ana and ana.get("read")),
+        # Failed reads today (retried on the next refresh, up to 3 a day); the app says "retrying" until then, then offers paste.
+        "textTries": 0 if (ana and ana.get("read")) else int((ana or {}).get("tries") or 0),
         "skillsFound": list((ana or {}).get("skills") or []),
         "deadline": (ana or {}).get("deadline") or "",
     }

@@ -6,6 +6,15 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.25.0 · Checked before it is sent (Dec 15, 2026)
+- ATS check on every resume: each tailor, revise, edit and PDF export reads the PDF's own text layer the way a parser does and checks what can trip one (all text extracts, in reading order; one column; standard headings; email and phone in the body; one date format; no icons or emoji; body text 10 pt or more; one page), plus how much of the posting's keywords and required skills the page covers. Shown in Review › ATS check; the tailor and export messages say whether it passed.
+- PDF text layer: a right-aligned date or location (and the text after a bullet) now starts with a real space, so extractors that join text runs read "Rice University Houston, TX", not "UniversityHouston".
+- Listing estimates: a listing that names few skills no longer gets full skill marks (one skill of prior each way: 1 of 1 = 0.67, 8 of 9 = 0.82). Once 8 or more analyzed jobs have both numbers, estimates shift by the median gap to your Fit (capped at ±15), so the two scales line up.
+- Needs attention: each follow-up shows one action (Copy email); Followed up, Snooze and Open are in its ··· menu; "Mark all N followed up" logs them in one step (Undo available).
+- Unread postings: a listing whose page did not load says it retries at the next refresh (up to 3 times a day), then links to the job page to paste the description. Batch Analyze retries rate-limit and server errors once before reporting a posting as unreadable.
+- Mac notification when a refresh finds new strong matches (at or above your Top score, workable without a foreign permit); Settings › Listings feed turns it off.
+- While Claude works (analyze, tailor, revise, cover letter, written answers): a placeholder shaped like the result, the likely stage and the seconds so far, instead of a button that only says "Writing…".
+
 ## 0.24.3 · Review fixes (Dec 15, 2026)
 - A job abroad that needs a work permit you do not have is never "Apply now": relative mode's top-15% cut had let two Canada-only roles into Top priority and Today's queue.
 - Your own reason for a company is written once per job and shared by the cover letter ("Why this company") and the Why <company> answer; editing either updates both.

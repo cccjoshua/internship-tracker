@@ -166,10 +166,10 @@
     const mine = new Set(s.mySkills);
     const matched = found.filter((k) => mine.has(k));
     const missing = found.filter((k) => !mine.has(k));
-    /* Half a skill of prior each way: 3 of 3 = 0.88, 0 of 2 = 0.17. Nothing found = 0.35: not a gap, but a listing whose
-       text names none of your skills (or was not read) is weaker evidence than one that names most of them, so it no
-       longer ties with a 6-of-8 match on freshness alone. */
-    const skills = found.length ? (matched.length + 0.5) / (found.length + 1) : UNKNOWN_SKILLS;
+    /* One skill of prior each way (Laplace): a listing that names few skills says little, so its share is pulled toward
+       the middle: 1 of 1 = 0.67, 3 of 3 = 0.80, 8 of 9 = 0.82, 0 of 2 = 0.25. Without it a listing naming one skill you
+       have outscored a 9-skill posting you mostly match. Nothing found = 0.35: weaker evidence than most of a long list. */
+    const skills = found.length ? (matched.length + 1) / (found.length + 2) : UNKNOWN_SKILLS;
 
     const sp = sponsorOf(l);
     let sponsor = sponsorEvidence(l);
@@ -1163,6 +1163,15 @@
 
   /* The part of a priority that is about you (role, skills, sponsorship, place), on 0–100, without how new the posting
      is. Fit has no notion of time, so this is the fair half to compare it with. */
+  /* Calibration of listing estimates to your own Fit: the median gap (Fit − estimate) over jobs that have both, once
+     there are 8 or more, capped at ±15. A median, not a regression: with a few dozen pairs it is robust to one odd job.
+     Blocked jobs are left out (their Fit reflects eligibility, not fit). Returns null when there is too little evidence. */
+  function calibration(pairs, minN) {
+    const d = (pairs || []).filter((p) => p && !p.blocked && typeof p.priority === 'number' && typeof p.fit === 'number').map((p) => p.fit - p.priority).sort((a, b) => a - b);
+    if (d.length < (minN || 8)) return null;
+    const m = d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
+    return { n: d.length, off: Math.max(-15, Math.min(15, Math.round(m))) };
+  }
   function priorityNoTime(sc) {
     if (!sc || !sc.parts) return null;
     const rest = sc.parts.filter((p) => p.k !== 'recency'), max = rest.reduce((t, p) => t + p.max, 0);
@@ -1240,7 +1249,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

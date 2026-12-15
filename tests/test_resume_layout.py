@@ -49,6 +49,34 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class AtsCheckTest(unittest.TestCase):
+    """The ATS check reads the exported PDF the way a parser does."""
+    def test_pdf_text_has_every_word_with_spaces_between_left_and_right_text(self):
+        t = rx.pdf_text(rx.to_pdf(MODEL))
+        self.assertIn("State University Austin, TX", t)      # not "UniversityAustin"
+        self.assertIn("MS in Computer Science Expected May 2028", t)
+        self.assertLess(t.index("EDUCATION"), t.index("TECHNICAL SKILLS"))
+        self.assertLess(t.index("TECHNICAL SKILLS"), t.index("PROFESSIONAL EXPERIENCE"))
+
+    def test_checks_pass_on_a_clean_resume_and_flag_real_problems(self):
+        m = json.loads(json.dumps(MODEL))
+        m["header"]["contact"] = "Austin, TX | (512) 555-0100 | sam@example.com"
+        checks = {c["k"]: c for c in rx.render(m)["ats"]}
+        for k in ("text", "layout", "heads", "contact", "dates", "symbols", "size", "pages"):
+            self.assertTrue(checks[k]["ok"], (k, checks[k]["t"]))
+        m["sections"][1]["title"] = "My Toolbox ★"
+        m["sections"][2]["entries"][0]["date"] = "06/2025 – 08/2025"
+        m["header"]["contact"] = "Austin, TX"
+        c2 = {c["k"]: c for c in rx.ats_check(m)}
+        self.assertFalse(c2["heads"]["ok"])
+        self.assertFalse(c2["dates"]["ok"])
+        self.assertFalse(c2["contact"]["ok"])
+        self.assertFalse(c2["symbols"]["ok"])
+
+    def test_letters_are_not_ats_checked(self):
+        self.assertEqual(rx.ats_check({"kind": "letter", "header": {}}), [])
+
+
 class PreviewAndSubmittedTest(unittest.TestCase):
     def test_render_marks_each_bullet(self):
         m = {"header": {"name": "A"}, "sections": [{"kind": "entries", "key": "experience", "title": "E", "entries": [

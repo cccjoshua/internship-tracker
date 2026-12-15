@@ -448,9 +448,17 @@ def to_pdf(model, auto_fit=True):
     res = "<< /Font << " + " ".join(f"/{fid[f]} {font_objs[i]} 0 R" for i, f in enumerate(fonts)) + " >> >>"
     for ops in pages:
         out = [b"0 0 0 rg 0 0 0 RG"]
+        last_y = None
         for op in ops:
             if op[0] == "runs":
                 _, x, y, (runs, size_) = op
+                # A second piece of text on the same line (a right-aligned date or location, the text after a bullet) starts
+                # with a real space, drawn one space-width earlier so the page looks the same: text extractors that join
+                # runs without looking at positions then still read "Rice University Houston, TX", not "UniversityHouston".
+                if last_y is not None and abs(y - last_y) < 0.01 and runs and runs[0][0] and not runs[0][0][:1].isspace():
+                    runs = [(" " + runs[0][0], runs[0][1])] + list(runs[1:])
+                    x -= width(" ", runs[0][1], size_)
+                last_y = y
                 cx = x
                 for t, f in runs:
                     if not t:
@@ -631,4 +639,107 @@ def render(model):
         if pg < len(marks):
             marks[pg].append([round(top, 1), round(bottom, 1), target, round(x, 1), round(w, 1)])
     return {"size": size, "tight": tight, "pages": n, "fill": round(fill, 3), "font": sp.font, "render": out, "marks": marks,
-            "unsupported": unsupported_chars(model)}
+            "unsupported": unsupported_chars(model), "ats": ats_check(model, size=size, pages=n)}
+
+
+# ---------------------------------------------------------------- ATS check
+# What an applicant tracking system does first is pull the text out of the file and split it into sections. These
+# checks read the PDF this app would export, the way a parser does, and report what could trip one. They are
+# structural only: keyword coverage against the posting is computed on the page (it needs the job's analysis).
+STD_HEADINGS = re.compile(r"^(summary|professional summary|profile|objective|education|(work |professional |relevant |research |technical )?experience|"
+                          r"projects?|(academic |technical |personal |selected )?projects|(technical )?skills|skills( and| &) (tools|interests|languages)|"
+                          r"leadership( (and|&) activities| experience)?|activities|extracurricular activities|volunteer( experience)?|certifications?|"
+                          r"awards?( (and|&) honors)?|honors( (and|&) awards)?|publications?|research|coursework|relevant coursework|languages|interests)$", re.I)
+_PDF_STR = re.compile(rb"\((?:\\.|[^\\)])*\)\s*Tj")
+
+
+def pdf_text(data):
+    """Text of a PDF written by to_pdf, in content-stream order (what a parser reads): one string per Tj run, joined
+    into lines by baseline. Handles this module's own output only (uncompressed streams, literal strings)."""
+    lines, cur_y, cur = [], None, []
+    for m in re.finditer(rb"(-?[\d.]+) (-?[\d.]+) Td (\((?:\\.|[^\\)])*\)) Tj", data):
+        y = float(m.group(2))
+        raw = m.group(3)[1:-1]
+        raw = re.sub(rb"\\([nrtbf()\\])", lambda x: {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f"}.get(x.group(1), x.group(1)), raw)
+        t = raw.decode("cp1252", "replace")
+        if cur_y is not None and abs(y - cur_y) > 0.5:
+            lines.append("".join(cur))
+            cur = []
+        cur_y = y
+        cur.append(t)
+    if cur:
+        lines.append("".join(cur))
+    return "\n".join(re.sub(r"\s+", " ", x).strip() for x in lines if x.strip())
+
+
+_MONTH = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
+_DATE_FORMS = [("Mon YYYY", re.compile(_MONTH + r"\s+\d{4}")), ("MM/YYYY", re.compile(r"\b\d{1,2}/\d{4}\b")),
+               ("YYYY-MM", re.compile(r"\b\d{4}-\d{2}\b")), ("Season YYYY", re.compile(r"\b(Spring|Summer|Fall|Autumn|Winter)\s+\d{4}", re.I))]
+_ODD = re.compile(r"[☀-➿\U0001F300-\U0001FAFF■-◿⬀-⯿-]")
+
+
+def ats_check(model, pdf=None, size=None, pages=None):
+    """[{k, ok, t, tip}] for the resume as it would be exported. pdf: the exported bytes (made here when omitted)."""
+    if model.get("kind") == "letter":
+        return []
+    out = []
+    add = lambda k, ok, t, tip="": out.append({"k": k, "ok": bool(ok), "t": t, "tip": tip})
+    bad = unsupported_chars(model)
+    if pdf is None and not bad:
+        try:
+            pdf = to_pdf(model)
+        except Exception:  # never let a check break the preview
+            pdf = None
+    # 1. Text comes out of the file, all of it, in reading order.
+    want = re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.%-]*", subs(plain_text(model)))
+    got_text = pdf_text(pdf) if pdf else ""
+    got = re.findall(r"[A-Za-z0-9][A-Za-z0-9+#.%-]*", got_text)
+    lost = [w for w in want if w not in set(got)]
+    if bad:
+        add("text", False, "Some characters would not survive the PDF: " + " ".join(bad[:8]), "Export .docx, or write them in Latin letters.")
+    elif not pdf:
+        add("text", False, "Could not build the PDF to check it", "Try again; if it persists, export .docx.")
+    else:
+        # Reading order: the first words of each section heading appear in the same order as on the page.
+        heads = [clean(sec.get("title") or "").upper() for sec in model.get("sections") or [] if not sec.get("hidden") and (sec.get("title") or "").strip()]
+        pos, in_order = -1, True
+        for h in heads:
+            i = got_text.find(h, pos + 1)
+            if i < 0 or i < pos:
+                in_order = False
+                break
+            pos = i
+        add("text", not lost and in_order, "All text extracts from the PDF, in reading order" if not lost and in_order
+            else (f"{len(lost)} words do not come out of the PDF text" if lost else "Sections come out of the PDF in a different order"),
+            "An ATS reads the text layer: what does not extract, it never sees.")
+    add("layout", True, "One column, no tables, text boxes, images or icons", "Parsers read top to bottom; columns and tables scramble the order.")
+    # 2. Standard section headings.
+    odd = [sec.get("title") for sec in model.get("sections") or [] if not sec.get("hidden") and sec.get("title") and not STD_HEADINGS.match(clean(sec["title"]))]
+    add("heads", not odd, "Standard section headings" if not odd else "Unusual headings: " + ", ".join(odd[:4]),
+        "Use Education, Experience, Projects, Skills, Leadership so the ATS files each part correctly.")
+    # 3. Contact details in the body text, not a header or footer.
+    c = clean((model.get("header") or {}).get("contact") or "")
+    has_mail = bool(re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", c))
+    has_phone = bool(re.search(r"\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}", c))
+    miss = [x for x, ok in (("email", has_mail), ("phone", has_phone)) if not ok]
+    add("contact", not miss, "Email and phone in the body text" if not miss else "No " + " or ".join(miss) + " in the contact line",
+        "Put contact details on the page itself; many parsers skip headers and footers.")
+    # 4. One date format throughout.
+    dates = []
+    for sec in model.get("sections") or []:
+        for e in sec.get("entries") or []:
+            if not e.get("hidden"):
+                dates += [x for x in (e.get("date"), e.get("subdate")) if x]
+    forms = {name for d in dates for name, rx in _DATE_FORMS if rx.search(d)}
+    add("dates", len(forms) <= 1, "One date format throughout" if len(forms) <= 1 else "Mixed date formats: " + ", ".join(sorted(forms)),
+        "Use one format (for example Feb 2025 – Apr 2025) so dates parse into the right fields.")
+    # 5. Symbols a parser may drop or misread.
+    sym = sorted({ch for b in blocks(model) for part in b[1:] if isinstance(part, str) for ch in _ODD.findall(part)})
+    add("symbols", not sym, "No icons, emoji or decorative symbols" if not sym else "Decorative symbols: " + " ".join(sym[:8]),
+        "Symbols can come out as junk characters in the parsed text.")
+    # 6. Readable size and length.
+    if size is not None:
+        add("size", size >= 10, f"Body text {size} pt" if size >= 10 else f"Body text {size} pt, under 10 pt", "Keep body text at 10 pt or more.")
+    if pages is not None:
+        add("pages", pages == 1, "One page" if pages == 1 else f"{pages} pages", "Internship resumes should fit one page.")
+    return out

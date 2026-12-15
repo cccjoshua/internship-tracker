@@ -512,6 +512,11 @@ function scored() {
     if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict });
     return out;
   });
+  /* Estimates on the Fit scale: once 8+ analyzed jobs have both numbers, shift every remaining estimate by the median gap
+     between your Fit and the estimate (DESIGN.md §34). The raw estimate stays in l.priority; the ring says it is calibrated. */
+  const cal = C.calibration(list.filter((l) => l.kind === 'fit').map((l) => ({ priority: l.priority, fit: l.total, blocked: l.verdict === 'blocked' })));
+  UI.calib = cal;
+  if (cal && cal.off) for (const l of list) if (l.kind === 'priority') { l.total = Math.max(0, Math.min(100, l.total + cal.off)); l.calibrated = cal.off; }
   /* The same company and role posted more than once (one per city, or a feed duplicate) is one decision: keep the
      best-scored copy, list every place on it, and dismiss them together. */
   const best = new Map();
@@ -632,7 +637,7 @@ const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0)
 const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
 const ring = (n, kind) => kind === 'fit'
   ? ringH(n, 'sm fit', 'Fit').replace(/title="Fit (\d+) of 100 · (\w+)"/, 'title="Fit $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone · Analyze to measure the Fit"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
+  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to match the Fit of your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure the Fit"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -846,7 +851,8 @@ R.dashboard = () => {
   const smallNote = small ? ` · <span class="small" title="With fewer than ${SMALL} applications one reply moves this by ${Math.round(100 / applied)} points">small sample</span>` : '';
   const items = attentionItems();
   const urg = (i) => i.missed || (i.n < 0 && !i.fu) ? 'u-hot' : (i.fu || i.saved || i.n <= 3) ? 'u-soon' : '';
-  const attActs = (i) => i.fu ? `<span class="mini"><button class="btn sm" type="button" data-fu="email" data-id="${i.a.id}" title="Copy a short follow-up email written from your Profile">Copy email</button><button class="btn sm" type="button" data-fu="done" data-id="${i.a.id}">Followed up</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Snooze 7d</button></span>`
+  /* Follow-ups: one visible action (copy the email); "Followed up" and "Snooze" sit in the row's ··· menu. */
+  const attActs = (i) => i.fu ? `<span class="mini"><button class="btn sm" type="button" data-fu="email" data-id="${i.a.id}" title="Copy a short follow-up email written from your Profile">Copy email</button><button class="btn sm ghost more" type="button" data-fu="more" data-id="${i.a.id}" aria-label="More for ${esc(i.a.company)}" aria-haspopup="menu">···</button></span>`
     : i.debrief ? `<span class="mini"><button class="btn sm" type="button" data-open="${i.a.id}">Add notes</button></span>`
     : i.missed ? `<span class="mini"><span class="due hot">${dueText(i.n)}</span><button class="btn sm" type="button" data-missed="${i.a.id}">Mark missed</button></span>`
       : i.saved ? `<span class="mini">${appliedBtn(i.a)}<button class="btn sm" type="button" data-skip-app="${i.a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Keep 7d</button></span>`
@@ -854,7 +860,7 @@ R.dashboard = () => {
           : `<span class="due ${dueCls(i.n)}">${dueText(i.n)}</span>`;
   const shown = UI.attnAll ? items : items.slice(0, 5);
   const todo = items.length ? `<ul class="todo">${shown.map((i) => `<li class="${urg(i)}"><span class="kind">${i.kind}</span>${i.p ? `<button class="what" type="button" data-person-edit="${esc(i.p.id)}"><b>${esc(i.p.company || i.p.name || 'Contact')}</b><span>${esc(i.text)}</span></button>` : `<button class="what" type="button" data-peek="a:${i.a.id}" aria-controls="peek"><b>${esc(i.a.company)}</b><span>${esc(i.text)} · ${esc(i.a.role)}</span></button>`}${attActs(i)}</li>`).join('')}</ul>
-    ${items.length > 5 ? `<div class="panel-foot"><button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button></div>` : ''}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
+    ${(() => { const nf = items.filter((i) => i.fu).length; return items.length > 5 || nf > 1 ? `<div class="panel-foot">${items.length > 5 ? `<button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button>` : ''}${nf > 1 ? `<span class="grow"></span><button class="btn sm" type="button" data-action="fu-all" title="Log a follow-up today for every application listed under Follow up; Undo is available">Mark all ${nf} followed up</button>` : ''}</div>` : ''; })()}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
   const topS = +S.settings.topScore || 75;
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
@@ -1794,13 +1800,18 @@ function srow(a) {
    student who needs CPT now and sponsorship later. Display only: the listing score and filters are unchanged. */
 function fitCol(l) {
   const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
-  const sk = l.source === 'simplify' && !l.textRead ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
+  /* Not read: the refresh retries a failed read up to 3 times a day; after that, the job page takes a pasted description. */
+  const unread = l.source === 'simplify' && !l.textRead;
+  const sk = unread ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
   const d = Array.isArray(l.degrees) ? l.degrees : [];
   /* Second line: what decides it. A degree warning when there is one (listings for other degrees are hidden, so
      "Master's listed" said nothing); otherwise the skills you lack, or the ones you have. */
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
+  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${(l.textTries || 0) < 3
+    ? '<span class="lc2" title="The site did not answer this time; the next refresh tries again (up to 3 times a day)">Retrying at the next refresh</span>'
+    : `<a class="lc2 lc-paste" href="${jobHref(l.id, 'analyze')}" title="The site blocks automatic reading: paste the description on the job page and it is analyzed from that">Paste the description ›</a>`}</span>`;
   return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
 function visaCol(l) {
@@ -2054,6 +2065,7 @@ R.settings = () => {
   <section class="panel" id="s-search"><h2>Listings feed <small>which new listings come in, and how often</small></h2>
     <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
+    <label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score, from the listing alone</span></label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
@@ -2745,6 +2757,7 @@ document.addEventListener('click', (e) => {
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
+    if (k === 'fu-all') { const A = followUps(); if (!A.length) return; checkpoint(); for (const a of A) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); return toast(`Follow-up logged for ${plural(A.length, 'application')}`, true); }
     if (k === 'ins-csv') return insCsv();
     if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }
@@ -2809,6 +2822,11 @@ document.addEventListener('click', (e) => {
   if (fu) {
     const a = S.apps.find((x) => x.id === fu.dataset.id); if (!a) return;
     if (fu.dataset.fu === 'email') return copyFollowUp(a);
+    if (fu.dataset.fu === 'more') return menuAt(fu, a.company, [{ value: 'done', label: 'Followed up today', hint: 'logs it and clears the reminder' }, { value: 'snooze', label: 'Snooze 7 days' }, { value: 'open', label: 'Open application' }], (v) => {
+      if (v === 'open') return openDrawer(a.id);
+      checkpoint(); if (v === 'done') { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } else a.snoozeUntil = rel(7);
+      save(); render(); toast(v === 'done' ? `${a.company}: follow-up logged` : `${a.company}: snoozed until ${fmt(a.snoozeUntil)}`, true);
+    }, { align: 'right' });
     checkpoint();
     if (fu.dataset.fu === 'done') { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } else a.snoozeUntil = rel(7);
     save(); render(); return toast(fu.dataset.fu === 'done' ? `${a.company}: follow-up logged` : `${a.company}: snoozed until ${fmt(a.snoozeUntil)}`, true);
@@ -2878,6 +2896,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.cptF) { const i = +t.closest('[data-cpt]').dataset.cpt, cpt = (waOf().cpt || []).map((c) => Object.assign({}, c)); cpt[i] = Object.assign(cpt[i] || {}, { [t.dataset.cptF]: t.type === 'checkbox' ? t.checked : t.value }); return setWa({ cpt }); }
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
+  if (t.id === 'p-notify') { S.settings.notifyNew = t.checked; save(); return toast(t.checked ? 'Mac notifications on for new strong matches' : 'Mac notifications off'); }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }

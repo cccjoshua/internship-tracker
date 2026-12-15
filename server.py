@@ -35,6 +35,7 @@ import os
 import re
 import shutil
 import socketserver
+import subprocess
 import sys
 import threading
 import time
@@ -274,10 +275,50 @@ def run_fetch():
                 out = fetcher.apply(user, current, result) if result else fetcher.failed(current, error)
                 _write(LISTINGS, out)
                 LISTINGS_NOTICE["text"] = ""
+            if result:
+                notify_strong(out.get("listings"), with_profile_filters(user))
             return out["fetch"]
     finally:
         FETCH_STATE.update(running=False, step="", done=0, total=0)
         FETCH_LOCK.release()
+
+
+def strong_new(listings, user):
+    """New listings from this refresh that already look like strong matches from the listing alone: at or above your
+    Top score, not blocked by sponsorship or a foreign work permit. The page's own ranking can differ a little (it also
+    uses analyzed Fit and calibration); this is only for a heads-up."""
+    st = (user or {}).get("settings") or {}
+    try:
+        top = float(st.get("topScore") or 75)
+    except (TypeError, ValueError):
+        top = 75.0
+    out = []
+    for l in listings or []:
+        if not l.get("isNew"):
+            continue
+        c = fetcher.score_parts(l, st)
+        if c["total"] >= top and not c["hard"] and not c["permit"]:
+            out.append((c["total"], l))
+    out.sort(key=lambda x: -x[0])
+    return [l for _, l in out]
+
+
+def notify_strong(listings, user):
+    """A Mac notification for new strong matches (Settings › Listings feed). Silent elsewhere and in tests."""
+    st = (user or {}).get("settings") or {}
+    if st.get("notifyNew") is False or sys.platform != "darwin" or os.environ.get("IAT_NO_NOTIFY"):
+        return None
+    hits = strong_new(listings, user)
+    if not hits:
+        return None
+    names = ", ".join(dict.fromkeys(l.get("company") or "" for l in hits[:3]))
+    msg = (f"{len(hits)} new strong match{'es' if len(hits) > 1 else ''}: {names}" + (" and more" if len(hits) > 3 else "")).replace("\\", "").replace('"', "'")
+    try:
+        subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "Internship Tracker" subtitle "New listings"'], timeout=5, check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:  # a notification must never break a refresh
+        pass
+    return msg
 
 
 def refresh_due(now, last_iso, hours):
@@ -967,6 +1008,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                          + " ".join(bad[:12]) + (" …" if len(bad) > 12 else "")
                                          + ". Export .docx (it keeps every character), or write those words in Latin letters.", 422)
                 data = resume_export.to_docx(model) if fmt == "docx" else resume_export.to_pdf(model)
+                # ATS check on the file itself (PDF): read its text layer back and count checks that do not pass.
+                ats_bad = sum(1 for c in resume_export.ats_check(model, pdf=data) if not c["ok"]) if fmt == "pdf" and model.get("kind") != "letter" else -1
                 name = resume_export.safe_name(b.get("filename") or "Resume")
                 kind = "letter" if b.get("kind") == "letter" else "resume"
                 key = str(b.get("key") or "")
@@ -982,7 +1025,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     ai.record_export(key, kind, fmt, rel)
                 ctype = "application/pdf" if fmt == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 self._send(200, data, ctype, {"Content-Disposition": f'attachment; filename="{name}.{fmt}"; filename*=UTF-8\'\'{urllib.parse.quote(name + "." + fmt)}',
-                                              "X-Saved-To": "data/exports/" + urllib.parse.quote(rel)})
+                                              "X-Saved-To": "data/exports/" + urllib.parse.quote(rel), "X-ATS-Issues": str(ats_bad)})
                 return True
         except ai.AIError as e:
             self._json(e.code, {"error": str(e)})

@@ -164,3 +164,19 @@ class ServerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StrongNewTest(unittest.TestCase):
+    """The new-listing heads-up names only new listings at or above the Top score that you can work."""
+    def test_strong_new_filters_old_low_and_blocked(self):
+        today = dt.date.today().isoformat()
+        base = {"role": "Data Science Intern", "posted": today, "location": "Houston, TX", "locations": ["Houston, TX"], "track": "DS",
+                "skillsFound": ["Python", "SQL"], "h1b": 50, "degrees": [], "isNew": True}
+        good = dict(base, id="1", company="Good Co")
+        old = dict(base, id="2", company="Old Co", isNew=False)
+        canada = dict(base, id="3", company="Maple Co", location="Toronto, ON, Canada", locations=["Toronto, ON, Canada"])
+        user = {"settings": {"topScore": 1, "mySkills": ["Python", "SQL"]}}
+        names = [l["company"] for l in server.strong_new([good, old, canada], user)]
+        self.assertEqual(names, ["Good Co"])
+        self.assertEqual(server.strong_new([good], {"settings": {"topScore": 101}}), [])
+        self.assertIsNone(server.notify_strong([good], user))  # not a Mac (or notifications off): silent
