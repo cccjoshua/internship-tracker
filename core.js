@@ -1172,6 +1172,57 @@
     const m = d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
     return { n: d.length, off: Math.max(-15, Math.min(15, Math.round(m))) };
   }
+  /* Follow-up messages (Dashboard › Needs attention). Pure: the page passes who you are, the application(s), the contact
+     and one proof point picked from your Profile. Short on purpose: a recruiter reads it in ten seconds. */
+  const jobId = (url) => { const m = String(url || '').match(/[_/-](JR?\d{4,}|R-?\d{5,}|REQ-?\d{4,})\b/i); return m ? m[1].toUpperCase() : ''; };
+  function followUpMessage(apps, me, contact, proof, todayIso) {
+    const A = (apps || []).filter(Boolean), a = A[0] || {}, first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '';
+    const roles = A.map((x) => x.role).filter(Boolean), rl = roles.length > 1 ? roles.slice(0, -1).join(', ') + ' and ' + roles[roles.length - 1] : roles[0] || 'internship';
+    const d = A.map((x) => x.appliedOn).filter(Boolean).sort()[0] || '';
+    const when = d ? ` on ${new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : '';
+    const id = A.map((x) => jobId(x.url)).filter(Boolean)[0] || '', nm = (me && me.name) || '[your name]';
+    const subject = `${roles.length > 1 ? 'Internship applications' : rl + ' application'}${id ? ` (${id})` : ''} · ${nm}`;
+    const ask = 'Is there anything else I can send to help with your review?';
+    const body = [`Hi ${first || 'there'},`, '', `I applied for the ${rl} role${roles.length > 1 ? 's' : ''} at ${a.company}${when}.${proof ? ' ' + proof : ''}`, '', ask, '', 'Thank you,', nm,
+      [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].join('\n').replace(/\n+$/, '');
+    const short = proof.length <= 120 ? proof : proof.slice(0, proof.slice(0, 117).lastIndexOf(' ')).replace(/[,;:]$/, '') + '…';
+    let note = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}. ${short} Could you point me to the right recruiter, or tell me where my application stands? Thank you, ${nm.split(/\s+/)[0]}`;
+    if (note.length > 300) note = note.replace(' ' + short, '');
+    return { subject, body, note: note.slice(0, 300), words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+  }
+  /* One proof sentence from your Profile for a follow-up: the first required skill of the posting that a confirmed
+     bullet of yours shows, written as "At <org>, I <bullet>". Unconfirmed points are never used. */
+  function proofPoint(profile, required, track) {
+    if (!profile) return '';
+    /* Entries marked best for this job's track come first (so with no required skills known, an ML role gets an ML
+       project rather than whatever is listed first). */
+    const E = [...(profile.experience || []).map((e) => ['At ' + shortOrg(e.org || ''), e]), ...(profile.projects || []).filter((e) => !e.hidden).map((e) => ['In my ' + (e.name || 'project') + (/\bprojects?$/i.test(e.name || '') ? '' : ' project'), e])]
+      .map((x, i) => [x, i]).sort((a, b) => ((track && (b[0][1].bestFor || []).includes(track)) - (track && (a[0][1].bestFor || []).includes(track))) || a[1] - b[1]).map((x) => x[0]);
+    const pts = E.flatMap(([lead, e]) => (e.points || []).filter((p) => p && p.text && p.confirm !== true && (p.kind || 'bullet') === 'bullet').map((p) => [lead, p.text]));
+    const has = (t, k) => new RegExp('(^|[^A-Za-z0-9+#])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9+#]|$)', 'i').test(t);
+    for (const k of (required || []).filter(Boolean)) {
+      const hit = pts.find(([, t]) => has(t, k));
+      if (hit) return trimProof(hit[0], hit[1]);
+      /* The skill is in an entry's tools line but no bullet names it: that entry's first bullet still shows the work. */
+      const e = E.find(([, x]) => has(x.tech || '', k) && (x.points || []).some((p) => p && p.text && p.confirm !== true));
+      if (e) return trimProof(e[0], e[1].points.find((p) => p && p.text && p.confirm !== true).text);
+    }
+    return pts.length ? trimProof(pts[0][0], pts[0][1]) : '';
+  }
+  const shortOrg = (o) => { const m = String(o).match(/\(([^)]{2,24})\)/); return (m ? m[1] : String(o).replace(/,?\s+(Co\.|Ltd\.?|Inc\.?|LLC|Corp\.?)+/gi, '')).trim(); };
+  function trimProof(lead, t) {
+    let x = String(t).trim().replace(/\.$/, ''); x = x[0].toLowerCase() + x.slice(1);
+    const w = x.split(/\s+/);
+    if (w.length > 26) {
+      /* Cut long bullets at a clause break (", " outside parentheses), never inside "8,192" or "(e.g., …)". */
+      const head = w.slice(0, 26).join(' ');
+      let c = -1; for (let i = 0, d = 0; i < head.length; i++) { const ch = head[i]; if (ch === '(') d++; else if (ch === ')') d = Math.max(0, d - 1); else if (ch === ',' && head[i + 1] === ' ' && !d) c = i; }
+      x = c > 40 ? head.slice(0, c) : head;
+      const o = x.lastIndexOf('('); if (o > x.lastIndexOf(')')) x = x.slice(0, o);
+      x = x.replace(/[\s,;:–-]+$/, '');
+    }
+    return `${lead}, I ${x}.`;
+  }
   function priorityNoTime(sc) {
     if (!sc || !sc.parts) return null;
     const rest = sc.parts.filter((p) => p.k !== 'recency'), max = rest.reduce((t, p) => t + p.max, 0);
@@ -1229,6 +1280,9 @@
     split('speed', 'When you applied', (a) => { const d = daysBetween(a.posted, dateOf(a, 'applied')); return d === null || d < 0 ? null : d <= 7 ? 'early' : 'late'; },
       [['early', 'Within 7 days of posting'], ['late', '8 or more days after posting']]);
     split('referral', 'Referral', (a) => (a.contacts || []).some((c) => c && c.referred) || a.referral ? 'ref' : (a.contacts || []).length ? 'contact' : 'cold', [['ref', 'With a referral'], ['contact', 'With a contact, no referral'], ['cold', 'Cold application']]);
+    /* Follow-up: only applications at least 14 days old, so a fresh application is not counted as "not followed up". */
+    split('followup', 'Follow-up', (a) => { const d = daysBetween(dateOf(a, 'applied'), opt.today || ''); return (a.followLog || []).length ? 'yes' : d !== null && d >= 14 ? 'no' : null; },
+      [['yes', 'Followed up'], ['no', 'No follow-up after 14+ days']]);
     split('track', 'Track', (a) => a.track || null, [['SWE', 'Software Eng.'], ['DE', 'Data Eng.'], ['DA', 'Data Analyst'], ['DS', 'Data Science'], ['BIE', 'BI Engineer']]);
     /* Fit of the analyzed posting when you applied, cut at your own Top and Minimum scores (Settings › Scoring). */
     const fitOf = opt.fitOf || (() => null), cut = opt.fitCut || { top: 75, low: 55 };
@@ -1249,7 +1303,7 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
 });

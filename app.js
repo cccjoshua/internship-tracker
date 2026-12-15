@@ -97,14 +97,51 @@ const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', '
 /* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
 function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
 /* A follow-up email for an application with no reply: short, specific, from your Profile. Copied, never sent. */
-function followUpEmail(a) {
-  const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, name = me && me.name ? me.name : '[your name]';
-  const c = (a.contacts || []).find((x) => x.name) || null, who = c ? c.name.trim().split(/\s+/)[0] : 'Hiring Team';
-  const d = (a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0] || a.applied;
-  const when = d ? ` on ${parse(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}` : '';
-  return `Subject: Following up on my ${a.role} application\n\nHi ${who},\n\nI applied for the ${a.role} position at ${a.company}${when} and wanted to follow up. I am still very interested in the role and in the team's work${me && me.school ? `, and I believe my ${me.degree ? me.degree + ' ' : ''}studies at ${me.school} would help me contribute from the first week` : ''}.\n\n[One sentence on a project or skill that matches the posting.]\n\nPlease let me know if I can share anything else. Thank you for your time.\n\nBest regards,\n${name}`;
+/* Follow-ups, grouped by company (one message covers every role there) and ranked by how much a message is likely to
+   help: a strong fit, a person to write to, and an application still inside the usual reply window come first. A group
+   quiet for 30+ days, or already followed up once, is better closed as No response than chased again. */
+function fuContact(g) {
+  const all = [...g.flatMap((a) => (a.contacts || []).map((c) => Object.assign({ app: a.id }, c))), ...(S.people || []).filter((p) => companyKey(p.company) === companyKey(g[0].company))];
+  return all.find((c) => c.email) || all.find((c) => c.name || c.link) || null;
 }
-function copyFollowUp(a) { copyText(followUpEmail(a)).then(() => toast('Follow-up email copied. Fill in the bracketed line before you send it.')).catch(() => toast('Could not copy. Open the application and write it there.')); }
+function fuGroups() {
+  const by = new Map();
+  for (const a of followUps()) { const k = companyKey(a.company); if (!by.has(k)) by.set(k, []); by.get(k).push(a); }
+  return [...by.values()].map((g) => {
+    const c = fuContact(g), q = Math.max(...g.map(quietDays)), followed = g.every((a) => (a.followLog || []).length);
+    const close = q >= 30 || followed, fit = Math.max(...g.map((a) => { const v = eligOf(a); return v && typeof v.total === 'number' ? v.total : typeof a.score === 'number' ? a.score : 50; }));
+    return { g, c, q, close, followed, rank: fit + (c && c.email ? 15 : c ? 8 : 0) - (close ? 60 : 0) - Math.max(0, q - 21) };
+  }).sort((x, y) => y.rank - x.rank);
+}
+function fuMessage(g, c) {
+  const req = [...new Set(g.flatMap((a) => (((kitOf(a) || {}).fitIn || {}).requiredSkills) || []))];
+  const proof = HOOKS.proofFor ? HOOKS.proofFor(req, g[0].track) : '';
+  const apps = g.map((a) => ({ company: a.company, role: a.role, url: a.url, appliedOn: ((a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0]) || a.applied }));
+  return C.followUpMessage(apps, HOOKS.me ? HOOKS.me() : null, c, proof);
+}
+const fuSearch = (co, school) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(co + ' university recruiter' + (school ? '' : ''))}`;
+function fuLog(g, how) { checkpoint(); for (const a of g) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); toast(`${g[0].company}: follow-up logged${how ? ' · ' + how : ''}`, true); }
+function fuClose(g) { checkpoint(); for (const a of g) moveTo(a, 'ghosted'); save(); render(); toast(`${g[0].company}: closed as No response`, true); }
+function fuPreview(G) {
+  const { g, c } = G, m = fuMessage(g, c), co = g[0].company;
+  openDialog(`<div class="mbody fu-dlg"><h2 id="dlgTitle">Follow up with ${esc(co)}</h2>
+    <p class="sub">${c ? `To ${esc(c.name || c.email)}${c.title ? ' · ' + esc(c.title) : ''}${c.email ? ' · ' + esc(c.email) : ''}` : 'No contact yet: find a recruiter or an alum on LinkedIn and send the short note there.'}</p>
+    <label class="field"><span>Subject</span><input id="fuS" type="text" value="${esc(m.subject)}"></label>
+    <label class="field"><span>Email <span class="hint" id="fuW">${m.words} words</span></span><textarea id="fuB" rows="9">${esc(m.body)}</textarea></label>
+    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} / 300 characters</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
+    <p class="hint">The middle sentence comes from your confirmed Profile bullets${m.jobId ? `; ${esc(m.jobId)} is the posting's job ID` : ''}. Edit anything before you send it.</p>
+    <div class="mfoot"><button class="btn ghost" type="button" data-close-dlg>Close</button><span class="spacer"></span>
+      <button class="btn" type="button" id="fuCopyL">Copy LinkedIn note</button><button class="btn" type="button" id="fuCopyE">Copy email</button>${c && c.email ? '<button class="btn primary" type="button" id="fuMail">Open in Mail</button>' : ''}</div>
+    <div class="fu-after" id="fuAfter" hidden><span>Sent it?</span><button class="btn sm primary" type="button" id="fuDone">Mark followed up</button></div></div>`);
+  const after = () => { $('#fuAfter').hidden = false; };
+  $('#fuB').addEventListener('input', (e) => { $('#fuW').textContent = `${e.target.value.trim().split(/\s+/).filter(Boolean).length} words`; });
+  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} / 300 characters`; });
+  $('#fuCopyE').addEventListener('click', () => copyText(`Subject: ${$('#fuS').value}\n\n${$('#fuB').value}`).then(() => { toast('Email copied'); after(); }));
+  $('#fuCopyL').addEventListener('click', () => copyText($('#fuL').value).then(() => { toast('LinkedIn note copied'); after(); }));
+  const mb = $('#fuMail'); if (mb) mb.addEventListener('click', () => { location.href = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent($('#fuS').value)}&body=${encodeURIComponent($('#fuB').value)}`; after(); });
+  $('#fuDone').addEventListener('click', () => { dlg.close(); fuLog(g); });
+}
+function copyFollowUp(a) { const G = fuGroups().find((x) => x.g.some((y) => y.id === a.id)) || { g: [a], c: fuContact([a]) }, m = fuMessage(G.g, G.c); copyText(`Subject: ${m.subject}\n\n${m.body}`).then(() => toast('Follow-up email copied')).catch(() => toast('Could not copy. Open the application and write it there.')); }
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
   return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
@@ -852,15 +889,21 @@ R.dashboard = () => {
   const items = attentionItems();
   const urg = (i) => i.missed || (i.n < 0 && !i.fu) ? 'u-hot' : (i.fu || i.saved || i.n <= 3) ? 'u-soon' : '';
   /* Follow-ups: one visible action (copy the email); "Followed up" and "Snooze" sit in the row's ··· menu. */
-  const attActs = (i) => i.fu ? `<span class="mini"><button class="btn sm" type="button" data-fu="email" data-id="${i.a.id}" title="Copy a short follow-up email written from your Profile">Copy email</button><button class="btn sm ghost more" type="button" data-fu="more" data-id="${i.a.id}" aria-label="More for ${esc(i.a.company)}" aria-haspopup="menu">···</button></span>`
+  /* One action per follow-up, chosen by the situation: close it, write to the person you know, or find someone. */
+  const me0 = HOOKS.profileIntro ? HOOKS.profileIntro() : null;
+  const fuMain = (G) => G.close ? `<button class="btn sm" type="button" data-fu="close" data-id="${G.g[0].id}" title="Quiet for ${G.q} days${G.followed ? ' after a follow-up' : ''}: a message now rarely helps. Moves to Closed (No response); Undo is available">Close as no response</button>`
+    : G.c && G.c.email ? `<button class="btn sm" type="button" data-fu="preview" data-id="${G.g[0].id}" title="Review the message to ${esc(G.c.email)}, then open it in Mail">Email ${esc((G.c.name || G.c.email).split(/[\s@]/)[0])}</button>`
+    : `<a class="btn sm" href="${esc(`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(G.g[0].company + ' recruiter' + (me0 && me0.school ? ' ' + me0.school : ''))}`)}" target="_blank" rel="noopener noreferrer" title="LinkedIn people search: recruiters at ${esc(G.g[0].company)}${me0 && me0.school ? ' who went to ' + esc(me0.school) : ''}. Add the person as a contact, then email them from here">Find a recruiter ↗</a>`;
+  const attActs = (i) => i.fu ? `<span class="mini">${fuMain(i.G)}<button class="btn sm ghost more" type="button" data-fu="more" data-id="${i.a.id}" aria-label="More for ${esc(i.a.company)}" aria-haspopup="menu">···</button></span>`
     : i.debrief ? `<span class="mini"><button class="btn sm" type="button" data-open="${i.a.id}">Add notes</button></span>`
     : i.missed ? `<span class="mini"><span class="due hot">${dueText(i.n)}</span><button class="btn sm" type="button" data-missed="${i.a.id}">Mark missed</button></span>`
       : i.saved ? `<span class="mini">${appliedBtn(i.a)}<button class="btn sm" type="button" data-skip-app="${i.a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Keep 7d</button></span>`
         : i.stale ? `<span class="mini"><button class="btn sm" type="button" data-ghost="${i.a.id}">Close as no response</button><button class="btn sm ghost" type="button" data-fu="snooze" data-id="${i.a.id}">Keep</button></span>`
           : `<span class="due ${dueCls(i.n)}">${dueText(i.n)}</span>`;
-  const shown = UI.attnAll ? items : items.slice(0, 5);
-  const todo = items.length ? `<ul class="todo">${shown.map((i) => `<li class="${urg(i)}"><span class="kind">${i.kind}</span>${i.p ? `<button class="what" type="button" data-person-edit="${esc(i.p.id)}"><b>${esc(i.p.company || i.p.name || 'Contact')}</b><span>${esc(i.text)}</span></button>` : `<button class="what" type="button" data-peek="a:${i.a.id}" aria-controls="peek"><b>${esc(i.a.company)}</b><span>${esc(i.text)} · ${esc(i.a.role)}</span></button>`}${attActs(i)}</li>`).join('')}</ul>
-    ${(() => { const nf = items.filter((i) => i.fu).length; return items.length > 5 || nf > 1 ? `<div class="panel-foot">${items.length > 5 ? `<button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button>` : ''}${nf > 1 ? `<span class="grow"></span><button class="btn sm" type="button" data-action="fu-all" title="Log a follow-up today for every application listed under Follow up; Undo is available">Mark all ${nf} followed up</button>` : ''}</div>` : ''; })()}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
+  /* Today's three most useful follow-ups; the rest wait behind Show all. */
+  const shown = UI.attnAll ? items : items.filter((i) => !i.fu || i.fuRank < 3).slice(0, 5);
+  const todo = items.length ? `<ul class="todo">${shown.map((i) => `<li class="${urg(i)}"><span class="kind">${i.kind}</span>${i.p ? `<button class="what" type="button" data-person-edit="${esc(i.p.id)}"><b>${esc(i.p.company || i.p.name || 'Contact')}</b><span>${esc(i.text)}</span></button>` : `<button class="what" type="button" data-peek="a:${i.a.id}" aria-controls="peek"><b>${esc(i.a.company)}</b><span>${esc(i.text)}${i.G && i.G.g.length > 1 ? '' : ' · ' + esc(i.a.role)}</span></button>`}${attActs(i)}</li>`).join('')}</ul>
+    ${(() => { const nf = items.filter((i) => i.fu).length; const hid = items.length > shown.length || UI.attnAll; return hid || nf > 1 ? `<div class="panel-foot">${hid ? `<button class="btn sm ghost" type="button" data-action="attn-all">${UI.attnAll ? 'Show fewer' : `Show all ${items.length}`}</button>` : ''}${(() => { const G = fuGroups(), op = G.filter((x) => !x.close).flatMap((x) => x.g), cl = G.filter((x) => x.close).flatMap((x) => x.g); return `<span class="grow"></span>${cl.length > 1 ? `<button class="btn sm ghost" type="button" data-action="fu-close-all" title="Move every application listed under Close to No response; Undo is available">Close ${cl.length} quiet ones</button>` : ''}${op.length > 1 ? `<button class="btn sm" type="button" data-action="fu-all" title="Log a follow-up today for every application listed under Follow up; Undo is available">Mark ${op.length} followed up</button>` : ''}`; })()}</div>` : ''; })()}` : `<p class="empty">Nothing due in the next 7 days.</p>`;
   const topS = +S.settings.topScore || 75;
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
@@ -1470,7 +1513,8 @@ function attentionItems() {
     if (d >= ssd && !items.some((i) => i.a === a)) items.push({ a, kind: 'Saved', n: 0.6, text: `Saved ${d} days ago, not applied yet`, saved: true });
   }
   for (const p of S.people || []) { const n = p.followUp ? daysFrom(p.followUp) : null; if (n !== null && n <= 3) items.push({ p, a: null, kind: 'Contact', n, text: `Follow up with ${p.name || 'your contact'}${p.title ? ' (' + p.title + ')' : ''}` }); }
-  for (const a of followUps()) items.push({ a, kind: 'Follow up', n: -0.5, text: `No reply for ${quietDays(a)} days`, fu: true });
+  fuGroups().forEach((G, i) => items.push({ a: G.g[0], G, kind: G.close ? 'Close' : 'Follow up', n: -0.5 + i / 1000, fu: true, fuRank: i,
+    text: `No reply for ${G.q} days${G.followed ? ' after your follow-up' : ''}${G.g.length > 1 ? ` · ${G.g.length} roles` : ''}${G.c && G.c.name ? ' · ' + G.c.name : ''}` }));
   for (const a of staleApps()) items.push({ a, kind: 'No reply', n: 0.5, text: `Silent for ${quietDays(a)} days`, stale: true });
   return items.sort((x, y) => x.n - y.n);
 }
@@ -2757,7 +2801,8 @@ document.addEventListener('click', (e) => {
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
-    if (k === 'fu-all') { const A = followUps(); if (!A.length) return; checkpoint(); for (const a of A) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); return toast(`Follow-up logged for ${plural(A.length, 'application')}`, true); }
+    if (k === 'fu-close-all') { const A = fuGroups().filter((x) => x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) moveTo(a, 'ghosted'); save(); render(); return toast(`Closed ${plural(A.length, 'application')} as No response`, true); }
+    if (k === 'fu-all') { const A = fuGroups().filter((x) => !x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); return toast(`Follow-up logged for ${plural(A.length, 'application')}`, true); }
     if (k === 'ins-csv') return insCsv();
     if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }
@@ -2821,7 +2866,19 @@ document.addEventListener('click', (e) => {
   const fu = t.closest('[data-fu]');
   if (fu) {
     const a = S.apps.find((x) => x.id === fu.dataset.id); if (!a) return;
+    const G = fuGroups().find((x) => x.g.some((y) => y.id === a.id));
     if (fu.dataset.fu === 'email') return copyFollowUp(a);
+    if (fu.dataset.fu === 'preview' && G) return fuPreview(G);
+    if (fu.dataset.fu === 'close' && G) return fuClose(G.g);
+    if (fu.dataset.fu === 'more' && G) return menuAt(fu, a.company, [{ value: 'preview', label: 'Preview and copy the message', hint: 'email and LinkedIn note' }, { value: 'done', label: 'Followed up today', hint: 'logs it and clears the reminder' },
+      { value: 'snooze', label: 'Snooze 7 days' }, ...(G.close ? [] : [{ value: 'close', label: 'Close as no response' }]), { value: 'contact', label: 'Add a contact here' }, { value: 'open', label: 'Open application' }], (v) => {
+      if (v === 'preview') return fuPreview(G);
+      if (v === 'open') return openDrawer(a.id);
+      if (v === 'contact') return personDialog('', { company: a.company });
+      if (v === 'close') return fuClose(G.g);
+      if (v === 'done') return fuLog(G.g);
+      checkpoint(); for (const x of G.g) x.snoozeUntil = rel(7); save(); render(); toast(`${a.company}: snoozed until ${fmt(rel(7))}`, true);
+    }, { align: 'right' });
     if (fu.dataset.fu === 'more') return menuAt(fu, a.company, [{ value: 'done', label: 'Followed up today', hint: 'logs it and clears the reminder' }, { value: 'snooze', label: 'Snooze 7 days' }, { value: 'open', label: 'Open application' }], (v) => {
       if (v === 'open') return openDrawer(a.id);
       checkpoint(); if (v === 'done') { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } else a.snoozeUntil = rel(7);

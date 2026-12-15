@@ -2313,3 +2313,9 @@ div.rv-opts{padding:8px 0}
 @keyframes bzshine{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.bz-dot,.bz-lines span{animation:none}.bz-lines span{background:var(--track)}}
 .todo .mini .more{color:var(--muted)}.todo .mini .more:hover{color:var(--ink)}
+
+/* 0.26.0 Follow-up message dialog. */
+.fu-dlg .field{margin-top:12px}
+.fu-dlg textarea{width:100%;resize:vertical;font:14px/1.5 var(--f-ui)}
+.fu-after{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}
+.todo .mini a.btn{text-decoration:none}

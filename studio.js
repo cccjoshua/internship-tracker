@@ -2500,6 +2500,9 @@ I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel;
+/* Follow-up messages: who you are (name, email, LinkedIn) and one proof point from your confirmed Profile bullets. */
+I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), email: b.email || '', linkedin: b.linkedin || '' }; };
+I.HOOKS.proofFor = (required, track) => (P.data ? C.proofPoint(P.data, required, track) : '');
 I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
 /* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);

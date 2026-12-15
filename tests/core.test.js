@@ -542,3 +542,16 @@ test('calibration: median Fit gap from 8+ unblocked pairs, capped at 15', () => 
   assert.equal(C.calibration(P.concat([{ priority: 70, fit: 0, blocked: true }])).n, 8);
   assert.equal(C.calibration(P.map((p) => ({ priority: 90, fit: p.fit }))).off, -15);
 });
+
+test('follow-up message: one proof from a confirmed bullet, job ID, short LinkedIn note', () => {
+  const profile = { experience: [{ org: 'Data Systems Co., Ltd. (Digiwin)', points: [{ text: 'Claimed X in Spark.', confirm: true }, { text: 'Wrote SQL Server queries for three client forms.' }] }], projects: [] };
+  const proof = C.proofPoint(profile, ['Spark', 'SQL']);
+  assert.equal(proof, 'At Digiwin, I wrote SQL Server queries for three client forms.'); // the unconfirmed Spark point is never used
+  const m = C.followUpMessage([{ company: 'GEICO', role: 'Data Intern', appliedOn: '2026-11-02', url: 'https://x.myworkdayjobs.com/job/a_R0067024' }, { company: 'GEICO', role: 'AI Intern', appliedOn: '2026-11-05' }], { name: 'Joshua Chang', email: 'j@rice.edu' }, { name: 'Priya Shah' }, proof);
+  assert.match(m.subject, /R0067024/);
+  assert.match(m.body, /^Hi Priya,/);
+  assert.match(m.body, /Data Intern and AI Intern roles at GEICO on November 2\. At Digiwin/);
+  assert.ok(m.words < 90);
+  assert.ok(m.note.length <= 300);
+  assert.equal(C.followUpMessage([{ company: 'A', role: 'R' }], null, null, '').body.split('\n')[0], 'Hi there,');
+});

@@ -6,6 +6,14 @@ How the Internship Tracker grew, grouped by milestone. Dates are when the work l
 - **v1:** a Python scraper of the SimplifyJobs feed writing into a Notion database.
 - **v2:** a scheduled AI agent with MCP connectors that filtered listings by my criteria into Notion. Replaced because the Notion layout became too cluttered and every run cost tokens.
 
+## 0.26.0 · Follow-ups that can be sent (Dec 15, 2026)
+- Needs attention groups follow-ups by company (one message covers every role there) and shows today's three most useful; the rest are behind Show all. Ranked by fit, by whether you have someone to write to, and by how long it has been quiet.
+- One action per follow-up, chosen by the situation: "Email <name>" when a contact has an email (review, then Open in Mail); "Find a recruiter ↗" (LinkedIn search for recruiters at the company and your school) when you have nobody; "Close as no response" after 30 quiet days or a follow-up that went unanswered. The ··· menu has preview, followed up today, snooze, close, add a contact and open.
+- The message is specific and short (under 90 words): the role(s), when you applied, the posting's job ID when its link has one, and one proof sentence from a confirmed Profile bullet that shows a required skill of the posting (unconfirmed points are never used; entries best for the job's track come first). No placeholder to fill in, no stock phrases. A LinkedIn note of 300 characters or less comes with it.
+- Preview and edit before sending; after you copy or open it, "Mark followed up" logs it in the same dialog.
+- Batch: "Mark N followed up" for the ones still worth a message, "Close N quiet ones" for the rest (Undo for both).
+- Insights compares followed-up applications with ones left 14+ days without a follow-up, once there are enough of each.
+
 ## 0.25.0 · Checked before it is sent (Dec 15, 2026)
 - ATS check on every resume: each tailor, revise, edit and PDF export reads the PDF's own text layer the way a parser does and checks what can trip one (all text extracts, in reading order; one column; standard headings; email and phone in the body; one date format; no icons or emoji; body text 10 pt or more; one page), plus how much of the posting's keywords and required skills the page covers. Shown in Review › ATS check; the tailor and export messages say whether it passed.
 - PDF text layer: a right-aligned date or location (and the text after a bullet) now starts with a real space, so extractors that join text runs read "Rice University Houston, TX", not "UniversityHouston".
