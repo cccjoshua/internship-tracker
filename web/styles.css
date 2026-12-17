@@ -2612,7 +2612,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .tsec tr.peeking .rs .rs-base{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}
 /* The Applications tables fit the space they are given. They follow the width of their own section, not the window, so opening the preview reflows them instead of adding a sideways scroll. Under 900px every column stays: spacing tightens and long text wraps. When even that does not fit (under 690px, the width In progress needs; every section switches at the same width so one page never mixes the two looks) each row becomes the labelled card used on a phone, still with every fact. */
 .tsec{container:tsec/inline-size}
-@container tsec (max-width:900px){
+@container tsec (max-width:980px){
   .tsec table{min-width:0}
   .tsec th,.tsec td{padding-left:8px;padding-right:8px}
   .tsec td.co{min-width:150px}
@@ -2620,7 +2620,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .tsec td.rs{max-width:120px;white-space:normal}
   .tsec .stwrap select.stsel{max-width:118px}
 }
-@container tsec (max-width:690px){
+@container tsec (max-width:760px){
   .tsec .tablewrap{overflow:visible}
   .tsec table,.tsec tbody,.tsec tr,.tsec td{display:block;width:auto}
   .tsec thead{display:none}
