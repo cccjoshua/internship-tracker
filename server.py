@@ -53,11 +53,9 @@ import search
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
 PAGE = "internship-tracker.html"
-STATIC = {"/core.js": ("core.js", "text/javascript; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
-          "/base.css": ("base.css", "text/css; charset=utf-8"), "/apple.css": ("apple.css", "text/css; charset=utf-8"),
-          "/search.js": ("search.js", "text/javascript; charset=utf-8"), "/palette.js": ("palette.js", "text/javascript; charset=utf-8"), "/tour.js": ("tour.js", "text/javascript; charset=utf-8"),
-          "/icon.svg": ("icon.svg", "image/svg+xml"), "/favicon.svg": ("favicon.svg", "image/svg+xml")}
+# The page's own files only: web/*.js|css|svg, web/app/*.js and web/studio/*.js. Nothing else under the repository is served.
+STATIC_PATH = re.compile(r"^/((?:app/|studio/)?[a-z0-9][a-z0-9.-]*\.(js|css|svg))$")
+CTYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "svg": "image/svg+xml"}
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKUP_EVERY = dt.timedelta(minutes=30)
 KEEP_ALL_DAYS = 3
@@ -848,9 +846,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._json(500, {"error": f"Could not read data: {e}", "hint": "Check that the data folder is readable, then reload."})
         if path in ("/", "", "/" + PAGE):
             return self._file(os.path.join(WEB, PAGE), "text/html; charset=utf-8")
-        if path in STATIC:
-            name, ctype = STATIC[path]
-            return self._file(os.path.join(WEB, name), ctype)
+        m = STATIC_PATH.match(path)
+        if m and ".." not in m.group(1) and os.path.isfile(os.path.join(WEB, m.group(1))):
+            return self._file(os.path.join(WEB, m.group(1)), CTYPES[m.group(2)])
         return self._json(404, {"error": "Not found."})  # never data/, scripts or anything else
 
     def _body(self, limit=MAX_BODY):

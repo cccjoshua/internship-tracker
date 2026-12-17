@@ -94,9 +94,9 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.jreq("POST", "/api/fetch", {}, {"Origin": "https://evil.example"})[0], 403)
 
     def test_only_the_app_files_are_served(self):
-        for path in ("/", "/app.js", "/core.js", "/apple.css"):
+        for path in ("/", "/app/base.js", "/studio/jobs.js", "/core.js", "/apple.css"):
             self.assertEqual(self.req("GET", path)[0], 200, path)
-        for path in ("/server.py", "/data/tracker.json", "/../server.py", "/fonts/../server.py", "/tests/test_server.py", "/.git/config"):
+        for path in ("/server.py", "/data/tracker.json", "/../server.py", "/fonts/../server.py", "/tests/test_server.py", "/.git/config", "/app/../../server.py", "/scripts/a11y.js", "/app/missing.js"):
             self.assertEqual(self.req("GET", path)[0], 404, path)
         _, headers, _ = self.req("GET", "/")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
