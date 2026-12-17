@@ -158,13 +158,32 @@ def _write_json(path, obj):
 def http_get(url, headers=None, timeout=20, public_only=False):
     """GET a URL. public_only=True (used for links that come from you or the extension) refuses anything but
     http(s) on a public address, including after redirects, so a link can never read local files or this machine's services."""
-    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip, deflate", **(headers or {})})
     if public_only:
         check_public_url(url)
         with _PUBLIC_OPENER.open(req, timeout=timeout) as r:
-            return r.status, r.headers, r.read()
+            return r.status, r.headers, _decoded(r.headers, r.read())
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.headers, r.read()
+        return r.status, r.headers, _decoded(r.headers, r.read())
+
+
+def _decoded(headers, body):
+    """Undo gzip/deflate. Some sites (amazon.jobs) compress even when not asked, and the raw bytes read as "site code",
+    so the posting looked unreadable and Analyze failed every time."""
+    import gzip
+    import zlib
+    enc = ((headers.get("Content-Encoding") if headers else "") or "").lower()
+    try:
+        if "gzip" in enc or body[:2] == b"\x1f\x8b":
+            return gzip.decompress(body)
+        if "deflate" in enc:
+            try:
+                return zlib.decompress(body)
+            except zlib.error:
+                return zlib.decompress(body, -zlib.MAX_WBITS)
+    except (OSError, EOFError, zlib.error):
+        pass
+    return body
 
 
 class UnsafeURL(ValueError):

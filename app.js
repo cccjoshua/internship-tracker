@@ -96,6 +96,8 @@ const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', '
 
 /* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
 function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
+/* The salary guide's suggestion, shown as the Expected pay field's placeholder (the field itself stays yours). */
+function expectedHint(a) { try { const g = window.IATPay && window.IATPay.adviceFor(a); return g && g.ask ? `Suggested: ${g.askText}` : 'e.g. $45/hr'; } catch (_) { return 'e.g. $45/hr'; } }
 /* A follow-up email for an application with no reply: short, specific, from your Profile. Copied, never sent. */
 /* Follow-ups, grouped by company (one message covers every role there) and ranked by how much a message is likely to
    help: a strong fit, a person to write to, and an application still inside the usual reply window come first. A group
@@ -144,7 +146,7 @@ function fuPreview(G) {
 function copyFollowUp(a) { const G = fuGroups().find((x) => x.g.some((y) => y.id === a.id)) || { g: [a], c: fuContact([a]) }, m = fuMessage(G.g, G.c); copyText(`Subject: ${m.subject}\n\n${m.body}`).then(() => toast('Follow-up email copied')).catch(() => toast('Could not copy. Open the application and write it there.')); }
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
-  return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
+  return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', expectedPay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
     nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
 }
 /* Follow-ups are logged separately from stage history so they never change the application's stage. */
@@ -512,7 +514,7 @@ function findDup(company, role, url, exceptId) {
 }
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
-const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anIds: null, anProg: null };
+const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
 /* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
    to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
 function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
@@ -1001,7 +1003,7 @@ function offerCompare() {
   return `<section class="panel offers"><h2>Offers <small>${plural(O.length, 'offer')} · side by side</small></h2>
     <div class="tscroll"><table class="calib offer-t"><thead><tr><th scope="col">Company · Role</th><th scope="col">Pay</th><th scope="col">Location</th><th scope="col">After the internship</th><th scope="col">Answer by</th></tr></thead>
     <tbody>${O.map((a) => `<tr data-open="${a.id}"><td class="co"><button type="button" data-open="${a.id}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}</span></td>
-      <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}</td>
+      <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}${a.expectedPay ? `<span class="na-s">you asked ${esc(a.expectedPay)}</span>` : ''}</td>
       <td>${esc(a.location) || '<span class="na-s">—</span>'}</td><td>${path(a)}</td><td class="dt">${ans(a)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 /* ---------- Contacts (DESIGN.md §16) ----------
@@ -1237,6 +1239,7 @@ R.insights = () => {
     <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
     ${activity}
     ${waiting}
+    ${HOOKS.payInsights ? HOOKS.payInsights(appliedA) : ''}
     ${planPanel(appliedA)}
     ${st.slice(1).some(([, v]) => v) ? funnel : ''}
     ${insightsPanel()}
@@ -1666,7 +1669,7 @@ R.table = () => {
     const ab = k === 'todo' && open ? analyzeAppsBtn(rows) : '';
     const inner = `${T.title} <span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>`;
     const head = single ? `<div class="lsec-h">${inner}</div>` : `<button class="lsec-h" type="button" data-tsec="${k}" aria-expanded="${open}">${inner}<span class="car" aria-hidden="true">›</span></button>`;
-    const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>`;
+    const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>${k === 'todo' && open ? needsYou(rows) : ''}`;
     if (!open) return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
       <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
@@ -1896,8 +1899,16 @@ const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== 
 const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}).analyzed;
 function analyzeAppsBtn(rows) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
-  const todo = rows.filter(canAnalyzeApp).slice(0, 8); if (!todo.length) return '';
+  const todo = rows.filter((a) => canAnalyzeApp(a) && !UI.anFailed.has(a.id)).slice(0, 8); if (!todo.length) return '';
   return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+}
+/* Analyses that could not run need something from you: say which job, why, and the one thing that fixes it. Stays until
+   the job is analyzed or closed, instead of a toast that is gone before it is read. */
+function needsYou(rows) {
+  const xs = rows.filter((a) => UI.anFailed.has(a.id) && !(kitOf(a) || {}).analyzed); if (!xs.length) return '';
+  return `<div class="an-need" role="status"><span class="an-need-i" aria-hidden="true"><svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/></svg></span>
+    <div class="an-need-b"><b>${xs.length === 1 ? 'One job needs' : xs.length + ' jobs need'} the description pasted before it can be analyzed</b>
+    <ul>${xs.map((a) => `<li><span><span class="an-need-t"><b>${esc(a.company)}</b> · ${esc(a.role)}</span><span class="sub">${esc(UI.anWhy[a.id] || 'The posting page could not be read.')}</span></span><a class="btn sm" href="#job/${esc(encodeURIComponent(a.id))}/paste">Paste the description</a></li>`).join('')}</ul></div></div>`;
 }
 function runAnalyzeApps(ids) { return analyzeRun(ids.map((id) => S.apps.find((a) => a.id === id)).filter(Boolean)); }
 const ANALYZE_ALL_MAX = 60; // one click spends at most about $0.12
@@ -2431,6 +2442,7 @@ function openDrawer(id, prefill) {
       <label class="field"><span>Priority</span><select id="f-priority">${opts([['3', 'High'], ['2', 'Medium'], ['1', 'Low']], String(a.priority))}</select></label>
       <label class="field"><span>Visa sponsorship</span><select id="f-sponsor">${opts([['unknown', 'Unknown'], ['yes', 'Sponsors'], ['no', 'Does not sponsor']], a.sponsor)}</select></label>
       ${f('location', 'Location')}${f('pay', 'Pay', 'text', '', `placeholder="${esc((kitOf(a) || {}).pay || 'e.g. $40/hr')}" autocomplete="off"`)}
+      ${f('expectedPay', 'Expected pay you gave', 'text', '', `placeholder="${esc(expectedHint(a))}" autocomplete="off" aria-describedby="epHint"`)}<p class="field-hint" id="epHint">What you wrote in the form’s expected salary box. ${a.id && S.apps.includes(a) ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(a.id))}/apply">Salary guide ›</a>` : ''}</p>
       ${f('url', 'Posting link', 'url', 'full', 'placeholder="https://"')}
       ${f('resume', 'Resume version', 'text', 'full', `placeholder="${esc(resumeFor(a))} (base)"`)}
     </div>
@@ -2526,7 +2538,7 @@ function submitForm(e) {
   UI.prefill = null;
   if (CLOSED.includes(origStatus) && !CLOSED.includes(st)) a.keepOpen = true;
   const trackBefore = a.track;
-  for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'pay', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
+  for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'pay', 'expectedPay', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
   if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
   a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
@@ -2562,13 +2574,13 @@ function importText(txt) {
   } else {
     const rows = parseCSV(txt); if (rows.length < 2) return toast('The CSV needs a header row and at least one row.');
     const h = rows.shift().map((x) => x.trim().toLowerCase().replace(/^﻿/, '')); const col = (...n) => h.findIndex((x) => n.includes(x));
-    const ix = { company: col('company', 'company name', 'name', 'organization'), role: col('role', 'position', 'title', 'job title', 'job'), status: col('status', 'stage'), location: col('location', 'city'), pay: col('pay', 'salary', 'compensation', 'wage', 'hourly rate'), url: col('url', 'link', 'apply link', 'job link', 'posting'), deadline: col('deadline', 'due', 'due date'), applied: col('applied', 'date applied', 'applied date', 'applied on'), notes: col('notes', 'note'), track: col('track', 'category', 'type'), sponsor: col('sponsor', 'sponsorship', 'visa', 'visa sponsorship'), nextText: col('next step'), nextDate: col('next step date'), resume: col('resume', 'resume version') };
+    const ix = { company: col('company', 'company name', 'name', 'organization'), role: col('role', 'position', 'title', 'job title', 'job'), status: col('status', 'stage'), location: col('location', 'city'), pay: col('pay', 'salary', 'compensation', 'wage', 'hourly rate'), expectedPay: col('expected pay', 'expected salary', 'desired salary', 'salary expectation'), url: col('url', 'link', 'apply link', 'job link', 'posting'), deadline: col('deadline', 'due', 'due date'), applied: col('applied', 'date applied', 'applied date', 'applied on'), notes: col('notes', 'note'), track: col('track', 'category', 'type'), sponsor: col('sponsor', 'sponsorship', 'visa', 'visa sponsorship'), nextText: col('next step'), nextDate: col('next step date'), resume: col('resume', 'resume version') };
     if (ix.company < 0) return toast('The CSV needs a Company column.');
     checkpoint();
     for (const r of rows) {
       const v = (k) => ix[k] >= 0 ? (r[ix[k]] || '').trim() : ''; if (!v('company')) continue;
       const st = normStatus(v('status')), role = v('role'), sp = v('sponsor').toLowerCase(), applied = normDate(v('applied'));
-      const a = blankApp({ company: v('company'), role, location: v('location'), pay: v('pay'), url: safeUrl(v('url')), deadline: normDate(v('deadline')), applied, notes: v('notes'), nextText: v('nextText'), nextDate: normDate(v('nextDate')), resume: v('resume'),
+      const a = blankApp({ company: v('company'), role, location: v('location'), pay: v('pay'), expectedPay: v('expectedPay'), url: safeUrl(v('url')), deadline: normDate(v('deadline')), applied, notes: v('notes'), nextText: v('nextText'), nextDate: normDate(v('nextDate')), resume: v('resume'),
         track: TRACKS.includes(v('track').toUpperCase()) ? v('track').toUpperCase() : inferTrack(role), sponsor: /^(y|yes|true|sponsors)/.test(sp) ? 'yes' : /^(n|no|false|does not)/.test(sp) ? 'no' : 'unknown',
         status: st, history: [{ s: 'saved', d: applied || iso(TODAY) }] });
       if (st !== 'saved') a.history.push({ s: st, d: applied || iso(TODAY) });
@@ -2611,7 +2623,7 @@ function insCsv() {
   toast(`Downloaded ${plural(A.length, 'sent application')} as CSV`);
 }
 function csvExport() {
-  const cols = [['Company', 'company'], ['Role', 'role'], ['Track', 'track'], ['Status', (a) => LABEL[a.status]], ['Priority', (a) => ['', 'Low', 'Medium', 'High'][a.priority]], ['Location', 'location'], ['Pay', (a) => payOf(a)], ['Link', 'url'], ['Deadline', 'deadline'], ['Applied', 'applied'], ['Next step', 'nextText'], ['Next step date', 'nextDate'], ['Followed up', 'followedUp'], ['Visa', (a) => SPONSOR[a.sponsor]], ['Resume', 'resume'], ['Match score', (a) => a.score ?? ''], ['Interview rounds', (a) => (a.rounds || []).length], ['Notes', 'notes']];
+  const cols = [['Company', 'company'], ['Role', 'role'], ['Track', 'track'], ['Status', (a) => LABEL[a.status]], ['Priority', (a) => ['', 'Low', 'Medium', 'High'][a.priority]], ['Location', 'location'], ['Pay', (a) => payOf(a)], ['Expected pay', 'expectedPay'], ['Link', 'url'], ['Deadline', 'deadline'], ['Applied', 'applied'], ['Next step', 'nextText'], ['Next step date', 'nextDate'], ['Followed up', 'followedUp'], ['Visa', (a) => SPONSOR[a.sponsor]], ['Resume', 'resume'], ['Match score', (a) => a.score ?? ''], ['Interview rounds', (a) => (a.rounds || []).length], ['Notes', 'notes']];
   const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const lines = [cols.map((c) => c[0]).join(','), ...S.apps.map((a) => cols.map(([, k]) => cell(typeof k === 'function' ? k(a) : a[k])).join(','))];
   download(`internship-applications-${iso(TODAY)}.csv`, '﻿' + lines.join('\r\n'), 'text/csv');
@@ -2650,7 +2662,7 @@ async function analyzeRun(xs) {
   if (UI.analyzing) { toast(`Already analyzing ${UI.anProg ? `${UI.anProg.done} of ${UI.anProg.total}` : ''}… the rest waits until it finishes`); return; }
   if (!xs.length) { toast('Nothing to analyze here any more · the list changed, so it was refreshed'); render(); return; }
   UI.analyzing = true; UI.anIds = new Set(xs.map((x) => x.id)); UI.anProg = { done: 0, total: xs.length }; render();
-  const prog = (done, failedIds) => { UI.anProg = { done, total: xs.length }; for (const id of failedIds || []) UI.anFailed.add(id); render(); };
+  const prog = (done, failedIds, why) => { UI.anProg = { done, total: xs.length }; for (const id of failedIds || []) UI.anFailed.add(id); for (const [id, m] of Object.entries(why || {})) UI.anWhy[id] = m; render(); };
   try { await HOOKS.analyzeListings(xs, prog); } finally { UI.analyzing = false; UI.anIds = null; UI.anProg = null; render(); }
 }
 function runAnalyze(ids) { const L = scored(); return analyzeRun(ids.map((id) => L.find((x) => x.id === id)).filter(Boolean)); }
@@ -3094,7 +3106,7 @@ window.IAT = {
   ringH, ringSvg,
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
   R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
-  trackListings, openDrawer, workAuthPane, strategyField, resumeVersionsField, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
+  trackListings, openDrawer, workAuthPane, strategyField, resumeVersionsField, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, kitAll: () => KIT, kitRev: () => KIT_REV, backCrumb, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,
   palette: {

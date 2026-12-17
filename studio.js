@@ -897,7 +897,7 @@ function factsPanel(J, a, job) {
       ${row('Dates', esc([tm.term, [tm.start, tm.end].filter(Boolean).join(' – '), tm.duration].filter(Boolean).join(' · ')), tm.evidence)}
       ${row('Deadline', tm.deadline ? esc(I.fmt(tm.deadline)) : '')}
       ${row('Location', esc([lc.workMode !== 'unknown' ? lc.workMode : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
-      ${row('Pay', esc(a.pay))}
+      ${row('Pay', a.pay ? esc(a.pay) + payHourlyNote(a) + ` <a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/apply">Salary guide ›</a>` : '')}
       <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${I.empTagsHtml(J.company)}${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
     </dl>
     ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
@@ -1349,6 +1349,7 @@ function rJob() {
   let st = JOBS.get(J.key);
   if (!st) { loadJob(J); st = JOBS.get(J.key); }
   if (ST.key !== J.key) { ST.key = J.key; ST.model = null; ST.notes = null; ST.fit = null; ST.rw = null; ST.paste = false; ST.pasteText = ""; ST.sec = {}; ST.trimmed = null; }
+  if (location.hash.split('/')[2] === 'paste') { ST.paste = true; history.replaceState(null, '', '#job/' + encodeURIComponent(id)); setTimeout(() => { const t = $('#jbPaste'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 60); }
   if (!ST.model && st.resume && st.resume.current) { ST.model = I.clone(st.resume.current); ST.notes = st.resume.notes || null; if (normResume(ST.model)) scheduleSave(); scheduleFit(); }
   const a = st.job && st.job.analysis, app = J.app;
   const appliedOn = app ? ((app.history || []).find((h) => h.s === 'applied') || {}).d || '' : '';
@@ -1433,7 +1434,7 @@ function applyPanel(J, st, appliedOn) {
     ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Open the posting, apply with the files above, then mark it here so reminders and your daily goal count it.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
-  return `<div class="apply"><div class="apply-main">${kit}${waPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
+  return `<div class="apply"><div class="apply-main">${kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
 /* The latest resume's Professional Experience, ready for application forms: structured fields from the Profile
    entry it was written from, and the bullets exactly as they are on the current page. */
@@ -1637,6 +1638,135 @@ function letterPanel(J, st) {
         <div class="rs-canvas"><div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div></div><div id="ltChecks">${checksBox(letterChecks(LT.model, LT.fit, J.company), 'Cover letter checklist')}</div></div></div></div></section>
     ${stepNav(J, 'resume', [['apply', true]])}`;
 }
+/* ---------- Expected salary (DESIGN.md §34) ----------
+   Forms ask "Expected salary". The guide answers from the best evidence it has, and says which: the posting's own
+   range ("From the posting", as LinkedIn and Glassdoor label employer-provided pay), else your analyzed postings at the
+   same company, else an estimate from your analyzed postings for the same track (5 or more). No Claude call. */
+const PAY = { memo: '', peers: [] };
+function payPeers() {
+  const kit = I.kitAll(), sig = I.kitRev() + '|' + I.S.apps.length;
+  if (PAY.memo === sig) return PAY.peers;
+  const L = new Map(I.scored().map((l) => [I.listingKey(l), l]));
+  PAY.peers = Object.keys(kit).filter((k) => kit[k].pay).map((key) => {
+    const k = kit[key], a = I.appForKey(key), l = L.get(key), role = k.role || (a || l || {}).role || '';
+    return { key, company: k.co || (a || l || {}).company || '', role, track: (a && a.track) || (l && l.t) || C.inferTrack(role), range: C.payRangeOf({ pay: k.payFull || k.pay, payRange: k.payRange }) };
+  }).filter((p) => p.range);
+  PAY.memo = sig;
+  return PAY.peers;
+}
+function payBackground() {
+  const p = P.data || {}, pr = p.preferences || {};
+  return { degree: pr.degreePursuing || ((p.education || [])[0] || {}).level || '', internships: (p.experience || []).filter((e) => /intern|co-?op/i.test(e.title || '')).length, minHourly: C.minHourlyOf(pr.compensation) };
+}
+/* For an application, a listing or an open job: { posting range, advice }. */
+function payFor(x) {
+  if (!x) return null;
+  const key = x.key || I.listingKey({ url: x.url, company: x.company, role: x.role }), st = JOBS.get(key), k = I.kitOf(x) || {};
+  const an = st && st.job && st.job.analysis;
+  const posting = an ? C.payRangeOf(an) : k.pay ? C.payRangeOf({ pay: k.payFull || k.pay, payRange: k.payRange }) : null;
+  const track = x.track && TRACKS.includes(x.track) ? x.track : C.inferTrack(x.role);
+  const adv = C.payAdvice({ key, company: x.company, market: payMarket(), track, trackName: I.TRACK_NAME[track] || track, posting, background: payBackground(), peers: payPeers() });
+  return { key, posting, adv, track, analyzed: !!an || !!k.analyzed };
+}
+window.IATPay = { adviceFor: (a) => (payFor(a) || {}).adv };
+const perHr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).toLocaleString('en-US', { maximumFractionDigits: 1 });
+const perMo = (h) => '$' + (Math.round(h * C.HOURS_YEAR / 12 / 50) * 50).toLocaleString('en-US');
+/* The posting's pay converted to an hourly figure, for Job facts ("≈ $37.50–$54.81 an hour"). */
+function payHourlyNote(a) {
+  const r = C.payRangeOf(a); if (!r || r.unit === 'hour' || r.currency !== 'USD') return '';
+  return ` <span class="sub">≈ ${perHr(r.hourlyLo)}${r.hourlyHi - r.hourlyLo >= 0.5 ? '–' + perHr(r.hourlyHi) : ''} an hour</span>`;
+}
+function payPanel(J) {
+  const g = payFor(J); if (!g) return '';
+  const A = g.adv, est = A.basis === 'track' || A.basis === 'all' || A.basis === 'company', none = A.basis === 'none', id = esc(encodeURIComponent(J.id));
+  const mk = C.marketFor(g.track, payMarket());
+  const qaRow = ({ k, v }) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
+  const lv = `<a class="linkbtn pay-lv" href="https://www.levels.fyi/internships/?search=${encodeURIComponent(J.company)}" target="_blank" rel="noopener">${esc(J.company)} on Levels.fyi ↗</a>`;
+  const mkLine = mk ? `<p class="pay-mk"><span class="pay-key mk" aria-hidden="true"></span>Market for ${esc(mk.track === 'all' ? 'interns' : (I.TRACK_NAME[mk.track] || mk.track) + ' interns')}: <b>${perHr(mk.lo)}${mk.hi - mk.lo >= 0.5 ? '–' + perHr(mk.hi) : ''}</b> an hour <span class="sub">${esc(mk.sources.map((s) => s.src).join(', '))}${!none && A.mid ? ` · this ${est ? 'estimate' : 'posting'} is ${A.mid > mk.hi * 1.05 ? 'above' : A.mid < mk.lo * 0.95 ? 'below' : 'within'} it` : ''}</span></p>` : '';
+  if (none) return `<section class="panel pay-panel"><div class="pay-h"><h2>Expected salary <small>for the form’s pay question</small></h2>${lv}</div>
+    <p class="empty">${esc(A.why[0])}${g.analyzed ? '' : ` <a class="linkbtn" href="#job/${id}">Analyze the posting ›</a> reads its pay.`}</p>${mkLine}
+    <div class="qa2">${A.answers.map(qaRow).join('')}</div></section>`;
+  /* One hourly scale holds the posted range (blue), the market (gray band), your answer (ink tick) and, for an
+     estimate, its median: the same meter idea as Glassdoor's percentile bar, with color kept for the one comparison. */
+  const lo0 = Math.min(A.lo, mk ? mk.lo : A.lo), hi0 = Math.max(A.hi, mk ? mk.hi : A.hi);
+  const span = Math.max(hi0 - lo0, hi0 * 0.1), from = Math.max(0, lo0 - span * 0.25), to = hi0 + span * 0.25;
+  const pct = (v) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100)).toFixed(1);
+  const mine = J.app && J.app.expectedPay;
+  const peers = payPeers().filter((p) => p.key !== g.key && p.range.currency === 'USD');
+  const ck = (c) => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const near = [...peers.filter((p) => ck(p.company) === ck(J.company)), ...peers.filter((p) => ck(p.company) !== ck(J.company) && p.track === g.track)]
+    .filter((p) => { const m = (p.range.hourlyLo + p.range.hourlyHi) / 2; return m >= 10 && m <= 150; }).slice(0, 8);
+  const unit = A.unit;
+  return `<section class="panel pay-panel" aria-labelledby="payH"><div class="pay-h"><h2 id="payH">Expected salary <small>for the form’s pay question</small></h2>${lv}</div>
+    <div class="pay-head">
+      <div class="pay-fig${est ? ' est' : ''}"><span class="pay-ask">${est ? '~' : ''}${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${unit}</span></div>
+      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `One rate · ${perHr(A.hi)} an hour · ≈ ${perMo(A.hi)} a month` : `${est ? 'Estimate' : 'Range'} ${perHr(A.lo)}–${perHr(A.hi)} an hour${A.tier ? ` · ${esc(A.tier)}’s rate` : ''} · ≈ ${perMo(A.lo)}–${perMo(A.hi)} a month`}</span></div>
+    </div>
+    <div class="pay-meter${est ? ' est' : ''}" role="img" aria-label="${esc(`${est ? 'Estimated' : 'Posted'} ${A.single ? 'rate ' + perHr(A.hi) : `range ${perHr(A.lo)} to ${perHr(A.hi)}`} an hour; suggested answer ${perHr(A.ask)}${mk ? `; market ${perHr(mk.lo)} to ${perHr(mk.hi)}` : ''}`)}">
+      <span class="pm-track"></span>${mk ? `<span class="pm-mk" style="left:${pct(mk.lo)}%;width:${Math.max(0.8, pct(mk.hi) - pct(mk.lo)).toFixed(1)}%"></span>` : ''}<span class="pm-range" style="left:${pct(A.lo)}%;width:${(pct(A.hi) - pct(A.lo)).toFixed(1)}%"></span>
+      ${est && A.basis !== 'company' ? `<span class="pm-mid" style="left:${pct(A.mid)}%" title="Median ${perHr(A.mid)}"></span>` : ''}
+      <span class="pm-ask" style="left:${pct(A.ask)}%"><span>You ${perHr(A.ask)}</span></span>
+      ${A.single ? '' : `<span class="pm-lo" style="left:${pct(A.lo)}%">${perHr(A.lo)}</span><span class="pm-hi" style="left:${pct(A.hi)}%">${perHr(A.hi)}</span>`}
+    </div>
+    ${mkLine}
+    <div class="qa2">${A.answers.map(qaRow).join('')}</div>
+    ${J.app ? `<div class="pay-rec">${mine ? `<span class="sub">You gave <b>${esc(mine)}</b>${mine === A.askText ? '' : ` · suggested ${esc(A.askText)}`}</span><span class="grow"></span>${mine === A.askText ? '' : `<button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)} instead</button>`}`
+      : `<span class="sub">Record what you write, so an offer can be compared with it.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}
+    <details class="pay-more"><summary>Why ${esc(A.askText)}${near.length ? ` · ${near.length} similar postings` : ''}</summary>
+      <ul class="pay-why">${A.why.map((w) => `<li>${esc(w)}</li>`).join('')}${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>
+      ${near.length ? `<ul class="pay-near">${near.map((p) => `<li><span class="pn-co">${esc(p.company)}<span class="sub">${esc(p.role)}</span></span><span class="pn-v">${perHr(p.range.hourlyLo)}${p.range.hourlyHi - p.range.hourlyLo >= 0.5 ? '–' + perHr(p.range.hourlyHi) : ''}<small>/hr</small></span></li>`).join('')}</ul>` : ''}
+      ${mk ? `<p class="sub pay-note">Market figures: ${mk.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${s.stat} ${perHr(s.h)}`).join(' · ')} (checked ${esc(I.fmt(mk.checked))}). Sites measure different things; your postings are the closest evidence.</p>` : ''}
+    </details>
+  </section>`;
+}
+/* Market figures: the built-in table, overridable in Settings (settings.payMarket) when a new season's numbers appear. */
+function payMarket() { const m = I.S.settings.payMarket; return m && m.tracks ? m : C.PAY_MARKET; }
+/* ---------- Insights › Pay (DESIGN.md §35): what your sent applications pay, the market, your target, what you asked, offers. */
+I.HOOKS.payInsights = (appliedA) => {
+  const bg = payBackground(), rows = appliedA.map((a) => {
+    const k = I.kitOf(a) || {}, r = a.pay ? C.parsePay(a.pay) : null;
+    const range = r || (k.pay ? C.payRangeOf({ pay: k.payFull || k.pay, payRange: k.payRange }) : null);
+    const asked = a.expectedPay ? (C.parsePay(a.expectedPay) || {}).hourlyLo || 0 : 0;
+    const offer = a.status === 'offer' && a.pay ? (C.parsePay(a.pay) || {}).hourlyLo || 0 : 0;
+    const track = a.track && TRACKS.includes(a.track) ? a.track : C.inferTrack(a.role);
+    return { track: TRACKS.includes(track) ? track : 'Other', range, asked, offer };
+  });
+  const P0 = C.payStats(rows, bg), Al = P0.all, T = P0.tracks.filter((t) => t.n);
+  if (!Al.withPay) return `<section class="panel ins-pay"><h2>Pay <small>per hour · from the postings you applied to</small></h2><p class="empty">None of your sent applications’ postings states pay yet. Analyze them (or type the pay in each application) to see what they pay.</p></section>`;
+  const mkt = (t) => t.market;
+  const vals = []; for (const t of T) { vals.push(...t.mids); if (mkt(t)) vals.push(mkt(t).lo, mkt(t).hi); if (t.target) vals.push(t.target); }
+  const from = Math.max(0, Math.floor((Math.min(...vals) - 3) / 5) * 5), to = Math.ceil((Math.max(...vals) + 3) / 5) * 5;
+  const pct = (v) => (((v - from) / (to - from)) * 100).toFixed(1);
+  const ticks = []; for (let v = from; v <= to; v += (to - from) > 60 ? 20 : 10) ticks.push(v);
+  const tile = (v, l, d, tip) => `<div role="listitem" title="${esc(tip)}"><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
+  const few = (t) => `${t.withPay} of ${t.n} state pay · too few for a range`;
+  const kpi = `<div class="outcomes ins-kpi" role="list">
+    ${tile(Al.enough ? perHr(Al.med) : '—', 'posted, typical', Al.enough ? `middle half ${perHr(Al.p25)}–${perHr(Al.p75)} · ${Al.withPay} postings` : few(Al), 'Median of each posting’s mid-point, per hour, for the applications you sent. A range appears from 5 postings.')}
+    ${Al.marketMix ? tile(perHr(Al.marketMix.mid), 'market, your tracks', 'salary sites · weighted by applications', 'The middle of the salary sites’ figures for each track you applied to, weighted by how many applications you sent in it. Sources under the chart.') : tile(Al.market ? perHr(Al.market.lo) : '—', 'market average', 'all interns · NACE', 'Average for bachelor’s-level interns (NACE 2026 guide).')}
+    ${tile(Al.targets.length >= P0.minN ? perHr(Al.target) : '—', 'your target', Al.targets.length >= P0.minN ? 'what the guide suggests for you' : 'needs 5 postings with pay', 'Median of the answer the Expected salary guide suggests for each posting, from your degree and past internship.')}
+    ${tile(Al.asked.length ? perHr(Al.askedMed) : '—', 'you asked', Al.asked.length ? `median of ${Al.asked.length}` : 'record it in the Apply step', 'The expected pay you recorded on your applications.')}
+    ${tile(Al.offers.length ? perHr(Al.offerMed) : '—', 'offered', Al.offers.length ? `median of ${Al.offers.length}` : 'no offers yet', 'Pay on applications at the Offer stage.')}</div>`;
+  const row = (t) => {
+    const m = mkt(t), name = I.TRACK_NAME[t.track] || t.track;
+    const dots = t.mids.map((v) => `<i class="pd" style="left:${pct(v)}%"></i>`).join('');
+    const nums = `<span>${t.enough ? `<b>${perHr(t.p25)}–${perHr(t.p75)}</b> posted, middle half` : t.withPay ? `<b>${t.withPay}</b> with pay · too few for a range` : 'No pay stated'}</span><span>${[m && m.track !== 'all' ? `market ${perHr(m.lo)}${m.hi - m.lo >= 0.5 ? '–' + perHr(m.hi) : ''}` : '', t.enough && t.target ? `your target ${perHr(t.target)}` : ''].filter(Boolean).join(' · ')}</span>`;
+    return `<li><span class="pr-l"><b>${esc(name)}</b><span class="sub">${plural(t.n, 'application')}</span></span>
+      <span class="pr-s" aria-hidden="true"><span class="ps-t"></span>${m && m.track !== 'all' ? `<span class="ps-mk" style="left:${pct(m.lo)}%;width:${Math.max(0.8, pct(m.hi) - pct(m.lo))}%"></span>` : ''}${t.enough ? `<span class="ps-iqr" style="left:${pct(t.p25)}%;width:${(pct(t.p75) - pct(t.p25))}%"></span>` : ''}${dots}${t.enough && t.target ? `<span class="ps-tg" style="left:${pct(t.target)}%"></span>` : ''}${t.asked.map((v) => `<i class="pa" style="left:${pct(v)}%" title="You asked ${perHr(v)}"></i>`).join('')}</span>
+      <span class="pr-n">${nums}</span></li>`;
+  };
+  return `<section class="panel ins-pay"><h2>Pay <small>per hour · postings of the ${plural(Al.n, 'application')} you sent · ${Al.withPay} state pay</small></h2>
+    ${kpi}
+    <ul class="pay-rows">${T.map(row).join('')}</ul>
+    <div class="pay-axis" aria-hidden="true"><span></span><span class="pa-s">${ticks.map((v) => `<i style="left:${pct(v)}%">$${v}</i>`).join('')}</span><span></span></div>
+    <div class="legend"><span><i class="lg-dot"></i>A posting (mid-point)</span><span><i class="lg-iqr"></i>Middle half of your postings</span><span><i class="lg-mk"></i>Market (salary sites)</span><span><i class="lg-tg"></i>Your target</span><span><i class="lg-ask"></i>You asked</span></div>
+    <details class="why"><summary>Where the market figures come from</summary><p class="sub">${Object.entries(payMarket().tracks).map(([k, xs]) => `<b>${esc(k === 'all' ? 'All interns' : I.TRACK_NAME[k] || k)}:</b> ${xs.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${s.stat} ${perHr(s.h)}${s.n ? ` (${s.n.toLocaleString('en-US')})` : ''}`).join(', ')}`).join('<br>')}<br>Checked ${esc(I.fmt(payMarket().checked))}. Levels.fyi is self-reported and tech-heavy; Indeed and ZipRecruiter come from postings; Payscale and Salary.com from surveys. They disagree by design, so they are shown as a band, and your own postings come first. Glassdoor finds most hires are paid below the middle of a posted range, so expect offers near the middle.</p></details>
+  </section>`;
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-pay-use]'); if (!b || !JOB || !JOB.app) return;
+  I.checkpoint(); JOB.app.expectedPay = b.dataset.payUse; I.save(); I.render(); I.toast(`Recorded ${b.dataset.payUse} as your expected pay`, true);
+});
+
 /* ---------- Written answers (DESIGN.md §33): questions a form asks you to answer in your own words ----------
    Its own card in the Apply step's left column: writing is a different task from copying profile facts. Each question is
    one block: the question is its title (edit it to match the form), your own reason is one optional line behind a link,
@@ -2547,7 +2677,7 @@ I.HOOKS.aiReady = () => aiReady();
    as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
 I.HOOKS.analyzeListings = async (ls, progress) => {
   let n = 0, cost = 0, done = 0, next = 0, stop = '';
-  const failed = [], failedIds = [], again = [], tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const failed = [], failedIds = [], again = [], why = {}, tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
   const one = (l) => api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' })
     .then((r) => { AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0; });
   /* A passing failure (rate limit, server hiccup, timeout) is retried once at the end; a page that refuses us is not. */
@@ -2555,19 +2685,19 @@ I.HOOKS.analyzeListings = async (ls, progress) => {
   const worker = async () => {
     while (!stop && next < ls.length) {
       const l = ls[next++]; tell(l);
-      try { await one(l); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); } }
-      done++; if (progress) progress(done, failedIds.splice(0));
+      try { await one(l); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+      done++; if (progress) progress(done, failedIds.splice(0), why);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, ls.length) }, worker));
   if (again.length && !stop) {
     I.toast(`Retrying ${again.length === 1 ? again[0].company : again.length + ' postings'} in a few seconds…`);
     await new Promise((r) => setTimeout(r, 4000));
-    for (const l of again) { try { await one(l); } catch (e) { failed.push(l.company); failedIds.push(l.id); } }
-    if (progress) progress(done, failedIds.splice(0));
+    for (const l of again) { try { await one(l); } catch (e) { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+    if (progress) progress(done, failedIds.splice(0), why);
   }
   await I.loadKit();
-  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · could not read ${failed.join(', ')} (open it to paste the text)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
 };
 
 /* ---------- housekeeping for the dashboard ----------

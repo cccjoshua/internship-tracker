@@ -1303,7 +1303,197 @@
       waitingOld: today ? waiting.filter((a) => (daysBetween(dateOf(a, 'applied'), today) || 0) > 30).length : 0, minGroup: MIN_GROUP };
   }
 
+  /* ---------- Pay: read a posting's pay, and suggest what to write in "Expected salary" ----------
+     Like LinkedIn's and Glassdoor's salary insights, a range the employer posted and an estimate are never mixed:
+     every result says its basis. Amounts are compared per hour (U.S. internships are paid hourly; 2,080 hours a year). */
+  const HOURS_YEAR = 2080;
+  const PER_HOUR = { hour: 1, week: 1 / 40, month: 12 / HOURS_YEAR, year: 1 / HOURS_YEAR };
+  const CUR = { '$': 'USD', 'US$': 'USD', USD: 'USD', US: 'USD', 'C$': 'CAD', 'CA$': 'CAD', CAD: 'CAD', '€': 'EUR', EUR: 'EUR', '£': 'GBP', GBP: 'GBP' };
+  const MONEY = /((?:USD|CAD|EUR|GBP|US)\s?)?((?:US|CA|C)?\$|€|£)?\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s?[kK]\b)?(\s?(?:USD|CAD|EUR|GBP)\b)?/g;
+  const unitWord = (s) => { const m = /\b(hour(?:ly)?|hr|h)\b|\/\s?(?:hr|h|hour)\b|\b(week(?:ly)?|wk)\b|\b(month(?:ly)?|mo)\b|\/\s?mo\b|\b(year(?:ly)?|yr|annual(?:ly)?|annum|salary)\b/i.exec(s || ''); if (!m) return ''; const w = m[0].toLowerCase(); return /h/.test(w[0] === '/' ? w.slice(1).trim()[0] : w[0]) ? 'hour' : /^w/.test(w) ? 'week' : /^(m|\/\s?mo)/.test(w) ? 'month' : 'year'; };
+  const byMagnitude = (v) => v < 300 ? 'hour' : v < 1500 ? 'week' : v < 25000 ? 'month' : 'year';
+  const fits = (u, v) => u === 'hour' ? v < 400 : u === 'week' ? v >= 200 && v < 8000 : u === 'month' ? v >= 800 && v < 60000 : v >= 12000;
+  const tierOf = (s) => [/\b(bachelor|undergrad|b\.?s\.?\b)/i.test(s) && 'Bachelor', /\b(master|m\.?s\.?\b|graduate|grad student)/i.test(s) && 'Master', /\b(ph\.?\s?d|doctoral)/i.test(s) && 'PhD'].filter(Boolean);
+  /* "$32 – $55 Hourly", "$6,500 to $9,500 per month", "115,685.00 USD annually; Seattle: 100,640.00 USD annually" ->
+     { lo, hi, unit, currency, hourlyLo, hourlyHi, groups: [{ lo, hi, unit, label, tier }] }, or null when no amount is stated. */
+  function parsePay(text) {
+    const s = String(text || '');
+    if (!s.trim()) return null;
+    const toks = [];
+    MONEY.lastIndex = 0;
+    for (let m; (m = MONEY.exec(s));) {
+      if (!m[3] || m[0].trim() === '') { MONEY.lastIndex++; continue; }
+      const cur = CUR[(m[2] || '').trim()] || CUR[(m[5] || '').trim()] || CUR[(m[1] || '').trim()] || '';
+      let v = parseFloat(m[3].replace(/,/g, '')); if (m[4]) v *= 1000;
+      const after = s.slice(m.index + m[0].length, m.index + m[0].length + 2);
+      if (/^\s?%/.test(after)) continue;
+      toks.push({ v, cur, marked: !!(cur || m[4]), start: m.index + (m[0].length - m[0].trimStart().length), end: m.index + m[0].length });
+    }
+    // A bare number joined to a marked one by "-", "–" or "to" is part of the same range ("54,600.00 - 104,600.00 USD").
+    const CONN = /^\s*(\/\s*(hour|hr|h)\b)?\s*(-|–|—|to)\s*$/i;
+    for (let i = 0; i < toks.length; i++) {
+      const n = toks[i + 1], p = toks[i - 1];
+      if (!toks[i].marked && ((n && n.marked && CONN.test(s.slice(toks[i].end, n.start))) || (p && p.marked && CONN.test(s.slice(p.end, toks[i].start))))) { toks[i].marked = true; toks[i].cur = (n && n.cur) || (p && p.cur) || ''; }
+    }
+    const T = toks.filter((t) => t.marked && t.v > 0 && !(t.v >= 1900 && t.v <= 2100 && !t.cur));
+    if (!T.length) return null;
+    const groups = [];
+    for (let i = 0; i < T.length; i++) {
+      const a = T[i], b = T[i + 1] && CONN.test(s.slice(a.end, T[i + 1].start)) ? T[++i] : null, last = b || a;
+      const next = T[i + 1] ? T[i + 1].start : s.length;
+      const tail = s.slice(last.end, Math.min(next, last.end + 40)), prevEnd = groups.length ? groups[groups.length - 1].end : 0;
+      const head = s.slice(prevEnd, a.start);
+      const lo = Math.min(a.v, b ? b.v : a.v), hi = Math.max(a.v, b ? b.v : a.v);
+      let unit = unitWord(tail) || unitWord(s.slice(Math.max(prevEnd, a.start - 25), a.start)) || unitWord(s);
+      if (!unit || !fits(unit, hi)) unit = byMagnitude(hi);
+      const label = head.replace(/^[\s;,.)(]+|[\s:;,(-]+$/g, '').split(/[.;]\s/).pop().slice(-40).trim();
+      groups.push({ lo, hi, unit, cur: a.cur || last.cur || 'USD', label, tier: tierOf(head + ' ' + tail), end: last.end });
+    }
+    const cur = groups[0].cur, same = groups.filter((g) => g.cur === cur);
+    const units = [...new Set(same.map((g) => g.unit))];
+    const hourly = same.map((g) => [g.lo * PER_HOUR[g.unit], g.hi * PER_HOUR[g.unit]]);
+    const r2 = (x) => Math.round(x * 100) / 100;
+    return { lo: Math.min(...same.map((g) => g.lo)), hi: Math.max(...same.map((g) => g.hi)), unit: units.length === 1 ? units[0] : 'hour', currency: cur,
+      hourlyLo: r2(Math.min(...hourly.map((h) => h[0]))), hourlyHi: r2(Math.max(...hourly.map((h) => h[1]))),
+      groups: same.map((g) => ({ lo: g.lo, hi: g.hi, unit: g.unit, label: g.label, tier: g.tier, hourlyLo: r2(g.lo * PER_HOUR[g.unit]), hourlyHi: r2(g.hi * PER_HOUR[g.unit]) })) };
+  }
+  /* The analysis's structured range (Claude reads it from the posting) when it is usable, else the text parsed here. */
+  function payRangeOf(analysis) {
+    const a = analysis || {}, r = a.payRange;
+    const parsed = parsePay(a.pay);
+    if (r && typeof r === 'object' && r.min > 0 && PER_HOUR[r.unit]) {
+      const hi = r.max > 0 ? Math.max(r.min, r.max) : r.min, k = PER_HOUR[r.unit], r2 = (x) => Math.round(x * 100) / 100;
+      return { lo: r.min, hi, unit: r.unit, currency: (r.currency || 'USD').toUpperCase(), hourlyLo: r2(r.min * k), hourlyHi: r2(hi * k),
+        groups: parsed && parsed.groups.length > 1 ? parsed.groups : r.tier ? [{ lo: r.min, hi, unit: r.unit, label: '', tier: [r.tier], hourlyLo: r2(r.min * k), hourlyHi: r2(hi * k) }] : parsed ? parsed.groups : [], from: 'analysis' };
+    }
+    return parsed ? Object.assign(parsed, { from: 'text' }) : null;
+  }
+  function quantile(xs, q) { const v = xs.slice().sort((a, b) => a - b); if (!v.length) return null; const i = (v.length - 1) * q, lo = Math.floor(i); return v[lo] + (v[Math.ceil(i)] - v[lo]) * (i - lo); }
+  const MIN_PEERS = 5; // same minimum-sample rule as Insights (DESIGN.md §32): no estimate from a handful
+  const money = (v, unit) => { const n = unit === 'hour' ? (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2) : Math.round(v / (unit === 'year' ? 500 : 50)) * (unit === 'year' ? 500 : 50); return '$' + n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 }); };
+  const UNIT_WORD = { hour: 'hour', week: 'week', month: 'month', year: 'year' };
+  /* What to write in an "Expected salary" box, from the best evidence available, in this order:
+       1. the posting's own range (employer-provided);
+       2. other postings from the same company that you have analyzed;
+       3. postings for the same track (then all tracks) you have analyzed, once there are 5 or more.
+     Where in a range to aim depends on your background: the middle, higher for a Master's or PhD student when the
+     posting does not already set a rate by degree, a little higher with a past internship; never above the top or
+     below your own stated minimum. Glassdoor found most hires are paid below the middle of a posted range, so the
+     answer always leaves room ("flexible"). Returns { basis, label, lo, hi, n, ask, unit, answers[], why[], notes[] }. */
+  function payAdvice(o) {
+    o = o || {};
+    const me = o.background || {}, peers = (o.peers || []).filter((p) => p && p.range && p.range.currency === 'USD' && p.key !== o.key);
+    const plausible = peers.filter((p) => { const m = (p.range.hourlyLo + p.range.hourlyHi) / 2; return m >= 10 && m <= 150; });
+    const ck = coKey(o.company);
+    const sameCo = plausible.filter((p) => ck && coKey(p.company) === ck);
+    const sameTrack = plausible.filter((p) => o.track && p.track === o.track);
+    let basis = 'none', lo = null, hi = null, mid = null, n = 0, label = '', tierUsed = '';
+    const posted = o.posting && o.posting.hourlyLo > 0 ? o.posting : null;
+    const deg = me.degree || '';
+    if (posted) {
+      basis = 'posting'; label = 'From the posting';
+      const g = deg && (posted.groups || []).find((x) => (x.tier || []).includes(deg) && (x.tier || []).length < 3);
+      if (g) { lo = g.hourlyLo; hi = g.hourlyHi; tierUsed = deg; } else { lo = posted.hourlyLo; hi = posted.hourlyHi; }
+    } else if (sameCo.length) {
+      basis = 'company'; n = sameCo.length; label = `${n === 1 ? 'Another posting' : n + ' other postings'} at ${o.company}`;
+      lo = Math.min(...sameCo.map((p) => p.range.hourlyLo)); hi = Math.max(...sameCo.map((p) => p.range.hourlyHi));
+    } else {
+      const pool = sameTrack.length >= MIN_PEERS ? sameTrack : plausible.length >= MIN_PEERS ? plausible : null;
+      if (pool) {
+        basis = pool === sameTrack ? 'track' : 'all'; n = pool.length;
+        const mids = pool.map((p) => (p.range.hourlyLo + p.range.hourlyHi) / 2);
+        lo = quantile(mids, 0.25); hi = quantile(mids, 0.75); mid = quantile(mids, 0.5);
+        label = `Estimate from ${n} ${basis === 'track' ? (o.trackName || o.track) + ' ' : ''}postings you analyzed`;
+      }
+    }
+    const why = [], notes = [];
+    if (basis === 'none') return { basis, label: 'No pay information yet', lo, hi, n: plausible.length, ask: null, unit: 'hour', answers: [{ k: 'Expected salary (text box)', v: 'Flexible; I am open to the standard rate for this internship.' }], why: [`The posting states no amount, and ${plausible.length ? `only ${plausible.length} analyzed posting${plausible.length === 1 ? ' has' : 's have'} pay (5 needed for an estimate)` : 'no analyzed posting has pay yet'}.`], notes };
+    if (mid === null) mid = (lo + hi) / 2;
+    const single = hi - lo < 0.5;
+    let pos = 0.5;
+    if (single) { /* one rate: nothing to aim within */ }
+    else if (basis === 'posting' && tierUsed) why.push(`The posting sets a separate range for ${tierUsed}'s students; this uses yours.`);
+    else if (/^(Master|PhD|MBA)$/.test(deg)) { pos += 0.15; why.push(`A ${deg}'s student usually sits above the middle of a range shared with undergraduates.`); }
+    if (!single && (me.internships || 0) > 0) { pos += 0.05; why.push(`You have ${me.internships === 1 ? 'a past internship' : me.internships + ' past internships'}.`); }
+    pos = Math.min(pos, 0.75);
+    let ask = hi - lo < 0.5 ? hi : lo + (hi - lo) * pos;
+    if (me.minHourly > 0 && ask < me.minHourly) { ask = me.minHourly; why.push('Raised to the minimum in your Profile.'); }
+    ask = ask >= 100 ? Math.round(ask) : Math.round(ask * 2) / 2;
+    if (basis === 'posting') {
+      if (hi - lo < 0.5) why.unshift('The posting gives one rate; ask for it.');
+      else why.unshift(`Aim at about ${Math.round(pos * 100)}% of the way up the posted range: inside it, so the answer never screens you out.`);
+      if (posted.unit === 'year') notes.push('The posting states a yearly salary; amounts per hour assume 2,080 hours a year. It may describe the job code rather than the internship.');
+      if (posted.hourlyHi > 100) notes.push('Over $100 an hour is usual only at trading firms; check that this range is for the internship.');
+    } else if (basis === 'company') why.unshift('This posting states no pay; the company’s other postings are the closest evidence.');
+    else why.unshift(`This posting states no pay. The range is the middle half of ${n} postings (median ${money(mid, 'hour')}/hour); it is an estimate, not this employer’s offer.`);
+    notes.push('Most new hires are paid below the middle of a posted range (Glassdoor), so expect an offer near the middle and keep “flexible” in the answer.');
+    const unit = basis === 'posting' && posted.unit !== 'hour' && posted.unit !== 'week' ? posted.unit : 'hour';
+    const conv = (h) => h / PER_HOUR[unit];
+    const exact = single && basis === 'posting' ? '$' + (+posted.hi.toFixed(2)).toLocaleString('en-US') : '';
+    const askU = exact || money(conv(ask), unit), rangeU = `${money(conv(lo), unit)}–${money(conv(hi), unit)}`;
+    const answers = [{ k: `Expected pay (number, per ${UNIT_WORD[unit]})`, v: askU.replace(/[$,]/g, '') }];
+    if (unit !== 'hour') answers.push({ k: 'Expected pay (number, per hour)', v: String(ask) });
+    answers.push({ k: 'Expected salary (text box)', v: basis === 'posting' && hi - lo >= 0.5
+      ? `${askU} per ${UNIT_WORD[unit]}, within the posted range of ${rangeU}. I am flexible and open to discussing the full offer.`
+      : basis === 'posting' ? `${askU} per ${UNIT_WORD[unit]}, the posted rate. I am flexible and open to discussing the full offer.`
+      : `Around ${askU} per ${UNIT_WORD[unit]}. I am flexible and open to discussing the full offer.` });
+    return { basis, label, lo, hi, mid, n, ask, pos, unit, single, askText: `${askU}/${unit === 'hour' ? 'hr' : unit === 'month' ? 'mo' : 'yr'}`, tier: tierUsed, answers, why, notes };
+  }
+  /* Market reference for U.S. internships, per hour, from salary sites (checked Dec 17, 2026). Each site measures
+     something different: Levels.fyi is self-reported and tech-heavy, Indeed and ZipRecruiter come from job postings,
+     Payscale and Salary.com from surveys, NACE from employers. Shown side by side and labelled, never blended into
+     one "true" number. Update the numbers here (or in Settings › pay later) when a new season's figures appear. */
+  const PAY_MARKET = { checked: '2026-12-17', tracks: {
+    SWE: [{ src: 'Levels.fyi', stat: 'median', h: 45, n: 1016, kind: 'self-reported, mostly tech companies', url: 'https://www.levels.fyi/internships/' },
+      { src: 'Indeed', stat: 'average', h: 35, lo: 21.86, hi: 56.03, n: 1900, kind: 'job postings', url: 'https://www.indeed.com/salaries/software-engineer-intern-Salaries' },
+      { src: 'Payscale', stat: 'median', h: 26.79, lo: 16.98, hi: 44.46, kind: 'survey', url: 'https://www.payscale.com/research/US/Job=Software_Engineering_Intern/Hourly_Rate' }],
+    DS: [{ src: 'Salary.com', stat: 'average', h: 35, lo: 33, hi: 39, kind: 'employer survey, 25th–75th', url: 'https://www.salary.com/research/salary/listing/data-scientist-intern-salary' },
+      { src: 'Payscale', stat: 'median', h: 24.57, lo: 12, hi: 39.31, kind: 'survey', url: 'https://www.payscale.com/research/US/Job=Data_Science_Intern/Hourly_Rate' }],
+    DA: [{ src: 'Salary.com', stat: 'average', h: 34, kind: 'employer survey', url: 'https://www.salary.com/research/salary/listing/data-analyst-intern-salary' },
+      { src: 'Payscale', stat: 'median', h: 27.93, lo: 17.01, hi: 42.14, kind: 'survey', url: 'https://www.payscale.com/research/US/Job=Data_Analysis_Intern/Hourly_Rate' },
+      { src: 'ZipRecruiter', stat: 'average', h: 22.5, kind: 'job postings', url: 'https://www.ziprecruiter.com/Salaries/Data-Analyst-Intern-Salary' }],
+    DE: [{ src: 'ZipRecruiter', stat: 'average', h: 25.4, kind: 'job postings', url: 'https://www.ziprecruiter.com/Salaries/Data-Engineer-Intern-Salary' }],
+    BIE: [{ src: 'Indeed', stat: 'average', h: 22.45, lo: 14.48, hi: 34.8, n: 115, kind: 'job postings', url: 'https://www.indeed.com/salaries/business-intelligence-analyst-intern-Salaries' }],
+    all: [{ src: 'NACE', stat: 'average', h: 23.35, kind: "employers, bachelor's-level interns", url: 'https://naceweb.org/talent-acquisition/internships/hourly-wage-for-interns-climbs-but-is-down-over-last-10-years-in-real-terms' }],
+  } };
+  /* { lo, hi, mid, sources } across the sites' central figures for a track (all interns when the track has none). */
+  function marketFor(track, market) {
+    const M = market || PAY_MARKET, src = (M.tracks[track] && M.tracks[track].length ? M.tracks[track] : M.tracks.all) || [];
+    if (!src.length) return null;
+    const hs = src.map((s) => s.h);
+    return { lo: Math.min(...hs), hi: Math.max(...hs), mid: quantile(hs, 0.5), sources: src, track: M.tracks[track] && M.tracks[track].length ? track : 'all', checked: M.checked };
+  }
+  /* Insights › Pay: per track, what your applications' postings pay, what the sites say, what this guide suggests for
+     you, what you asked and what offers came. rows: [{ track, range (parsePay shape), asked (hourly), offer (hourly) }]. */
+  function payStats(rows, background) {
+    const me = background || {}, out = {};
+    const posOf = (r) => { if (r.hourlyHi - r.hourlyLo < 0.5) return null; const t = (r.groups || []).find((g) => (g.tier || []).includes(me.degree) && (g.tier || []).length < 3); let p = 0.5; if (!t && /^(Master|PhD|MBA)$/.test(me.degree || '')) p += 0.15; if ((me.internships || 0) > 0) p += 0.05; return Math.min(p, 0.75); };
+    for (const x of rows) {
+      const k = x.track || 'Other', o = out[k] || (out[k] = { track: k, n: 0, withPay: 0, mids: [], los: [], his: [], targets: [], asked: [], offers: [] });
+      o.n++;
+      if (x.range && x.range.currency === 'USD' && x.range.hourlyLo > 0) {
+        const r = x.range, m = (r.hourlyLo + r.hourlyHi) / 2;
+        if (m >= 10 && m <= 150) { o.withPay++; o.mids.push(m); o.los.push(r.hourlyLo); o.his.push(r.hourlyHi); const p = posOf(r); o.targets.push(p === null ? r.hourlyHi : r.hourlyLo + (r.hourlyHi - r.hourlyLo) * p); }
+      }
+      if (x.asked > 0) o.asked.push(x.asked);
+      if (x.offer > 0) o.offers.push(x.offer);
+    }
+    const sum = (o) => Object.assign(o, { enough: o.withPay >= MIN_PEERS, p25: quantile(o.mids, 0.25), med: quantile(o.mids, 0.5), p75: quantile(o.mids, 0.75),
+      target: quantile(o.targets, 0.5), askedMed: quantile(o.asked, 0.5), offerMed: quantile(o.offers, 0.5), market: marketFor(o.track) });
+    const all = { track: 'All', n: 0, withPay: 0, mids: [], los: [], his: [], targets: [], asked: [], offers: [] };
+    for (const o of Object.values(out)) { all.n += o.n; all.withPay += o.withPay; for (const f of ['mids', 'los', 'his', 'targets', 'asked', 'offers']) all[f].push(...o[f]); sum(o); }
+    sum(all); all.market = marketFor('all');
+    /* The market for your mix of tracks: each track's middle figure, weighted by how many applications you sent there. */
+    const wt = Object.values(out).filter((o) => o.market && o.market.track !== 'all');
+    const W = wt.reduce((t, o) => t + o.n, 0);
+    all.marketMix = W ? { mid: wt.reduce((t, o) => t + o.market.mid * o.n, 0) / W, tracks: wt.length } : null;
+    return { tracks: Object.values(out).sort((a, b) => (a.track === 'Other') - (b.track === 'Other') || b.withPay - a.withPay || b.n - a.n), all, minN: MIN_PEERS };
+  }
+  /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
+  function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
+
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay };
+    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
+    parsePay, payRangeOf, payAdvice, minHourlyOf, HOURS_YEAR, PAY_MARKET, marketFor, payStats };
 });

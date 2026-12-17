@@ -751,3 +751,30 @@ class FreshPosting(unittest.TestCase):
         rec, info = self.ai.fresh_posting({"key": "k1"})
         self.assertIn("Could not read the posting again", info["note"])
         self.assertFalse(info["analyzed"])
+
+
+class PayInPosting(unittest.TestCase):
+    """The analysis must see a posting's pay: trimming boilerplate and the length cap may not drop it."""
+
+    def test_pay_sentences_survive_boilerplate_trimming(self):
+        t = ("We are an equal opportunity employer. The base pay range for this position is 54,600 USD - 104,600 USD annually. "
+             "Pay transparency: the hourly rate for this internship is $40 to $50 per hour. Benefits include 401(k).")
+        c = ai.clean_posting(t)[0]
+        self.assertIn("54,600 USD", c)
+        self.assertIn("$40 to $50 per hour", c)
+        self.assertNotIn("equal opportunity", c)
+
+    def test_pay_at_the_end_survives_the_length_cap(self):
+        t = " ".join(f"Responsibility {i} covers building pipeline part {i}." for i in range(500)) + " The base pay range for this position is 54,600 USD - 104,600 USD annually."
+        c = ai.clean_posting(t)[0]
+        self.assertLessEqual(len(c), ai.POSTING_CHARS)
+        self.assertIn("54,600 USD - 104,600 USD annually", c)
+
+    def test_schema_asks_for_structured_pay(self):
+        pr = ai.ANALYSIS_SCHEMA["properties"]["payRange"]
+        self.assertEqual(set(pr["required"]), {"min", "max", "unit", "currency", "tier"})
+        self.assertIn("payRange", ai.ANALYSIS_SCHEMA["required"])
+
+    def test_expected_pay_is_validated_as_text(self):
+        bad = server.validate_state({"apps": [{"id": "a", "status": "applied", "expectedPay": 47}]})
+        self.assertTrue(any("expectedPay" in x for x in bad))

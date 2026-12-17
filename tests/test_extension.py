@@ -34,6 +34,8 @@ class ExtensionTest(unittest.TestCase):
             self.skipTest("Playwright not installed for Node")
         for t in ("extract.test.js", "card.test.js"):
             r = subprocess.run(["node", os.path.join(ROOT, "tests", "ext", t)], capture_output=True, text=True, env=env, timeout=120)
+            if r.returncode and "Executable doesn't exist" in r.stdout + r.stderr:
+                self.skipTest("Playwright's browser is not installed: run `npx playwright install chromium-headless-shell`")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

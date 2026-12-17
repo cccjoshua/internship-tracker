@@ -357,3 +357,16 @@ class ScoringV3(unittest.TestCase):
         self.assertEqual(f.degrees_of({"role": "CUNY Sophomore Intern", "degrees": []}), ["Bachelor's"])
         self.assertEqual(f.degrees_of({"role": "Placement Student Intern", "degrees": ["Master's"]}), ["Master's"])
         self.assertEqual(f.components({"source": "simplify", "role": "Software Engineer Intern", "skillsFound": []})["v"]["skills"], f.UNKNOWN_SKILLS)
+
+
+class CompressedPages(unittest.TestCase):
+    """amazon.jobs sends gzip even unasked: the bytes must be decompressed, or the posting reads as site code."""
+
+    def test_gzip_and_deflate_are_decoded(self):
+        import gzip
+        import zlib
+        html = b"<html><body>Job description " * 20
+        self.assertEqual(fetcher._decoded({"Content-Encoding": "gzip"}, gzip.compress(html)), html)
+        self.assertEqual(fetcher._decoded({}, gzip.compress(html)), html)  # no header, gzip magic bytes
+        self.assertEqual(fetcher._decoded({"Content-Encoding": "deflate"}, zlib.compress(html)), html)
+        self.assertEqual(fetcher._decoded({}, html), html)

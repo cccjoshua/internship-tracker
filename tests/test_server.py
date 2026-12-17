@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -179,4 +180,7 @@ class StrongNewTest(unittest.TestCase):
         names = [l["company"] for l in server.strong_new([good, old, canada], user)]
         self.assertEqual(names, ["Good Co"])
         self.assertEqual(server.strong_new([good], {"settings": {"topScore": 101}}), [])
-        self.assertIsNone(server.notify_strong([good], user))  # not a Mac (or notifications off): silent
+        # Notifications off (or not a Mac): silent. Set explicitly, so the suite run on a Mac neither fails nor pops a real notification.
+        with mock.patch.dict(os.environ, {"IAT_NO_NOTIFY": "1"}):
+            self.assertIsNone(server.notify_strong([good], user))
+        self.assertIsNone(server.notify_strong([good], {"settings": dict(user["settings"], notifyNew=False)}))

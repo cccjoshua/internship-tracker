@@ -555,3 +555,57 @@ test('follow-up message: one proof from a confirmed bullet, job ID, short Linked
   assert.ok(m.note.length <= 300);
   assert.equal(C.followUpMessage([{ company: 'A', role: 'R' }], null, null, '').body.split('\n')[0], 'Hi there,');
 });
+
+test('parsePay reads the pay formats postings use, per hour', () => {
+  const p = (t) => { const r = C.parsePay(t); return r && [r.hourlyLo, r.hourlyHi, r.unit, r.currency]; };
+  assert.deepEqual(p('$32 - $55 Hourly (San Jose, California)'), [32, 55, 'hour', 'USD']);
+  assert.deepEqual(p('$45/hour - $49/hour'), [45, 49, 'hour', 'USD']);
+  assert.deepEqual(p('Intern wages range from $27/hour to $50/hour'), [27, 50, 'hour', 'USD']);
+  assert.deepEqual(p('$6,500 to $9,500 per month'), [37.5, 54.81, 'month', 'USD']);
+  assert.deepEqual(p('$54,600.00 - $104,600.00 (broad pay range for the job code), plus competitive hourly pay'), [26.25, 50.29, 'year', 'USD']);
+  assert.deepEqual(p('East Palo Alto, CA: 115,685.00 USD annually; Seattle, WA: 100,640.00 USD annually'), [48.38, 55.62, 'year', 'USD']);
+  assert.deepEqual(p('29 CAD – 69 CAD per hour'), [29, 69, 'hour', 'CAD']);
+  assert.equal(C.parsePay('Competitive compensation'), null);
+  assert.equal(C.parsePay('Summer 2027, 401(k) match and a 20% bonus'), null);
+  assert.deepEqual(C.parsePay("$29 to $49 per hour for master's and Ph.D positions").groups[0].tier, ['Master', 'PhD']);
+});
+
+test('payRangeOf prefers the analysis numbers and falls back to the text', () => {
+  assert.deepEqual([C.payRangeOf({ pay: 'x', payRange: { min: 6500, max: 9500, unit: 'month', currency: 'USD', tier: '' } }).hourlyHi], [54.81]);
+  assert.equal(C.payRangeOf({ pay: '$40 per hour', payRange: { min: null, max: null, unit: '', currency: '', tier: '' } }).hourlyLo, 40);
+  assert.equal(C.payRangeOf({ pay: '' }), null);
+});
+
+test('payAdvice: posting first, then the company, then 5+ postings of the track; never from a handful', () => {
+  const peers = ['$30 per hour', '$35 per hour', '$40 per hour', '$45 per hour', '$50 per hour'].map((t, i) => ({ key: 'k' + i, company: 'Co' + i, track: 'DA', range: C.parsePay(t) }));
+  const bg = { degree: 'Master', internships: 1 };
+  const a = C.payAdvice({ key: 'x', company: 'Acme', track: 'DA', posting: C.parsePay('$40–$50 per hour'), background: bg, peers });
+  assert.equal(a.basis, 'posting');
+  assert.equal(a.ask, 47); // 70% up the range: Master's +15, a past internship +5
+  assert.ok(a.ask <= a.hi && a.ask >= a.lo);
+  assert.match(a.answers[a.answers.length - 1].v, /within the posted range of \$40–\$50/);
+  const tier = C.payAdvice({ company: 'Acme', track: 'DA', posting: C.parsePay("$29 to $49 per hour for master's and Ph.D positions"), background: { degree: 'Master' }, peers });
+  assert.equal(tier.ask, 39); // the posting already sets the Master's rate: the middle, no extra
+  assert.equal(C.payAdvice({ company: 'Co2', track: 'SWE', posting: null, background: bg, peers }).basis, 'company');
+  const est = C.payAdvice({ company: 'New', track: 'DA', posting: null, background: {}, peers });
+  assert.equal(est.basis, 'track'); assert.equal(est.mid, 40); assert.equal(est.ask, 40);
+  assert.equal(C.payAdvice({ company: 'New', track: 'DA', posting: null, background: {}, peers: peers.slice(0, 4) }).basis, 'none');
+  assert.equal(C.payAdvice({ company: 'Acme', posting: C.parsePay('$40–$50 per hour'), background: { minHourly: 52 }, peers }).ask, 52);
+  assert.equal(C.minHourlyOf('Flexible, no minimum'), 0);
+});
+
+test('payStats: per track, ranges only from 5 postings, market weighted by your applications', () => {
+  const R = (t) => C.parsePay(t);
+  const rows = ['$30–$40/hr', '$35–$45/hr', '$40–$50/hr', '$45–$55/hr', '$50–$60/hr'].map((t) => ({ track: 'DS', range: R(t) }));
+  rows.push({ track: 'SWE', range: R('$40/hr'), asked: 42 }, { track: 'Other', range: null }, { track: 'DS', range: R('$400,000 a year') });
+  const s = C.payStats(rows, { degree: 'Master', internships: 1 });
+  const ds = s.tracks.find((t) => t.track === 'DS');
+  assert.equal(ds.withPay, 5); assert.ok(ds.enough); assert.equal(ds.med, 45); // the $192/hr outlier is left out
+  assert.equal(ds.target, 47); // 70% up the median posting's range
+  assert.equal(s.tracks.find((t) => t.track === 'SWE').enough, false);
+  assert.equal(s.tracks[s.tracks.length - 1].track, 'Other');
+  assert.deepEqual(s.all.asked, [42]);
+  assert.ok(s.all.marketMix.mid > 20 && s.all.marketMix.mid < 50);
+  assert.equal(C.marketFor('Quant').track, 'all');
+  assert.ok(C.marketFor('SWE').sources.every((x) => /^https:\/\//.test(x.url)));
+});

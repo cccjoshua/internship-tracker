@@ -322,3 +322,15 @@ Review opens with the posting's deciding requirements (required skills first, th
 ## 32. Insights: no statistic from a handful (Dec 14, 2026)
 
 The same minimum-sample rule now covers every summary number. Rates wait for 10 decided applications (§27); the typical reply time waits for 5 replies (one fast reply was the whole "3 days"); the Results share bar waits for 10 applications behind it (one rejection drawn full width read as "everything fails"), and until then a sentence gives the counts. "See the season ›" is a real button to the Season view. The rate tile is labelled "advanced" (as on the Dashboard; the tooltip says it means an online assessment or an interview) so the five tiles keep one line each and their numbers line up. A goal above the weekly chart's scale is said in the legend, where it cannot collide with bar labels.
+
+## 34. Expected salary: one figure, its basis, honest estimates (Dec 17, 2026)
+
+A card in the Apply step, after Written answers. **One figure** in 28 px ink (the answer to type), its unit, and the basis in words: *From the posting* (employer-provided, as LinkedIn and Glassdoor label it), *N other postings at Company*, or *Estimate from N Data Analyst postings you analyzed*. An estimate is gray and starts with "~", like the listing estimate that never wears a ring (§27); it needs 5 postings (§32). **Meter:** one hourly scale; the posted range is the one blue mark (an estimate's is gray), your answer is an ink tick labelled "You $47", an estimate's median a gray tick. Reasons are short bullets; answers use the form-answer rows (question, answer, Copy). *Postings you analyzed* is folded, with the same chevron as the form-answer groups. The source (Glassdoor's finding that most hires land below the middle of a range) is a one-line note, not a banner.
+
+**Analyses that need you.** When an analysis cannot run (the page cannot be read), the job leaves the section's Analyze button and a quiet gray notice under the header names it, gives the reason and one action, *Paste the description*, which opens the paste box focused. A toast is not enough for something you must act on.
+
+## 35. Pay in Insights, and the market beside your postings (Dec 17, 2026)
+
+**Insights › Pay** follows the Glassdoor/LinkedIn rule of naming every number's source. Five tiles (typical posted pay, market for your tracks, your target, you asked, offered), then one row per track on a shared hourly axis: hollow blue dots are postings (every one, so a handful stays honest), a blue bar is their middle half only from 5 postings (§32), a gray band is the salary sites' range, an ink tick your target and an ink caret what you asked. Two lines of numbers per row. "Other" sorts last. Sources are one disclosure under the legend.
+
+**Market band.** On the Apply card the market is a thin gray line under the posted range, not behind it (a band behind the blue range disappeared). Its key is the same thin line. Sites disagree by design (self-reported vs postings vs surveys), so the app shows their spread and never averages them into one "market rate"; your own postings come first.
