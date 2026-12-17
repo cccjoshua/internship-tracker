@@ -1,7 +1,7 @@
 /* Ranking tests for search.js (the ⌘K palette). Run: node --test tests/search.test.js */
 const test = require('node:test');
 const assert = require('node:assert');
-const S = require('../search.js');
+const S = require('../web/search.js');
 
 const ids = (rs) => rs.map((r) => r.doc.id);
 const idx = (docs) => S.buildIndex(docs);

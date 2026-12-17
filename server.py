@@ -51,13 +51,11 @@ import safeio
 import search
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
 PAGE = "internship-tracker.html"
-STATIC = {"/core.js": ("core.js", "text/javascript; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
-          "/base.css": ("base.css", "text/css; charset=utf-8"), "/apple.css": ("apple.css", "text/css; charset=utf-8"),
-          "/search.js": ("search.js", "text/javascript; charset=utf-8"), "/palette.js": ("palette.js", "text/javascript; charset=utf-8"), "/tour.js": ("tour.js", "text/javascript; charset=utf-8"),
-          "/icon.svg": ("icon.svg", "image/svg+xml"), "/favicon.svg": ("favicon.svg", "image/svg+xml")}
-FONT = re.compile(r"^/fonts/([a-z0-9-]+\.woff2)$")
+# The page's own files only: web/*.js|css|svg, web/app/*.js and web/studio/*.js. Nothing else under the repository is served.
+STATIC_PATH = re.compile(r"^/((?:app/|studio/)?[a-z0-9][a-z0-9.-]*\.(js|css|svg))$")
+CTYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "svg": "image/svg+xml"}
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKUP_EVERY = dt.timedelta(minutes=30)
 KEEP_ALL_DAYS = 3
@@ -339,24 +337,6 @@ def refresh_due(now, last_iso, hours):
 
 
 TICK = 30  # seconds
-_MARKET = {"tried": ""}
-
-
-def market_tick():
-    """Once a month, when automatic market checks are on and an API key is set: refresh the salary-site pay figures.
-    One attempt a day at most, so a failure (budget, network) never turns into a loop of paid calls."""
-    st = ai.market_state()
-    today = dt.date.today().isoformat()
-    if not st["auto"] or not st["configured"] or _MARKET["tried"] == today or not ai.market_due():
-        return
-    _MARKET["tried"] = today
-    try:
-        m = ai.market_refresh("monthly")
-        print(f"Market pay: salary-site figures refreshed ({m.get('searches', 0)} searches, ${m.get('cost', 0):.3f}).", flush=True)
-    except Exception as e:
-        print(f"Market pay: refresh skipped ({e}).", flush=True)
-
-
 def scheduler():
     """Checks every 30 seconds against the wall clock, so after the Mac wakes a due refresh starts within about 30 s.
     Posting change checks run at most every 5 minutes (they decide themselves whether a day has passed)."""
@@ -375,7 +355,6 @@ def scheduler():
             if now_wall - last_changes >= 300:
                 last_changes = now_wall
                 ai.check_changes(log=lambda m: print(m, flush=True))  # once a day: did analyzed postings change or close? (no AI calls)
-                market_tick()
         except Exception:
             print(traceback.format_exc(), flush=True)
         time.sleep(TICK)
@@ -812,8 +791,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._json(503, {"error": str(e), "corrupt": True})
             if path == "/api/ai/status":
                 return self._json(200, ai.status())
-            if path == "/api/pay/market":
-                return self._json(200, ai.market_state())
             if path == "/api/studio/index":
                 return self._json(200, ai.studio_index())
             if path == "/api/studio/docs":
@@ -868,13 +845,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (OSError, ValueError) as e:
             return self._json(500, {"error": f"Could not read data: {e}", "hint": "Check that the data folder is readable, then reload."})
         if path in ("/", "", "/" + PAGE):
-            return self._file(os.path.join(ROOT, PAGE), "text/html; charset=utf-8")
-        if path in STATIC:
-            name, ctype = STATIC[path]
-            return self._file(os.path.join(ROOT, name), ctype)
-        m = FONT.match(path)
-        if m:
-            return self._file(os.path.join(ROOT, "fonts", m.group(1)), "font/woff2", cache=True)
+            return self._file(os.path.join(WEB, PAGE), "text/html; charset=utf-8")
+        m = STATIC_PATH.match(path)
+        if m and ".." not in m.group(1) and os.path.isfile(os.path.join(WEB, m.group(1))):
+            return self._file(os.path.join(WEB, m.group(1)), CTYPES[m.group(2)])
         return self._json(404, {"error": "Not found."})  # never data/, scripts or anything else
 
     def _body(self, limit=MAX_BODY):
@@ -1073,14 +1047,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if b.get("withJob"):  # analyzed jobs no longer in the feed: who and what, for the Insights check
                         out[key].update(company=str(rec.get("company") or "")[:120], role=str(rec.get("role") or "")[:200])
             return self._json(200, {"facts": out})
-        if self._path() == "/api/pay/market/refresh":
-            if not self._same_origin():
-                return self._json(403, {"error": "Cross-origin requests are not allowed."})
-            try:
-                ai.market_refresh("manual")
-            except ai.AIError as e:
-                return self._json(e.code if isinstance(e.code, int) else 502, {"error": str(e)})
-            return self._json(200, ai.market_state())
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():
@@ -1183,8 +1149,8 @@ def main():
     args.port = args.port or (8766 if args.demo else 8765)
     if args.data:
         configure(args.data)
-    if not os.path.exists(os.path.join(ROOT, PAGE)):
-        sys.exit(f"{PAGE} must be in the same folder as server.py")
+    if not os.path.exists(os.path.join(WEB, PAGE)):
+        sys.exit(f"web/{PAGE} is missing: run server.py from a full copy of the repository")
     migrate_files()
     backup(force=False)
     url = f"http://127.0.0.1:{args.port}/"

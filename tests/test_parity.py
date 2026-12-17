@@ -80,7 +80,7 @@ def random_settings(r):
 @unittest.skipUnless(NODE, "node is not installed")
 class Parity(unittest.TestCase):
     def test_defaults_and_skill_catalog_match(self):
-        out = run_node("const c=require('./core.js');process.stdout.write(JSON.stringify({d:c.DEFAULTS,s:c.SKILL_NAMES,w:c.WEIGHT_KEYS}))", {})
+        out = run_node("const c=require('./web/core.js');process.stdout.write(JSON.stringify({d:c.DEFAULTS,s:c.SKILL_NAMES,w:c.WEIGHT_KEYS}))", {})
         d = out["d"]
         self.assertEqual(d["weights"], fetcher.DEFAULT_WEIGHTS)
         self.assertEqual(d["targets"], fetcher.DEFAULT_TARGETS)
@@ -95,14 +95,14 @@ class Parity(unittest.TestCase):
     def test_track_inference_matches(self):
         cats = ["", "Quant"]
         cases = [[t, c] for t in TITLES for c in cats]
-        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(([t,k])=>c.inferTrack(t,k)))))", cases)
+        js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(([t,k])=>c.inferTrack(t,k)))))", cases)
         self.assertEqual(js, [fetcher.infer_track(t, c) for t, c in cases])
 
     def test_scores_match_for_random_listings(self):
         r = random.Random(42)
         today = dt.date(2026, 10, 28)
         cases = [{"l": random_listing(r, today), "s": random_settings(r)} for _ in range(600)]
-        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>{const o=c.score(x.l,x.s,'2026-10-28');return{t:o.total,p:o.parts.map(p=>p.pts),v:o.parts.map(p=>p.v),m:o.matched,x:o.missing,k:o.track,pen:o.pen,a:o.abroad,w:o.permit}}))))", cases)
+        js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>{const o=c.score(x.l,x.s,'2026-10-28');return{t:o.total,p:o.parts.map(p=>p.pts),v:o.parts.map(p=>p.v),m:o.matched,x:o.missing,k:o.track,pen:o.pen,a:o.abroad,w:o.permit}}))))", cases)
         for case, j in zip(cases, js):
             py = fetcher.score_parts(case["l"], case["s"], today)
             with self.subTest(case=case):
@@ -121,7 +121,7 @@ class Parity(unittest.TestCase):
                   "Remote - UK", "Taipei, Taiwan", "Hsinchu", "Mexico, NY", "New Mexico", "Guadalajara, Mexico", "Paris, TX", "Paris, France",
                   "Cambridge, MA", "Cambridge, UK", "Rome, GA", "Bengaluru, India", "Zürich, Switzerland", "São Paulo, Brazil", "US", "Austin, TX",
                   "Tokyo, Japan", "Seoul", "Singapore", "Sydney, NSW", "Somewhere", ""]
-        js = run_node("const c=require('./core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(p=>c.countryOf(p)))))", places)
+        js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(p=>c.countryOf(p)))))", places)
         self.assertEqual(js, [fetcher.country_of(p) for p in places])
 
 

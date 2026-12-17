@@ -166,6 +166,6 @@ class KeyNumbers(unittest.TestCase):
         if not node:
             self.skipTest("node not installed")
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        js = "const C=require('./core.js');const cs=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(cs.map((c)=>{const s=C.metricSpan(c);return s?c.slice(s[0],s[1]):null;})))"
+        js = "const C=require('./web/core.js');const cs=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(cs.map((c)=>{const s=C.metricSpan(c);return s?c.slice(s[0],s[1]):null;})))"
         out = subprocess.run([node, "-e", js], input=json.dumps(self.CASES), capture_output=True, text=True, cwd=root, check=True).stdout
         self.assertEqual(json.loads(out), self.WANT)

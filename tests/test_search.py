@@ -37,7 +37,7 @@ class Normalize(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "node not installed")
     def test_matches_search_js(self):
-        js = "const S=require('./search.js');const a=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(JSON.stringify(a.map(s=>[S.norm(s),S.tokens(s)])))"
+        js = "const S=require('./web/search.js');const a=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(JSON.stringify(a.map(s=>[S.norm(s),S.tokens(s)])))"
         out = json.loads(subprocess.run([NODE, "-e", js], input=json.dumps(self.SAMPLES), capture_output=True, text=True, cwd=ROOT, check=True).stdout)
         self.assertEqual(out, [[search.norm(s), search.tokens(s)] for s in self.SAMPLES])
 

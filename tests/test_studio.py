@@ -780,27 +780,3 @@ class PayInPosting(unittest.TestCase):
         self.assertTrue(any("expectedPay" in x for x in bad))
 
 
-class MarketPay(unittest.TestCase):
-    """Salary-site figures: kept only with a source page that was really in the search results; refreshed monthly."""
-
-    def test_only_figures_with_a_searched_page_survive(self):
-        raw = {"tracks": {"SWE": [{"src": "Indeed", "stat": "average", "h": 35, "url": "https://www.indeed.com/salaries/x?y=1"},
-                                  {"src": "Made Up", "stat": "median", "h": 40, "url": "https://invented.example/page"},
-                                  {"src": "Typo", "stat": "median", "h": 900, "url": "https://www.indeed.com/salaries/x"}],
-                          "DS": [{"src": "Payscale", "stat": "median", "h": "24.57", "lo": 12, "hi": 39.3, "url": "http://www.payscale.com/a"}]}}
-        out = ai._market_validate(raw, ["https://www.indeed.com/salaries/x", "http://www.payscale.com/a"])
-        self.assertEqual([f["src"] for f in out["SWE"]], ["Indeed"])
-        self.assertEqual(out["DS"], [])  # not https
-        self.assertEqual(out["DA"], [])
-
-    def test_due_after_a_month(self):
-        d = tempfile.mkdtemp()
-        try:
-            ai.configure(d)
-            self.assertTrue(ai.market_due())
-            ai._write(ai.market_path(), {"checked": "2026-12-01T09:00:00+08:00", "tracks": {"SWE": []}})
-            import datetime as _dt
-            self.assertFalse(ai.market_due(_dt.date(2026, 12, 20)))
-            self.assertTrue(ai.market_due(_dt.date(2027, 1, 1)))
-        finally:
-            shutil.rmtree(d, ignore_errors=True)

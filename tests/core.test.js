@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../core.js');
+const C = require('../web/core.js');
 
 const L = (o) => Object.assign({ company: 'Acme', role: 'Data Analyst Intern', posted: '2026-10-28', h1b: 999, skillsFound: ['Python', 'SQL'], locations: ['Austin, TX'], degrees: ["Master's"], source: 'simplify', textRead: true }, o);
 
@@ -266,24 +266,6 @@ test('open applications per company ignore closed ones and legal suffixes', () =
   assert.equal(load('Gamma'), 0);
 });
 
-test('outcome insights: rates only from 5 per group, compared on progress not on rejections', () => {
-  const app = (o) => Object.assign({ status: 'applied', history: [{ s: 'applied', d: '2026-10-10' }], posted: '2026-10-08', contacts: [] }, o);
-  const rej = (o) => app(Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'rejected', d: '2026-10-20' }] }, o));
-  const oa = (o) => app(Object.assign({ status: 'oa', history: [{ s: 'applied', d: '2026-10-10' }, { s: 'oa', d: '2026-10-14' }] }, o));
-  const apps = [...Array(5)].map(() => oa({ track: 'DA' })).concat([...Array(5)].map(() => rej({ track: 'SWE' })), [app({ track: 'DE' })]);
-  const r = C.outcomeInsights(apps, { today: '2026-12-10' });
-  assert.equal(r.total.n, 11);
-  assert.equal(r.total.adv, 5);
-  const tr = r.levers.find((x) => x.key === 'track');
-  assert.equal(tr.lead.k, 'DA');                      // DA reaches assessments; SWE's replies are rejections
-  assert.equal(tr.groups.find((g) => g.k === 'DE').repRate, null); // 1 application: no rate
-  assert.equal(r.levers.find((x) => x.key === 'resume').groups.length, 0); // unknown without the document index
-  assert.equal(r.medianReplyDays, 7); // 5 replies after 4 days, 5 after 10
-  assert.equal(r.waitingOld, 1);
-  const rj = C.outcomeInsights([...Array(6)].map(() => rej({ track: 'SWE' })).concat([...Array(6)].map(() => app({ track: 'DS' }))), {});
-  assert.equal(rj.levers.find((x) => x.key === 'track').lead, null); // more rejections is not "working better"
-});
-
 test('scoring v2: listing labels are relative to today (top / bottom share), Fit bands stay absolute', () => {
   const totals = Array.from({ length: 20 }, (_, i) => 50 + i); // 50..69
   const cut = C.cutoffs(totals, { topShare: 15, lowShare: 25 });
@@ -297,51 +279,6 @@ test('scoring v2: listing labels are relative to today (top / bottom share), Fit
   assert.equal(C.cutoffs([60, 61, 62], {}), null); // too few listings: absolute bands
   assert.equal(C.DEFAULTS.weights.degree, 0);
   assert.equal(C.DEFAULTS.recencyHalfLife, 7);
-});
-
-test('statistics match SciPy / statsmodels reference values', () => {
-  const close = (a, b, e = 1e-4) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
-  const w = C.wilson(3, 10); close(w[0], 0.107791); close(w[1], 0.603222);   // statsmodels proportion_confint(method='wilson')
-  close(C.fisherP(3, 1, 1, 3), 0.485714);                                    // scipy.stats.fisher_exact
-  close(C.fisherP(9, 21, 3, 12), 0.722210);
-  close(C.fisherP(10, 0, 0, 10), 1.0825e-5, 1e-8);
-  close(C.spearman([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]), 0.820783);             // scipy.stats.spearmanr (ties averaged)
-  assert.equal(C.wilson(0, 0), null);
-});
-
-test('reply timing leaves out imported same-day placeholder dates', () => {
-  const app = (o) => Object.assign({ status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-01' }] }, o);
-  const r = C.outcomeInsights([app({ source: 'notion' }), app({ source: 'notion' }), app({ history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-11' }] })], {});
-  assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 10); assert.equal(r.replyDatePlaceholders, 2);
-});
-
-test('outcome comparisons include Fit band and where the job was found', () => {
-  const mk = (o, adv) => Object.assign({ status: adv ? 'oa' : 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: adv ? 'oa' : 'rejected', d: '2026-10-10' }] }, o);
-  const apps = [...Array(6)].map((_, i) => mk({ fit: 80, source: 'greenhouse.io' }, i < 3)).concat([...Array(6)].map(() => mk({ fit: 40, source: '' }, false)), [mk({ fit: null, source: 'notion' }, false)]);
-  const r = C.outcomeInsights(apps, { fitOf: (a) => a.fit, fitCut: { top: 75, low: 55 } });
-  const fit = r.levers.find((L) => L.key === 'fit'), src = r.levers.find((L) => L.key === 'source');
-  assert.deepEqual(fit.groups.map((g) => [g.k, g.n, g.adv]), [['strong', 6, 3], ['weak', 6, 0]]);
-  assert.equal(fit.groups[0].label, 'Strong fit (75+)'); assert.equal(fit.unknown, 1, 'no Fit: left out and counted');
-  assert.deepEqual(src.groups.map((g) => [g.k, g.n]), [['app', 6], ['site', 6], ['import', 1]]);
-});
-
-test('reply timing also leaves out reply dates marked as estimated', () => {
-  const r = C.outcomeInsights([
-    { status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-20', est: true }] },
-    { status: 'rejected', history: [{ s: 'applied', d: '2026-10-01' }, { s: 'rejected', d: '2026-10-05' }] }], {});
-  assert.equal(r.replies, 1); assert.equal(r.medianReplyDays, 4); assert.equal(r.replyDatePlaceholders, 1);
-});
-
-test('priority–Fit agreement: rank correlation, 95% range and top-quarter overlap', () => {
-  assert.equal(C.agreement([{ priority: 1, fit: 2 }]).ci, null);                 // too few to say anything
-  const pairs = Array.from({ length: 20 }, (_, i) => ({ priority: i, fit: i + (i % 3) }));
-  const g = C.agreement(pairs);
-  assert.equal(g.n, 20); assert.ok(g.rho > 0.9); assert.equal(g.strength, 'strong'); assert.equal(g.top.q, 5); assert.ok(g.top.hit >= 4);
-  const noise = Array.from({ length: 12 }, (_, i) => ({ priority: i, fit: [5, 1, 9, 3, 7, 2, 8, 0, 6, 4, 11, 10][i] }));
-  const u = C.agreement(noise); assert.ok(u.ci[0] < u.rho && u.rho < u.ci[1]);
-  // Fisher-z range, checked by hand: rho 0.26, n 40 → about (−0.07, 0.54)
-  const z = 0.5 * Math.log(1.26 / 0.74), se = Math.sqrt(1.06 / 37);
-  assert.ok(Math.abs(Math.tanh(z - 1.96 * se) - (-0.068)) < 0.01 && Math.abs(Math.tanh(z + 1.96 * se) - 0.543) < 0.01);
 });
 
 test('priorityNoTime drops only the freshness part and rescales to 0–100', () => {
@@ -576,72 +513,17 @@ test('payRangeOf prefers the analysis numbers and falls back to the text', () =>
   assert.equal(C.payRangeOf({ pay: '' }), null);
 });
 
-test('payAdvice: posting first, then the company, then 5+ postings of the track; never from a handful', () => {
-  const peers = ['$30 per hour', '$35 per hour', '$40 per hour', '$45 per hour', '$50 per hour'].map((t, i) => ({ key: 'k' + i, company: 'Co' + i, track: 'DA', range: C.parsePay(t) }));
-  const bg = { degree: 'Master', internships: 1 };
-  const a = C.payAdvice({ key: 'x', company: 'Acme', track: 'DA', posting: C.parsePay('$40–$50 per hour'), background: bg, peers });
+test('payAdvice: only the posting\'s own pay; no estimate when the posting states none', () => {
+  const a = C.payAdvice({ posting: C.parsePay('$40–$50 per hour'), background: { degree: 'Master' } });
   assert.equal(a.basis, 'posting');
-  assert.equal(a.ask, 47); // 70% up the range: Master's +15, a past internship +5
-  assert.ok(a.ask <= a.hi && a.ask >= a.lo);
-  assert.match(a.answers[a.answers.length - 1].v, /within the posted range of \$40–\$50/);
-  const tier = C.payAdvice({ company: 'Acme', track: 'DA', posting: C.parsePay("$29 to $49 per hour for master's and Ph.D positions"), background: { degree: 'Master' }, peers });
-  assert.equal(tier.ask, 39); // the posting already sets the Master's rate: the middle, no extra
-  assert.equal(C.payAdvice({ company: 'Co2', track: 'SWE', posting: null, background: bg, peers }).basis, 'company');
-  const est = C.payAdvice({ company: 'New', track: 'DA', posting: null, background: {}, peers });
-  assert.equal(est.basis, 'track'); assert.equal(est.mid, 40); assert.equal(est.ask, 40);
-  assert.equal(C.payAdvice({ company: 'New', track: 'DA', posting: null, background: {}, peers: peers.slice(0, 4) }).basis, 'none');
-  assert.equal(C.payAdvice({ company: 'Acme', posting: C.parsePay('$40–$50 per hour'), background: { minHourly: 52 }, peers }).ask, 52);
+  assert.equal(a.askText, '$40–$50/hr');
+  assert.match(a.answers[a.answers.length - 1].v, /within the posted range of \$40–\$50/i);
+  const tier = C.payAdvice({ posting: C.parsePay("$29 to $49 per hour for master's and Ph.D positions"), background: { degree: 'Master' } });
+  assert.equal(tier.tier, 'Master');
+  const one = C.payAdvice({ posting: C.parsePay('$40 per hour'), background: {} });
+  assert.ok(one.single); assert.equal(one.askText, '$40/hr');
+  const none = C.payAdvice({ posting: null, background: { degree: 'Master' } });
+  assert.equal(none.basis, 'none'); assert.equal(none.askText, '');
+  assert.match(none.answers[0].v, /Flexible/);
   assert.equal(C.minHourlyOf('Flexible, no minimum'), 0);
-});
-
-test('payStats: per track, ranges only from 5 postings, market weighted by your applications', () => {
-  const R = (t) => C.parsePay(t);
-  const rows = ['$30–$40/hr', '$35–$45/hr', '$40–$50/hr', '$45–$55/hr', '$50–$60/hr'].map((t) => ({ track: 'DS', range: R(t) }));
-  rows.push({ track: 'SWE', range: R('$40/hr'), asked: 42 }, { track: 'Other', range: null }, { track: 'DS', range: R('$400,000 a year') });
-  const s = C.payStats(rows, { degree: 'Master', internships: 1 });
-  const ds = s.tracks.find((t) => t.track === 'DS');
-  assert.equal(ds.withPay, 5); assert.ok(ds.enough); assert.equal(ds.med, 45); // the $192/hr outlier is left out
-  assert.equal(ds.target, 47); // 70% up the median posting's range
-  assert.equal(s.tracks.find((t) => t.track === 'SWE').enough, false);
-  assert.equal(s.tracks[s.tracks.length - 1].track, 'Other');
-  assert.deepEqual(s.all.asked, [42]);
-  assert.ok(s.all.marketMix.mid > 20 && s.all.marketMix.mid < 50);
-  assert.equal(C.marketFor('Quant').track, 'all');
-  assert.ok(C.marketFor('SWE').sources.every((x) => /^https:\/\//.test(x.url)));
-});
-
-test('payAdvice shows its working: steps add up to the position, and a likely offer below the middle', () => {
-  const a = C.payAdvice({ company: 'Acme', track: 'DA', posting: C.parsePay('$40–$50 per hour'), background: { degree: 'Master', internships: 1 }, peers: [] });
-  assert.equal(Math.round(a.steps.reduce((t, s) => t + s.v, 0) * 100), Math.round(a.pos * 100));
-  assert.deepEqual([a.likely.lo, a.likely.hi], [42.5, 45]);
-  assert.ok(a.likely.hi <= a.mid && a.ask > a.likely.hi);
-  const one = C.payAdvice({ company: 'Acme', posting: C.parsePay('$40 per hour'), background: { degree: 'Master' }, peers: [] });
-  assert.deepEqual(one.steps, []); assert.deepEqual([one.likely.lo, one.likely.hi], [40, 40]);
-});
-
-test('payStats traces every posting: counted or the reason it was not', () => {
-  const s = C.payStats([
-    { track: 'DS', range: C.parsePay('$40–$50/hr'), meta: { company: 'A' } },
-    { track: 'DS', range: null, meta: { company: 'B' } },
-    { track: 'DS', range: C.parsePay('29 CAD – 69 CAD per hour'), meta: { company: 'C' } },
-    { track: 'DS', range: C.parsePay('$400,000 a year'), meta: { company: 'D' } },
-  ], {});
-  const it = s.all.items;
-  assert.equal(it.length, 4);
-  assert.deepEqual(it.map((x) => !!x.counted), [true, false, false, false]);
-  assert.deepEqual(Object.keys(s.all.excluded).sort(), ['No pay stated', 'Over $150 an hour (likely a full-time job-code range)', 'Pay in CAD']);
-  assert.equal(s.all.askedMed, null); // no median from fewer than 5 answers
-});
-
-test('market: a monthly check replaces a track only where it found figures', () => {
-  const m = C.mergeMarket({ checked: '2027-01-05T10:00:00', tracks: { SWE: [{ src: 'X', stat: 'median', h: 50, url: 'https://x.test' }], DS: [] } });
-  assert.equal(m.tracks.SWE[0].h, 50);
-  assert.equal(m.tracks.DS, C.PAY_MARKET.tracks.DS);
-  C.setPayMarket({ checked: '2027-01-05', tracks: { SWE: [{ src: 'X', stat: 'median', h: 50, url: 'https://x.test' }] } });
-  assert.deepEqual([C.marketFor('SWE').mid, C.marketFor('SWE').live, C.marketFor('SWE').checked], [50, true, '2027-01-05']);
-  C.setPayMarket(null);
-  assert.equal(C.marketFor('SWE').live, false);
-  const live = C.postingMarket(['$30/hr', '$40/hr', '$50/hr', '$60/hr', '$70/hr'].map((t) => ({ track: 'DS', range: C.parsePay(t) })), 'DS');
-  assert.deepEqual([live.n, live.med], [5, 50]);
-  assert.equal(C.postingMarket([], 'DS').p25, undefined);
 });

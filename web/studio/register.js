@@ -1,0 +1,189 @@
+/* Internship Tracker studio · Hooks into the page, listing analysis and housekeeping.
+   Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
+'use strict';
+/* ---------- register ---------- */
+I.VIEWS.profile = ['Profile', () => 'Facts about you and what you want: the single source for resumes, fit and eligibility', () => I.backCrumb()];
+I.VIEWS.docs = ['Documents', () => 'Every resume and cover letter you have made, by job', () => I.backCrumb()];
+I.R.docs = rDocs;
+I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 'Job'; }, 1: () => { const J = resolveJob(curId()); return J ? J.role : ''; },
+  2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Back to Applications'] : ['#inbox', 'Back to New listings']; } };
+I.R.profile = rProfile;
+I.R.job = rJob;
+I.HOOKS.settings = rSettings;
+I.HOOKS.dataCheck = dataCheckPanel;
+/* Follow-up messages: who you are (name, email, LinkedIn) and one proof point from your confirmed Profile bullets. */
+I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), email: b.email || '', linkedin: b.linkedin || '' }; };
+I.HOOKS.proofFor = (required, track) => (P.data ? C.proofPoint(P.data, required, track) : '');
+I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
+/* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
+I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
+/* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
+I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
+I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
+/* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
+I.HOOKS.verdictOf = (x) => {
+  const k = I.kitOf(x); if (!k || !k.fitIn || !P.data) return null;
+  try { return C.fit(P.data, k.fitIn, { settings: I.S.settings, role: x.role, track: x.track || x.t }); } catch (_) { return null; }
+};
+I.HOOKS.onApplied = async (a) => {
+  const key = I.listingKey(a);
+  try {
+    const r = await api('POST', 'api/submitted', { key, company: a.company, role: a.role, url: a.url || '' });
+    if (r.versions && (r.versions.resume || r.versions.letter)) {
+      const st = JOBS.get(key); if (st) { try { const d = await api('GET', 'api/job?key=' + encodeURIComponent(key)); st.resume = d.resume; st.letter = d.letter; } catch (_) { /* shown on next load */ } }
+      I.loadKit(); I.toast(`${a.company}: the resume${r.versions.letter ? ' and letter' : ''} you sent are saved as “Submitted”`); I.render();
+    }
+  } catch (_) { /* no documents for this job yet */ }
+};
+I.HOOKS.jobNav = () => { const J = resolveJob(curId()); return J && J.app ? 'apps' : 'inbox'; };
+I.HOOKS.afterRender.push(() => {
+  /* Stub mode (IAT_AI_STUB=1, for tests and the demo) must never be mistaken for real Claude output. */
+  const on = !!(AI.status && AI.status.stub); let b = document.getElementById('stubBanner');
+  if (on && !b) { b = document.createElement('div'); b.id = 'stubBanner'; b.className = 'stub-banner'; b.setAttribute('role', 'status'); b.textContent = 'Demo / test mode: Claude answers are local stubs (no API calls, no cost).'; document.body.prepend(b); }
+  if (!on && b) b.remove();
+});
+I.HOOKS.afterRender.push((v) => {
+  const add = $('#addBtn'); if (add) add.hidden = !['dashboard', 'board', 'table', 'inbox'].includes(v);
+  if (v === 'job' || v === 'profile') autosizeAll($('#view'));
+  if (v !== 'docs' && DOCS.list && !DOCS.loading) DOCS.list = null; // reload fresh next time
+  if (v === 'job') { fitPaper(); if (ST.model && !ST.fit) scheduleFit(); if (LT.model && !LT.fit) letterFit(); }
+  if (v === 'profile' && P.focus) { const el = $(P.focus); P.focus = null; if (el) el.focus(); }
+  if (v === 'profile') { const sub = location.hash.split('/')[1]; if (sub && !rProfile.scrolled) { rProfile.scrolled = true; const el = document.getElementById('s-' + sub); if (el) el.scrollIntoView({ block: 'start' }); } }
+  if (v !== 'profile') rProfile.scrolled = false;
+  applyGoto();
+});
+/* ---------- analyze listings from New listings (one or a few, one call each) ---------- */
+I.HOOKS.aiReady = () => aiReady();
+/* Up to three postings at a time: each call waits mostly on the posting site and the model, so a batch of five takes about
+   as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
+I.HOOKS.analyzeListings = async (ls, progress) => {
+  let n = 0, cost = 0, done = 0, next = 0, stop = '';
+  const failed = [], failedIds = [], again = [], why = {}, tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const one = (l) => api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' })
+    .then((r) => { AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0; });
+  /* A passing failure (rate limit, server hiccup, timeout) is retried once at the end; a page that refuses us is not. */
+  const passing = (e) => !e.status || e.status === 429 || e.status >= 500;
+  const worker = async () => {
+    while (!stop && next < ls.length) {
+      const l = ls[next++]; tell(l);
+      try { await one(l); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+      done++; if (progress) progress(done, failedIds.splice(0), why);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, ls.length) }, worker));
+  if (again.length && !stop) {
+    I.toast(`Retrying ${again.length === 1 ? again[0].company : again.length + ' postings'} in a few seconds…`);
+    await new Promise((r) => setTimeout(r, 4000));
+    for (const l of again) { try { await one(l); } catch (e) { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+    if (progress) progress(done, failedIds.splice(0), why);
+  }
+  await I.loadKit();
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+};
+
+/* ---------- housekeeping for the dashboard ----------
+   Documents and base resumes that state something the Profile does not back now. Read from the server at most every
+   two minutes (the Documents page keeps its own fresh copy). */
+const TODO = { list: null, loading: false, at: 0 };
+/* Days a base resume was saved, for markers on the Insights chart (loaded once, like Documents). */
+I.HOOKS.changeEvents = () => {
+  if (!TB.docs && !TB.loading && P.server) loadBases();
+  const out = [];
+  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${t} base resume` });
+  return out;
+};
+I.HOOKS.todo = () => {
+  if (!P.data || !P.server) return [];
+  if (!TODO.loading && (!TODO.list || Date.now() - TODO.at > 120000)) {
+    TODO.loading = true;
+    api('GET', 'api/studio/docs').then((l) => { TODO.list = l || []; }).catch(() => { TODO.list = TODO.list || []; })
+      .finally(() => { TODO.loading = false; TODO.at = Date.now(); if (I.route() === 'dashboard') I.render(); });
+  }
+  const out = [], L = TODO.list || [];
+  const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
+  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
+  const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
+  /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
+  const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
+  const names = (rs) => rs.slice(0, 3).map((r) => shortCo(r.company)).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
+  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
+  if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
+  /* Informational, so it can be put away: OK hides it until another sent resume falls behind your Profile. */
+  const sig = String(sent.length) + ':' + sent.map((r) => r.key || r.company + '|' + r.role).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
+  if (sent.length && I.S.settings.sentAck !== sig) out.push({ tone: 'info', html: `${plural(sent.length, 'sent resume')} (${I.esc(names(sent))}) say things your Profile has since changed. Check them before an interview.`,
+    btn: `<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="sent-ack" data-sig="${sig}">OK</button><a class="btn sm" href="#docs">See which</a></span>` });
+  /* Monthly Profile review (DESIGN.md §19): scores, eligibility and every resume come from the Profile, so a Profile
+     untouched for 30 days asks for this term's courses, projects and skills. “Still accurate” waits another 30 days. */
+  const touched = [P.data && P.data.updatedAt ? String(P.data.updatedAt).slice(0, 10) : '', I.S.settings.profileReviewed || ''].sort().pop();
+  const ago = touched ? -I.daysFrom(touched) : null;
+  if (ago !== null && ago >= 30) out.push({ tone: 'info', html: `Profile last updated ${ago} days ago. Add this term’s courses, projects and skills so scores and resumes stay current.`,
+    btn: '<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="profile-ok">Still accurate</button><a class="btn sm" href="#profile">Review</a></span>' });
+  return out;
+};
+
+/* Menus built on <details> (resume More): close when you click elsewhere or press Escape. */
+document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rs-more[open]')) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.rs-more[open]')) { d.open = false; d.querySelector('summary').focus(); } });
+
+/* ---------- optional: analyze the top new listings automatically ----------
+   Off unless you turn it on (it spends API money). Once per day and page visit, the highest-ranked listings that are not
+   analyzed yet, whose text the tracker could read and that have no hard block, are analyzed one at a time, up to your
+   daily limit. The monthly budget is still checked by the server before every call; a budget stop ends the run. */
+const AUTO = { running: false, triedThisVisit: false };
+const autoLimit = () => Math.max(1, Math.min(20, +I.S.settings.autoAnalyzePerDay || 5));
+function autoLog() {
+  const today = I.iso(new Date()), L = I.S.settings.autoAnalyzeLog;
+  return L && L.d === today ? L : { d: today, keys: [], cost: 0 };
+}
+function autoCandidates() {
+  const done = new Set(autoLog().keys);
+  /* Jobs outside the U.S. need a local work permit (CPT/OPT do not apply): skipped unless Profile lists that country. */
+  const mine = String((P.data && P.data.preferences && P.data.preferences.workCountries) || '').toLowerCase();
+  const reachable = (l) => { const f = C.foreignOnly(l.locations && l.locations.length ? l.locations : [l.location]); return !f || f.some((c) => mine.includes(c.toLowerCase())); };
+  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed && reachable(l))
+    .sort((a, b) => b.total - a.total);
+}
+async function autoAnalyze() {
+  if (AUTO.running || AUTO.triedThisVisit || !I.S || !I.S.settings.autoAnalyze || !aiReady() || I.Store.mode !== 'file') return;
+  AUTO.triedThisVisit = true;
+  const log = autoLog(), left = autoLimit() - log.keys.length; if (left <= 0) return;
+  const todo = autoCandidates().slice(0, left); if (!todo.length) return;
+  AUTO.running = true; let n = 0, cost = 0, stop = '';
+  for (const l of todo) {
+    if (ST.busy) break;                                   // you started something yourself: leave the rest for next visit
+    const key = I.listingKey(l);
+    log.keys.push(key); I.S.settings.autoAnalyzeLog = log; I.save();
+    try {
+      const r = await api('POST', 'api/ai/analyze', { key, company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' });
+      AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0;
+    } catch (e) { if (e.status === 402 || e.offline) { stop = e.message; break; } /* unreadable posting: counted as tried */ }
+  }
+  log.cost = +(((log.cost || 0) + cost).toFixed(4)); I.S.settings.autoAnalyzeLog = log; I.save();
+  AUTO.running = false;
+  if (n) { await I.loadKit(); I.render(); }
+  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). Their Fit now ranks them.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
+}
+I.HOOKS.afterRender.push((v) => { if (['inbox', 'dashboard'].includes(v) && I.S && I.S.settings.autoAnalyze && !AUTO.triedThisVisit) setTimeout(autoAnalyze, 1500); });
+
+/* Revise box: keep the typed request across re-renders, fill it from an idea, send with the button or ⌘↵ / Ctrl+↵. */
+function sendRevise() {
+  const J = JOB, i = $('#rvIns'); if (!J || !i) return;
+  const text = i.value.trim();
+  if (!text) { i.focus(); return I.toast('Write what you want changed first.'); }
+  if (ST.busy) return;
+  const track = (ST.notes && ST.notes.track) || J.track;
+  ST.revText = i.value;
+  return runTailor(J, track, text, true);
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'rvIns') ST.revText = e.target.value; });
+document.addEventListener('submit', (e) => { if (e.target.id === 'rvForm') { e.preventDefault(); sendRevise(); } });
+document.addEventListener('keydown', (e) => { if (e.target.id === 'rvIns' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendRevise(); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rv]'); if (!b) return;
+  const i = $('#rvIns'); if (!i) return;
+  const v = i.value.trim(), add = b.dataset.rv;
+  i.value = v ? (v.replace(/[.;,\s]+$/, '') + '; ' + add.charAt(0).toLowerCase() + add.slice(1)) : add;
+  ST.revText = i.value; i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+});
+
+window.IATStudio = { boot: async () => { await Promise.all([loadProfile(), refreshStatus()]); loadBases(); }, get P() { return P; }, get ST() { return ST; }, baseResume, fromAI, resumeText };

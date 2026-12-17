@@ -1,0 +1,105 @@
+/* Internship Tracker page · Routing and rendering; the F-1 work authorization timeline.
+   Plain scripts loaded in order (see internship-tracker.html) that share one scope; no build step. */
+'use strict';
+/* ---------- render ---------- */
+function route() { const h = location.hash.slice(1).split('/')[0]; return h === 'prefs' ? 'settings' : VIEWS[h] ? h : 'dashboard'; }
+let lastView = null;
+let lastHash = null;
+function render() {
+  const v = route();
+  if (!['settings', 'profile', 'docs'].includes(v)) { UI.backTo = location.hash || '#dashboard'; try { UI.backName = VIEWS[v][0]; } catch (_) { UI.backName = ''; } }
+  const navKey = (v === 'board' || v === 'table') ? 'apps' : v === 'job' ? (HOOKS.jobNav ? HOOKS.jobNav() : 'inbox') : v;
+  /* Applications opens the List by default; the Board/List switch (not every visit) sets your preference. */
+  $$('[data-nav]').forEach((a) => a.dataset.nav === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('#navApps').setAttribute('href', '#' + appsView());
+  $('#viewTitle').textContent = VIEWS[v][0];
+  const crumb = VIEWS[v][2] ? VIEWS[v][2]() : null, ce = $('#viewCrumb');
+  if (ce) { ce.hidden = !crumb; if (crumb) { ce.href = crumb[0]; ce.textContent = '‹ ' + crumb[1]; } }
+  document.title = VIEWS[v][0] + ' · Internship Tracker';
+  $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
+  $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
+  $('#clearF').hidden = !filtersOn();
+  /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
+  const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
+  const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
+  { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
+  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
+  $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
+  const y = window.scrollY, h = location.hash;
+  $('#view').innerHTML = R[v]();
+  /* Same page re-rendered: keep the scroll. A new address (another job, step or pane): start at the top,
+     before the after-render hooks so a jump to a field (GOTO) can still scroll to it. */
+  if (v === lastView && h === lastHash) window.scrollTo(0, y);
+  else if (lastHash !== null) window.scrollTo(0, 0);
+  lastHash = h;
+  if (v === 'settings' && Store.mode === 'file') loadBackups();
+  if (v === 'insights') fitChart();
+  for (const f of HOOKS.afterRender) f(v);
+  if (!['inbox', 'dashboard', 'table', 'board'].includes(v)) UI.peek = null;
+  if (v !== 'inbox') UI.justSaved.clear();
+  renderPeek();
+  spyToc();
+  $('#q').placeholder = v === 'inbox' ? 'Search listings' : 'Search applications';
+  if (v !== 'settings') UI.baseline = null;
+  if (v !== lastView && lastView !== null) window.scrollTo(0, 0);
+  if (v !== lastView && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rail')) $('#view').focus({ preventScroll: true });
+  lastView = v;
+}
+/* Settings are panes, one per category (like System Settings): the sidebar list picks the pane. */
+/* ---------- work authorization (F-1): your dates in, the windows and limits out ---------- */
+const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
+const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
+/* Shown in Profile › Work authorization (moved from Settings, DESIGN.md §21). */
+function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>`; }
+function resumeVersionsField() {
+  const st = S.settings;
+  return `<div class="field"><span>Base resume per track ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one base resume per track and tailor it per posting</span></span>
+    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${k} · ${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
+}
+function workAuthPane() {
+  const wa = waOf(), pl = waPlan(), f1 = wa.status === 'F-1';
+  const row = (c, i) => `<li class="cpt-row" data-cpt="${i}"><label><span>From</span><input type="date" data-cpt-f="start" value="${esc(c.start || '')}"></label><label><span>To</span><input type="date" data-cpt-f="end" value="${esc(c.end || '')}"></label>
+    <label><span>Employer</span><input type="text" data-cpt-f="employer" value="${esc(c.employer || '')}" placeholder="e.g. Acme"></label><label class="switch"><input type="checkbox" data-cpt-f="full" ${c.full ? 'checked' : ''}> Full-time</label>
+    <button class="btn xs plain danger" type="button" data-cpt-del="${i}" aria-label="Remove this CPT period">Remove</button></li>`;
+  const st = { past: 'Done', now: 'Now', soon: 'Soon', later: '' };
+  const tl = pl.items.length ? `<ol class="wa-tl">${pl.items.map((it) => `<li class="wa-${it.state}"><div class="wa-when">${esc(fmt(it.from))}${it.to && it.key !== 'h1b' ? ' – ' + esc(fmt(it.to)) : ''}${it.est ? ' <span class="wa-est" title="Estimated from your program end date. Enter your OPT start date when you have it.">est.</span>' : ''}</div><div class="wa-what"><b>${esc(it.title)}</b>${st[it.state] ? ` <span class="wa-st">${st[it.state]}</span>` : ''}<span class="sub">${esc(it.detail)}</span></div></li>`).join('')}</ol>`
+    : '<p class="empty">Enter your program end date (on your I-20) to see your OPT window, STEM OPT and H-1B seasons.</p>';
+  return `<div class="wa-body"><h3 class="sub-h">F-1 timeline <small>dates from your I-20 and EAD</small></h3>
+    <div class="dgrid"><label class="field"><span>Status</span><select data-wa="status"><option value="F-1"${f1 ? ' selected' : ''}>F-1 student</option><option value="Other"${f1 ? '' : ' selected'}>Not on F-1 (no timeline)</option></select></label>
+      <label class="field"><span>Program end date <span class="hint">on your I-20</span></span><input type="date" data-wa="programEnd" value="${esc(wa.programEnd)}"></label>
+      <label class="field"><span>OPT start date <span class="hint">once approved</span></span><input type="date" data-wa="optStart" value="${esc(wa.optStart)}"></label>
+      <label class="switch wa-stem"><input type="checkbox" data-wa="stem" ${wa.stem ? 'checked' : ''}> My degree is on the STEM list (24-month extension)</label></div>
+    ${f1 ? `<h3 class="sub-h">CPT used <small>${pl.cptFullMonths} months full-time · ${pl.cptPartMonths} part-time</small></h3>
+    <ul class="cpt-l">${(wa.cpt || []).map(row).join('')}</ul><button class="btn sm" type="button" data-cpt-add>Add a CPT period</button>
+    ${pl.alerts.map(([c, t]) => `<div class="notice ${c === 'bad' ? 'bad' : 'warn'}"><span>${esc(t)}</span></div>`).join('')}
+    <h3 class="sub-h">Your timeline</h3>${tl}` : ''}
+    <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></div>`;
+}
+function setWa(patch) { checkpoint(true); S.settings.workAuth = Object.assign(waOf(), patch); save(); render(); }
+function settingsPaneNow() { let sub = (location.hash.split('/')[1] || '').trim(); if (sub === 'outcomes') sub = 'scoring'; if (MOVED_TO_PROFILE[sub]) { setTimeout(() => go('#profile/' + MOVED_TO_PROFILE[sub]), 0); return 'search'; } return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
+function applySettingsPane(k) {
+  k = k || settingsPaneNow(); UI.setPane = k;
+  const box = $('.settings'); if (!box) return; box.dataset.pane = k;
+  $$('.sbody > section[id^="s-"]').forEach((sec) => { sec.hidden = sec.id !== 's-' + k; });
+  $$('.stoc a').forEach((a) => (a.dataset.stoc === k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+}
+let tocObs = null;
+/* Settings: panes. Profile (a long form): the section list follows the scroll position. */
+function spyToc() {
+  if (tocObs) { tocObs.disconnect(); tocObs = null; }
+  if (route() === 'settings') return applySettingsPane();
+  const links = $$('.stoc a'); if (!links.length || !('IntersectionObserver' in window)) return;
+  const mark = (id) => links.forEach((a) => { const on = a.getAttribute('href').endsWith('/' + id.replace(/^s-/, '')); on ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'); });
+  const seen = new Map();
+  tocObs = new IntersectionObserver((es) => { es.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null)); const vis = [...seen].filter(([, t]) => t !== null).sort((a, b) => a[1] - b[1]); if (vis.length) mark(vis[0][0]); }, { rootMargin: '-80px 0px -55% 0px' });
+  $$('.sbody > section[id^="s-"]').forEach((sec) => tocObs.observe(sec));
+}
+function focusCard(id) { const el = $(`.card[data-id="${CSS.escape(id)}"]`); if (el) el.focus(); }
+/* Every change you can take back shows Undo for 10 seconds (the timer pauses while the pointer or focus is on it); ⌘Z / Ctrl+Z works any time. */
+function toast(msg, undoable, link) {
+  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${link ? `<a class="tbtn" href="${esc(link[0])}">${esc(link[1])}</a>` : ''}${undoable ? `<button type="button" class="tbtn" data-action="undo">Undo</button><span class="tkey">${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘Z' : 'Ctrl+Z'}</span>` : ''}`;
+  t.hidden = false; toast.ms = undoable ? 10000 : 3500; toastTimer();
+}
+function toastTimer() { clearTimeout(toast.t); toast.t = setTimeout(() => { $('#toast').hidden = true; }, toast.ms); }
+$('#toast').addEventListener('pointerenter', () => clearTimeout(toast.t)); $('#toast').addEventListener('pointerleave', toastTimer);
+$('#toast').addEventListener('focusin', () => clearTimeout(toast.t)); $('#toast').addEventListener('focusout', toastTimer);

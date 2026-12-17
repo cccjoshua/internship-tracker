@@ -8,14 +8,13 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="apple.css">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div class="app" id="app">
   <aside class="rail">
-    <a class="brand" href="#dashboard" data-brand title="Go to Dashboard (G D)"><img class="brand-mark" src="icon.svg" width="28" height="28" alt=""><span class="brand-t"><b>Internship Tracker</b><span>Summer 2027 season</span></span></a>
+    <a class="brand" href="#dashboard" data-brand title="Go to Dashboard (G D)"><img class="brand-mark" src="icon.svg" width="28" height="28" alt=""><span class="brand-t"><b>Internship Tracker</b><span id="brandSeason">Internship season</span></span></a>
     <button class="rail-search" type="button" data-action="palette" aria-keyshortcuts="Meta+K Control+K /"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>Search</span><span class="kbd" id="kHint">⌘K</span></button>
     <nav class="nav" aria-label="Views">
       <a href="#dashboard" data-nav="dashboard"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span class="lbl">Dashboard</span><span class="lbl-s">Home</span><span class="n" id="nDash"></span></a>
@@ -67,8 +66,27 @@
 
 <script src="core.js"></script>
 <script src="search.js"></script>
-<script src="app.js"></script>
-<script src="studio.js"></script>
+<script src="app/base.js"></script>
+<script src="app/dashboard.js"></script>
+<script src="app/contacts.js"></script>
+<script src="app/insights.js"></script>
+<script src="app/applications.js"></script>
+<script src="app/listings.js"></script>
+<script src="app/settings.js"></script>
+<script src="app/render.js"></script>
+<script src="app/dialogs.js"></script>
+<script src="app/events.js"></script>
+<script src="app/boot.js"></script>
+<script src="studio/profile.js"></script>
+<script src="studio/profile-page.js"></script>
+<script src="studio/jobs.js"></script>
+<script src="studio/job-panels.js"></script>
+<script src="studio/job-page.js"></script>
+<script src="studio/actions.js"></script>
+<script src="studio/settings.js"></script>
+<script src="studio/events.js"></script>
+<script src="studio/documents.js"></script>
+<script src="studio/register.js"></script>
 <script src="palette.js"></script>
 <script src="tour.js"></script>
 <script>

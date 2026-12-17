@@ -1,13 +1,13 @@
 # Internship Tracker
 
-**A local-first internship search assistant: it finds postings, ranks them by rules you can read, checks whether you are actually eligible, and helps you write a truthful, tailored one-page resume, all from one Profile on your own computer.**
+**A local internship search assistant I built for my own Summer 2027 search. It ranks postings by rules I can explain, checks whether I am eligible before I spend time on a posting, and tailors a one-page resume from facts I have confirmed.**
 
 [![tests](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml)
 Python standard library · vanilla JavaScript · Chrome extension (Manifest V3) · optional Claude API · no build step, no account, no cloud database
 
-![A 25-second tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor, the application kit](docs/demo.gif)
+![A 25-second tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor](docs/demo.gif)
 
-**Try it in 30 seconds** (Python 3.8+, nothing to install, no API key):
+**Try it in 30 seconds** (Python 3.9+, nothing to install, no API key):
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git && cd internship-tracker
@@ -16,91 +16,63 @@ python3 server.py --demo        # synthetic data in a temporary folder, Claude a
 
 ## Why I built it
 
-As an international MS student applying for Summer 2027 internships, every application took the same four detours: find postings that fit my degree and dates, check whether the employer would ever sponsor a visa, look up what the role actually asks for, and rewrite my resume for it. Job boards rank by recency and my Notion tracker got messy. I wanted one place that answers "what should I apply to today, and what do I send?" without guessing about me.
+I am an international MS student. Every application took the same four detours: find postings that fit my degree and dates, check whether the employer would ever sponsor a visa, read what the role asks for, and rewrite my resume for it. Job boards sort by date and my Notion tracker got messy. I wanted one place that answers "what should I apply to today, and what do I send?" without guessing about me.
+
+I use it every day: 99 applications tracked, 66 sent (Dec 17, 2026).
+
+## Four ideas
+
+**1. Find.** Every 2 hours the server pulls the public [SimplifyJobs](https://github.com/SimplifyJobs) feed (18,000+ listings) and keeps the ones that fit my Profile: Summer 2027, U.S., my degree level, my target fields, no citizenship-only roles. That leaves about 100. A Chrome extension adds a posting from any other career site in one click.
+
+**2. Rank without AI.** A 0–100 listing priority with weights I chose: skill overlap 35, recency 25, role fit 20, location 10, sponsorship evidence 10. Each listing shows its breakdown. My first weights (Oct 2026) gave role fit 30 and degree 5, but after the feed's filters those two were nearly the same on every listing, so in December I moved the weight to skills and recency. The formula runs the same in the browser and the terminal, and a parity test checks that.
+
+**3. Eligibility ≠ fit.** Claude reads a posting once and returns its requirements with quotes. The app then judges eligibility (degree, graduation window, CPT/OPT, sponsorship, citizenship) apart from fit, so a 90% skills match cannot hide a citizenship requirement. A requirement the posting does not state is left out of the fit score, not counted as a gap.
+
+**4. Truthful tailoring.** The resume writer sees only facts I have confirmed in my Profile. Every bullet cites the fact behind it, and the app flags numbers, tools or "led" claims those facts do not contain. Before export, an ATS check reads the PDF's text layer the way a parser does.
+
+Everything else (work authorization checks for F-1 students, contacts, follow-ups, Insights) is listed in [docs/FEATURES.md](docs/FEATURES.md).
+
+| | |
+|---|---|
+| ![New listings with the priority breakdown](docs/screenshots/listings.png) | ![Eligibility and fit for one job](docs/screenshots/job-fit.png) |
+| ![Not eligible, dark mode](docs/screenshots/job-not-eligible-dark.png) | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) |
+
+*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional.*
 
 ## How it evolved
 
 | Version | What it was | Why it changed |
 |---|---|---|
-| v1 · Sep 2026 | A Python scraper of the SimplifyJobs feed writing into a Notion database | I still had to filter every posting by hand |
-| v2 · Sep–Oct 2026 | A scheduled AI agent with MCP connectors filtering listings by my criteria into Notion | The Notion layout became too cluttered to decide quickly, and every run cost tokens |
-| v3 · Oct 27, 2026 → | This app: a local web page with a rule-based ranking, plus a Chrome extension for jobs found anywhere | A web page shows the data better; ranking runs on rules at no cost, and Claude is used only where it adds something (reading a posting, drafting a resume) |
+| v1 · Sep 2026 | A Python scraper of the SimplifyJobs feed writing into Notion | I still filtered every posting by hand |
+| v2 · Sep–Oct 2026 | A scheduled AI agent with MCP connectors filtering listings into Notion | Notion got too cluttered to decide quickly, and every run cost tokens |
+| v3 · Oct 27, 2026 → | This app: rules rank, Claude reads and drafts | Ranking is free and repeatable; Claude is used only where it adds something |
 
-The full history is in [CHANGELOG.md](CHANGELOG.md), and the design decisions and trade-offs are in [docs/CASE_STUDY.md](docs/CASE_STUDY.md).
-
-## Highlights
-
-- **Find:** a scheduled refresh of 17,000+ public SimplifyJobs listings, filtered by your Profile (term, U.S. region, degree level, target fields, no citizenship-only roles). **[Tracker Clipper](extension/README.md)**, a Chrome extension, adds a posting from LinkedIn, Workday, Greenhouse, Lever, Ashby or any career site in one click.
-- **Rank without AI:** a 0–100 listing priority from weights you set (skill overlap 35, recency 25, role fit 20, location 10, sponsorship evidence 10; degree level is a filter, not a score), with a per-component breakdown. The same formula runs in the browser and the terminal and is parity-tested.
-- **Sponsorship evidence from public data:** USCIS H-1B approvals and Department of Labor LCA filings in software and data occupations, matched to employer legal names. A posting's own "no sponsorship" wording always wins.
-- **Employer checks for the path after the internship:** record whether an employer is enrolled in E-Verify (required for the STEM OPT extension) from USCIS's official search in two clicks, and whether it files H-1B petitions outside the lottery (universities and affiliated nonprofits). One answer covers every job at that employer.
-- **For F-1 students:** a path-to-stay rating per employer (and a strategy that hides dead ends), legal-name lookup of sponsorship records, LCA wage levels, a work-authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) with dashboard reminders, and ready answers for the work-authorization questions on application forms.
-- **Contacts and referrals:** a Contacts page with everyone from every application, who referred you, when you last wrote and when to follow up, a copyable intro message and a follow-up email; Insights compares referrals with cold applications.
-- **Watchlist:** companies you want the moment they open. When the feed has a new internship from one, the Dashboard says so; a usual opening date reminds you to check the careers page.
-- **Decide:** Claude reads the current posting once and returns structured requirements with quotes; the app then checks **eligibility** (degree, graduation window, CPT/OPT, sponsorship, citizenship) separately from **fit**, so "not eligible" is never hidden behind a good score.
-- **Prepare:** resume tailoring that writes only from confirmed Profile facts, cites the fact behind every bullet, flags numbers or tools the facts do not support, keeps versions, fits one page and exports `.docx`/`.pdf` from one layout engine. Cover letters are checked sentence by sentence.
-- **Track:** board and list (an application opens beside the list, where status, next step, dates and notes are edited in place), deadlines, interviews (with a reminder to write a debrief), follow-ups, pay and an offer comparison, a calendar feed, a Data check for missing or contradictory records, and the exact resume you sent frozen as "Submitted".
-- **Stays tidy:** saved jobs you never sent close themselves once their posting is a month old (with Undo, never deleted), and the Dashboard asks for a Profile review each month.
-- **Learn:** Insights by period (30 days, 90 days, season): results by outcome with honest rates (decided applications only, each with its 95% range), a 4-week plan, applications by week stacked by outcome (select a week to see its applications; resume changes are marked), the progress funnel, what is linked to progress (including Fit and where you found the job), a data quality check, and PDF export.
-- **Easy to start:** a three-step setup and a one-minute guided tour of the daily routine (search “tour” to take it again).
-- **Cheap and private:** every Claude call is a button you press, with a cost estimate and a monthly budget. In the author's own use (Dec 2026), 136 calls (83 analyses, 49 tailorings, 3 letters, 1 page reading) cost about $0.22 in API fees; 51 of them ran on a Claude Pro plan at no API cost. Data stays in `data/` on your machine.
-
-| | |
-|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![New listings with the priority breakdown](docs/screenshots/listings.png) |
-| ![Eligibility and fit for one job](docs/screenshots/job-fit.png) | ![Not eligible, dark mode](docs/screenshots/job-not-eligible-dark.png) |
-| ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Resume review: score, checks and Claude's notes](docs/screenshots/resume-review.png) |
-| ![Applications board](docs/screenshots/applications-board.png) | ![Tracker Clipper](docs/screenshots/clipper.png) |
-| ![Insights: pipeline, weekly pace and what is working](docs/screenshots/insights.png) | ![Profile: the one source of facts](docs/screenshots/profile.png) |
-
-*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional. Regenerate them on a Mac with `npm run screenshots`.*
+In v1.0 I also removed features I could not defend: an expected-salary formula, a monthly salary-site check that was three quarters of my API spend, and small-sample statistics in Insights. [CHANGELOG.md](CHANGELOG.md) has the milestones and [docs/CASE_STUDY.md](docs/CASE_STUDY.md) the decisions and trade-offs.
 
 ## How it was built
 
-I designed the product, wrote the requirements, chose the filtering rules and scoring weights, and review and test every change in daily use (75 applications tracked so far). The code was written with **Claude Code** as an AI pair programmer. Design notes: [PRODUCT.md](PRODUCT.md) (goals and constraints) and [DESIGN.md](DESIGN.md) (the macOS-style design system).
+I designed the product, wrote the requirements, chose the filter rules and scoring weights, and test every change in daily use. Claude Code wrote much of the code with me as an AI pair programmer; I reviewed each change. Design notes: [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/DESIGN.md](docs/DESIGN.md).
 
-## What it does
+**Cost.** Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Through Dec 17, 2026: 175 calls for about $0.78 in API fees; resume tailoring and cover letters (59 calls) ran on my Claude Pro plan at no API cost.
 
-| Step | What you get |
-|---|---|
-| **Find** | A scheduled refresh of the public [SimplifyJobs](https://github.com/SimplifyJobs) listings feed, filtered by your Profile (term, regions, degree level) and ranked by a transparent **listing priority**. The Chrome extension adds jobs from any other site. |
-| **Decide** | Per job: **eligibility** (meets / does not meet / to confirm / not applicable, each with a quote from the posting) kept separate from **candidate fit** (your Profile against the posting). A failed requirement shows "Not eligible", whatever the other scores are. |
-| **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
-| **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
-| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard of what needs you next, a Data check, backups and undo. |
-| **Learn** | Insights: your pace and reply rates against the previous period, where applications stop, what is waiting for a reply, and which track works. |
+## Use it for your own search
 
-## Four scores, kept apart
-
-Different questions get different numbers, and none of them claims to be an employer's ATS score or a chance of an offer.
-
-| Score | Answers | Where it comes from |
-|---|---|---|
-| **A. Listing priority** | Which posting should I look at first? | Freshness, your target tracks and places, skills the posting names, sponsorship signals (`core.js` `score()`; the terminal mirrors it exactly, checked by `tests/test_parity.py`) |
-| **B. Candidate fit** | How well does my real background match? | Your Profile against Claude's reading of the posting: skills, education, experience level, role, location, work authorization (`core.js` `fit()`) |
-| **C. Keyword coverage** | Does the resume *text* use the posting's words? | Weighted literal coverage that ignores negated mentions ("no Python experience"). Rewording can raise it, but it never changes B. |
-| **D. Resume quality** | Is the document well built? | Checklists from the Rice Center for Career Development resume and cover letter guides: one page, ≥ 10 pt, action verbs, quantified bullets and so on |
-
-How fit and eligibility stay honest:
-
-- **Unknown isn't scored.** A component that the posting or your Profile doesn't state is left out of the total. It gets no free points and isn't counted as a gap. The page shows how much of the weight it could assess. Below 60%, it shows "not enough information" instead of a number.
-- **Eligibility is separate.** Degree level, graduation window, citizenship or clearance, CPT/OPT for the internship, and future sponsorship are each judged on their own, only from what your Profile says. Nothing is guessed from a name, school or nationality. H-1B counts are a dated, employer-wide reference only.
-- **Inference is labelled.** Spelling variants match fully ("MS SQL Server" = "SQL Server"). A related skill gets half credit, is marked "inferred", and is never chained (PyTorch suggests deep learning, but not machine learning through it). `.NET` does not imply C#.
-- **Fact checks are hints, not proof.** Bullets and letter sentences are flagged when they contain a number, year or tool that the cited Profile facts don't contain, a "Led…" claim the facts don't support, or "independently" where the facts describe team work. A sentence with no flag is unflagged, not verified.
-
-Simplify publishes how its resume score and keyword matching work in general terms ([help article](https://help.simplify.jobs/help/articles/2175778-understand-resume-score-and-keyword-matching)), but not its formula. This project doesn't copy or claim to reproduce it.
-
-## Run it
-
-Requirements: **Python 3.8 or newer** (tested on 3.10 and 3.13 on Linux, and run daily on macOS). Nothing to install for the app itself.
+Requirements: **Python 3.9 or newer** (CI runs 3.9 and 3.12; used daily on macOS). Nothing to install for the app itself.
 
 ```bash
-git clone https://github.com/<you>/internship-tracker.git
+git clone https://github.com/cccjoshua/internship-tracker.git
 cd internship-tracker
 python3 server.py                      # opens http://127.0.0.1:8765, data in ./data
 ```
 
-Options: `--port 9000`, `--data /path/to/folder`, `--no-browser`, `--no-fetch` (no background refresh), `--demo` (synthetic data, stubbed Claude).
+Then, in about ten minutes:
+
+1. **Profile.** Fill in *What I am looking for* (term, regions, degree level, target tracks) and *Work authorization*. The feed filters and every score read these.
+2. **Your facts.** Add education, experience and projects with one bullet per point, then press *Confirm* on each point you can defend in an interview. Only confirmed points reach a tailored resume.
+3. **Listings.** The first refresh runs on start and then every 2 hours. Save the jobs you want to work on.
+4. **Claude (optional).** Paste an Anthropic API key in *Settings › Claude*, or sign in to Claude Code to use a Claude Pro plan. Without Claude, everything except Analyze, Tailor, Cover letter and Rewrite works.
+
+Options: `--port 9000`, `--data /path/to/folder`, `--no-browser`, `--no-fetch` (no background refresh), `--demo` (synthetic data, stubbed Claude). `python3 jobs.py` lists, shows and opens listings from the terminal.
 
 ### Try it with demo data (no API key, no cost)
 
@@ -109,7 +81,7 @@ python3 server.py --demo                       # a fresh temporary folder each t
 python3 server.py --demo --data demo-data      # or keep the demo in ./demo-data
 ```
 
-`--demo` writes synthetic data (`scripts/make_demo_data.py`), turns the background refresh off and sets `IAT_AI_STUB=1`, which replaces every Claude call with a deterministic local answer and shows a banner on the page. The demo can't reach the paid API, and your real `data/` folder is never touched.
+`--demo` writes synthetic data (`scripts/make_demo_data.py`), turns the background refresh off and replaces every Claude call with a local answer, with a banner on the page. The demo cannot reach the paid API, and your real `data/` folder is never touched.
 
 ### Add the Chrome extension (optional)
 
@@ -117,12 +89,16 @@ Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
 
 ### Start automatically on macOS (optional)
 
-A LaunchAgent with `RunAtLoad` and `KeepAlive` can keep the server running. Under launchd the server exits when its own code changes, so launchd restarts it with the new code.
+Copy [scripts/launchagent.plist](scripts/launchagent.plist), replace `REPO` with the full path of your clone, and load it:
 
 ```bash
-launchctl kickstart -k gui/$(id -u)/com.<you>.internship-tracker   # restart
-launchctl bootout   gui/$(id -u)/com.<you>.internship-tracker      # stop and unload
+sed "s#REPO#$PWD#g" scripts/launchagent.plist > ~/Library/LaunchAgents/local.internship-tracker.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.internship-tracker.plist
+launchctl kickstart -k gui/$(id -u)/local.internship-tracker      # restart after an update
+launchctl bootout   gui/$(id -u)/local.internship-tracker         # stop and unload
 ```
+
+Under launchd the server exits when its own code changes, so launchd restarts it with the new code.
 
 ## Claude (optional)
 
@@ -179,17 +155,26 @@ npm run test:a11y                              # axe-core WCAG 2.2 AA scan of 12
 ## Architecture
 
 ```
-internship-tracker.html  page shell          base.css   layout and components     apple.css  design tokens (light/dark), macOS refinements
-app.js                   views, state, saves, dashboard, listings, applications
-studio.js                Profile, job page (eligibility, fit), resume and letter editors, Documents, Claude settings
-core.js                  priority score, track inference, fit and eligibility, keyword coverage, fact checks, 3-way merge
-server.py                local HTTP server: files, revisions, backups, corrupt-file protection, calendar, refresh scheduler, endpoints
-ai.py                    Claude calls (API / Claude Code / stub), prompts, output validation, budget, documents and export records
-fetcher.py               feed download, Profile-driven gates, sentence-level sponsorship wording, dedup, terminal scoring
-resume_export.py         .docx and .pdf from one layout; one-page fit; refuses characters the PDF fonts cannot show
-clips.py, extension/     Chrome extension queue
-jobs.py                  terminal: list / show / open / fetch
-scripts/make_demo_data.py synthetic demo data       tests/   unit, regression, fixture, parity and browser tests
+server.py          local HTTP server: the page, revisioned saves, backups, corrupt-file protection, calendar feed, refresh scheduler, API
+fetcher.py         feed download, Profile-driven filters, sponsorship wording and H-1B/LCA evidence, dedup, the same score as the page
+ai.py              Claude calls (API, Claude Code or stub), prompts, output validation, budget, documents and export records
+resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
+clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
+search.py, safeio.py  hidden-listings search; atomic file writes
+
+web/               the page: plain scripts in load order, no framework, no build step
+  internship-tracker.html   shell; styles.css   one stylesheet, design tokens on :root (light and dark)
+  core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
+  app/              base (state, storage, helpers), dashboard, contacts, insights, applications, listings, settings,
+                    render, dialogs, events, boot
+  studio/           profile, profile-page, jobs, job-panels, job-page (analyze, resume, cover letter, apply),
+                    actions, settings, events, documents, register
+  search.js, palette.js, tour.js   ⌘K search and the guided tour
+
+extension/         Tracker Clipper (Chrome, Manifest V3)
+scripts/           demo data, screenshots, accessibility scan, macOS LaunchAgent
+tests/             unit, regression, fixture, parity, browser end-to-end and extension tests
+docs/              case study, features, design system, product brief, release notes
 ```
 
 ## Limitations
@@ -202,6 +187,5 @@ scripts/make_demo_data.py synthetic demo data       tests/   unit, regression, f
 
 ## Licenses
 
-- `fonts/`: Instrument Sans and IBM Plex Mono, SIL Open Font License (license files included). These fonts are no longer used by the page and can be removed.
 - Dev only: Playwright (Apache-2.0).
 - The project itself: [MIT](LICENSE).
