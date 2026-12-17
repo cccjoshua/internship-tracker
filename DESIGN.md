@@ -180,8 +180,6 @@ Top to bottom, each section answers one question:
 | Activity | Is effort turning into results? | 12 weeks: bars = sent, line = reached an assessment or interview that week (stage colour), dashed = weekly goal |
 | Waiting for a reply | What do I act on now? | All open applications by age: 0–7, 8–14, 15–30, 30+ days; orange past the follow-up mark, red past 30 days; links to follow up and to close quiet ones |
 | By track | Where should the next applications go? | Sent, replied, assessment+, interview, days to reply, saved-not-sent. Rates only from 5 applications; the best track by assessment+ is highlighted only when two tracks qualify |
-| What is working | Which habits help? | Season-wide levers (tailored resume, referral, …) with 95% ranges and Fisher's test, unchanged |
-| Scoring check | Is the ranking right? | For tuning settings, unchanged |
 
 ## 15. Watchlist (Dec 12, 2026)
 
@@ -323,22 +321,18 @@ Review opens with the posting's deciding requirements (required skills first, th
 
 The same minimum-sample rule now covers every summary number. Rates wait for 10 decided applications (§27); the typical reply time waits for 5 replies (one fast reply was the whole "3 days"); the Results share bar waits for 10 applications behind it (one rejection drawn full width read as "everything fails"), and until then a sentence gives the counts. "See the season ›" is a real button to the Season view. The rate tile is labelled "advanced" (as on the Dashboard; the tooltip says it means an online assessment or an interview) so the five tiles keep one line each and their numbers line up. A goal above the weekly chart's scale is said in the legend, where it cannot collide with bar labels.
 
-## 34. Expected salary: one figure, its basis, honest estimates (Dec 17, 2026)
+## 34. Expected salary: the posting's pay, nothing else (Dec 17, 2026)
 
-A card in the Apply step, after Written answers. **One figure** in 28 px ink (the answer to type), its unit, and the basis in words: *From the posting* (employer-provided, as LinkedIn and Glassdoor label it), *N other postings at Company*, or *Estimate from N Data Analyst postings you analyzed*. An estimate is gray and starts with "~", like the listing estimate that never wears a ring (§27); it needs 5 postings (§32). **Meter:** one hourly scale; the posted range is the one blue mark (an estimate's is gray), your answer is an ink tick labelled "You $47", an estimate's median a gray tick. Reasons are short bullets; answers use the form-answer rows (question, answer, Copy). *Postings you analyzed* is folded, with the same chevron as the form-answer groups. The source (Glassdoor's finding that most hires land below the middle of a range) is a one-line note, not a banner.
+A card in the Apply step, after Written answers. It shows the pay the posting states (or the pay you typed in the application), converted per hour and per month, with two answers to copy: the number for a pay box and one sentence for a text box that keeps "flexible". A posting that sets a separate range for your degree level uses that range. When the posting states no pay, the card says so and offers only the "flexible" sentence.
+
+Removed on Dec 17, 2026 (v1.0): the estimate from other postings, the "aim 70% up the range" rule, the "likely offer" band and the monthly salary-site check. The adjustments were rules of thumb I could not source well enough to defend, and the monthly web search was most of the app's API spend.
 
 **Analyses that need you.** When an analysis cannot run (the page cannot be read), the job leaves the section's Analyze button and a quiet gray notice under the header names it, gives the reason and one action, *Paste the description*, which opens the paste box focused. A toast is not enough for something you must act on.
 
-## 35. Pay in Insights, and the market beside your postings (Dec 17, 2026)
+## 35. Work authorization in one card (Dec 17, 2026)
 
-**Insights › Pay** follows the Glassdoor/LinkedIn rule of naming every number's source. Five tiles (typical posted pay, market for your tracks, your target, you asked, offered), then one row per track on a shared hourly axis: hollow blue dots are postings (every one, so a handful stays honest), a blue bar is their middle half only from 5 postings (§32), a gray band is the salary sites' range, an ink tick your target and an ink caret what you asked. Two lines of numbers per row. "Other" sorts last. Sources are one disclosure under the legend.
+Employer checks (legal name, E-Verify, H-1B cap, the after-the-internship rating and the DOL wage levels) sit in one collapsed card, *Work authorization*, in the job preview and on the job page. The summary line shows the rating, so the card only needs opening when you act on it. Listing rows keep the posting's own sponsorship wording, the H-1B count and the E-Verify tag; the "Path to stay" tag and the wage-level line left the rows.
 
-**Market band.** On the Apply card the market is a thin gray line under the posted range, not behind it (a band behind the blue range disappeared). Its key is the same thin line. Sites disagree by design (self-reported vs postings vs surveys), so the app shows their spread and never averages them into one "market rate"; your own postings come first.
+## 36. Insights without small-sample statistics (Dec 17, 2026)
 
-## 36. Pay you can check (Dec 17, 2026)
-
-Four rules for every pay number. **Fair:** the answer stays inside the posted range, and each adjustment for your background is a visible step with its source (NACE for degree level). **Objective:** salary sites are shown as a spread with their names, never averaged into one market rate; a site figure is kept only with a page that was in the search results. **Clear:** one figure, then one line per source with a small key (outline box = as written, gray line = sites, light blue = likely offer). **Traceable:** every Insights row opens its postings (as written, per hour, target, what you gave, or why not counted), the same rows download as CSV, and every market figure links to its page and shows its date; figures over 45 days old say so.
-
-Insights rows: ticks for postings you sent (blue), a light blue band for all analyzed postings, a gray line for the sites, an ink tick for your target, an ink caret for what you asked. A row is a disclosure (chevron after the track name). Tables inside Pay override the app-wide 860px table width so they never scroll sideways in a card.
-
-Busy and disabled buttons are gray fill with secondary-label text (opacity 1): a faded blue still looked pressable.
+With a few dozen decided applications, confidence intervals, Fisher's test and rank correlations mostly said "not enough data". Insights keeps what reads at any size: Results (counts and rates from 10 decided applications), Applications by week, Waiting for a reply, Plan, Where applications stop, and the raw data export. Removed: "What is linked to progress" and "Scoring check". The listing estimates still shift by the median gap to your Fit (§27).

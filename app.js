@@ -97,7 +97,7 @@ const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', '
 /* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
 function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
 /* The salary guide's suggestion, shown as the Expected pay field's placeholder (the field itself stays yours). */
-function expectedHint(a) { try { const g = window.IATPay && window.IATPay.adviceFor(a); return g && g.ask ? `Suggested: ${g.askText}` : 'e.g. $45/hr'; } catch (_) { return 'e.g. $45/hr'; } }
+function expectedHint(a) { try { const g = window.IATPay && window.IATPay.adviceFor(a); return g && g.basis === 'posting' ? `Posted: ${g.askText}` : 'e.g. $45/hr'; } catch (_) { return 'e.g. $45/hr'; } }
 /* A follow-up email for an application with no reply: short, specific, from your Profile. Copied, never sent. */
 /* Follow-ups, grouped by company (one message covers every role there) and ranked by how much a message is likely to
    help: a strong fit, a person to write to, and an application still inside the usual reply window come first. A group
@@ -685,7 +685,7 @@ const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag a card to change its stage'],
   table: ['Applications', () => 'Select a row to see it, or a column to sort'],
-  insights: ['Insights', () => 'Results, pace and what is linked to progress, from your own applications'],
+  insights: ['Insights', () => 'Results and pace, from your own applications'],
   inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
   contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
   settings: ['Settings', () => 'How the app works for you: the feed, scoring, reminders, Claude and your data. Saved right away; undo with ' + MOD + 'Z.', () => backCrumb()],
@@ -822,15 +822,17 @@ function employerChecks(company, item) {
     : f.cap === 'subject' ? 'Lottery (cap-subject) <span class="sub">· you confirmed</span>'
     : f.cap === 'likely' ? '<b class="pos">Likely cap-exempt</b> <span class="sub">· from the name; for-profit schools are not exempt</span>'
     : '<span class="sub">Lottery, unless it is a university, an affiliated nonprofit or a nonprofit research organization</span>';
-  return `<section class="pk-sec emp-ck"><h3>Employer checks</h3>${p ? `<div class="path-line path-${p.level}"><b>After the internship: ${esc(p.label)}</b><span class="sub">${esc(p.reasons.join(' · '))}</span></div>` : ''}
+  const lv = item && C.wageLevelSummary(item.lcaLevels);
+  return `<details class="pk-sec emp-ck"${UI.authOpen ? ' open' : ''}><summary><h3>Work authorization</h3><span class="sub">${p ? esc(p.label) : 'E-Verify, H-1B cap, legal name'}</span></summary>${p ? `<div class="path-line path-${p.level}"><b>After the internship: ${esc(p.label)}</b><span class="sub">${esc(p.reasons.join(' · '))}</span></div>` : ''}
     <div class="emp-row"><span class="emp-l" title="The name the employer files under. H-1B, LCA and E-Verify records use it">Legal name</span><span class="emp-v">${f.legal ? `${esc(f.legal)}${f.sp ? `<span class="sub"> · ${esc(legalRecords(f.sp))}</span>` : ''}` : '<span class="sub">Same as listed</span>'}</span>
       <span class="emp-a"><form class="emp-legal" data-legal-for="${co}" hidden><input type="text" name="legal" value="${esc(f.legal || '')}" placeholder="e.g. Lucid USA, Inc." aria-label="Legal name of ${co}" autocomplete="off"><button class="btn xs primary" type="submit">Look up</button><button class="btn xs plain" type="button" data-legal-cancel>Cancel</button></form><button class="btn xs plain" type="button" data-legal-edit>${f.legal ? 'Change' : 'Set legal name'}</button>${f.legal ? set('legal:', 'Clear') : ''}</span></div>
     <div class="emp-row"><span class="emp-l" title="The 24-month STEM OPT extension needs an employer enrolled in E-Verify">E-Verify</span><span class="emp-v">${ev}${f.everifyAt ? `<span class="sub"> · checked ${esc(fmt(f.everifyAt))}</span>` : ''}</span>
       <span class="emp-a"><button class="btn xs" type="button" data-evcheck="${esc(f.legal || company)}">Check on USCIS ↗</button>${f.everify !== 'yes' ? set('everify:yes', 'Enrolled') : ''}${f.everify !== 'no' ? set('everify:no', 'Not found') : ''}${f.everify ? set('everify:', 'Clear') : ''}</span></div>
     <div class="emp-row"><span class="emp-l" title="Universities, their affiliated nonprofits and nonprofit research organizations file H-1B petitions outside the lottery">H-1B cap</span><span class="emp-v">${cap}</span>
       <span class="emp-a">${f.cap !== 'exempt' ? set('cap:exempt', 'Exempt') : ''}${f.cap !== 'subject' ? set('cap:subject', 'Lottery') : ''}${f.capSource === 'you' ? set('cap:', 'Clear') : ''}</span></div>
-    <details class="why"><summary>How to check E-Verify</summary><p class="hint">In the USCIS search, type the name first, then set Date Enrolled to Last 40 years. Employers enroll under their legal name, so “not found” is not proof until you have tried it.</p></details><p class="hint">Saved for every job at ${co}.</p></section>`;
+    <details class="why"><summary>How to check E-Verify</summary><p class="hint">In the USCIS search, type the name first, then set Date Enrolled to Last 40 years. Employers enroll under their legal name, so “not found” is not proof until you have tried it.</p></details>${lv ? `<p class="hint">${esc(lv.text)}</p>` : ''}<p class="hint">Saved for every job at ${co}.</p></details>`;
 }
+document.addEventListener('toggle', (e) => { if (e.target && e.target.classList && e.target.classList.contains('emp-ck')) UI.authOpen = e.target.open; }, true);
 const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa / CPT-OPT friendly" aria-label="Sponsors visa">✓</span>' : s === 'no' ? '<span class="vis no" title="No sponsorship" aria-label="No sponsorship">✕</span>' : '<span class="na-s" title="The posting does not say" aria-label="Unknown">—</span>';
 
 /* Weekly chart drawn at the box's real pixel width, so labels stay 11px on any screen. */
@@ -989,7 +991,7 @@ R.dashboard = () => {
         ['rejected', oc.rej, 'Rejected after applying'], ['no response', oc.none, 'Closed without a reply: no response, withdrawn or posting closed']];
       return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
       <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}${i === 1 && offersN ? ` · ${offersN} offer${offersN > 1 ? 's' : ''}` : ''}</span></div>`).join('')}</div>
-      <div class="panel-foot"><a class="btn sm plain" href="#insights">Rates, pace and what is linked to progress ›</a></div></section>`; })()}
+      <div class="panel-foot"><a class="btn sm plain" href="#insights">Results and pace ›</a></div></section>`; })()}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
@@ -1141,7 +1143,7 @@ function insStats(A) {
   const g = { adv: 0, rej: 0, none: 0, early: 0 }; for (const a of A) g[outcomeOf(a)]++;
   const dec = g.adv + g.rej + g.none;
   const waits = A.filter((a) => firstReply(a) && !estReply(a)).map((a) => { const d0 = parse(sentOn(a)), d1 = parse(firstReply(a)); return d0 && d1 ? Math.max(0, Math.round((d1 - d0) / 864e5)) : null; }).filter((x) => x !== null);
-  return Object.assign(g, { n: A.length, dec, advR: dec ? g.adv / dec : null, ci: dec ? C.wilson(g.adv, dec) : null, rejR: dec ? g.rej / dec : null,
+  return Object.assign(g, { n: A.length, dec, advR: dec ? g.adv / dec : null, rejR: dec ? g.rej / dec : null,
     oa: A.filter((a) => reached(a, 'oa')).length, iv: A.filter((a) => reached(a, 'interview') || reached(a, 'offer')).length, off: A.filter((a) => reached(a, 'offer')).length,
     med: median(waits), nWaits: waits.length, est: A.filter(estReply).length, waiting: A.filter((a) => a.status === 'applied').length });
 }
@@ -1163,11 +1165,9 @@ const pct0 = (x) => x === null ? '—' : Math.round(x * 100) + '%';
 const RATE_MIN_N = 10;
 /* A typical reply time needs at least this many replies; with fewer, one fast or slow reply is the whole answer. */
 const MED_MIN_N = 5;
-const ciText = (ci) => ci ? `${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}%` : '';
 /* "0 of 37": with no successes the honest statement is an upper bound (the 95% Wilson upper limit). */
-function rateLine(k, n, ci) {
-  if (!n) return 'No decided applications yet';
-  return k ? `${k} of ${n} · likely ${ciText(ci)}` : `0 of ${n} · likely under ${Math.max(1, Math.round(ci[1] * 100))}%`;
+function rateLine(k, n) {
+  return n ? `${k} of ${n} decided` : 'No decided applications yet';
 }
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
@@ -1188,7 +1188,7 @@ R.insights = () => {
     <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
   const kpis = `<div class="outcomes ins-kpi" role="list">
     ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
-    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'advanced', rateLine(c.adv, c.dec, c.ci) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Advanced = reached an online assessment or an interview. Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
+    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'advanced', rateLine(c.adv, c.dec) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Advanced = reached an online assessment or an interview. Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
       : tile('—', 'advanced', (c.dec ? `${c.adv} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `Advanced = reached an online assessment or an interview. A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
     ${c.dec >= RATE_MIN_N ? tile(pct0(c.rejR), 'rejected', `${c.rej} of ${c.dec} decided`, 'A reply, but not progress')
       : tile('—', 'rejected', (c.dec ? `${c.rej} of ${c.dec} decided · too few to tell` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications.`)}
@@ -1239,12 +1239,10 @@ R.insights = () => {
     <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
     ${activity}
     ${waiting}
-    ${HOOKS.payInsights ? HOOKS.payInsights(appliedA) : ''}
     ${planPanel(appliedA)}
     ${st.slice(1).some(([, v]) => v) ? funnel : ''}
-    ${insightsPanel()}
-    <details class="panel ins-about"><summary><h2>About these numbers <small>data gaps, scoring check and the raw data · for tuning and your own analysis</small></h2></summary>
-      <div class="ins-about-b">${dataQualityPanel(appliedA)}${agreementPanel()}
+    <details class="panel ins-about"><summary><h2>About these numbers <small>data gaps and the raw data for your own analysis</small></h2></summary>
+      <div class="ins-about-b">${dataQualityPanel(appliedA)}
       <section class="panel ins-raw"><h2>Raw data <small>one row per sent application, the fields these charts use</small></h2>
         <p class="sub">For your own analysis in Python, R or a spreadsheet: outcome, dates, days to the first reply, track, source, referral, tailoring and Fit. Dates you did not record stay empty; estimated reply dates are flagged.</p>
         <div class="row"><button type="button" class="btn sm" data-action="ins-csv">Download data (.csv)</button></div></section></div></details>
@@ -1272,13 +1270,12 @@ function planPanel(appliedA) {
   const start = weekStart(); start.setDate(start.getDate() - 21);
   const last4 = appliedA.filter((a) => { const d = parse(sentOn(a)); return d && d >= start; }).length, pace = Math.round(last4 / 4 * 10) / 10;
   const goalW = +S.settings.weeklyGoal || 0, next = Math.round(pace * 4);
-  const lo = s.ci ? s.ci[0] : 0, hi = s.ci ? s.ci[1] : 0;
   const expect = (n, r) => Math.round(n * r);
   const line1 = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace: about <b>${next}</b> more in the next 4 weeks${s.early ? `, plus ${s.early} still too early to tell` : ''}.`;
   const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
     : s.dec < RATE_MIN_N ? `${plural(s.dec, 'application has', 'applications have')} been decided so far (${s.adv} reached an assessment or interview). A projection appears from ${RATE_MIN_N}, when one reply no longer swings the rate.`
-    : s.adv ? `At your season rate (${pct0(s.advR)}, likely ${ciText(s.ci)}), those ${next + s.early} would bring roughly <b>${expect(next + s.early, lo)}–${expect(next + s.early, hi)}</b> assessments or interviews.`
-    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet, so the true rate is likely under ${Math.max(1, Math.round(hi * 100))}%. Sending more of the same alone is unlikely to change that; look at what differs in the applications that do progress (What is linked to progress, below) before adding volume.`;
+    : s.adv ? `At your season rate (${pct0(s.advR)}), those ${next + s.early} would bring about <b>${expect(next + s.early, s.advR)}</b> assessments or interviews. With ${s.dec} decided applications, treat that as a rough guide.`
+    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet. Sending more of the same alone is unlikely to change that: aim at stronger fits, tailor to the required skills and look for referrals.`;
   const need = s.dec >= RATE_MIN_N && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
   return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks · pace from the last 4 weeks, rate from the whole season (${plural(s.dec, 'decided application')})</small></h2>
     <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
@@ -1381,125 +1378,6 @@ document.addEventListener('click', (e) => {
 /* true / false only when the tracker holds a resume for the job; unknown otherwise (many early resumes were made outside it). */
 /* The studio index stores the resume kind as text: 'ai' (tailored by Claude for this posting) or 'base' (master). */
 const tailoredOf = (a) => { if (Store.mode !== 'file') return null; const k = kitOf(a); return k && k.resume ? k.resume === 'ai' : null; };
-function insightTips(I0) {
-  const T = I0.total, tips = [], lev = (k) => I0.levers.find((x) => x.key === k) || { groups: [] }, grp = (k, g) => lev(k).groups.find((x) => x.k === g);
-  /* What the advice can point at depends on what you already do: tailoring you do every time is not the gap. */
-  const tl0 = grp('resume', 'tailored'), ms0 = grp('resume', 'master'), tN = tl0 ? tl0.n : 0, rN = tN + (ms0 ? ms0.n : 0);
-  const mostlyTailored = rN >= 5 && tN / rN >= 0.8;
-  const applied = S.apps.filter((a) => (a.history || []).some((h) => h.s === 'applied')).map((a) => eligOf(a)).filter((v) => v && v.total !== null);
-  const weak = applied.filter((v) => v.verdict === 'blocked' || v.total < 60).length;
-  const levers = [!grp('referral', 'ref') ? 'referrals (none logged yet)' : '', applied.length >= 5 && weak ? `aiming at stronger fits (${weak} of your ${applied.length} analyzed applications have Fit under 60 or fail a requirement)` : '', 'applying in the first days after posting'].filter(Boolean);
-  if (T.n >= 20 && T.adv === 0) tips.push(['bad', mostlyTailored
-    ? `No assessment or interview yet from ${T.n} decided applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}, though ${tN} of ${rN} resumes in the tracker were tailored to the posting, so tailoring alone is not the gap. Levers left: ${levers.join('; ')}.`
-    : `No assessment or interview yet from ${T.n} decided applications${T.rep ? ` (${T.rep} replies, all rejections)` : ''}. At this volume the resume screen is the likely bottleneck: tailor each resume to the posting’s required skills, and work on ${levers.join('; ')}.`]);
-  else if (T.n >= 20 && T.adv / T.n < 0.05) tips.push(['warn', `${T.adv} of ${T.n} decided applications reached an assessment or interview. Fewer, better-targeted applications usually beat volume: ${levers.join('; ')}.`]);
-  if (T.n >= 10 && !grp('referral', 'ref')) tips.push(['warn', 'None of your applications has a referral logged. Add the people you reach out to under Contacts on an application, and tick “Referred me” when they refer you, to see whether referrals change your results.']);
-  const tl = grp('resume', 'tailored'), ms = grp('resume', 'master');
-  if (T.n >= 10 && (!tl || tl.n < 5) && ms && ms.n >= 5) tips.push(['warn', `Of the ${(tl ? tl.n : 0) + ms.n} applications with a resume in the tracker, ${tl ? tl.n : 0} used one tailored to the posting. Tailor the next few so this panel can compare.`]);
-  for (const L of I0.levers) if (L.lead) tips.push(['ok', `${L.label}: “${L.lead.label}” reaches an assessment ${L.lead.gap} points more often, more than chance would explain.`]);
-  /* Differences in reply rate are reported with their test: "not distinguishable yet" is a finding, not silence. */
-  /* Compared on progress, like every rate on the page; a gap is only a finding when the test says so. */
-  const e = grp('speed', 'early'), l = grp('speed', 'late');
-  if (e && l && e.advRate !== null && l.advRate !== null && !lev('speed').lead && (e.adv || l.adv)) tips.push(['info',
-    `Within a week of posting, ${Math.round(e.advRate * 100)}% reached an assessment, against ${Math.round(l.advRate * 100)}% later. With ${e.n} and ${l.n} applications that gap could still be chance.`]);
-  return tips;
-}
-function insightsPanel() {
-  /* Decided applications only: a group full of last week's applications would look worse than it is. */
-  const D = S.apps.filter((a) => reached(a, 'applied') && outcomeOf(a) !== 'early');
-  const fitOf = (a) => { const v = eligOf(a); return v && typeof v.total === 'number' ? v.total : null; };
-  const I0 = C.outcomeInsights(D, { tailoredOf, fitOf, fitCut: { top: +S.settings.topScore || 75, low: +S.settings.minScore || 55 }, today: iso(TODAY) }), T = I0.total;
-  /* Shown only with enough to say something; until then, say how much more is needed. */
-  if (T.n < 10) return `<section class="panel a-ins"><h2>What is linked to progress <small>season</small></h2><p class="empty">Comparisons appear at 10 decided applications (sent ${MATURE}+ days ago or already answered). You have ${T.n}${T.n ? ', so ' + (10 - T.n) + ' more to go' : ''}.</p></section>`;
-  const tips = insightTips(I0);
-  /* Until one application advances, every group reads 0% with a wide range: a table of zeros says nothing a sentence cannot.
-     Show the evidence in one line and what will unlock the comparison; the tracked factors are named so you know what is coming. */
-  if (!T.adv) {
-    const hi = C.wilson(0, T.n)[1];
-    return `<section class="panel a-ins"><h2>What is linked to progress <small>season · ${plural(T.n, 'decided application')}</small></h2>
-    ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p></li>`).join('')}</ul>` : ''}
-    <p class="ins-wait"><b>No comparison yet.</b> 0 of ${T.n} decided applications reached an assessment or interview (likely under ${Math.max(1, Math.round(hi * 100))}% for now), so every group would read 0%. Once one advances, this compares ${I0.levers.filter((L) => L.groups.length).map((L) => esc(L.label.toLowerCase())).join(', ')}, each with its 95% range.</p></section>`;
-  }
-  /* Rate and its 95% range drawn on one 0–100% scale (a forest plot), so overlapping ranges read as "no clear difference". */
-  const range = (g) => {
-    if (g.advRate === null) return `<span class="na-s">Needs ${I0.minGroup - g.n} more</span>`;
-    const [lo, hi] = g.advCI, r = g.advRate;
-    return `<span class="fplot" role="img" aria-label="${pct0(r)}, likely ${ciText(g.advCI)}"><span class="fpl-t"><i class="fpl-r" style="left:${lo * 100}%;width:${Math.max(1, (hi - lo) * 100)}%"></i><i class="fpl-d" style="left:${r * 100}%"></i></span><span class="fpl-v mono">${pct0(r)}<span class="ci"> ${ciText(g.advCI)}</span></span></span>`;
-  };
-  /* A comparison needs two groups with enough applications; the rest wait in one line below the table. */
-  const ready = (L) => L.groups.filter((g) => g.n >= I0.minGroup).length >= 2;
-  const waiting = I0.levers.filter((L) => L.groups.length && !ready(L));
-  const rows = I0.levers.filter((L) => L.groups.length && ready(L)).map((L) => L.groups.map((g, i) => `<tr${L.lead && L.lead.k === g.k ? ' class="lead"' : ''}>${i ? '<td></td>' : `<th scope="row">${esc(L.label)}</th>`}<td class="gl">${esc(g.label)}</td><td class="n">${g.n}<span class="ph"> decided</span></td><td class="fpc">${range(g)}</td></tr>`).join('')).join('');
-  return `<section class="panel a-ins"><h2>What is linked to progress <small>season · ${plural(T.n, 'decided application')}</small></h2>
-    ${tips.length ? `<ul class="ins-cards">${tips.map(([c, t, act]) => `<li class="ins-card ${c}"><span class="ins-k">${({ bad: 'Biggest gap', warn: 'Worth trying', ok: 'Working', info: 'Note' })[c] || 'Note'}</span><p>${esc(t)}</p>${act === 'cleanup' ? '<button type="button" class="btn sm" data-action="cleanup">Clean up…</button>' : ''}</li>`).join('')}</ul>` : ''}
-    ${rows ? `<div class="tscroll"><table class="calib ins-t ins-fp" tabindex="0"><thead><tr><th scope="col">Compared by</th><th scope="col">Group</th><th scope="col" class="n">Decided</th><th scope="col">Reached an assessment or interview <span class="sub">· 95% range</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
-    ${waiting.length ? `<p class="ins-wait"><b>Not enough data yet:</b> ${waiting.map((L) => `${esc(L.label)} (${L.groups.map((g) => `${esc(g.label)}: ${g.n}`).join(', ')})`).join('; ')}. Each needs ${I0.minGroup} decided applications in at least two groups.</p>` : ''}
-    <p class="hint">Applications sent ${MATURE}+ days ago or already answered. Rates show from ${I0.minGroup} per group. Where two ranges overlap, the difference could be chance; a group is highlighted only when Fisher’s exact test gives p &lt; 0.05. These are associations, not causes: older applications, for example, also differ in when they were sent.</p></section>`;
-}
-/* ---------- does the listing priority point at the right jobs? ----------
-   Checked on the jobs that have both numbers: the priority (from the feed or the clipped page) and the Fit (from the
-   full posting and your Profile). Facts for analyzed jobs that never got a priority are read once per visit, kept in
-   memory only, and never change the job. */
-let agreeFacts = null, agreeLoading = false, agreeWait = 0, agreeTries = 0, agreeRev = -1;
-/* Every analyzed job, once: the saved application, else today's listing, else the analyzed posting on its own. */
-function agreementItems() {
-  const apps = new Map(S.apps.map((a) => [listingKey(a), a])), lists = new Map(scored().map((l) => [listingKey(l), l]));
-  return Object.keys(KIT).filter((k) => KIT[k].fitIn).map((key) => ({ key, a: apps.get(key), l: lists.get(key) }));
-}
-async function loadAgreementFacts() {
-  if (agreeFacts && agreeRev === KIT_REV) return;
-  if (agreeLoading || Store.mode !== 'file' || !S) return;
-  /* Wait for the Profile and the list of analyzed jobs; read again whenever that list changes (a new analysis). */
-  if (!(HOOKS.profileSkills && HOOKS.profileSkills()) || !KIT_REV) {          // Profile not loaded yet: try again shortly
-    if (!agreeWait && agreeTries++ < 25) agreeWait = setTimeout(() => { agreeWait = 0; if (route() === 'insights') render(); }, 400); // at most ~10 s
-    return;
-  }
-  const todo = agreementItems().filter((x) => !(x.a && x.a.facts) && !x.l);
-  if (!todo.length) { agreeFacts = {}; agreeRev = KIT_REV; return; }
-  agreeLoading = true; agreeRev = KIT_REV;
-  try {
-    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ withJob: true, items: todo.map((x) => ({ key: x.key, company: x.a ? x.a.company : '' })) }) });
-    const got = r.ok ? (await r.json()).facts || {} : {};
-    /* A server from before this check sends no company or role: read them from the saved job (local, once). */
-    await Promise.all(Object.keys(got).filter((k) => !got[k].role).map(async (k) => {
-      try { const j = (await (await fetch('api/job?key=' + encodeURIComponent(k))).json()).job || {}; got[k].company = j.company || ''; got[k].role = j.role || ''; } catch (_) { /* left out */ }
-    }));
-    agreeFacts = got;
-  } catch (_) { agreeFacts = {}; }
-  agreeLoading = false;
-  if (route() === 'insights') render();
-}
-function agreementPairs() {
-  const pairs = [];
-  for (const { key, a, l } of agreementItems()) {
-    const f = a && a.facts || (agreeFacts || {})[key];
-    const x = a || l || (f && f.role ? { url: /^https?:/.test(key) ? key : '', company: f.company, role: f.role, track: inferTrack(f.role) } : null);
-    if (!x) continue;
-    const v = eligOf(x); if (!v || v.total === null) continue;
-    const sc = a || !l ? (f ? factScore(x, f) : null) : l;
-    const pr = C.priorityNoTime(sc); if (pr === null) continue;
-    pairs.push({ priority: pr, fit: v.total, blocked: v.verdict === 'blocked' });
-  }
-  return pairs;
-}
-function agreementPanel() {
-  if (!agreeFacts || agreeRev !== KIT_REV) loadAgreementFacts();
-  const pairs = agreementPairs(), g = C.agreement(pairs);
-  /* A check on the scoring itself, not a decision for today: folded away so it does not compete with the results above. */
-  const head = `<summary><h2>Scoring check <small>does listing priority agree with Fit? · for tuning your settings</small></h2></summary>`;
-  if (!g.ci) return `<details class="panel a-agree">${head}<p class="sub">${!agreeFacts ? 'Reading your analyzed jobs…' : `Needs 10 analyzed jobs that also have a listing priority (now ${g.n}). Analyze a few more and this check appears.`}</p></details>`;
-  const blk = pairs.filter((p) => p.blocked).length;
-  const r2 = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2), chance = (g.top.q * g.top.q / g.n).toFixed(1);
-  const word = { strong: 'Strong agreement', moderate: 'Moderate agreement', weak: 'Weak agreement', unclear: 'No clear agreement' }[g.strength];
-  const use = g.strength === 'strong' ? 'Priority is a good first sort; Fit still decides.'
-    : g.strength === 'moderate' ? 'Priority is a reasonable first sort, but check the Fit before you tailor.'
-    : 'Treat priority as “worth analyzing”, not “worth applying”: analyze a posting before you spend time on it.';
-  return `<details class="panel a-agree">${head}
-    <p class="ins-sum"><b>${word}</b> · Spearman ρ <b class="mono">${r2(g.rho)}</b> <span class="ci">(95% range ${r2(g.ci[0])} to ${r2(g.ci[1])})</span> · n = <b class="mono">${g.n}</b></p>
-    <p>Of the <b class="mono">${g.top.q}</b> jobs priority ranks highest, <b class="mono">${g.top.hit}</b> are also in the top ${g.top.q} by Fit (chance alone: about ${chance}).${blk ? ` <b class="mono">${blk}</b> of all ${g.n} turned out not eligible once the full posting was read (sponsorship, citizenship or degree), which a listing cannot show.` : ''}</p>
-    <p class="hint">${use} Priority sees only the listing (title, skills named, date, place, sponsor signals); Fit reads the whole posting against your Profile, so it is the better number when you have it.</p></details>`;
-}
-
 function attentionItems() {
   const items = [];
   for (const a of S.apps) {
@@ -1684,8 +1562,6 @@ function sponsorRecords(l) {
   const out = [], has = (v) => typeof v === 'number';
   if (has(l.lca)) out.push(`${Number(l.lca).toLocaleString('en-US')} tech H-1B filing${l.lca === 1 ? '' : 's'}${has(l.lcaAll) && l.lcaAll !== l.lca ? ` (${Number(l.lcaAll).toLocaleString('en-US')} in all jobs)` : ''} · DOL ${(F.fetch && F.fetch.lca) || 'last 12 months'}${l.lcaApprox ? ' · approximate name match' : ''}`);
   if (has(l.h1b)) out.push(`${Number(l.h1b).toLocaleString('en-US')} H-1B approvals · USCIS ${h1bLabel()}${l.h1bApprox ? ' · approximate name match' : ''}`);
-  const lv = C.wageLevelSummary(l.lcaLevels);
-  if (lv) out.push(lv.text);
   if (out.length && l.legalName) out.push(`as ${l.legalName}`);
   return out;
 }
@@ -1874,7 +1750,7 @@ function visaCol(l) {
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
-  const pth = pathFor(l), et = [...(pth && pth.level === 'strong' ? [['pos', 'Path to stay', pth.reasons.join(' · ')]] : []), ...empTags(l.company).filter((x) => !(pth && pth.level === 'strong' && /cap-exempt/i.test(x[1])))], etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
+  const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
   const tip = esc([rec ? rec[1] + approx : '', ...et.map((x) => x[2])].filter(Boolean).join(' · '));
   const recT = rec ? esc(rec[0]) + (approx ? ' ≈' : '') : '';
@@ -2442,7 +2318,7 @@ function openDrawer(id, prefill) {
       <label class="field"><span>Priority</span><select id="f-priority">${opts([['3', 'High'], ['2', 'Medium'], ['1', 'Low']], String(a.priority))}</select></label>
       <label class="field"><span>Visa sponsorship</span><select id="f-sponsor">${opts([['unknown', 'Unknown'], ['yes', 'Sponsors'], ['no', 'Does not sponsor']], a.sponsor)}</select></label>
       ${f('location', 'Location')}${f('pay', 'Pay', 'text', '', `placeholder="${esc((kitOf(a) || {}).pay || 'e.g. $40/hr')}" autocomplete="off"`)}
-      ${f('expectedPay', 'Expected pay you gave', 'text', '', `placeholder="${esc(expectedHint(a))}" autocomplete="off" aria-describedby="epHint"`)}<p class="field-hint" id="epHint">What you wrote in the form’s expected salary box. ${a.id && S.apps.includes(a) ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(a.id))}/apply">Salary guide ›</a>` : ''}</p>
+      ${f('expectedPay', 'Expected pay you gave', 'text', '', `placeholder="${esc(expectedHint(a))}" autocomplete="off" aria-describedby="epHint"`)}<p class="field-hint" id="epHint">What you wrote in the form’s expected salary box. ${a.id && S.apps.includes(a) ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(a.id))}/apply">Posted pay ›</a>` : ''}</p>
       ${f('url', 'Posting link', 'url', 'full', 'placeholder="https://"')}
       ${f('resume', 'Resume version', 'text', 'full', `placeholder="${esc(resumeFor(a))} (base)"`)}
     </div>

@@ -1125,8 +1125,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 }
 
 /* What is working: full width under the weekly chart */
-.dash .a-ins{grid-column:1/-1}
-.ins-sum{margin:0 0 10px;color:var(--ink-2,inherit)}
 .ins-tips{margin:0 0 8px;display:grid;gap:6px;font-size:13px;color:inherit}
 .ins-tips li.info::before{content:"•";color:var(--muted)}
 .ins-t tr.lead td{font-weight:600}
@@ -1178,7 +1176,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 @media (min-width:1081px){.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "more more"}}
 /* Insights page */
 .ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-.ins-page .a-ins{grid-column:auto}
 /* Phone tab bar (five tabs): Home, Apps, Listings, Insights, Docs. Profile and Settings are icons in the header. */
 @media (max-width:760px){.nav a[data-nav="profile"]{display:none}}
 /* Completed-step check on the job page: white on the bright dark-mode green was 2.0:1; dark ink is 9:1 */
@@ -1197,8 +1194,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .fit-how{margin:4px 0 12px}
 
 .ins-t .ci{color:var(--muted);font-size:11px;margin-left:2px}
-.a-agree .ci{color:var(--muted);font-size:12px}
-.a-agree p{margin:6px 0}
 .auto-n{max-width:340px;margin-top:6px}
 .load-fail{position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 16px;background:#fff4e5;color:#1d1d1f;border-bottom:1px solid #e0c9a6;font-size:13px} /* fixed colors: shown even when the theme script did not load */
 .load-fail button{font:inherit;padding:4px 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
@@ -1378,15 +1373,6 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 /* Insights › What is working: stat tiles, then one calm card per observation (the kind is a small label, the sentence
    stays in the text colour; red is not used for advice). */
 .ins-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:12px}
-.ins-cards{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
-.ins-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent)}
-.ins-card p{margin:0;font-size:13px;line-height:18px;color:var(--ink);text-wrap:pretty}
-.ins-card .btn{margin-top:4px}
-.ins-k{font-size:12px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-.ins-k::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line-strong)}
-.ins-card.bad .ins-k::before{background:var(--warn)}
-.ins-card.warn .ins-k::before{background:var(--hl)}
-.ins-card.ok .ins-k::before{background:var(--good)}
 .q-note{color:var(--muted);font-weight:500}
 .tb-ok{color:var(--ink);font-weight:600}
 /* Dashboard: Results sits under Needs attention in the right column, so the long queue is not beside an empty half. */
@@ -1437,6 +1423,13 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 .emp-ck .hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
 .jb-facts .emp-ck{margin-top:12px;padding-top:12px;border-top:.5px solid var(--line)}
 .jb-facts .emp-ck h3{font-size:13px;margin:0 0 4px}
+.emp-ck>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none}
+.emp-ck>summary::-webkit-details-marker{display:none}
+.emp-ck>summary h3{margin:0}
+.emp-ck>summary::after{content:'›';margin-left:auto;color:var(--muted);transition:transform .15s}
+.emp-ck[open]>summary::after{transform:rotate(90deg)}
+.emp-ck[open]>summary{margin-bottom:6px}
+@media (prefers-reduced-motion:reduce){.emp-ck>summary::after{transition:none}}
 .emp-tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}
 .emp-tag.pos{color:var(--good)}
 .emp-tag.warn{color:var(--warn)}
@@ -1875,12 +1868,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ins-plan p{margin:0 0 6px;font-size:15px;line-height:22px;color:var(--ink);text-wrap:pretty}
 .ins-plan p b{font-variant-numeric:tabular-nums}
 .ins-plan .hint{margin:8px 0 0;font-size:12px;color:var(--muted)}
-.ins-fp td.fpc{min-width:260px}
-.fplot{display:flex;align-items:center;gap:10px}
-.fpl-t{position:relative;flex:1 1 140px;max-width:220px;height:14px}
-.fpl-t::before{content:"";position:absolute;left:0;right:0;top:6.5px;height:1px;background:var(--line)}
-.fpl-r{position:absolute;top:4px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--st-oa) 30%,transparent)}
-.fpl-d{position:absolute;top:3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--st-oa)}
 .fpl-v{font-size:13px;white-space:nowrap}
 .ins-dq .dq-l{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .ins-dq .dq-l li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:10px 0;border-top:.5px solid var(--line)}
@@ -1889,18 +1876,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ins-dq .dq-l span{font-size:13px;line-height:18px;color:var(--ink)}
 .ins-dq .dq-l .sub{display:block;font-size:12px;color:var(--muted)}
 @media (max-width:700px){.ins-fp td.fpc{min-width:0}.fpl-t{max-width:none}}
-.ins-fp .ph{display:none}
 @media (max-width:700px){
-  .ins-fp thead{display:none}
-  .ins-fp,.ins-fp tbody{display:block;width:100%}
-  .ins-fp tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 0;border-top:.5px solid var(--line)}
-  .ins-fp tr>*{padding:0!important;border:0!important;text-align:left}
-  .ins-fp tr>td:first-child:empty{display:none}
-  .ins-fp th[scope="row"]{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);padding-top:6px!important}
-  .ins-fp td.n{text-align:right;color:var(--muted);font-size:12px}
-  .ins-fp td.rj{display:none}
-  .ins-fp td.fpc{grid-column:1/-1}
-  .ins-fp .ph{display:inline}
 }
 /* Dec 12 · Dashboard: Results sits under the queue, so the left column has no gap and Needs attention keeps its height */
 @media (min-width:1081px){
@@ -1939,8 +1915,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .wk-t td.co{min-width:220px}
 .oc-t{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .oc-t i{width:8px;height:8px;border-radius:50%}
-.ins-wait{margin:10px 0 0;font-size:13px;line-height:18px;color:var(--muted);text-wrap:pretty}
-.ins-wait b{color:var(--ink);font-weight:600}
 .ins-head .grow{flex:1}
 .print-only{display:none}
 @media print{
@@ -2329,24 +2303,10 @@ div.rv-opts{padding:8px 0}
 .pay-src{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
 .pay-src b{font-weight:600;color:var(--ink)}
 .pay-src .sub{color:var(--muted);font-variant-numeric:tabular-nums}
-.pay-meter{position:relative;height:46px;margin:4px 8px 0}
-.pay-meter .pm-track{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:var(--fill)}
-.pay-meter .pm-range{position:absolute;top:20px;height:6px;min-width:6px;border-radius:3px;background:var(--tint)}
-.pay-meter.est .pm-range{background:var(--muted);opacity:.55}
-.pay-meter .pm-mid{position:absolute;top:17px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--muted)}
-.pay-meter .pm-ask{position:absolute;top:14px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:var(--ink)}
-.pay-meter .pm-ask>span{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 12px/1 var(--f-ui);color:var(--ink);font-variant-numeric:tabular-nums}
-.pay-meter .pm-lo,.pay-meter .pm-hi{position:absolute;top:32px;transform:translateX(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pay-why{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--muted)}
 .pay-why li+li{margin-top:2px}
 .pay-rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:.5px solid var(--line)}
 .pay-rec .sub{font-size:13px;color:var(--muted)}.pay-rec b{color:var(--ink);font-weight:600}
-.pay-near{list-style:none;margin:8px 0 0;padding:0}
-.pay-near li{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:.5px solid var(--line);font-size:13px}
-.pay-near li:first-child{border-top:0}
-.pn-co{display:flex;flex-direction:column;min-width:0;flex:1}.pn-co .sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pn-v{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.pn-v small{font-weight:400;color:var(--muted)}
-.pay-note{font-size:12px;color:var(--faint);margin:0}
 .field-hint{align-self:end;margin:0 0 9px;font-size:12px;line-height:1.4;color:var(--muted)}
 @media (prefers-contrast: more){.pay-meter.est .pm-range{opacity:1}.pay-meter .pm-track{background:var(--line-strong)}}
 /* Analyses that need you (Applications › To apply): which job, why, one action. */
@@ -2361,37 +2321,9 @@ div.rv-opts{padding:8px 0}
 
 /* 0.27.0 Expected salary, refined (DESIGN.md §35): header link, market band, one fold for the reasons. */
 .pay-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.pay-h h2{margin-right:auto}
-.pay-lv{font-size:13px}
-.pay-meter .pm-mk{position:absolute;top:31px;height:5px;min-width:5px;border-radius:3px;background:var(--line-strong)}
-.pay-meter:has(.pm-mk){height:56px}
-.pay-meter:has(.pm-mk) .pm-lo,.pay-meter:has(.pm-mk) .pm-hi{top:41px}
 .pay-mk{margin:-2px 0 0;font-size:13px;color:var(--ink);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .pay-mk b{font-weight:600;font-variant-numeric:tabular-nums}.pay-mk .sub{color:var(--muted)}
-.pay-key{display:inline-block;width:14px;height:8px;border-radius:4px;align-self:center}
-.pay-key.mk{height:5px;border-radius:3px;background:var(--line-strong)}
-.pay-more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font:500 13px/1.3 var(--f-ui);color:var(--muted);padding:2px 0}
-.pay-more>summary::-webkit-details-marker{display:none}
-.pay-more>summary::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s var(--ease)}
-.pay-more[open]>summary::after{transform:rotate(45deg)}
-.pay-more>summary:hover{color:var(--ink)}
-.pay-more>summary:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:4px}
-.pay-more .pay-why{margin-top:8px}.pay-why li.note{color:var(--faint)}
-.pay-more .pay-note{margin-top:8px}.pay-note a{color:var(--tint-text)}
 /* Insights › Pay: one row per track on one hourly axis (dots = postings, blue = middle half, gray band = market). */
-.ins-pay .pay-rows{list-style:none;margin:4px 0 0;padding:0}
-.pr-l{display:flex;flex-direction:column;font-size:13px}.pr-l b{font-weight:600;color:var(--ink)}.pr-l .sub{font-size:12px;color:var(--muted)}
-.pr-s{position:relative;height:22px}
-.ps-t{position:absolute;left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--fill)}
-.ps-mk{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--fill-2);border:1px solid var(--line-strong);box-sizing:border-box}
-.pr-s .pa{position:absolute;top:3px;width:0;height:0;margin-left:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--ink)}
-.ps-tg{position:absolute;top:2px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:var(--ink)}
-.pr-n{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.pr-n b{color:var(--ink);font-weight:600}
-.pay-axis{margin-top:2px}.pa-s{position:relative;height:16px;border-top:.5px solid var(--line)}
-.pa-s i{position:absolute;top:3px;transform:translateX(-50%);font:400 11px/1 var(--f-ui);font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
-.ins-pay .legend i{display:inline-block;vertical-align:middle;margin-right:6px}
-.lg-mk{width:16px;height:10px;border-radius:5px;background:var(--fill-2);border:1px solid var(--line-strong);box-sizing:border-box}
-.ins-pay .legend .lg-tg{width:2px;height:12px;background:var(--ink)}
-.ins-pay .legend .lg-ask{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--ink)}
 
 @media (prefers-contrast: more){.ps-mk,.pm-mk{border-color:var(--ink)}}
 
@@ -2400,52 +2332,16 @@ div.rv-opts{padding:8px 0}
 textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
 
 /* 0.27.0 Pay, traceable (DESIGN.md §36): rows open the postings behind them; every line of the card says its source. */
-.pay-rows>li{border-top:.5px solid var(--line)}.pay-rows>li:first-child{border-top:0}
 .pr>summary,.pay-axis{display:grid;grid-template-columns:140px minmax(0,1fr) 290px;gap:16px;align-items:center}
 .pr>summary{list-style:none;cursor:pointer;padding:10px 6px;margin:0 -6px;border-radius:8px}
 .pr>summary::-webkit-details-marker{display:none}
 .pr>summary:hover{background:var(--fill-3)}
 .pr>summary:focus-visible{outline:2px solid var(--tint);outline-offset:-2px}
 .pr[open]>summary{background:var(--fill-3)}
-.pr-l b::after{content:"";display:inline-block;width:5px;height:5px;margin-left:7px;vertical-align:2px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s var(--ease)}
-.pr[open] .pr-l b::after{transform:rotate(45deg)}
-.ps-live{position:absolute;top:6px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
-.pr-s .ptk{position:absolute;top:5px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--tint);opacity:.75}
-.ps-mk{top:19px;height:3px;border:0;border-radius:2px;background:var(--line-strong)}
-.pr-s{height:24px}
-.pr-b{padding:4px 0 12px}
-.pay-t{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:13px}
-.pay-t th:nth-child(1){width:44%}.pay-t th:nth-child(3){width:104px}
-.pay-t th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:.5px solid var(--line)}
-.pay-t td{padding:7px 8px;border-bottom:.5px solid var(--line);vertical-align:top;color:var(--ink)}
-.pay-t .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pay-t td .sub{display:block;font-size:12px;color:var(--muted)}
-.pay-t td a{color:var(--ink);font-weight:600;text-decoration:none}.pay-t td a:hover{color:var(--tint-text);text-decoration:underline}
-.pay-t td.pw{color:var(--muted)}
-.pw-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.pr-b .tscroll{overflow-x:auto}
-.pay-t tr.off td{color:var(--muted)}.pay-t tr.off td a{font-weight:500;color:var(--muted)}
-.ins-pay-x{margin:0;font-size:12px}
-.ins-pay-f{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.mkt-ctl{display:inline-flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:12px}
-.ins-pay .legend .lg-t{width:2px;height:12px;border-radius:1px;background:var(--tint)}
-.ins-pay .legend .lg-live{width:16px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
-.ins-pay .legend .lg-mk{width:16px;height:3px;border:0;border-radius:2px;background:var(--line-strong)}
 /* Apply card lines: each says where its number comes from. */
 .pay-lines{display:flex;flex-direction:column;gap:6px}
 .pay-line{margin:0;display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--ink);line-height:1.45}
 .pay-line b{font-weight:600;font-variant-numeric:tabular-nums}.pay-line .sub{color:var(--muted)}
-.pay-key{flex:none;display:inline-block;width:14px;align-self:center}
-.pay-key.src{height:10px;border-radius:2px;border:1.5px solid var(--muted);box-sizing:border-box}
-.pay-key.lk{height:8px;border-radius:4px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
 .pay-asis span{overflow-wrap:anywhere}
-.pay-steps{width:100%;min-width:0;border-collapse:collapse;font-size:13px;margin-top:8px}
-.pay-steps caption{text-align:left;font-weight:600;color:var(--ink);padding-bottom:4px}
-.pay-steps td{padding:5px 0;border-top:.5px solid var(--line);color:var(--ink)}
-.pay-steps td .sub{display:block;font-size:12px;color:var(--muted)}
-.pay-steps .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
-.pay-steps tr.tot td{font-weight:600;border-top:1px solid var(--line-strong)}
 @media (max-width:760px){.pr>summary,.pay-axis{grid-template-columns:minmax(0,1fr)}.pay-axis>span:first-child,.pay-axis>span:last-child{display:none}.pay-t th:nth-child(2),.pay-t td.pw{display:none}}
-.pay-sub{margin:12px 0 0;font:600 13px/1.3 var(--f-ui);color:var(--ink)}.pay-sub small{font-weight:400;color:var(--muted)}
 /* The salary-site line keeps 3:1 against the card in both themes. */
-.ps-mk,.pay-meter .pm-mk,.ins-pay .legend .lg-mk,.pay-key.mk{background:color-mix(in srgb,var(--muted) 60%,transparent)}

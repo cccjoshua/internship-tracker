@@ -181,6 +181,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   const co = await firstRow.locator('.lmain b').first().innerText();
   await firstRow.locator('.lmain').click();
   await p.waitForSelector('.emp-ck');
+  await p.click('.emp-ck > summary');
   assert.match(await p.locator('.emp-ck').innerText(), /Not checked/);
   await p.click('.emp-ck [data-emp-set="everify:yes"]');
   await p.waitForSelector('.emp-ck b.pos');
