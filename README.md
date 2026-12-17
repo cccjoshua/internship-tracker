@@ -163,7 +163,7 @@ clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open /
 search.py, safeio.py  hidden-listings search; atomic file writes
 
 web/               the page: no framework, no build step
-  internship-tracker.html   shell              base.css, apple.css   layout and design tokens (light and dark)
+  internship-tracker.html   shell              styles.css   one stylesheet; design tokens on :root (light and dark)
   core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
   app.js            views and state: Dashboard, Applications, New listings, Contacts, Insights, Settings
   studio.js         Profile, the job page (analyze, resume, cover letter, apply), Documents
