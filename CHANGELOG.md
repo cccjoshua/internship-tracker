@@ -1,6 +1,6 @@
 # Changelog
 
-Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/dev/release-notes-2026.md](docs/dev/release-notes-2026.md).
+Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
 ## 1.0 · Focus (Dec 17, 2026)
 
@@ -10,7 +10,12 @@ I cut what I could not defend in an interview.
 - Removed the expected-salary formula (aim 70% up the range, "likely offer", estimates from other postings). Its adjustments were rules of thumb. The Apply step now shows only the pay the posting states, per hour and per month, with "flexible" when it states none.
 - Moved E-Verify, H-1B cap, the after-the-internship rating and DOL wage levels into one collapsed *Work authorization* card.
 - Removed the Insights sections built on small-sample statistics (95% intervals, Fisher's test, Spearman's ρ). With a few dozen decided applications they mostly said "not enough data". Results, weekly pace, waiting replies, the plan and the funnel stay.
-- Shorter README; the full feature list moved to [docs/FEATURES.md](docs/FEATURES.md).
+- Dashboard: today's queue and what needs attention only; the Results panel and the "Needs you" count (duplicates) left.
+- New listings: an analyzed job's preview leads with its Fit, so the number matches its ring; the Watchlist moved below the listings, folded.
+- Smaller fixes: no empty Visa column, one card instead of two empty ones for a job added by hand, a Settings switch whose label had split in two, and a stale line on Contacts.
+- The sidebar takes the season from your Profile, so the app works for any year.
+- Repository: the page moved to `web/`, the design notes to `docs/`, a LaunchAgent template to `scripts/`, and internal review notes and a one-off migration script were removed.
+- Shorter README with setup steps for your own search; the full feature list moved to [docs/FEATURES.md](docs/FEATURES.md).
 
 ## 0.9 · Apply kit and follow-ups (Dec 12–17, 2026)
 
@@ -43,7 +48,7 @@ I cut what I could not defend in an interview.
 
 ## 0.3 · Claude and a native look (Nov 1–2, 2026)
 
-- A macOS-style redesign with a written design system ([DESIGN.md](DESIGN.md)).
+- A macOS-style redesign with a written design system ([docs/DESIGN.md](docs/DESIGN.md)).
 - The Chrome extension (Manifest V3) that saves a posting from any career site.
 - Claude reads a posting into structured requirements with quotes; eligibility and fit are computed locally from that. Resume tailoring and cover letters, with a monthly budget and cost estimates, and Claude Pro through Claude Code as an alternative to the API.
 - Server hardening: host and origin checks, safe link following, revision-checked saves, protection for unreadable files.

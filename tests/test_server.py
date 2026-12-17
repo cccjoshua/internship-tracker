@@ -94,7 +94,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.jreq("POST", "/api/fetch", {}, {"Origin": "https://evil.example"})[0], 403)
 
     def test_only_the_app_files_are_served(self):
-        for path in ("/", "/app.js", "/core.js", "/fonts/instrument-sans-400.woff2"):
+        for path in ("/", "/app.js", "/core.js", "/apple.css"):
             self.assertEqual(self.req("GET", path)[0], 200, path)
         for path in ("/server.py", "/data/tracker.json", "/../server.py", "/fonts/../server.py", "/tests/test_server.py", "/.git/config"):
             self.assertEqual(self.req("GET", path)[0], 404, path)

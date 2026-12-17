@@ -2,7 +2,7 @@
 // Run with: node --test tests/
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../core.js');
+const C = require('../web/core.js');
 
 const PROFILE = {
   preferences: { degreePursuing: 'Master', degreesHeld: ['Bachelor'], graduation: '2028-05', needsSponsorship: true, needsCptOpt: true, regions: ['United States'] },

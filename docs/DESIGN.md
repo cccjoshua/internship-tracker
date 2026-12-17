@@ -1,6 +1,6 @@
 # Internship Tracker — Design System
 
-A personal, single-user internship tracker that runs locally on a Mac (127.0.0.1:8765).
+A local internship tracker (127.0.0.1:8765).
 It should feel like a native macOS app — Mail, Reminders, System Settings — not a web dashboard.
 
 ## 1. Context
@@ -115,7 +115,7 @@ Every token has a dark value (§4). Dark uses lighter separators instead of shad
 
 ## 10. Reference alignment — Apple DESIGN.md (Nov 7, 2026)
 
-Source: `docs/reference/apple-DESIGN.md` (VoltAgent/awesome-design-md). Applied as tokens at the top of `apple.css` and a final "Reference alignment" layer at its end. Where Apple's marketing site and a desktop tool disagree, the tool wins:
+Source: the Apple DESIGN.md in VoltAgent/awesome-design-md. Applied as tokens at the top of `apple.css` and a final "Reference alignment" layer at its end. Where Apple's marketing site and a desktop tool disagree, the tool wins:
 
 | Area | Taken from the Apple reference | Kept from this system (and why) |
 |---|---|---|
@@ -336,3 +336,12 @@ Employer checks (legal name, E-Verify, H-1B cap, the after-the-internship rating
 ## 36. Insights without small-sample statistics (Dec 17, 2026)
 
 With a few dozen decided applications, confidence intervals, Fisher's test and rank correlations mostly said "not enough data". Insights keeps what reads at any size: Results (counts and rates from 10 decided applications), Applications by week, Waiting for a reply, Plan, Where applications stop, and the raw data export. Removed: "What is linked to progress" and "Scoring check". The listing estimates still shift by the median gap to your Fit (§27).
+
+## 37. Today only on the Dashboard; one number per job (Dec 17, 2026)
+
+- The Dashboard shows today's queue, what needs attention, and three counts (today, this week, saved to apply). The Results panel left: Insights already has it, and two places for one number invite drift. The "Needs you" count left too, because the panel beside it shows the same items.
+- In the preview, an analyzed job leads with its Fit, the same number as its ring; the listing priority and its breakdown follow as "before analysis". The Progress steps left the preview; the job page has them.
+- The Watchlist moved below the listings in New listings and starts folded: listings are why you open the page.
+- The Visa column in Applications › In progress appears only when at least one row states sponsorship.
+- A job added by hand shows one Job facts card with one line, not two empty cards.
+- The sidebar names the season from Profile › What I am looking for, not a fixed year.

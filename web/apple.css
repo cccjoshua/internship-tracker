@@ -1170,10 +1170,8 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 #dlg section .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
 /* Dashboard v2: today only (queue + needs attention), then a pipeline summary linking to Insights */
-.dash.v2,.dash.v2:not(:has(.a-track)){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top att" "more more"}
-.dash.v2 .a-more{grid-area:more}
-@media (max-width:1080px){.dash.v2,.dash.v2:not(:has(.a-track)){grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "att" "more"}}
-@media (min-width:1081px){.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "more more"}}
+.dash.v2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top att";align-items:start}
+@media (max-width:1080px){.dash.v2{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "att"}}
 /* Insights page */
 .ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 /* Phone tab bar (five tabs): Home, Apps, Listings, Insights, Docs. Profile and Settings are icons in the header. */
@@ -1375,11 +1373,6 @@ body:has(#view .btn.primary) #addBtn{color:var(--btn2-text)}
 .ins-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:12px}
 .q-note{color:var(--muted);font-weight:500}
 .tb-ok{color:var(--ink);font-weight:600}
-/* Dashboard: Results sits under Needs attention in the right column, so the long queue is not beside an empty half. */
-@media (min-width:1081px){
-  .dash.v2,.dash.v2:not(:has(.a-track)),.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "top more";grid-template-rows:auto 1fr}
-  .dash.v2 .a-more{align-self:start}
-}
 
 /* ---- Phone layout ---- */
 @media (max-width:760px){
@@ -1634,7 +1627,7 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--accent);color:#fff;f
 
 /* 4. One stat component. The Dashboard pace strip and Results use the same cell: a caption, a 22 pt number,
       then one line of context, in equal columns separated by hairlines. */
-.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:12px 0;align-items:stretch}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:12px 0;align-items:stretch}
 .strip .si{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;
   column-gap:10px;row-gap:2px;padding:0 18px;border-left:.5px solid var(--line)}
 .strip .si:first-child{border-left:0}
@@ -1878,12 +1871,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 @media (max-width:700px){.ins-fp td.fpc{min-width:0}.fpl-t{max-width:none}}
 @media (max-width:700px){
 }
-/* Dec 12 · Dashboard: Results sits under the queue, so the left column has no gap and Needs attention keeps its height */
-@media (min-width:1081px){
-  .dash.v2,.dash.v2:not(:has(.a-track)),.dash.v2:has(.a-att.quiet){grid-template-areas:"top att" "more att";grid-template-rows:auto 1fr}
-  .dash.v2 .a-att{align-self:start}
-  .dash.v2 .a-more{align-self:start}
-}
 .stoc .stoc-gap{display:block;height:12px}
 @media (max-width:820px){.stoc .stoc-gap{display:none}}
 
@@ -1891,11 +1878,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .todo li:has(> .mini > :nth-child(3)){grid-template-columns:82px minmax(0,1fr)}
 .todo li:has(> .mini > :nth-child(3)) > .mini{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:-2px}
 @media (max-width:820px){.todo li:has(> .mini > :nth-child(3)){grid-template-columns:minmax(0,1fr)}.todo li:has(> .mini > :nth-child(3)) > .mini{grid-column:1}}
-/* Dec 12 · Results sits under whichever column is shorter (DESIGN.md §21) */
-@media (min-width:1081px){
-  .dash.v2.res-right,.dash.v2.res-right:has(.a-att.quiet){grid-template-areas:"top att" "top more";grid-template-rows:auto 1fr}
-  .dash.v2.res-left{grid-template-areas:"top att" "more att";grid-template-rows:auto 1fr}
-}
 .strip .sv.is-zero{color:var(--faint)}
 
 /* Dec 12 · Insights: a week's bar opens its applications; resume changes are marked (DESIGN.md §22) */
@@ -2345,3 +2327,5 @@ textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
 .pay-asis span{overflow-wrap:anywhere}
 @media (max-width:760px){.pr>summary,.pay-axis{grid-template-columns:minmax(0,1fr)}.pay-axis>span:first-child,.pay-axis>span:last-child{display:none}.pay-t th:nth-child(2),.pay-t td.pw{display:none}}
 /* The salary-site line keeps 3:1 against the card in both themes. */
+
+.jb-grid.one{grid-template-columns:minmax(0,1fr)}

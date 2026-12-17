@@ -2,7 +2,7 @@
 // Labels in tests/fixtures/jobs.json are provisional (written during the review, not confirmed by the owner).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../core.js');
+const C = require('../web/core.js');
 const F = require('./fixtures/jobs.json');
 const run = (j, p = F.profile) => C.fit(p, j.a, { settings: F.settings, role: j.role });
 

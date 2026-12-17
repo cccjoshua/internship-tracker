@@ -22,10 +22,8 @@ __pycache__/
 node_modules/
 test-results/
 
-# impeccable local reports
+# Local tools and notes that are not part of the project
 .impeccable/
-
-# Local design tooling installed for other AI assistants (third-party, includes binaries) and copied reference docs
 .github/agents/
 .github/hooks/
 .github/skills/

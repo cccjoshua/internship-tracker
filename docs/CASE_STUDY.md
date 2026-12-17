@@ -23,7 +23,7 @@ Job boards sort by recency, spreadsheets and Notion get messy, and an LLM asked 
 | v2 (Sep–Oct 2026) | Scheduled AI agent with MCP connectors filtering into Notion | Automation helped, but Notion became cluttered and each run cost tokens |
 | v3 (Oct 27, 2026 →) | Local web app + Chrome extension; rules rank, Claude reads and drafts | Separate what must be explainable (ranking, eligibility) from what benefits from a language model (reading postings, writing) |
 
-v3 itself took 146 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a final pass that removed features (see [CHANGELOG.md](../CHANGELOG.md)).
+v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a final pass that removed features (see [CHANGELOG.md](../CHANGELOG.md)).
 
 ## 3. Key decisions and trade-offs
 

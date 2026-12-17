@@ -1,6 +1,6 @@
 # Release notes, Oct 27 – Dec 17, 2026 (archive)
 
-The day-by-day notes written while building. The short version is [CHANGELOG.md](../../CHANGELOG.md).
+The day-by-day notes written while building. The short version is [CHANGELOG.md](../CHANGELOG.md).
 
 How the Internship Tracker grew, grouped by milestone. Dates are when the work landed in this repository.
 

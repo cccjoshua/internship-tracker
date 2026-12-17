@@ -86,6 +86,9 @@ function normProfile(p) {
 async function loadProfile() {
   try { const d = await api('GET', 'api/profile'); P.server = true; P.data = normProfile(d); P.rev = d ? +d.rev || 0 : 0; P.base = I.clone(P.data); }
   catch (_) { P.server = false; try { P.data = normProfile(JSON.parse(localStorage.getItem('iat-profile') || 'null')); } catch (e) { P.data = normProfile(null); } }
+  /* The sidebar names the season from Profile › What I am looking for (e.g. "Summer 2027 season"). */
+  const term = String(((P.data || {}).preferences || {}).terms || '').split(/[,;]/)[0].trim(), el = document.getElementById('brandSeason');
+  if (el && term) el.textContent = `${term} season`;
 }
 function saveProfile(now) {
   clearTimeout(P.t); setPfState('Saving…');
@@ -881,8 +884,8 @@ function factsPanel(J, a, job) {
       ${known.length ? `<dl class="facts">${known.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
         : job && job.textSource === 'extension' ? `<p class="empty">Added with the Chrome extension${J.app && J.app.source ? ' from ' + esc(J.app.source) : ''}. The job description is saved (${Number((job.text || '').length).toLocaleString('en-US')} characters), so analysis reads it without opening the page.</p>`
           : J.app && typeof J.app.score === 'number' ? `<p class="empty">Saved from New listings. The listing's free facts were kept in its notes${job && job.text ? `, and the posting text is saved (${Number(job.text.length).toLocaleString('en-US')} characters)` : ''}.</p>`
-          : '<p class="empty">This application was added by hand, so no posting facts are stored yet.</p>'}
-      <p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
+          : '<p class="empty">Added by hand. Analyze the posting to see who it is for, dates, sponsorship, keywords and the fit score.</p>'}
+      ${known.length || (job && job.textSource) || (J.app && typeof J.app.score === 'number') ? '<p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>' : ''}${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
   }
   const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
   const Sk = C.skillSet(P.data, I.S.settings);
@@ -923,7 +926,7 @@ function matchPanel(J, a) {
       const sc = J.app && typeof J.app.score === 'number' ? J.app.score : null;
       return sc !== null
         ? `<section class="panel jb-match"><h2>Listing priority <small>when you saved it · not your fit</small></h2><div class="kw-head">${I.ring(sc)}<div><b>${sc} of 100</b><div class="sub">Saved from New listings on ${I.fmt(((J.app.history || []).find((h) => h.s === 'saved') || {}).d || '')}. Analyze the posting to get a fit score against your Profile.</div></div></div></section>`
-        : `<section class="panel jb-match"><h2>Match</h2><p class="empty">Added by hand, so there is no listing score. Analyze the posting to get a fit score.</p></section>`;
+        : '';
     }
     return `<section class="panel jb-match"><h2>Listing priority <small>what to look at first · not your fit · before analysis</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">From the title, skills named in the posting, H-1B history, recency, degree and location.</div></div></div>
       <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
@@ -1377,7 +1380,7 @@ function rJob() {
   const SR = { done: ', done', part: ', in progress', '': '' };
   const nav = `<nav class="jsteps" aria-label="Application steps"><ol>${steps.map(([k, l, s, sub], i) => `<li><a href="#job/${esc(encodeURIComponent(J.id))}${k === 'overview' ? '' : '/' + k}" class="${s}" ${tab === k ? 'aria-current="step"' : ''}><span class="sn" aria-hidden="true">${s === 'done' ? '✓' : i + 1}</span><span class="stx"><b>${l}</b><small>${esc(sub)}</small></span><span class="sr">${SR[s]}</span></a></li>`).join('')}</ol></nav>`;
   const body = tab === 'resume' ? studioPanel(J, st) : tab === 'letter' ? letterPanel(J, st) : tab === 'apply' ? applyPanel(J, st, appliedOn)
-    : `${changeBanner(st.job)}${staleBanner(st.job)}${pasteBox()}${a ? verdict(J, a, f) : stepHero(J)}<div class="jb-grid">${matchPanel(J, a)}${factsPanel(J, a, st.job || {})}</div>`;
+    : `${changeBanner(st.job)}${staleBanner(st.job)}${pasteBox()}${a ? verdict(J, a, f) : stepHero(J)}${(() => { const m = matchPanel(J, a); return `<div class="jb-grid${m ? '' : ' one'}">${m}${factsPanel(J, a, st.job || {})}</div>`; })()}`;
   return `<div class="jb">${head}${nav}${st.error ? `<div class="err">${esc(st.error)}</div>` : ''}${body}</div>`;
 }
 /* Step 4: everything needed to submit, in one place. */

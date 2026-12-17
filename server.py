@@ -51,13 +51,13 @@ import safeio
 import search
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
 PAGE = "internship-tracker.html"
 STATIC = {"/core.js": ("core.js", "text/javascript; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
           "/base.css": ("base.css", "text/css; charset=utf-8"), "/apple.css": ("apple.css", "text/css; charset=utf-8"),
           "/search.js": ("search.js", "text/javascript; charset=utf-8"), "/palette.js": ("palette.js", "text/javascript; charset=utf-8"), "/tour.js": ("tour.js", "text/javascript; charset=utf-8"),
           "/icon.svg": ("icon.svg", "image/svg+xml"), "/favicon.svg": ("favicon.svg", "image/svg+xml")}
-FONT = re.compile(r"^/fonts/([a-z0-9-]+\.woff2)$")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKUP_EVERY = dt.timedelta(minutes=30)
 KEEP_ALL_DAYS = 3
@@ -847,13 +847,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (OSError, ValueError) as e:
             return self._json(500, {"error": f"Could not read data: {e}", "hint": "Check that the data folder is readable, then reload."})
         if path in ("/", "", "/" + PAGE):
-            return self._file(os.path.join(ROOT, PAGE), "text/html; charset=utf-8")
+            return self._file(os.path.join(WEB, PAGE), "text/html; charset=utf-8")
         if path in STATIC:
             name, ctype = STATIC[path]
-            return self._file(os.path.join(ROOT, name), ctype)
-        m = FONT.match(path)
-        if m:
-            return self._file(os.path.join(ROOT, "fonts", m.group(1)), "font/woff2", cache=True)
+            return self._file(os.path.join(WEB, name), ctype)
         return self._json(404, {"error": "Not found."})  # never data/, scripts or anything else
 
     def _body(self, limit=MAX_BODY):
@@ -1154,8 +1151,8 @@ def main():
     args.port = args.port or (8766 if args.demo else 8765)
     if args.data:
         configure(args.data)
-    if not os.path.exists(os.path.join(ROOT, PAGE)):
-        sys.exit(f"{PAGE} must be in the same folder as server.py")
+    if not os.path.exists(os.path.join(WEB, PAGE)):
+        sys.exit(f"web/{PAGE} is missing: run server.py from a full copy of the repository")
     migrate_files()
     backup(force=False)
     url = f"http://127.0.0.1:{args.port}/"

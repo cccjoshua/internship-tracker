@@ -51,21 +51,28 @@ In v1.0 I also removed features I could not defend: an expected-salary formula, 
 
 ## How it was built
 
-I designed the product, wrote the requirements, chose the filter rules and scoring weights, and test every change in daily use. Claude Code wrote much of the code with me as an AI pair programmer; I reviewed each change. Design notes: [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
+I designed the product, wrote the requirements, chose the filter rules and scoring weights, and test every change in daily use. Claude Code wrote much of the code with me as an AI pair programmer; I reviewed each change. Design notes: [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/DESIGN.md](docs/DESIGN.md).
 
 **Cost.** Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Through Dec 17, 2026: 175 calls for about $0.78 in API fees; resume tailoring and cover letters (59 calls) ran on my Claude Pro plan at no API cost.
 
-## Run it
+## Use it for your own search
 
 Requirements: **Python 3.8 or newer** (tested on 3.10 and 3.13 on Linux, and run daily on macOS). Nothing to install for the app itself.
 
 ```bash
-git clone https://github.com/<you>/internship-tracker.git
+git clone https://github.com/cccjoshua/internship-tracker.git
 cd internship-tracker
 python3 server.py                      # opens http://127.0.0.1:8765, data in ./data
 ```
 
-Options: `--port 9000`, `--data /path/to/folder`, `--no-browser`, `--no-fetch` (no background refresh), `--demo` (synthetic data, stubbed Claude).
+Then, in about ten minutes:
+
+1. **Profile.** Fill in *What I am looking for* (term, regions, degree level, target tracks) and *Work authorization*. The feed filters and every score read these.
+2. **Your facts.** Add education, experience and projects with one bullet per point, then press *Confirm* on each point you can defend in an interview. Only confirmed points reach a tailored resume.
+3. **Listings.** The first refresh runs on start and then every 2 hours. Save the jobs you want to work on.
+4. **Claude (optional).** Paste an Anthropic API key in *Settings › Claude*, or sign in to Claude Code to use a Claude Pro plan. Without Claude, everything except Analyze, Tailor, Cover letter and Rewrite works.
+
+Options: `--port 9000`, `--data /path/to/folder`, `--no-browser`, `--no-fetch` (no background refresh), `--demo` (synthetic data, stubbed Claude). `python3 jobs.py` lists, shows and opens listings from the terminal.
 
 ### Try it with demo data (no API key, no cost)
 
@@ -74,7 +81,7 @@ python3 server.py --demo                       # a fresh temporary folder each t
 python3 server.py --demo --data demo-data      # or keep the demo in ./demo-data
 ```
 
-`--demo` writes synthetic data (`scripts/make_demo_data.py`), turns the background refresh off and sets `IAT_AI_STUB=1`, which replaces every Claude call with a deterministic local answer and shows a banner on the page. The demo can't reach the paid API, and your real `data/` folder is never touched.
+`--demo` writes synthetic data (`scripts/make_demo_data.py`), turns the background refresh off and replaces every Claude call with a local answer, with a banner on the page. The demo cannot reach the paid API, and your real `data/` folder is never touched.
 
 ### Add the Chrome extension (optional)
 
@@ -82,12 +89,16 @@ Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
 
 ### Start automatically on macOS (optional)
 
-A LaunchAgent with `RunAtLoad` and `KeepAlive` can keep the server running. Under launchd the server exits when its own code changes, so launchd restarts it with the new code.
+Copy [scripts/launchagent.plist](scripts/launchagent.plist), replace `REPO` with the full path of your clone, and load it:
 
 ```bash
-launchctl kickstart -k gui/$(id -u)/com.<you>.internship-tracker   # restart
-launchctl bootout   gui/$(id -u)/com.<you>.internship-tracker      # stop and unload
+sed "s#REPO#$PWD#g" scripts/launchagent.plist > ~/Library/LaunchAgents/local.internship-tracker.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.internship-tracker.plist
+launchctl kickstart -k gui/$(id -u)/local.internship-tracker      # restart after an update
+launchctl bootout   gui/$(id -u)/local.internship-tracker         # stop and unload
 ```
+
+Under launchd the server exits when its own code changes, so launchd restarts it with the new code.
 
 ## Claude (optional)
 
@@ -144,17 +155,24 @@ npm run test:a11y                              # axe-core WCAG 2.2 AA scan of 12
 ## Architecture
 
 ```
-internship-tracker.html  page shell          base.css   layout and components     apple.css  design tokens (light/dark), macOS refinements
-app.js                   views, state, saves, dashboard, listings, applications
-studio.js                Profile, job page (eligibility, fit), resume and letter editors, Documents, Claude settings
-core.js                  priority score, track inference, fit and eligibility, keyword coverage, fact checks, 3-way merge
-server.py                local HTTP server: files, revisions, backups, corrupt-file protection, calendar, refresh scheduler, endpoints
-ai.py                    Claude calls (API / Claude Code / stub), prompts, output validation, budget, documents and export records
-fetcher.py               feed download, Profile-driven gates, sentence-level sponsorship wording, dedup, terminal scoring
-resume_export.py         .docx and .pdf from one layout; one-page fit; refuses characters the PDF fonts cannot show
-clips.py, extension/     Chrome extension queue
-jobs.py                  terminal: list / show / open / fetch
-scripts/make_demo_data.py synthetic demo data       tests/   unit, regression, fixture, parity and browser tests
+server.py          local HTTP server: the page, revisioned saves, backups, corrupt-file protection, calendar feed, refresh scheduler, API
+fetcher.py         feed download, Profile-driven filters, sponsorship wording and H-1B/LCA evidence, dedup, the same score as the page
+ai.py              Claude calls (API, Claude Code or stub), prompts, output validation, budget, documents and export records
+resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
+clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
+search.py, safeio.py  hidden-listings search; atomic file writes
+
+web/               the page: no framework, no build step
+  internship-tracker.html   shell              base.css, apple.css   layout and design tokens (light and dark)
+  core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
+  app.js            views and state: Dashboard, Applications, New listings, Contacts, Insights, Settings
+  studio.js         Profile, the job page (analyze, resume, cover letter, apply), Documents
+  search.js, palette.js, tour.js   ⌘K search and the guided tour
+
+extension/         Tracker Clipper (Chrome, Manifest V3)
+scripts/           demo data, screenshots, accessibility scan, macOS LaunchAgent
+tests/             unit, regression, fixture, parity, browser end-to-end and extension tests
+docs/              case study, features, design system, product brief, release notes
 ```
 
 ## Limitations
@@ -167,6 +185,5 @@ scripts/make_demo_data.py synthetic demo data       tests/   unit, regression, f
 
 ## Licenses
 
-- `fonts/`: Instrument Sans and IBM Plex Mono, SIL Open Font License (license files included). These fonts are no longer used by the page and can be removed.
 - Dev only: Playwright (Apache-2.0).
 - The project itself: [MIT](LICENSE).

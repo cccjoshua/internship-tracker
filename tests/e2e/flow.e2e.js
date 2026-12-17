@@ -316,11 +316,11 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('#s-auth').waitFor({ timeout: 10000 }); // Profile renders after its data loads; wait instead of racing it
   assert.match(await p.locator('#s-auth').innerText(), /F-1 timeline/);
   assert.equal(await p.locator('.settings:not(.pf) [data-wa]').count(), 0, 'no work-authorization fields left in Settings');
-  // Dashboard Results: the cells add up to the number sent
+  // Dashboard is only what to do today: results live on Insights
   await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
-  const res = await p.evaluate(() => { const sec = document.querySelector('.a-more'); const n = +sec.querySelector('h2 small').textContent.match(/\d+/)[0]; const cells = [...sec.querySelectorAll('.outcomes b')].map((b) => +b.textContent); return { n, sum: cells.reduce((t, x) => t + x, 0) }; });
-  assert.equal(res.sum, res.n, 'Results cells add up to the applications sent');
-  step('profile and settings: facts in Profile, app behaviour in Settings; Results add up');
+  assert.equal(await p.locator('.a-more').count(), 0, 'no Results panel on the Dashboard');
+  assert.ok(await p.locator('.a-top').count(), 'Today’s queue is shown');
+  step('profile and settings: facts in Profile, app behaviour in Settings; Dashboard shows today only');
 
   // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);

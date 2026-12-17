@@ -767,6 +767,7 @@ function watchDialog(name) {
     if (!nm) { const e2 = $('#wErr'); e2.textContent = 'Enter the company name.'; e2.hidden = false; $('#wName').setAttribute('aria-invalid', 'true'); return $('#wName').focus(); }
     if ($('#wUrl').value.trim() && !url) { const e2 = $('#wErr'); e2.textContent = 'The careers page needs to be a full web address (https://…).'; e2.hidden = false; return $('#wUrl').focus(); }
     if (k && watchKeyOf(nm) !== k) setWatch(w.name, null);
+    S.ui.sec = Object.assign({}, S.ui.sec, { watch: true });
     setWatch(nm, { name: nm, opens: $('#wOpens').value, url: url || '', note: $('#wNote').value.trim() });
     dlg.close(); toast(`Watching ${nm}`, true);
   });
@@ -775,7 +776,7 @@ function watchDialog(name) {
 }
 function watchSection() {
   const rows = watchRows(); if (!rows.length) return '';
-  const nOpen = rows.filter((r) => r.open.length).length, isOpen = (S.ui.sec || {}).watch !== undefined ? S.ui.sec.watch : true;
+  const nOpen = rows.filter((r) => r.open.length).length, isOpen = (S.ui.sec || {}).watch !== undefined ? S.ui.sec.watch : false;
   const status = (r) => r.open.length ? `<b class="pos">Open now</b> · ${plural(r.open.length, 'listing')}`
     : r.n === null ? '<span class="sub">Not open yet</span>'
       : r.n > 0 ? `<span class="${r.n <= 7 ? 'due soon' : 'sub'}">Usually opens ${fmt(r.w.opens)}${r.n <= 30 ? ` · in ${plural(r.n, 'day')}` : ''}</span>`
@@ -939,7 +940,6 @@ R.dashboard = () => {
   }).join('');
   const dG = +S.settings.dailyGoal || 3, dDone = appliedOn(iso(TODAY));
   const wDone = appliedThisWeek(), wG = goalW || 10;
-  const due3 = items.filter((i) => i.n <= 3), overdue = due3.filter((i) => i.n < 0 && !i.fu).length;
   const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono"><button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;
   const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${g}, edit your ${k} goal">${n}<span>/${g}</span></button>`;
   const meter = (n, g) => `<span class="meter${n >= g ? ' done' : ''}" aria-hidden="true"><i style="width:${Math.min(100, n / g * 100)}%"></i></span>`;
@@ -947,7 +947,6 @@ R.dashboard = () => {
   const strip = `<div class="strip" role="group" aria-label="Today">
     <div class="si"><span class="sk">Today</span>${UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `${goalBtn('daily', dDone, dG)}${meter(dDone, dG)}<span class="ss">${dDone >= dG ? 'Daily goal met' : 'applied'}</span>`}</div>
     <div class="si"><span class="sk">This week</span>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `${goalBtn('weekly', wDone, wG)}${meter(wDone, wG)}<span class="ss">${wDone >= wG ? 'Weekly goal met' : `${wG - wDone} to go`}</span>`}</div>
-    <div class="si"><span class="sk">Needs you</span>${due3.length ? `<button class="sv mono" type="button" data-action="attn-focus" aria-label="${due3.length} need you, show them">${due3.length}</button><span class="ss">${overdue ? `<span class="due hot">${overdue} overdue</span>` : 'within 3 days'}</span>` : '<span class="sv mono is-zero">0</span><span class="ss">due within 3 days</span>'}</div>
     <div class="si"><span class="sk">To apply</span>${toApply ? `<button class="sv mono" type="button" data-action="show-saved" aria-label="${toApply} saved to apply, review">${toApply}</button><span class="ss">saved</span>` : '<span class="sv mono is-zero">0</span><span class="ss">saved</span>'}</div>
   </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   const showTrack = replied >= 5;
@@ -980,18 +979,9 @@ R.dashboard = () => {
       <p class="empty">Pipeline and weekly charts appear after your first application.</p></section></div></div>`;
   return `<div class="dashwrap">
   ${strip}
-  <div class="dash v2 ${(UI.attnAll ? items.length : Math.min(5, items.length)) + tidy.length <= 4 ? 'res-right' : 'res-left'}">
+  <div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A ring is your Fit, measured by analysis; “~62” is an estimate from the listing alone.">${plural(picks.length, 'pick')} · ${picks.some((x) => (x.a || x.l).deadline) ? 'deadlines first' : 'saved jobs first, then new listings'}</small></h2>${topPanel}</section>
     ${attPanel}
-    ${(() => { /* Outcomes at a glance; the stage chart and the analysis live on Insights only (no duplicate chart here). */
-      /* The same outcomes as Insights (DESIGN.md §20), so the cells add up to the number sent. */
-      const oc = { adv: 0, rej: 0, none: 0, wait: 0 }; for (const a of appliedA) { const o = outcomeOf(a); oc[o === 'adv' ? 'adv' : o === 'rej' ? 'rej' : a.status === 'applied' ? 'wait' : 'none']++; }
-      const offersN = appliedA.filter((a) => reached(a, 'offer')).length;
-      const out = [['waiting', oc.wait, 'Applied, no reply yet'], ['advanced', oc.adv, `Reached an assessment, interview or offer${offersN ? ` (${offersN} offer${offersN > 1 ? 's' : ''})` : ''}`],
-        ['rejected', oc.rej, 'Rejected after applying'], ['no response', oc.none, 'Closed without a reply: no response, withdrawn or posting closed']];
-      return `<section class="panel a-more"><h2>Results <small>${plural(applied, 'application')} sent</small></h2>
-      <div class="outcomes" role="list">${out.map(([l, n, t], i) => `<div role="listitem" title="${t}" class="${i === 1 && n ? 'pos' : ''}"><b class="mono">${n}</b><span>${l}${i === 1 && offersN ? ` · ${offersN} offer${offersN > 1 ? 's' : ''}` : ''}</span></div>`).join('')}</div>
-      <div class="panel-foot"><a class="btn sm plain" href="#insights">Results and pace ›</a></div></section>`; })()}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */
@@ -1072,23 +1062,22 @@ function personDialog(id, pre) {
   const rm = f.querySelector('[data-person-rm]'); if (rm) rm.addEventListener('click', () => { checkpoint(); S.people = (S.people || []).filter((x) => x.id !== p.id); save(); dlg.close(); render(); toast(`${p.name || 'Contact'} deleted`, true); });
   setTimeout(() => $('#pName').focus(), 0);
 }
-/* Who could refer you: companies you are about to apply to (Saved, then Top priority) with nobody on your list yet.
+/* Who could refer you: jobs you saved to apply to, with nobody on your list at that company yet.
    A referral is the strongest single signal you can add, and an alum of your school is the likeliest yes. */
 function referralLeads(max) {
   const have = new Set([...S.apps.filter((a) => (a.contacts || []).some((c) => c.name || c.email || c.link)).map((a) => companyKey(a.company)), ...(S.people || []).map((p) => companyKey(p.company))]);
   const seen = new Set(), out = [];
   const add = (co, role, why) => { const k = companyKey(co); if (!k || have.has(k) || seen.has(k)) return; seen.add(k); out.push({ co, role, why }); };
   for (const a of savedApps()) add(a.company, a.role, 'Saved');
-  for (const l of listingPicks()) add(l.company, l.role, 'Top priority');
   return out.slice(0, max);
 }
 function leadsPanel(empty) {
   const L = referralLeads(5); if (!L.length) return '';
   const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, school = (me && me.school) || '';
   const li = (co) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(co + (school ? ' ' + school : ''))}`;
-  return `<section class="panel c-leads"><h2>Who could refer you <small>companies you are about to apply to, with nobody on your list yet</small></h2>
+  return `<section class="panel c-leads"><h2>Who could refer you <small>jobs you saved, with nobody on your list at that company yet</small></h2>
     <ul class="c-leads-l">${L.map((x) => `<li><span class="cl-co"><b>${esc(x.co)}</b><span class="sub">${esc(x.why)} · ${esc(x.role)}</span></span><a class="btn sm plain" href="${esc(li(x.co))}" target="_blank" rel="noopener noreferrer" title="LinkedIn people search: ${esc(x.co)}${school ? ' and ' + esc(school) : ''}">${school ? 'Find alumni' : 'Find people'} ↗</a><button class="btn sm" type="button" data-person-new="${esc(x.co)}">Add contact</button></li>`).join('')}</ul>
-    ${empty ? '' : '<p class="hint">Applications with a referral are compared with cold ones in Insights once there are enough of each.</p>'}</section>`;
+    </section>`;
 }
 R.contacts = () => {
   const all = contactList();
@@ -1541,6 +1530,8 @@ R.table = () => {
   const secs = STAGE_SECS[stage], single = secs.length === 1;
   return bar + `<div class="tsecs">${secs.map((k) => {
     const T = TSEC[k], sort = (S.ui.sorts || {})[k] || T.def, rows = sortRows(all.filter(T.filter), sort);
+    /* The Visa column only when at least one row says something: a column of dashes is noise. */
+    const noVisa = k === 'active' && !rows.some((a) => a.sponsor === 'yes' || a.sponsor === 'no'), cols = noVisa ? T.cols.filter((c) => c[0] !== 'sponsor') : T.cols;
     const open = single || ((S.ui.tsec || {})[k] !== undefined ? S.ui.tsec[k] : k !== 'closed'), lim = UI.limits['tsec-' + k] || 25, shown = rows.slice(0, lim);
     /* One standard for list sections (DESIGN.md §25): a card whose top row holds the title, count, explanation, the
        section's action and the fold arrow, exactly like New listings. With one section shown there is nothing to fold. */
@@ -1549,8 +1540,8 @@ R.table = () => {
     const head = single ? `<div class="lsec-h">${inner}</div>` : `<button class="lsec-h" type="button" data-tsec="${k}" aria-expanded="${open}">${inner}<span class="car" aria-hidden="true">›</span></button>`;
     const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>${k === 'todo' && open ? needsYou(rows) : ''}`;
     if (!open) return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
-    const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${T.cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
-      <tbody>${shown.map((a) => cellLabels(rowFor(k, a), T.cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
+    const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
+      <tbody>${shown.map((a) => cellLabels(noVisa ? rowFor(k, a).replace(/<td class="vi">[\s\S]*?<\/td>/, '') : rowFor(k, a), cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
     return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}${table}</section>`;
   }).join('')}</div>`;
@@ -1649,7 +1640,7 @@ R.inbox = () => {
   ].filter((g) => g[3].length);
   const vis = [];
   const ws = fOn ? '' : watchSection();
-  const body = `<div style="margin-top:12px">${ws}${ws ? '<div style="height:12px"></div>' : ''}${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
+  const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
     const isOpen = k === 'results' || (open[k] !== undefined ? open[k] : def), lim = UI.limits['sec-' + k] || (k === 'results' ? 50 : 25);
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
@@ -1657,7 +1648,7 @@ R.inbox = () => {
     const ab = ['new', 'top', 'more', 'results'].includes(k) ? analyzeBar(items) : '';
     return `<section class="lsec" aria-label="${esc(title)}"><div class="lsec-hrow${ab ? ' has-ab' : ''}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>${ab}</div>
       ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
-  }).join('')}</div>`;
+  }).join('')}${ws ? '<div style="height:12px"></div>' + ws : ''}</div>`;
   UI.visibleIds = vis.map((l) => l.id);
   const n = UI.selected.size;
   const nv = (UI.visibleIds || []).length;
@@ -1946,7 +1937,6 @@ function renderPeek() {
     x.posted ? `<span>Posted ${ago(x.posted)}</span>` : '', dl ? dlTag(dl) : '', a ? stChip(a.status) : ''].filter(Boolean).join('');
   const secondary = a ? (a.status === 'saved' ? `<button class="btn sm" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn sm" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn sm" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
-  const steps = [['Analyze', k.analyzed ? 'done' : ''], ['Resume', k.resume === 'ai' || k.resumeExported ? 'done' : k.resume ? 'part' : ''], ['Cover letter', k.letter === 'ai' || k.letterExported ? 'done' : k.letter ? 'part' : ''], ['Applied', a && reached(a, 'applied') ? 'done' : '']];
   /* Display only (the score itself is unchanged): round the parts with largest remainders so the shown points add up to
      the shown total, hide zero-weight parts (degree level is a filter, not points), and name a cap when one applies. */
   const shownPts = (ps) => { const fl = ps.map((v) => Math.floor(v)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
@@ -1968,8 +1958,7 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
     ${a ? pkEdit(a) : ''}
-    <section class="pk-sec"><h3>Progress</h3><ol class="pk-steps">${steps.map(([t, st], i) => `<li class="${st}"><span class="sn" aria-hidden="true">${st === 'done' ? '<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3l2.3 2.3 4.7-5"/></svg>' : i + 1}</span>${t}<span class="sr">${st === 'done' ? ' done' : st === 'part' ? ' in progress' : ' not started'}</span></li>`).join('')}</ol></section>
-    <section class="pk-sec"><h3>${l ? `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}` : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
+    <section class="pk-sec"><h3>${l ? (l.kind === 'fit' && typeof l.priority === 'number' ? `Fit ${l.total} <small>listing priority before analysis: ${l.priority}</small>` : `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}`) : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;
@@ -1996,7 +1985,7 @@ R.settings = () => {
   <section class="panel" id="s-search"><h2>Listings feed <small>which new listings come in, and how often</small></h2>
     <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
-    <label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score, from the listing alone</span></label>
+    <label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score</span></span></label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
