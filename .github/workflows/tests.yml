@@ -5,10 +5,10 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.56 supports Ubuntu up to 24.04
     strategy:
       matrix:
-        python: ["3.8", "3.12"]
+        python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +22,7 @@ jobs:
       - name: JavaScript tests
         run: node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.56 supports Ubuntu up to 24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,3 +34,5 @@ jobs:
         run: tests/e2e/run.sh
       - name: Chrome extension page-reader fixtures
         run: node tests/ext/extract.test.js
+      - name: Accessibility (axe-core, WCAG 2.2 AA)
+        run: npm run test:a11y

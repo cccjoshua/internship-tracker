@@ -7,7 +7,7 @@ Python standard library · vanilla JavaScript · Chrome extension (Manifest V3) 
 
 ![A 25-second tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor](docs/demo.gif)
 
-**Try it in 30 seconds** (Python 3.8+, nothing to install, no API key):
+**Try it in 30 seconds** (Python 3.9+, nothing to install, no API key):
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git && cd internship-tracker
@@ -57,7 +57,7 @@ I designed the product, wrote the requirements, chose the filter rules and scori
 
 ## Use it for your own search
 
-Requirements: **Python 3.8 or newer** (tested on 3.10 and 3.13 on Linux, and run daily on macOS). Nothing to install for the app itself.
+Requirements: **Python 3.9 or newer** (CI runs 3.9 and 3.12; used daily on macOS). Nothing to install for the app itself.
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git
