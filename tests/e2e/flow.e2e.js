@@ -305,10 +305,13 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // Insights: results count decided applications; this week's application is "too early", and the cohort chart draws
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const ins = await p.locator('main').innerText();
-  assert.match(ins, /Results/); assert.match(ins, /too early to tell/); assert.match(ins, /Applications by week sent/);
+  assert.match(ins, /Where you stand/); assert.match(ins, /Waiting/); assert.match(ins, /Weekly pace/);
   assert.doesNotMatch(ins, /\breplied\b/, 'progress, not "replied", is the headline');
+  // The four summary numbers add up to the applications sent
+  const sum = await p.evaluate(() => [...document.querySelectorAll('.ins-sum .sm-c b')].map((b) => +b.textContent));
+  assert.equal(sum[1] + sum[2] + sum[3], sum[0], 'Moved forward + Did not move on + Waiting = Sent');
   assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
-  step('insights: results by outcome, too-early applications kept out of the rates');
+  step('insights: the summary adds up; waiting applications are kept out of the rates');
 
   // Profile holds facts about you: the old Settings › Work authorization link opens Profile › Work authorization
   await p.goto(base + '/#settings/workauth', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);

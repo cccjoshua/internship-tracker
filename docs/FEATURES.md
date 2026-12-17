@@ -59,7 +59,13 @@ Simplify publishes how its resume score and keyword matching work in general ter
 
 ## Insights
 
-Results by outcome (rates only from 10 decided applications), applications by week, what is waiting for a reply, a 4-week plan, where applications stop, and a CSV of the raw data. Export to PDF.
+Four cards, in the order you ask the questions:
+- **Where you stand:** sent, moved forward, did not move on and waiting, which add up to the applications sent, and one line on what to do next.
+- **Weekly pace:** applications per week, colored by what happened to them, against your weekly goal, with the next four weeks at that pace.
+- **Where applications stop:** each step (assessment, interview, offer) as a share of the step before, and the biggest drop.
+- **Waiting for a reply:** open applications by age, cut at your follow-up and close marks.
+
+Definitions, data gaps and a CSV of the raw data are folded under *About these numbers*. Rates appear once 10 applications have a result. Export to PDF.
 
 ## Other
 

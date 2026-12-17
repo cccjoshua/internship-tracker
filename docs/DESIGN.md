@@ -22,6 +22,8 @@ Color carries meaning. Everything else is gray.
 | Bad | `--bad` | #D70015 | #FF6961 | not eligible, overdue |
 | Highlight | `--hl` | #FF9F0A | #FF9F0A | due within 3 days |
 
+**Outcomes** have one name each everywhere: Moved forward (indigo), Rejected (dark gray), No reply (gray), Waiting (hatched).
+
 **Stages** use one color each, everywhere (board, list, charts): Saved and Rejected gray, Applied blue
 (`--st-applied`), Assessment and Interview indigo (`--st-oa`, `--st-interview`), Offer green (`--st-offer`).
 Charts add `--ch-rej` (rejected, dark gray) and `--ch-none` (no reply, mid gray); "too early to tell" is a hatch,
@@ -63,10 +65,11 @@ numbers cover ("season · rates from 10 decided applications"); it replaces expl
 - **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows separated by inset hairlines. New listings and Applications use the same group.
 - **Score ring**: a solid ring is a measured Fit (the posting was analyzed); a dashed ring is an estimate from the listing alone. The number inside is the one shown in the preview header.
 - **Preview**: opens beside a list; the list keeps its place. J / K move, Esc closes.
-- **Stat tile**: caption, value, one gray line of context. A rate appears only from 10 decided applications; below that the tile shows the count.
+- **Stat tile**: a colored dot and caption, the value, one gray line of context. Tiles in one row add up when they split a whole (Insights › Where you stand). A rate appears only once 10 applications have a result; before that the tile shows the count.
+- **Takeaway line**: one sentence in a soft gray box under the numbers it comes from, saying what to do. One per card at most.
 - **Segmented control** for views (Board / List, 30 days / 90 days / Season); **pop-up buttons** for filters.
 - **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers. The summary line shows the answer, so opening it is optional.
-- **Charts**: bars with exact counts on top, a legend in the same order as the stack, no gridlines beyond the axis, and a "How to read this chart" fold. No pie charts and no dual axes.
+- **Charts**: bars with exact counts on top, a legend in the same order as the stack, three gridlines, and a "How to read this chart" fold. A goal is a dashed line when it fits within twice the tallest bar; otherwise the sentence under the chart names it, so the bars stay readable. No pie charts and no dual axes.
 
 ## Writing
 

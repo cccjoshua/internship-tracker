@@ -2005,14 +2005,6 @@ input[type=number]{min-height:28px}
   .docs-t .dc-st>*+*::before{content:none}
 }
 /* Listing priority is an estimate: an outlined circle with no arc. Fit keeps the coloured arc and its FIT label. */
-.outcomes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.outcomes>div{display:flex;flex-direction:column;gap:2px}
-.outcomes b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.outcomes span{font-size:12px;color:var(--muted)}
-.outcomes .pos b{color:var(--good, var(--tint))}
-@media (max-width:640px){
-  .outcomes{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 details.panel>summary{cursor:pointer;list-style:none}
 details.panel>summary::-webkit-details-marker{display:none}
 details.panel>summary h2{display:inline-flex;align-items:baseline;gap:8px;margin:0}
@@ -2324,17 +2316,9 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
 .strip .si>.ss:nth-child(2){grid-row:2;align-self:center;line-height:28px}
 /* "Nothing due" when there is no number */
 .strip form{grid-column:1/-1}
-.outcomes{gap:0;margin:2px 0 0}
-.outcomes>div{background:none;border-radius:0;padding:4px 16px;border-left:.5px solid var(--line)}
-.outcomes>div:first-child{border-left:0;padding-left:0}
-.outcomes b{line-height:28px}
 @media (max-width:1100px){
   .strip{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   .strip .si:nth-child(3){border-left:0}
-}
-@media (max-width:640px){
-  .outcomes{row-gap:12px}
-  .outcomes>div:nth-child(3){border-left:0;padding-left:0}
 }
 /* Sidebar counts are always secondary grey (Mail, Reminders): urgency is shown on the Dashboard itself. */
 .nav .n.hot{font-weight:400}
@@ -2439,12 +2423,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ins-seg button{all:unset;cursor:pointer;min-height:26px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--ink);display:inline-flex;align-items:center}
 .ins-seg button[aria-pressed="true"]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
 .ins-seg button:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px}
-.ins-kpi{grid-template-columns:repeat(5,minmax(0,1fr))}
-.ins-kpi>div small{font-size:12px;color:var(--muted);margin-top:2px}
-.ins-kpi .dl0{font-variant-numeric:tabular-nums}
 .ins-note{margin:10px 0 0}
-.ins-funnel .frow{grid-template-columns:150px minmax(0,1fr) 120px 170px}
-.ins-funnel .conv{color:var(--muted);font-size:12px;text-align:right}
 .ins-call{margin:12px 0 0;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent);font-size:13px}
 .ins-call b{font-weight:600}
 .chart .prog{stroke:var(--st-oa);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -2467,16 +2446,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ins-tt tbody th{text-align:left;font-weight:400}
 .ins-tt tbody tr:last-child th,.ins-tt tbody tr:last-child td{border-bottom:0}
 .ins-tt tr.lead th,.ins-tt tr.lead td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
-@media (max-width:900px){
-  .ins-kpi{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
-  .ins-kpi>div:nth-child(4){border-left:0;padding-left:0}
-}
 @media (max-width:640px){
-  .ins-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ins-kpi>div:nth-child(3),.ins-kpi>div:nth-child(5){border-left:0;padding-left:0}
-  .ins-kpi>div:nth-child(4){border-left:.5px solid var(--line);padding-left:16px}
-  .ins-funnel .frow{grid-template-columns:110px minmax(0,1fr) auto;row-gap:2px}
-  .ins-funnel .conv{grid-column:1/-1;text-align:left}
   .ins-age .ag{grid-template-columns:96px minmax(0,1fr) 32px}
 }
 /* Watchlist, Contacts */
@@ -2541,13 +2511,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 /* Insights rebuilt for decided applications */
 .omix{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:16px 0 8px}
 .omix span{min-width:3px}
-.omix-l{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted)}
-.omix-l b{color:var(--ink);font-weight:600;margin-left:2px}
-.ins-kpi>div.pos b{color:color-mix(in srgb,var(--st-oa) 72%,var(--ink))}
 .chartbox .stk rect{shape-rendering:crispEdges}
-.ins-plan p{margin:0 0 6px;font-size:15px;line-height:22px;color:var(--ink);text-wrap:pretty}
-.ins-plan p b{font-variant-numeric:tabular-nums}
-.ins-plan .hint{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .fpl-v{font-size:13px;white-space:nowrap}
 .ins-dq .dq-l{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .ins-dq .dq-l li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:10px 0;border-top:.5px solid var(--line)}
@@ -2750,7 +2714,6 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 /* Status glyphs drawn as SF Symbols-style strokes (checkmark, xmark, exclamationmark), never text characters */
 /* A base-resume change is an event, not a warning: neutral ink, not orange */
 .legend i.mk{border-top-color:var(--muted)!important}
-.omix-note{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .chart-why{margin-top:10px}
 .chart-why p{margin:6px 0 0;font-size:13px;color:var(--muted);max-width:72ch}
 /* List rows: straight hairline dividers inset to the text, never the curved top of a rounded row */
@@ -2799,10 +2762,8 @@ div.rv-opts{padding:8px 0}
 .rq-add .rq-i{background:var(--hl-soft);color:var(--warn)}
 .rq-add .rq-s{color:var(--warn)}
 .rs-req{margin-top:14px}
-.ins-kpi .see-season{display:block;margin-top:2px;font-size:12px}
 /* Insights: legend items keep their spacing; KPI tiles align their lines */
-.chart .legend,.omix-l{gap:6px 16px}
-.ins-kpi small{display:block}
+.chart .legend{gap:6px 16px}
 /* Analyze progress (0.20.2): a small ring that turns while postings are read, so a long run is visibly working. */
 .an-spin{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .lsec-ab.busy,.an-btn.busy{opacity:1!important;cursor:progress}
@@ -3022,3 +2983,36 @@ textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
 }
 /* The salary-site line keeps 3:1 against the card in both themes. */
 .jb-grid.one{grid-template-columns:minmax(0,1fr)}
+
+/* Insights › Where you stand: four numbers that add up to the applications sent, each with its outcome color, then one line on what to do. */
+.ins-sum .sm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px}
+.ins-sum .sm-c{display:flex;flex-direction:column;gap:2px;padding:4px 16px;border-left:.5px solid var(--line);min-width:0}
+.ins-sum .sm-c:first-child{border-left:0;padding-left:0}
+.ins-sum .sm-k{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.ins-sum .sm-k i{width:8px;height:8px;border-radius:50%;flex:none}
+.ins-sum .sm-c b{font-size:28px;line-height:34px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.ins-sum .sm-c small{font-size:12px;color:var(--muted)}
+.ins-sum .sm-take{margin:14px 0 0;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent);font-size:13px;line-height:19px;color:var(--ink);text-wrap:pretty}
+.ins-sum .omix{margin:14px 0 0}
+@media (max-width:720px){
+  .ins-sum .sm-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+  .ins-sum .sm-c:nth-child(3){border-left:0;padding-left:0}
+}
+/* Weekly pace: one sentence under the chart instead of a separate Plan card. */
+.chart .pace{margin:10px 0 0;font-size:13px;line-height:19px;color:var(--ink)}
+.chart .pace b{font-variant-numeric:tabular-nums}
+/* Where applications stop: one number column (count · share of the step before). */
+.ins-funnel .frow{grid-template-columns:120px minmax(0,1fr) 84px}
+@media (max-width:720px){.ins-funnel .frow{grid-template-columns:96px minmax(0,1fr) 76px}}
+/* Waiting for a reply: waiting applications in the Applied blue on a pale track; orange past the follow-up mark, red past the close mark. Labels keep one weight. */
+.ins-age .fbar{background:var(--fill-3)}
+.ins-age .fbar span{background:var(--st-applied)}
+.ins-age .ag.due .fbar span{background:var(--hl)}
+.ins-age .ag.old .fbar span{background:var(--bad)}
+.ins-age .ag.due .ag-l,.ins-age .ag.old .ag-l{font-weight:400}
+/* About these numbers › Definitions */
+.ins-def .def-l{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:8px 0 0;font-size:13px}
+.ins-def dt{display:flex;align-items:center;gap:6px;font-weight:600}
+.ins-def dt i{width:8px;height:8px;border-radius:50%}
+.ins-def dd{margin:0;color:var(--muted)}
+

@@ -86,8 +86,10 @@ document.addEventListener('submit', async (e) => {
   toast(sp ? `${company} → ${legal}: ${legalRecords(sp)}` : `${company} → ${legal} saved. Records will be looked up when the local server is running.`, true);
 });
 
-/* ---------- boot ---------- */
-(async () => {
+/* ---------- boot ----------
+   Starts once every script on the page has run (DOMContentLoaded), so studio/ is always registered before boot
+   checks for it, however the files arrive. */
+async function bootApp() {
   $('#kHint').textContent = MOD === '⌘' ? '⌘K' : 'Ctrl K';
   applyTheme(themeNow());
   const { user, feed } = await Store.init();
@@ -108,8 +110,9 @@ document.addEventListener('submit', async (e) => {
   ingestClips();
   backfillFacts();
   window.__iat = { get S() { return S; }, get F() { return F; }, Store }; // for debugging in the console
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp, { once: true }); else bootApp();
 /* A week's bar is a button: Enter or Space opens its applications, like a click. */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && UI.insWeek && e.target.closest && e.target.closest('#weekChart,#wkDetail')) { e.preventDefault(); UI.wkFocus = UI.insWeek; UI.insWeek = ''; render(); return; }
   const g = e.target.closest && e.target.closest('[data-wk]'); if (!g || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-})();

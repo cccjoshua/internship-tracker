@@ -118,8 +118,7 @@ const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa
 function weekSvg(width) {
   const { wk, goalW } = UI.week || { wk: [], goalW: 0 }; if (!wk.length) return '';
   const N = wk.length, last = N - 1, hasR = wk.some((w) => 'r' in w);
-  /* The axis fits the data, not the goal: a goal far above the bars would squash them into the bottom third. */
-  const dmx = Math.max(...wk.map((w) => Math.max(w.c, w.r || 0))), mx = goalW && goalW <= dmx * 1.25 ? Math.max(goalW, dmx) : dmx;
+    const dmx = Math.max(...wk.map((w) => Math.max(w.c, w.r || 0))), mx = goalW && goalW <= Math.max(dmx * 2, 2) ? Math.max(goalW, dmx) : dmx; // the goal line is drawn when it fits within twice the tallest bar; further up it would squash the bars, so the sentence under the chart names it instead
   /* A round top with room above the tallest bar for its number: steps of 1, 2, 5 or 10 (three gridlines). */
   const step = [1, 2, 5, 10, 20, 50].find((s) => s * 2 >= mx * 1.12) || Math.ceil(mx * 1.12 / 2 / 50) * 50, top = Math.max(2, step * 2), goalIn = goalW && goalW <= top;
   const W = Math.max(280, Math.round(width)), H = 170, L = 28, B = 24, T = 16, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;

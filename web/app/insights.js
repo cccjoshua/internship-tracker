@@ -1,14 +1,10 @@
 /* Internship Tracker page · Insights, the degree-level spot check and data cleanup.
    Plain scripts loaded in order (see internship-tracker.html) that share one scope; no build step. */
 'use strict';
-/* ---------- Insights (DESIGN.md §14, rebuilt §20) ----------
-   Read the way an analyst would read a funnel with slow, censored outcomes:
-   - Every sent application has one current outcome: reached an assessment or interview (progress), rejected,
-     no reply after 30 days (or closed without one), or too early to tell (sent under 30 days ago, no reply yet).
-   - Rates use decided applications only (everything except "too early"), so a burst of recent applications does
-     not pull them down, and each rate shows its 95% range (Wilson), which is what a sample this size can tell you.
-   - A rejection is a reply but not progress, so progress is the headline, never "replied".
-   - Reply timing leaves out dates that were estimated (imported records), and says how many it left out. */
+/* ---------- Insights ----------
+   Every sent application has one current outcome: moved forward (an assessment, interview or offer), rejected, no reply
+   (after 30 days, or closed without one), or waiting (sent under 30 days ago, no reply yet). Rates use only applications
+   with a result, so a burst of recent applications does not pull them down. Reply timing leaves out estimated dates. */
 const REPLY_S = ['oa', 'interview', 'offer', 'rejected'], ADV_S = ['oa', 'interview', 'offer'];
 const stageDate = (a, st) => { const h = (a.history || []).filter((x) => x.s === st).map((x) => x.d).sort()[0]; return h || (st === 'applied' ? a.applied || '' : ''); };
 const sentOn = (a) => stageDate(a, 'applied');
@@ -24,11 +20,13 @@ function outcomeOf(a) {
   if (a.status === 'applied' && sentAge(a) < MATURE) return 'early';
   return 'none';
 }
-/* Outcomes (DESIGN.md §27): the one outcome you want is the only hue; a rejection is information, not an error, so it is dark
+/* Outcomes (docs/DESIGN.md › Color): the one outcome you want is the only hue; a rejection is information, not an error, so it is dark
    gray, not red; "too early" is a hatch because it is not an outcome yet. Third field: CSS background; fourth: SVG fill. */
 const HATCH_CSS = 'repeating-linear-gradient(135deg,var(--tertiary) 0 1.5px,var(--surface) 1.5px 4.5px);box-shadow:inset 0 0 0 1px var(--tertiary)';
-const OUTCOMES = [['adv', 'Assessment or interview', 'var(--st-oa)', 'var(--st-oa)'], ['rej', 'Rejected', 'var(--ch-rej)', 'var(--ch-rej)'],
-  ['none', `No reply after ${MATURE} days`, 'var(--ch-none)', 'var(--ch-none)'], ['early', `Too early: sent under ${MATURE} days ago`, HATCH_CSS, 'url(#iat-hatch)']];
+const OUTCOMES = [['adv', 'Moved forward', 'var(--st-oa)', 'var(--st-oa)'], ['rej', 'Rejected', 'var(--ch-rej)', 'var(--ch-rej)'],
+  ['none', 'No reply', 'var(--ch-none)', 'var(--ch-none)'], ['early', 'Waiting', HATCH_CSS, 'url(#iat-hatch)']];
+/* What each outcome means, in one line, for tooltips and the How to read notes. */
+const OUTCOME_HINT = { adv: 'reached an assessment, interview or offer', rej: 'rejected after applying', none: `no reply after ${MATURE} days, or closed without one`, early: `sent under ${MATURE} days ago, no reply yet` };
 const INS_PERIODS = [['30', '30 days'], ['90', '90 days'], ['all', 'Season']];
 function insPeriod() { const k = (S.ui && S.ui.insP) || 'all'; return INS_PERIODS.some(([x]) => x === k) ? k : 'all'; }
 function insStats(A) {
@@ -45,98 +43,102 @@ function insRange(k) {
   return { from: d(N - 1), to: iso(TODAY), prevFrom: d(2 * N - 1), prevTo: d(N) };
 }
 const inRange = (a, f, t) => { const d = sentOn(a); return d && (!f || d >= f) && d <= t; };
-function insDelta(cur, prev, kind) {
-  if (cur === null || prev === null || prev === undefined) return '';
-  const diff = kind === 'rate' ? Math.round((cur - prev) * 100) : kind === 'days' ? Math.round(cur - prev) : cur - prev;
-  if (!diff) return '<span class="dl0">same as before</span>';
-  const up = diff > 0, unit = kind === 'rate' ? ' pts' : kind === 'days' ? (Math.abs(diff) === 1 ? ' day' : ' days') : '';
-  return `<span class="dl0"><span aria-hidden="true">${up ? '↑' : '↓'}</span><span class="sr">${up ? 'up' : 'down'}</span> ${Math.abs(diff)}${unit} vs. previous</span>`;
-}
 const pct0 = (x) => x === null ? '—' : Math.round(x * 100) + '%';
-/* A rate is shown only from this many decided applications; below it the honest answer is "too few to tell" (DESIGN.md §27). */
+/* A rate is shown only once this many applications have a result; below it one reply would swing it. */
 const RATE_MIN_N = 10;
 /* A typical reply time needs at least this many replies; with fewer, one fast or slow reply is the whole answer. */
 const MED_MIN_N = 5;
-/* "0 of 37": with no successes the honest statement is an upper bound (the 95% Wilson upper limit). */
-function rateLine(k, n) {
-  return n ? `${k} of ${n} decided` : 'No decided applications yet';
-}
+/* ---------- Insights page ----------
+   Four cards, in the order a person asks: where do I stand, am I keeping pace, where do applications stop, what is
+   waiting. Every outcome has one name and one color everywhere: Moved forward (indigo), Rejected (dark gray),
+   No reply (gray), Waiting (hatched: not a result yet). Rates appear only from RATE_MIN_N applications with a result. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
   if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application. Mark one as applied from Applications or a job page.</p></div>`;
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
   const c = insStats(cur), p = prev ? insStats(prev) : null, season = insStats(appliedA);
-  const seeSeason = k !== 'all' && season.dec >= RATE_MIN_N ? '<button type="button" class="linkbtn see-season" data-insp="all">See the season ›</button>' : '';
   const seg = `<div class="segctl ins-seg" role="group" aria-label="Period">${INS_PERIODS.map(([x, l]) => `<button type="button" data-insp="${x}" aria-pressed="${x === k}">${l}</button>`).join('')}</div>`;
-  const tile = (v, l, d, tip, cls) => `<div role="listitem" title="${esc(tip)}"${cls ? ` class="${cls}"` : ''}><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
-  /* One bar, four parts: the whole period at a glance, with the counts in the legend. */
-  /* When most of the period is still "too early", a bar of hatching says nothing: draw only what has a result, and say the rest in words. */
-  const mostlyEarly = c.n && c.early > c.n / 2, decN = c.n - c.early, barO = OUTCOMES.filter(([o]) => !(mostlyEarly && o === 'early'));
-  /* A bar of shares needs enough applications behind it: one rejection drawn full width reads as "everything fails". */
-  const barN = mostlyEarly ? decN : c.n, showBar = barN >= RATE_MIN_N;
-  const mix = c.n ? `${showBar ? `<div class="omix" role="img" aria-label="${barO.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${barO.map(([o, l, col]) => c[o] ? `<span style="flex:${c[o]};background:${col}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>` : ''}
-    ${mostlyEarly && decN && showBar ? `<p class="omix-note">The bar shows the ${plural(decN, 'application')} with a result; the other ${c.early} are too early to tell.</p>` : !showBar && c.n ? `<p class="omix-note">${decN ? `${plural(decN, 'application has', 'applications have')} a result so far` : 'No results yet'}${c.early ? `; ${c.early} ${c.early === 1 ? 'is' : 'are'} too early to tell` : ''}. The share bar appears from ${RATE_MIN_N}.</p>` : ''}
-    <div class="legend omix-l">${OUTCOMES.map(([o, l, col]) => `<span><i style="background:${col}"></i>${esc(l)} <b class="mono">${c[o]}</b></span>`).join('')}</div>` : '';
-  const kpis = `<div class="outcomes ins-kpi" role="list">
-    ${tile(c.n, 'sent', p ? insDelta(c.n, p.n) : '', 'Applications marked applied in this period')}
-    ${c.dec >= RATE_MIN_N ? tile(pct0(c.advR), 'advanced', rateLine(c.adv, c.dec) + (p && p.dec >= RATE_MIN_N ? ' · ' + insDelta(c.advR, p.advR, 'rate').replace(/<[^>]+>/g, '') : ''), `Advanced = reached an online assessment or an interview. Of the ${c.dec} decided applications (sent ${MATURE}+ days ago or already answered). The range is the 95% interval for a sample this size.`, c.adv ? 'pos' : '')
-      : tile(c.dec ? c.adv : '—', 'advanced', (c.dec ? `of ${c.dec} decided · rate from ${RATE_MIN_N}` : 'none decided yet') + seeSeason, `Advanced = reached an online assessment or an interview. A rate appears from ${RATE_MIN_N} decided applications (sent ${MATURE}+ days ago or already answered). With fewer, one reply moves it by ${c.dec ? Math.round(100 / c.dec) : 100} points.`)}
-    ${c.dec >= RATE_MIN_N ? tile(pct0(c.rejR), 'rejected', `${c.rej} of ${c.dec} decided`, 'A reply, but not progress')
-      : tile(c.dec ? c.rej : '—', 'rejected', (c.dec ? `of ${c.dec} decided · rate from ${RATE_MIN_N}` : 'none decided yet') + seeSeason, `A rate appears from ${RATE_MIN_N} decided applications.`)}
-    ${tile(c.med === null || c.nWaits < MED_MIN_N ? '—' : Math.round(c.med) + (Math.round(c.med) === 1 ? ' day' : ' days'), 'to a reply, typically', c.nWaits && c.nWaits < MED_MIN_N ? `${plural(c.nWaits, 'reply', 'replies')} so far · too few to tell` : c.nWaits ? `median of ${plural(c.nWaits, 'reply', 'replies')}${c.est ? ` · ${c.est} estimated left out` : ''}` : c.est ? `${c.est} estimated dates left out` : '', 'Median days from applying to the first reply (assessment, interview or rejection). Imported dates that were estimated are left out.')}
-    ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
-    ${mix}`;
-  /* Funnel of progress only (a rejection is not a stage), each step from the one before. */
-  /* Each stage in its own stage colour (docs/DESIGN.md › Color), the same as the board, the list and the weekly chart. */
-  const st = [['Sent', c.n, 'var(--st-applied)'], ['Assessment or further', c.adv, 'var(--st-oa)'], ['Interview', c.iv, 'var(--st-interview)'], ['Offer', c.off, 'var(--st-offer)']];
+  const col = Object.fromEntries(OUTCOMES.map(([o, , bg]) => [o, bg]));
+  const rated = c.dec >= RATE_MIN_N;
+
+  /* Where applications stop: each stage from the one before; the biggest drop (from a stage with 3+) is named once. */
+  const st = [['Sent', c.n, 'var(--st-applied)'], ['Assessment', c.adv, 'var(--st-oa)'], ['Interview', c.iv, 'var(--st-interview)'], ['Offer', c.off, 'var(--st-offer)']];
   let worst = null;
-  const frows = st.map(([l, v, col], i) => {
-    const fromPrev = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-    if (i && st[i - 1][1] >= 3 && fromPrev !== null && (!worst || fromPrev < worst.r)) worst = { r: fromPrev, a: st[i - 1][0], b: l };
-    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${col}"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.n ? ` · ${pct0(v / c.n)} of sent` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pct0(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
-  }).join('');
-  const advice = (w) => w.a === 'Sent' ? 'This is the resume screen: aim at stronger fits, tailor to the required skills, apply in the first week, and look for referrals.' : w.b === 'Interview' ? 'Assessments are where they stop: practice timed problems for your tracks.' : w.b === 'Offer' ? 'Interviews are where they stop: a mock interview for your track may help.' : '';
-  const funnel = `<section class="panel"><h2>Where applications stop <small>${label.toLowerCase()} · ${plural(c.n, 'application')} sent</small></h2>
-    ${c.n ? `<div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} do not move on${c.early && worst.a === 'Sent' ? ` (${c.early} still too early to tell)` : ''}. ${advice(worst)}</p>` : ''}` : '<p class="empty">No applications sent in this period.</p>'}</section>`;
-  /* Cohorts: each week's applications, coloured by what has happened to them since. Pace and results in one chart. */
+  st.forEach(([l, v], i) => { if (!i) return; const pr = st[i - 1][1]; if (pr >= 3) { const r = v / pr; if (!worst || r < worst.r) worst = { r, a: st[i - 1][0], b: l }; } });
+  const advice = (w) => !w ? '' : w.a === 'Sent' ? 'Most applications stop at the resume screen: aim at stronger fits, use the posting’s required skills, apply in the first week and look for referrals.'
+    : w.a === 'Assessment' ? 'Most stop at the assessment: practice timed problems for your tracks.' : 'Most stop at the interview: a mock interview for your track may help.';
+
+  /* 1. Summary: four numbers that add up to the applications sent, and one line on what to do. */
+  const cell = (o, n, l, sub) => `<div role="listitem" class="sm-c"><span class="sm-k"><i style="background:${col[o] || 'var(--st-applied)'}" aria-hidden="true"></i>${l}</span><b class="mono">${n}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const ofResult = (n) => rated ? `${pct0(n / c.dec)} of those with a result` : '';
+  const takeaway = !c.n ? 'No applications sent in this period.'
+    : worst && worst.r < 1 && c.dec >= 3 ? advice(worst)
+    : !c.dec ? `Results start to arrive about ${MATURE} days after you apply.`
+    : !rated ? `Rates appear once ${RATE_MIN_N} applications have a result (now ${c.dec}).`
+    : c.adv ? `${pct0(c.advR)} of applications with a result moved forward.` : 'None has moved forward yet: aim at stronger fits and look for referrals.';
+  const reply = c.nWaits >= MED_MIN_N && c.med !== null ? ` Replies usually come within ${Math.round(c.med)} days.` : '';
+  const summary = `<section class="panel ins-sum" aria-labelledby="insSumH"><h2 id="insSumH">Where you stand <small>${label.toLowerCase()}${p ? ` · ${c.n - p.n === 0 ? 'same as the ' + k + ' days before' : `${Math.abs(c.n - p.n)} ${c.n > p.n ? 'more' : 'fewer'} than the ${k} days before`}` : ''}</small></h2>
+    <div class="sm-grid" role="list">
+      ${cell('sent', c.n, 'Sent', '')}
+      ${cell('adv', c.adv, 'Moved forward', ofResult(c.adv) || 'assessment, interview or offer')}
+      ${cell('rej', c.rej + c.none, 'Did not move on', ofResult(c.rej + c.none) || `${c.rej} rejected · ${c.none} no reply`)}
+      ${cell('early', c.early, 'Waiting', `under ${MATURE} days, no reply yet`)}
+    </div>
+    ${c.n >= RATE_MIN_N ? `<div class="omix" role="img" aria-label="${OUTCOMES.map(([o, l]) => `${l}: ${c[o]}`).join(', ')}">${OUTCOMES.map(([o, l, bg]) => c[o] ? `<span style="flex:${c[o]};background:${bg}" title="${esc(l)}: ${c[o]}"></span>` : '').join('')}</div>` : ''}
+    <p class="sm-take">${esc(takeaway)}${reply}</p></section>`;
+
+  /* 2. Pace: applications per week, colored by what happened to them, against the weekly goal; then the next 4 weeks. */
   const W = 12, start = weekStart(); start.setDate(start.getDate() - 7 * (W - 1));
   const wk = Array.from({ length: W }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + 7 * i); return { d, c: 0, seg: { adv: 0, rej: 0, none: 0, early: 0 } }; });
-  const wi = (s) => { const d = parse(s); if (!d) return -1; const i = Math.floor((d - start) / (7 * 864e5)); return i >= 0 && i < W ? i : -1; };
+  const wi = (s2) => { const d = parse(s2); if (!d) return -1; const i = Math.floor((d - start) / (7 * 864e5)); return i >= 0 && i < W ? i : -1; };
   for (const a of appliedA) { const i = wi(sentOn(a)); if (i >= 0) { wk[i].c++; wk[i].seg[outcomeOf(a)]++; (wk[i].apps = wk[i].apps || []).push(a); } }
-  /* Changes worth comparing before and after: each day a base resume was saved (Documents). */
   const marks = []; for (const ev of (HOOKS.changeEvents ? HOOKS.changeEvents() : [])) { const i = wi(ev.d); if (i < 0) continue; const m = marks.find((x) => x.i === i); if (m) { if (!m.what.includes(ev.what)) m.what.push(ev.what); } else marks.push({ i, d: ev.d, what: [ev.what] }); }
   const selKey = UI.insWeek && wk.some((w) => iso(w.d) === UI.insWeek && w.c) ? UI.insWeek : '';
-  UI.week = { wk, goalW: Math.max(0, +S.settings.weeklyGoal || 0), stacked: true, marks, sel: selKey };
-  const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), prev4 = wk.slice(-8, -4).reduce((t, w) => t + w.c, 0);
-  const activity = `<section class="panel chart"><h2>Applications by week sent <small>last 12 weeks · ${last4} in the last 4 weeks${prev4 || last4 ? ` (${prev4} in the 4 before)` : ''}</small></h2>
+  const goalW = Math.max(0, +S.settings.weeklyGoal || 0);
+  UI.week = { wk, goalW, stacked: true, marks, sel: selKey };
+  const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), pace = Math.round(last4 / 4 * 10) / 10, next = Math.round(pace * 4);
+  const ahead = season.dec >= RATE_MIN_N && season.adv ? ` At your season rate that means about <b>${Math.round((next + season.early) * season.advR)}</b> more assessments or interviews.` : '';
+  const paceLine = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace, about <b>${next}</b> more in the next 4 weeks.${ahead}`;
+  const activity = `<section class="panel chart"><h2>Weekly pace <small>applications sent per week · last 12 weeks</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}${UI.week.goalW ? (UI.week.goalW <= Math.max(...wk.map((w) => w.c)) * 1.25 ? `<span><i class="dash"></i>Goal ${UI.week.goalW}/week</span>` : `<span class="sub">Goal ${UI.week.goalW}/week, above this scale</span>`) : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
-    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications, colored by what has happened to them since; select a bar to see them. The heights are exact counts. The colors are not final until an application is ${MATURE} days old, so recent weeks are mostly hatched “too early”: read results from the older weeks${marks.length ? '. A ▼ marks a base resume change; weeks before and after it differ in more than the resume (season, which roles), so treat a difference as a hint, not proof' : ''}.</p></details>`}</section>`;
-  /* Waiting for a reply, by age: what to follow up on and what to close. */
+    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, bg]) => `<span><i style="background:${bg}"></i>${esc(l)}</span>`).join('')}${goalW && goalW <= Math.max(2, 2 * Math.max(...wk.map((w) => w.c))) ? `<span><i class="dash"></i>Goal ${goalW} a week</span>` : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    <p class="pace">${paceLine}</p>
+    ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications; select a bar to see them. Colors show what happened since: ${OUTCOMES.map(([o, l]) => `${l.toLowerCase()} = ${OUTCOME_HINT[o]}`).join('; ')}. Recent weeks are mostly “waiting”, so read results from the older weeks${marks.length ? '. A ▼ marks a base resume change; treat a difference before and after it as a hint, not proof' : ''}.</p></details>`}</section>`;
+
+  /* 3. Where applications stop: count and the share of the stage before, one number each. */
+  const frows = st.map(([l, v, bg], i) => {
+    const pr = i ? st[i - 1][1] : null, r = i && pr ? v / pr : null;
+    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${bg}"></span>` : ''}</div><span class="num"><b>${v}</b>${i ? ` · ${r === null ? '—' : pct0(r)}` : ''}</span></div>`;
+  }).join('');
+  const funnel = c.n && st.slice(1).some(([, v]) => v) ? `<section class="panel"><h2>Where applications stop <small>each step as a share of the step before</small></h2>
+    <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} do not move on${c.early && worst.a === 'Sent' ? `, with ${c.early} still waiting` : ''}.</p>` : ''}</section>` : '';
+
+  /* 4. Waiting for a reply, by age, cut at your own follow-up and close marks. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
-  const age = (a) => sentAge(a);
-  /* Buckets cut at your own marks: follow up after followUpDays, close as No response after staleDays. */
   const ql = quietLimit(), fuD = Math.min(fu, ql - 1);
-  const buckets = [['0–7 days', 0, 7], [`8–${fuD} days`, 8, fuD], [`${fuD + 1}–${ql - 1} days`, fuD + 1, ql - 1], [`${ql}+ days`, ql, 1e9]].filter(([, lo, hi]) => hi >= lo).map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => age(a) >= lo && age(a) <= hi).length }));
-  const wmax = Math.max(1, ...buckets.map((b) => b.n)), dueFu = waitA.filter((a) => age(a) >= fu && !(a.followLog || []).length).length, old = waitA.filter((a) => age(a) >= quietLimit()).length;
-  const all = insStats(appliedA);
-  const waiting = `<section class="panel"><h2>Waiting for a reply <small>${plural(waitA.length, 'open application')} · by days since you applied${all.med !== null ? ` · replies usually come within ${Math.round(all.med)} days` : ''}</small></h2>
+  const buckets = [['0–7 days', 0, 7], [`8–${fuD} days`, 8, fuD], [`${fuD + 1}–${ql - 1} days`, fuD + 1, ql - 1], [`${ql}+ days`, ql, 1e9]].filter(([, lo, hi]) => hi >= lo).map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => sentAge(a) >= lo && sentAge(a) <= hi).length }));
+  const wmax = Math.max(1, ...buckets.map((b) => b.n)), dueFu = waitA.filter((a) => sentAge(a) >= fu && !(a.followLog || []).length).length, old = waitA.filter((a) => sentAge(a) >= ql).length;
+  const waiting = `<section class="panel"><h2>Waiting for a reply <small>${plural(waitA.length, 'open application')} · by days since you applied</small></h2>
     ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo >= ql ? ' old' : b.lo > fuD ? ' due' : ''}" title="${b.lo >= ql ? 'Past your close-as-No-response mark' : b.lo > fuD ? 'Past your follow-up mark' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
-    <div class="row ins-acts">${dueFu ? `<span class="sub">${plural(dueFu, 'application')} past your ${fu}-day follow-up mark with no follow-up logged.</span><a class="btn sm" href="#dashboard">Follow up on the Dashboard</a>` : '<span class="sub">Nothing past your follow-up mark.</span>'}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
+    <div class="row ins-acts">${dueFu ? `<span class="sub">${plural(dueFu, 'application')} past your ${fu}-day follow-up mark.</span><a class="btn sm" href="#dashboard">Follow up</a>` : '<span class="sub">Nothing past your follow-up mark.</span>'}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
     : '<p class="empty">Nothing waiting: every application has a reply or is closed.</p>'}</section>`;
+
   return `<div class="ins-page">
-    <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Applications sent ${fmt(R0.from)} – ${fmt(R0.to)}, compared with the ${k} days before`}</span><span class="grow"></span><button type="button" class="btn sm" data-action="ins-print" title="Print or save as PDF, for a career advisor or mentor">Export PDF</button></div>
+    <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Sent ${fmt(R0.from)} – ${fmt(R0.to)}`}</span><span class="grow"></span><button type="button" class="btn sm" data-action="ins-print" title="Print or save as PDF, for a career advisor or mentor">Export PDF</button></div>
     <p class="print-only ins-print-h">Internship Tracker · Insights · ${esc(label)} · ${fmt(iso(TODAY))}</p>
     ${offerCompare()}
-    <section class="panel"><h2>Results <small>${label.toLowerCase()} · rates count applications sent ${MATURE}+ days ago or already answered</small></h2>${kpis}</section>
+    ${summary}
     ${activity}
+    ${funnel}
     ${waiting}
-    ${planPanel(appliedA)}
-    ${st.slice(1).some(([, v]) => v) ? funnel : ''}
-    <details class="panel ins-about"><summary><h2>About these numbers <small>data gaps and the raw data for your own analysis</small></h2></summary>
-      <div class="ins-about-b">${dataQualityPanel(appliedA)}
-      <section class="panel ins-raw"><h2>Raw data <small>one row per sent application, the fields these charts use</small></h2>
+    <details class="panel ins-about"><summary><h2>About these numbers <small>definitions, data gaps and the raw data</small></h2></summary>
+      <div class="ins-about-b">
+      <section class="panel ins-def"><h2>Definitions</h2><dl class="def-l">${OUTCOMES.map(([o, l, bg]) => `<dt><i style="background:${bg}" aria-hidden="true"></i>${l}</dt><dd>${OUTCOME_HINT[o]}</dd>`).join('')}
+        <dt>Rates</dt><dd>shown once ${RATE_MIN_N} applications have a result, so one reply does not swing them; waiting applications are left out</dd>
+        <dt>Reply time</dt><dd>the middle value of days from applying to the first reply, once there are ${MED_MIN_N} replies; estimated dates from imports are left out${season.est ? ` (${season.est} now)` : ''}</dd></dl></section>
+      ${dataQualityPanel(appliedA)}
+      <section class="panel ins-raw"><h2>Raw data <small>one row per sent application</small></h2>
         <p class="sub">For your own analysis in Python, R or a spreadsheet: outcome, dates, days to the first reply, track, source, referral, tailoring and Fit. Dates you did not record stay empty; estimated reply dates are flagged.</p>
         <div class="row"><button type="button" class="btn sm" data-action="ins-csv">Download data (.csv)</button></div></section></div></details>
   </div>`;
@@ -146,7 +148,7 @@ function weekDetail(w) {
   if (!w || !w.apps) return '';
   const end = new Date(w.d); end.setDate(end.getDate() + 6);
   const oc = Object.fromEntries(OUTCOMES.map(([o, l, col]) => [o, [l, col]]));
-  const short = { adv: 'Assessment or interview', rej: 'Rejected', none: 'No reply', early: 'Too early' };
+  const short = { adv: 'Moved forward', rej: 'Rejected', none: 'No reply', early: 'Waiting' };
   const rows = w.apps.slice().sort((x, y) => sentOn(x).localeCompare(sentOn(y))).map((a) => { const o = outcomeOf(a), v = eligOf(a), t = tailoredOf(a);
     return `<tr><td class="co"><button type="button" data-open="${a.id}" title="Open ${esc(a.company)}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}</span></td>
       <td>${a.track ? `<span class="chip tag">${esc(a.track)}</span>` : '<span class="na-s">—</span>'}</td>
@@ -156,22 +158,6 @@ function weekDetail(w) {
       <td><span class="oc-t"><i style="background:${oc[o][1]}" aria-hidden="true"></i>${short[o]}</span></td></tr>`; }).join('');
   return `<div class="wk-detail" id="wkDetail"><div class="wk-h"><b>Week of ${fmt(iso(w.d))}</b><span class="sub">${plural(w.c, 'application')} sent ${fmt(iso(w.d))} – ${fmt(iso(end))}</span><span class="grow"></span><button type="button" class="btn sm ghost" data-wk-close>Done</button></div>
     <div class="tscroll"><table class="calib wk-t"><thead><tr><th scope="col">Company · Role</th><th scope="col">Track</th><th scope="col">Fit</th><th scope="col">Resume</th><th scope="col">Sent</th><th scope="col">Outcome</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-}
-/* Plan: what the current pace and rate add up to over the next four weeks, and how much the rate can be trusted. */
-function planPanel(appliedA) {
-  const s = insStats(appliedA); if (s.n < 5) return '';
-  const start = weekStart(); start.setDate(start.getDate() - 21);
-  const last4 = appliedA.filter((a) => { const d = parse(sentOn(a)); return d && d >= start; }).length, pace = Math.round(last4 / 4 * 10) / 10;
-  const goalW = +S.settings.weeklyGoal || 0, next = Math.round(pace * 4);
-  const expect = (n, r) => Math.round(n * r);
-  const line1 = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace: about <b>${next}</b> more in the next 4 weeks${s.early ? `, plus ${s.early} still too early to tell` : ''}.`;
-  const line2 = !s.dec ? 'Your first results arrive about a month after you start applying.'
-    : s.dec < RATE_MIN_N ? `${plural(s.dec, 'application has', 'applications have')} been decided so far (${s.adv} reached an assessment or interview). A projection appears from ${RATE_MIN_N}, when one reply no longer swings the rate.`
-    : s.adv ? `At your season rate (${pct0(s.advR)}), those ${next + s.early} would bring about <b>${expect(next + s.early, s.advR)}</b> assessments or interviews. With ${s.dec} decided applications, treat that as a rough guide.`
-    : `Across the season, none of ${s.dec} decided applications has reached an assessment yet. Sending more of the same alone is unlikely to change that: aim at stronger fits, tailor to the required skills and look for referrals.`;
-  const need = s.dec >= RATE_MIN_N && s.adv && s.advR ? Math.ceil(3 / s.advR) : null;
-  return `<section class="panel ins-plan"><h2>Plan <small>next 4 weeks · pace from the last 4 weeks, rate from the whole season (${plural(s.dec, 'decided application')})</small></h2>
-    <p>${line1}</p><p>${line2}</p>${need ? `<p class="hint">For 3 interviews at your current rate you would need about ${need} decided applications in total.</p>` : ''}</section>`;
 }
 /* Data check: the gaps that make the numbers above less accurate, each with a way to fix it. */
 function dataQualityPanel(appliedA) {

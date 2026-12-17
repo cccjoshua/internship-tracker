@@ -2,6 +2,15 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.1 · Insights anyone can read (Dec 18, 2026)
+
+- Insights is four cards: **Where you stand** (sent, moved forward, did not move on, waiting: four numbers that add up, and one line on what to do), **Weekly pace** (the chart, the goal and the next four weeks in one sentence), **Where applications stop** (one share per step) and **Waiting for a reply**.
+- One name per outcome everywhere: Moved forward, Rejected, No reply, Waiting. "Decided" and "too early to tell" are gone; definitions moved under *About these numbers*.
+- The separate Plan card and the Results row of five tiles were folded into the summary and the pace sentence.
+- Waiting-for-a-reply bars are Applied blue on a pale track (orange past your follow-up mark, red past your close mark), so a 1 and a 0 no longer look alike.
+- The phone shows the summary as a 2 × 2 grid.
+- Fix: the page now starts after every script has loaded. On a slow load the app could start before the Profile and job-page code had arrived, and Profile stayed on "Loading your profile…".
+
 ## 1.0 · Focus (Dec 17, 2026)
 
 I cut what I could not defend in an interview.
