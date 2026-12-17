@@ -200,7 +200,7 @@ R.dashboard = () => {
   /* Row actions are never filled (DESIGN.md §6); the queue order already puts the next action first. */
   const topPanel = picks.length ? `<ul class="tmatch">${shownQ.map((x) => qli(x)).join('')}</ul>
     <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue ›</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
-    : `<p class="empty">Nothing queued. Save listings you want to apply to, or check New listings after the next refresh.</p>`;
+    : `<p class="empty">Nothing queued: no saved jobs and no strong new listings today.</p><div class="panel-foot"><a class="btn sm plain" href="#inbox">Browse New listings ›</a></div>`;
   const fst = [['applied', 'Sent'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer']];
   const fc = fst.map(([s]) => A.filter((a) => reached(a, s)).length), base = Math.max(fc[0], 1);
   const funnel = fst.map(([s, l], i) => `<div class="frow${fc[i] ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${fc[i] ? `<span style="width:${Math.max(3, fc[i] / base * 100)}%"></span>` : ''}</div><span class="num"><b>${fc[i]}</b>${i && fc[i] ? ` · ${Math.round(fc[i] / base * 100)}%` : ''}</span></div>`).join('');
@@ -247,7 +247,7 @@ R.dashboard = () => {
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${quietLimit()}+ days. Closing the ones you have given up on keeps your rates honest.`, action: 'cleanup', label: 'Clean up' });
   const tidyList = tidy.length ? `<h3 class="att-h">To tidy up</h3><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul>` : '';
   const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? `next 7 days · follow up after ${S.settings.followUpDays} quiet days` : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
-    : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2></section>`;
+    : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2><p class="empty">Deadlines, interviews and next steps show here a week ahead; a follow-up shows ${S.settings.followUpDays || 14} quiet days after you apply.</p></section>`;
   if (!A.length) return `<div class="dashwrap">${strip}<div class="dash v2">
     <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
     <section class="panel a-att"><h2>Get started</h2><ol class="start-l">

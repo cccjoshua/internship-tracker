@@ -88,12 +88,13 @@ R.insights = () => {
     ${tile(c.early, 'too early to tell', c.early ? `sent under ${MATURE} days ago` : '', `Applied under ${MATURE} days ago and no reply yet. They join the rates once they are ${MATURE} days old or get a reply.`)}</div>
     ${mix}`;
   /* Funnel of progress only (a rejection is not a stage), each step from the one before. */
-  const st = [['Sent', c.n], ['Assessment or further', c.adv], ['Interview', c.iv], ['Offer', c.off]];
+  /* Each stage in its own stage colour (docs/DESIGN.md › Color), the same as the board, the list and the weekly chart. */
+  const st = [['Sent', c.n, 'var(--st-applied)'], ['Assessment or further', c.adv, 'var(--st-oa)'], ['Interview', c.iv, 'var(--st-interview)'], ['Offer', c.off, 'var(--st-offer)']];
   let worst = null;
-  const frows = st.map(([l, v], i) => {
+  const frows = st.map(([l, v, col], i) => {
     const fromPrev = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
     if (i && st[i - 1][1] >= 3 && fromPrev !== null && (!worst || fromPrev < worst.r)) worst = { r: fromPrev, a: st[i - 1][0], b: l };
-    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.n ? ` · ${pct0(v / c.n)} of sent` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pct0(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
+    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${col}"></span>` : ''}</div><span class="num"><b>${v}</b>${i && c.n ? ` · ${pct0(v / c.n)} of sent` : ''}</span><span class="num conv">${i > 1 ? (fromPrev === null ? '—' : pct0(fromPrev) + ' from ' + st[i - 1][0].toLowerCase().replace(' or further', '')) : ''}</span></div>`;
   }).join('');
   const advice = (w) => w.a === 'Sent' ? 'This is the resume screen: aim at stronger fits, tailor to the required skills, apply in the first week, and look for referrals.' : w.b === 'Interview' ? 'Assessments are where they stop: practice timed problems for your tracks.' : w.b === 'Offer' ? 'Interviews are where they stop: a mock interview for your track may help.' : '';
   const funnel = `<section class="panel"><h2>Where applications stop <small>${label.toLowerCase()} · ${plural(c.n, 'application')} sent</small></h2>

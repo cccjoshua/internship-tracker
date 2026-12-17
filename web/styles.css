@@ -49,6 +49,7 @@ textarea.auto{overflow:hidden}
 .btn svg{width:16px;height:16px}
 .banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 12px;border-radius:var(--r);color:var(--muted);font-size:13px}
 .banner b{color:var(--ink);font-weight:600}
+/* chips */
 .chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;white-space:nowrap;background:color-mix(in srgb,var(--c,var(--faint)) 11%,transparent);color:color-mix(in srgb,var(--c,var(--muted)) 72%,var(--ink))}
 .chip.tag{--c:var(--muted)}
 .chip.st::before{content:"";width:6px;height:6px;border-radius:50%}
@@ -76,6 +77,7 @@ textarea.auto{overflow:hidden}
 .prio i:nth-child(3){height:12px}
 .eff{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;white-space:nowrap;vertical-align:1px}
 .eff.now{background:color-mix(in srgb,var(--good) 12%,transparent);color:color-mix(in srgb,var(--good) 72%,var(--ink))}
+/* dashboard */
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .kpi{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
 .kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:400}
@@ -150,6 +152,7 @@ textarea.auto{overflow:hidden}
 .tmatch .what{all:unset;cursor:pointer;min-width:0}
 .tmatch .what b{font-weight:600}
 .tmatch .what>span{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* board */
 .board{display:flex;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
 .col{transition:background .15s}
 .col.collapsed{flex:0 0 150px;min-width:150px;min-height:0}
@@ -172,16 +175,19 @@ textarea.auto{overflow:hidden}
 @media (hover:none){
   .card .move{display:block}
 }
+/* saved items in the queue */
 .qbadge{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text)}
 .tmatch li.qsaved .what b{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden}
 .tmatch .what span .due,.tmatch .what span .dl{display:inline}
 .card .qacts{display:flex;align-items:center}
+/* stage filter */
 .stagef{display:inline-flex;flex-wrap:wrap}
 .stagef button{all:unset;cursor:pointer;font-weight:400}
 .stagef button:hover{border-color:var(--line-strong)}
 .stagef button[aria-pressed="true"]{border-color:var(--accent)}
 .stagef button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stagef .c{font-family:var(--f-mono);font-size:12px;margin-left:4px}
+/* list sections */
 .tsecs{display:flex;flex-direction:column;gap:14px}
 .tsec{display:flex;flex-direction:column;gap:8px}
 .tsec-h{all:unset;cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:2px;font-size:13px;font-weight:600}
@@ -196,8 +202,10 @@ textarea.auto{overflow:hidden}
 td.sc-c{width:56px}
 td.acts-c{width:1%;white-space:nowrap}
 td.acts-c .mini{justify-content:flex-end;flex-wrap:nowrap}
+/* layout toggle */
 .segctl{display:inline-flex}
 .segctl a{text-decoration:none}
+/* table */
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--muted);font-size:13px}
 .toolbar .grow{margin-right:auto}
 .switch{display:inline-flex;align-items:center;cursor:pointer}
@@ -252,6 +260,7 @@ td.vi{text-align:center}
 .dl.hot{color:var(--bad);font-weight:600}
 .more{all:unset;cursor:pointer;padding:9px 14px;border-top:1px solid var(--line);font-weight:400;font-size:13px}
 .more:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* listings */
 .inbox-head{display:flex;color:var(--muted);font-size:13px}
 .inbox-head p{margin:0;margin-right:auto}
 .inbox-head .sub{font-size:12px}
@@ -299,6 +308,7 @@ td.vi{text-align:center}
 .lrow.sel .lacts{visibility:hidden}
 .selbar .hint{display:block;font-weight:400;font-size:12px;color:var(--faint)}
 .selsep{width:1px;align-self:stretch;background:var(--line);margin:0 2px}
+/* preview panel */
 .peek{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);z-index:12;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow);overflow-y:auto;overscroll-behavior:contain;padding:18px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;animation:pk-in .14s ease-out}
 @keyframes pk-in{
   from{transform:translateX(16px);opacity:.4}
@@ -370,6 +380,7 @@ td.vi{text-align:center}
 .add{color:var(--warn)}
 .selbar{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-top:12px;background:var(--surface);border:1px solid var(--accent);border-radius:var(--r);box-shadow:var(--shadow)}
 .selbar .grow{margin-right:auto;font-weight:400}
+/* settings */
 .settings{display:grid;align-items:start}
 .stoc{position:sticky;display:flex;flex-direction:column;font-size:13px}
 .stoc a{text-decoration:none}
@@ -409,6 +420,7 @@ td.vi{text-align:center}
 .calib tbody tr:hover td{background:none}
 .copy{display:flex;gap:6px}
 .copy input{flex:1;font-family:var(--f-mono);font-size:12px}
+/* drawer */
 .scrim{position:fixed;inset:0;z-index:20}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--surface);box-shadow:var(--shadow);z-index:21;overflow-y:auto;padding-top:max(20px,env(safe-area-inset-top,0px));padding-bottom:max(24px,env(safe-area-inset-bottom,0px));padding-left:22px;padding-right:max(22px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
 .drawer h2{margin:0;font-size:17px;letter-spacing:-.01em}
@@ -435,6 +447,7 @@ td.vi{text-align:center}
 .timeline input{padding:4px 8px;font-size:12px;font-family:var(--f-mono)}
 .dfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:14px;margin-top:auto;position:sticky;bottom:calc(-1*max(24px,env(safe-area-inset-bottom,0px)));background:var(--surface);padding-bottom:4px}
 .dfoot .spacer{margin-right:auto}
+/* dialogs */
 dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .modal{width:min(560px,calc(100% - 32px));max-height:calc(100% - 48px)}
 .modal .mbody{display:flex;flex-direction:column;gap:14px}
@@ -457,6 +470,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .toast .tbtn:hover{opacity:.9}
 .toast .tkey{font-size:12px;opacity:.65}
 .toast .tbtn:focus-visible{outline:2px solid var(--bg)}
+/* studio: profile, job details, resume */
 .warn-t{color:var(--warn);font-weight:600}
 .pos{color:var(--good);font-weight:600}
 .neg{color:var(--bad);font-weight:600}
@@ -497,6 +511,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .pf-sk{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) auto auto;gap:6px}
 .pf-tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field.inline{flex-direction:row;align-items:center;gap:6px}
+/* job page */
 .jb{display:flex;flex-direction:column;gap:14px}
 .jb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:-6px}
 .jb-head .row{justify-content:flex-end;margin-left:auto}
@@ -505,6 +520,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .linkbtn{all:unset;cursor:pointer;font-size:12px;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;align-self:flex-start;border-radius:3px}
 .linkbtn:hover{color:var(--ink)}
 .linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* stepper */
 .jsteps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .jsteps a{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--surface);text-decoration:none;color:var(--ink);min-width:0;height:100%;box-sizing:border-box;position:relative}
 .jsteps a:hover{border-color:var(--line-strong)}
@@ -527,6 +543,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .jsteps .stx{display:flex;flex-direction:column;min-width:0}
 .jsteps .stx b{font-weight:600}
 .jsteps .stx small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* step 1 */
 .step-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:16px 28px;align-items:center;padding:20px}
 .sh-main{display:flex;flex-direction:column;gap:8px}
 .sh-main .sub{margin:0;font-size:13px;color:var(--muted)}
@@ -535,6 +552,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .gets li span{color:var(--muted);font-size:12px}
 .sh-act{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px}
 .sh-act .sub{font-size:12px;color:var(--faint)}
+/* verdict */
 .verdict{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 18px;align-items:center}
 .verdict>.ring{width:56px;height:56px}
 .verdict>.ring span{width:46px;height:46px;font-size:15px}
@@ -549,6 +567,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .vd-checks li.bad{color:var(--bad)}
 .vd-next{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .vd-next .sub{font-size:12px;color:var(--faint)}
+/* step 2 and 3 starts */
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .choice{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line)}
 .choice.rec{border-color:var(--accent)}
@@ -565,6 +584,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .lt-emph summary .hint{font-weight:400}
 .lt-emph .checks{margin-top:8px}
 .stepnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* step 4 */
 .apply{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
 .apply-main{display:flex;flex-direction:column;gap:16px;min-width:0}
 .kit-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -606,6 +626,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .ev-q{display:block;font-size:12px;color:var(--faint);border-left:2px solid var(--line);padding-left:8px;quotes:"“""”"}
 .jb-ul{margin:6px 0 0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:3px}
 .jb-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}
+/* resume studio */
 .rs-bar{gap:8px 10px}
 .rs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .rs-sticky{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px}
@@ -661,9 +682,11 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 @media (max-width:760px){
   .prov{grid-template-columns:minmax(0,1fr)}
 }
+/* job tabs */
 .tb-n{font-family:var(--f-mono);font-size:12px;padding:0 6px;border-radius:999px;background:var(--sunk);color:var(--muted)}
 .tb-n.b1{background:var(--accent);color:var(--accent-ink)}
 .tb-n.b2{background:var(--accent-soft);color:var(--accent-text)}
+/* checklists */
 .checks-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface)}
 .checks-box>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}
 .checks-box>summary .sub{margin-left:auto;font-size:12px;color:var(--faint)}
@@ -675,11 +698,13 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .ck li.no .ck-i{background:var(--hl-soft);color:var(--warn)}
 .ck li.ok>span:last-child{color:var(--muted)}
 #rsChecks,#ltChecks{display:block}
+/* cover letter */
 .lt-form{display:flex;flex-direction:column;gap:12px}
 .panel.inset{margin:0}
 .lt-ps .rb textarea{min-height:64px}
 .pf-samples{display:flex;flex-direction:column;gap:8px}
 .pf-sample{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+/* declutter: secondary controls appear on hover or keyboard focus (always on touch screens) */
 @media (hover:hover){
   .rb .rb-acts .btn,.pt .pt-acts .btn,.pt .pt-id,.rs-ent>.row .btn:not([data-rsa^="addb"]){opacity:0;transition:opacity .12s}
   .rb:hover .rb-acts .btn,.rb:focus-within .rb-acts .btn,.rb-acts .btn.on,.pt:hover .pt-acts .btn,.pt:focus-within .pt-acts .btn,.pt:hover .pt-id,.pt:focus-within .pt-id,.rs-ent:hover>.row .btn,.rs-ent:focus-within>.row .btn{opacity:1}
@@ -779,10 +804,21 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink)}
 .dlpair button{all:unset;cursor:pointer;padding:4px 10px;font-weight:400}
 .dlpair button:focus-visible{outline-offset:-2px}
 :root{--bg:#F5F5F7;--surface:#FFFFFF;--sunk:#F0F0F3;--fill:rgba(120,120,128,.12);--fill-2:rgba(120,120,128,.18);--fill-3:rgba(120,120,128,.08);--ink:#1D1D1F;--muted:#5E5E63;--faint:#6A6A6F;--line:#E0E0E0;--line-strong:#C7C7CC;--hair:rgba(0,0,0,.08);--accent:#0066CC;--accent-ink:#FFFFFF;--accent-soft:#E8F1FB;--accent-text:#0066CC;--link:#0066CC;--st-saved:#6E6E73;--st-applied:#0066CC;--st-oa:#5856D6;--st-interview:#5856D6;--st-offer:#1E7A34;--st-rejected:#6E6E73;--st-withdrawn:#6E6E73;--good:#1E7A34;--bad:#D70015;--hl:#FF9F0A;--hl-soft:#FFF1DC;--bad-soft:var(--fill);--track:#E8E8ED;--tertiary:#86868B;--ch-rej:#48484A;--ch-none:#86868B;--card-shadow:0 0 0 1px rgba(0,0,0,.08);--lift-shadow:0 0 0 .5px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.08);--shadow:0 0 0 .5px rgba(0,0,0,.06), 0 18px 50px rgba(0,0,0,.18);--material:rgba(246,246,248,.78);--material-strong:rgba(255,255,255,.82);--blur:saturate(180%) blur(24px);--f-ui:-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Helvetica Neue", "PingFang TC", "Hiragino Sans", system-ui, sans-serif;--f-mono:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;--f-round:"SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;--f-code:ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;--r:18px;--r-row:11px;--r-ctl:8px;--ease:cubic-bezier(.25,.1,.25,1)}
+/* System backgrounds and labels */
+/* Accent = Apple blue (the darker web blue keeps 4.5:1 for text) */
+/* System blue for tints, selection and focus (never for text on white: 4.0:1). --accent is the filled-button blue (4.7:1 with white). */
+/* Application stages: grey → blue → indigo → purple → green, like system colours */
+/* Status: Apple system colors (accessible variants where the default misses 4.5:1). One accent (blue) carries every action and every strong score; orange is only for warnings, and always comes with a "!" or a word. */
+/* Scores and charts: arc track, tertiary marks, chart grays (each mark >= 3:1 on its surface) */
+/* Elevation and materials */
+/* Type */
+/* numbers: SF with tabular figures */
+/* Shape: concentric radii */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--bg:#000000;--surface:#1C1C1E;--sunk:#2C2C2E;--fill:rgba(118,118,128,.24);--fill-2:rgba(118,118,128,.32);--fill-3:rgba(118,118,128,.16);--ink:#F5F5F7;--muted:#AEAEB2;--faint:#A1A1A6;--line:#38383A;--line-strong:#48484A;--hair:rgba(255,255,255,.1);--accent:#0071E3;--accent-ink:#FFFFFF;--accent-soft:#0B2A4A;--tint:#2997FF;--sel:color-mix(in srgb,#2997FF 22%,transparent);--sel-strong:color-mix(in srgb,#2997FF 30%,transparent);--accent-text:#2997FF;--link:#2997FF;--st-saved:#98989D;--st-applied:#2997FF;--st-oa:#7D7AFF;--st-interview:#7D7AFF;--st-offer:#30D158;--st-rejected:#8E8E93;--st-withdrawn:#8E8E93;--good:#30D158;--warn:#FF9F0A;--bad:#FF6961;--hl:#FF9F0A;--hl-soft:#3A2708;--bad-soft:var(--fill);--track:#3A3A3C;--tertiary:#8E8E93;--ch-rej:#C7C7CC;--ch-none:#757579;--card-shadow:none;--lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);--shadow:0 0 0 .5px rgba(255,255,255,.1), 0 20px 60px rgba(0,0,0,.6);--material:rgba(22,22,23,.8);--material-strong:rgba(28,28,30,.85);--focus:0 0 0 2px #2997FF;color-scheme:dark}
 }
 :root[data-theme="dark"]{--bg:#000000;--surface:#1C1C1E;--sunk:#2C2C2E;--fill:rgba(118,118,128,.24);--fill-2:rgba(118,118,128,.32);--fill-3:rgba(118,118,128,.16);--ink:#F5F5F7;--muted:#AEAEB2;--faint:#A1A1A6;--line:#38383A;--line-strong:#48484A;--hair:rgba(255,255,255,.1);--accent:#0071E3;--accent-ink:#FFFFFF;--accent-soft:#0B2A4A;--tint:#2997FF;--sel:color-mix(in srgb,#2997FF 22%,transparent);--sel-strong:color-mix(in srgb,#2997FF 30%,transparent);--accent-text:#2997FF;--link:#2997FF;--st-saved:#98989D;--st-applied:#2997FF;--st-oa:#7D7AFF;--st-interview:#7D7AFF;--st-offer:#30D158;--st-rejected:#8E8E93;--st-withdrawn:#8E8E93;--good:#30D158;--warn:#FF9F0A;--bad:#FF6961;--hl:#FF9F0A;--hl-soft:#3A2708;--bad-soft:var(--fill);--track:#3A3A3C;--tertiary:#8E8E93;--ch-rej:#C7C7CC;--ch-none:#757579;--card-shadow:none;--lift-shadow:0 0 0 .5px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5);--shadow:0 0 0 .5px rgba(255,255,255,.1), 0 20px 60px rgba(0,0,0,.6);--material:rgba(22,22,23,.8);--material-strong:rgba(28,28,30,.85);--focus:0 0 0 2px #2997FF;color-scheme:dark}
+/* base type */
 body{font-size:13px;line-height:1.43;letter-spacing:-.006em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 a{color:var(--link)}
 .mono,.kpi .v,.frow .num,.trow .num,.nav .n,.col h2 .count,.tsec-h .cnt,.lsec-h .cnt,.dsec>summary .cnt,.stagef .c{font-variant-numeric:tabular-nums}
@@ -792,6 +828,7 @@ h1{font-size:28px;line-height:1.15}
 .sub{color:var(--muted);font-size:13px}
 :focus-visible{outline:none;box-shadow:var(--focus)}
 ::selection{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+/* sidebar (source list) */
 .rail{background:var(--material);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-right:.5px solid var(--hair);padding-top:26px;gap:20px}
 .brand{padding-left:8px;flex-direction:row;align-items:center;gap:10px}
 .brand>div{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -806,9 +843,11 @@ h1{font-size:28px;line-height:1.15}
 .nav .n:empty{display:none}
 .nav a[aria-current="page"] .n{color:var(--muted)}
 .rail-foot{border-top:.5px solid var(--hair);color:var(--faint)}
+/* canvas */
 main{padding-top:28px;gap:20px}
 .crumb{color:var(--link);font-size:13px}
 .crumb:hover{color:var(--link)}
+/* buttons: capsules */
 .btn{border:0;letter-spacing:-.005em}
 .btn:hover{border-color:transparent}
 .btn:disabled{opacity:.4}
@@ -821,6 +860,7 @@ main{padding-top:28px;gap:20px}
 .btn.ghost.icon:hover{color:var(--ink)}
 .btn:focus-visible{box-shadow:var(--focus);border-radius:999px}
 .linkbtn{color:var(--link)}
+/* text fields, pop-up buttons, search, switches */
 input[type=search],input[type=text],input[type=url],input[type=email],input[type=date],input[type=time],input[type=month],input[type=number],input[type=password],input:not([type]),select,textarea{background:var(--surface);border:.5px solid var(--line-strong);border-radius:var(--r-ctl);padding:7px 11px;min-height:34px;box-shadow:inset 0 .5px 1px rgba(0,0,0,.04);transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
 textarea{min-height:0}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;box-shadow:var(--focus)}
@@ -830,6 +870,7 @@ select:not(.stsel){-webkit-appearance:none;appearance:none;padding-right:30px;cu
 td select:not(.stsel){min-height:28px;padding:3px 26px 3px 9px}
 select.stsel{min-height:24px;padding:3px 22px 3px 10px}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;height:16px}
+/* iOS / macOS switch for every labelled on/off setting */
 .switch input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;margin:0;border-radius:999px;background:var(--fill-2);position:relative;cursor:pointer;transition:background .2s var(--ease)}
 .switch input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.04);transition:transform .2s var(--ease)}
 .switch input[type=checkbox]:checked{background:var(--accent)}
@@ -840,10 +881,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;hei
 .field>span{font-size:12px;color:var(--muted);font-weight:600}
 .checks label{transition:background .15s var(--ease)}
 .checks label:has(input:checked){background:var(--accent-soft);color:var(--accent-text)}
+/* badges */
 .chip{padding:2px 9px;font-size:12px;font-weight:600;letter-spacing:-.003em}
 .chip.tag{background:var(--fill);color:var(--muted)}
 .chip.new{background:var(--hl-soft);color:var(--warn)}
 .banner,.notice{border-radius:var(--r-row)}
+/* cards (grouped, borderless) */
 .panel,.lsec,.tablewrap,.tsec-empty,.checks-box,.jsteps a,.choice,.notice,.banner{border:0;box-shadow:var(--card-shadow)}
 .panel h2{letter-spacing:-.012em}
 .panel h2 small{color:var(--faint)}
@@ -854,6 +897,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;hei
 .notice.warn{border:0;background:var(--hl-soft);color:var(--ink);box-shadow:none}
 .banner{border-style:solid;border:0;background:var(--surface)}
 .empty{color:var(--faint)}
+/* KPI tiles: separate rounded cards (Health / Fitness summary style) */
 .kpis,.today{gap:12px;background:none;border:0;border-radius:0;overflow:visible}
 .kpi,.today .tile{border-radius:var(--r);box-shadow:var(--card-shadow);padding:16px 18px}
 .kpi .l,.today .k{text-transform:none;letter-spacing:-.005em;font-size:13px;font-weight:600;color:var(--muted)}
@@ -865,10 +909,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;hei
 .prog span,.fbar span{border-radius:999px}
 .fbar{height:10px}
 .frow .num b{font-weight:600}
+/* rows inside cards: inset separators, rounded hover */
 .todo li,.tmatch li{border-top:.5px solid var(--line);transition:background .12s var(--ease)}
 .todo li:hover,.tmatch li:hover{background:var(--fill-3)}
 .lrow{border-top:.5px solid var(--line);transition:background .12s var(--ease)}
 .lrow:hover{background:var(--fill-3)}
+/* segmented controls */
 .segctl{border:0;border-radius:8px;background:var(--fill);padding:2px;gap:2px;overflow:visible}
 .segctl a{border-radius:8px;padding:4px 14px;color:var(--ink);font-weight:400;font-size:13px;transition:background .15s var(--ease)}
 .segctl a+a{border-left:0}
@@ -882,6 +928,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;hei
 .stagef button:hover{color:var(--ink)}
 .dlpair{border:0;background:var(--fill);overflow:hidden}
 .dlpair button{color:var(--link)}
+/* board */
 .col h2 .count{font-weight:600;color:var(--faint)}
 .col.over{background:var(--accent-soft)}
 .col .empty{border-radius:var(--r-row)}
@@ -889,12 +936,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:16px;hei
 .card{border:0}
 .card:hover{border-color:transparent}
 .card.dragging{opacity:.6;transform:scale(1.02) rotate(.6deg);box-shadow:var(--shadow)}
+/* tables (Finder / Numbers list) */
 th{text-transform:none;letter-spacing:-.003em;font-size:12px;font-weight:600;color:var(--muted);border-bottom:.5px solid var(--line)}
 td{border-bottom:.5px solid var(--line)}
 thead th{background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 tbody tr:hover td{background:var(--fill-3)}
 .docs-t thead th{text-transform:none;letter-spacing:-.003em;font-size:12px}
 .more{color:var(--link)}
+/* job page */
 .jsteps ol{gap:10px}
 .jsteps a{border-radius:18px;padding:12px 14px;transition:box-shadow .15s var(--ease)}
 .jsteps a:hover{box-shadow:var(--lift-shadow)}
@@ -916,6 +965,7 @@ tbody tr:hover td{background:var(--fill-3)}
 .src.no{color:var(--warn)}
 .src.fc{display:inline-block;margin-left:8px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-family:var(--f-ui);font-weight:600}
 .rw-opts small.src.fc{display:block;margin:4px 0 0;max-width:none;white-space:normal}
+/* sheets, popovers, menus, HUD */
 dialog{box-shadow:var(--shadow)}
 .modal .mbody{padding:24px}
 .modal h2,.drawer h2{font-weight:600}
@@ -932,6 +982,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
   .peek{top:10px;right:10px;bottom:10px;border:0;border-radius:18px;box-shadow:var(--shadow)}
   .drawer{top:10px;right:10px;bottom:10px;border-radius:18px}
 }
+/* phones: floating glass tab bar */
 @media (max-width:760px){
   h1{font-size:28px}
   .rail{left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom,0px));border:0;border-radius:18px;padding:6px;background:var(--material-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 0 0 .5px var(--hair),0 8px 30px rgba(0,0,0,.16)}
@@ -943,6 +994,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
   .kpis,.today{gap:10px}
   .peek{border-radius:18px 18px 0 0}
 }
+/* motion */
 @media (prefers-reduced-motion:reduce){
   .btn,.card,.nav a,.switch input,.switch input::after,.segctl a,.jsteps a{transition:none}
   .btn:active:not(:disabled),.card:hover,.card.dragging{transform:none}
@@ -953,15 +1005,21 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 }
 .rail-foot .btn,.rail-foot .btn.ghost{color:var(--muted);font-weight:400}
 .rail-foot .btn:hover{color:var(--ink)}
+/* popover menus dim nothing (a menu is not a sheet) */
 .menu::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;background:transparent}
+/* sentence-case section labels, as in Apple's grouped lists and inspectors (the resume paper keeps its own caps) */
 .pk-sec h3{text-transform:none;letter-spacing:-.005em;font-size:13px;font-weight:600;color:var(--muted)}
 .pk-open{border:0;border-radius:18px;background:var(--fill-3)}
 .pk-open:hover{background:var(--fill)}
+/* Eligibility, fit and document status */
+/* Rings: blocked (✕) and not-enough-information (—) never look like a score */
 .ring.blocked{--rc:var(--bad);background:conic-gradient(var(--bad) 100%,var(--bad)0)}
 .ring.blocked span{color:var(--bad);font-weight:600}
 .ring.none{background:none;box-shadow:inset 0 0 0 2px var(--line);border-radius:50%}
+/* not enough information: an empty ring, not a score */
 .ring.none span{color:var(--muted)}
 .verdict>.ring.blocked span,.verdict>.ring.none span{font-size:22px}
+/* Eligibility rows: icon + label + detail + quoted evidence + status word (colour is never the only signal) */
 .elig{display:flex;flex-direction:column;margin:4px 0 14px;border-radius:var(--r-row);background:var(--fill-3);overflow:hidden}
 .el{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:9px 12px;font-size:13px}
 .el+.el{border-top:.5px solid var(--hair)}
@@ -978,18 +1036,24 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 .el.warn .el-s{color:var(--warn)}
 .el.ok .el-s{color:var(--good)}
 .el.na .el-l b{font-weight:400}
+/* Fit components the posting or Profile does not state: shown, but visibly not counted */
 .fp.unknown .fbar{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);border-radius:3px}
+/* no data: an empty outline, not a value */
 .fp.unknown .fp-n,.fp.unknown .fp-l{color:var(--faint)}
 .chip.inferred{border-style:dashed}
+/* Listing label for an analyzed job that fails an eligibility check */
 .act.blocked{background:var(--bad-soft);color:var(--bad)}
 .act.blocked::before{content:"✕ ";font-weight:600}
+/* Verdict actions when not eligible: a quiet secondary choice, no primary push */
 .vd-next .linkbtn{font-size:13px}
+/* Document lifecycle: Claude draft → Reviewed → Exported → Applied */
 .lc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}
 .lc-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--faint)}
 .lc-steps li{display:inline-flex;align-items:center;gap:5px}
 .lc-steps li span[aria-hidden]{font-size:11px}
 .lc-steps li.on{color:var(--ink)}
 .lc-steps li.on span[aria-hidden]{color:var(--good)}
+/* Yes / No / Not set questions in the Profile */
 .tri-set{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
 .tri-set legend{padding:0;margin-bottom:4px;font-weight:600;font-size:13px}
 .tri-set legend .hint{display:block;font-weight:400}
@@ -997,7 +1061,9 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 @media (max-width:640px){
   .tri{grid-template-columns:1fr}
 }
+/* Stub mode banner (IAT_AI_STUB=1): always visible so test output is never mistaken for Claude's */
 .stub-banner{position:sticky;top:0;z-index:60;padding:6px 16px;text-align:center;font-size:12px;font-weight:600;background:var(--hl-soft);color:var(--warn);border-bottom:.5px solid var(--hair)}
+/* Sidebar: search at the top (as in Mail and Notes), Settings pinned at the bottom of the list, a quiet footer with only the save state. Theme lives in Settings → Appearance. */
 .rail-search{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin-top:-8px;padding:6px 10px;border:0;background:var(--fill);color:var(--muted);font-size:13px;text-align:left;cursor:pointer;transition:background .15s var(--ease)}
 .rail-search:hover{background:var(--fill-2);color:var(--ink)}
 .rail-search svg{width:15px;height:15px;flex:none}
@@ -1008,6 +1074,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 .rail-help:hover{background:var(--fill);color:var(--ink)}
 .phone-only{display:none}
 @media (max-width:760px){
+  /* Five tabs on phones; Search and Settings move to the page header */
   .nav .nav-set{display:none}
   .rail-search{display:none}
   .phone-only{display:inline-flex}
@@ -1016,6 +1083,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 }
 .rail-foot .savestate{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:760px){
+  /* Header on phones: actions on their own row at the top, the title gets the full width */
   .top{grid-template-columns:minmax(0,1fr)}
   .top-acts{justify-content:flex-end}
   .titlebar{order:0}
@@ -1025,6 +1093,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 @media (min-width:761px){
   body:has(#stubBanner) .rail{top:30px;height:calc(100vh - 30px)}
 }
+/* search palette (palette.js) */
 dialog.pal{--pal-sel:var(--sel);--pal-bg:rgba(255,255,255,.78);--pal-line:rgba(60,60,67,.14);--pal-label:#1D1D1F;--pal-2:rgba(60,60,67,.72);--pal-3:rgba(60,60,67,.5);width:min(640px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 15vh - 32px));margin:15vh auto auto;padding:0;border:.5px solid var(--pal-line);border-radius:18px;background:var(--pal-bg);color:var(--pal-label);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 2px 6px rgba(0,0,0,.06),0 18px 48px rgba(0,0,0,.18);overflow:hidden;font-size:13px;line-height:18px;display:none;flex-direction:column}
 dialog.pal[open]{display:flex;animation:pal-in .16s cubic-bezier(.2,.8,.2,1)}
 dialog.pal.closing{animation:pal-out .12s ease-in forwards}
@@ -1091,14 +1160,17 @@ dialog.pal kbd{font:500 11px/16px var(--f-ui);min-width:18px;height:18px;padding
   :root:not([data-theme="light"]) dialog.pal{--pal-sel:color-mix(in srgb,#0A84FF 22%,transparent);--pal-bg:rgba(40,40,42,.78);--pal-line:rgba(255,255,255,.1);--pal-label:#F5F5F7;--pal-2:rgba(235,235,245,.66);--pal-3:rgba(235,235,245,.42);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 18px 48px rgba(0,0,0,.5)}
 }
 :root[data-theme="dark"] dialog.pal{--pal-sel:color-mix(in srgb,#0A84FF 22%,transparent);--pal-bg:rgba(40,40,42,.78);--pal-line:rgba(255,255,255,.1);--pal-label:#F5F5F7;--pal-2:rgba(235,235,245,.66);--pal-3:rgba(235,235,245,.42);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 18px 48px rgba(0,0,0,.5)}
+/* Focus: an outline (not a box-shadow), so no component shadow can hide it; keyboard only. */
 :focus-visible,.btn:focus-visible,.switch input[type=checkbox]:focus-visible,.card:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px;box-shadow:none}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0;border-color:var(--tint)}
 :focus:not(:focus-visible){outline:none}
+/* Sidebar: tinted selection, plain counts, no ring */
 .nav a{font-size:13px;min-height:28px;border-radius:6px;font-weight:400}
 .nav a[aria-current="page"]{background:var(--sel);color:var(--ink);font-weight:600}
 .nav a:hover:not([aria-current]){background:var(--fill-3)}
 .nav .n,.nav a[aria-current="page"] .n{background:none;color:var(--muted);font-weight:400;padding:0;min-width:0;font-size:12px}
 .savestate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+/* Buttons: one filled primary per view; row actions are tinted or plain. 6px radius, no press squish. */
 .btn{border-radius:6px;transition:background .15s var(--ease),filter .15s var(--ease)}
 .btn:active:not(:disabled){filter:brightness(.95)}
 .btn.lg{min-height:36px;padding:0 18px;font-size:15px}
@@ -1108,6 +1180,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0
 .btn.plain{background:transparent;color:var(--accent-text);padding:0 6px}
 .btn.plain:hover{background:var(--fill-3)}
 .more-btn{border-radius:6px}
+/* Lists over cards: panels are grouped containers with hairlines, no drop shadow in light mode */
 .panel,.lsec,.tablewrap,.tsec-empty,.checks-box,.notice,.banner{box-shadow:0 0 0 .5px var(--line)}
 .panel{border-radius:var(--r);padding:16px 20px;gap:12px}
 .panel h2{font-size:15px;font-weight:600}
@@ -1118,7 +1191,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0
 .lrow,.todo li,.tmatch li{transition:none}
 .card{transition:box-shadow .15s var(--ease)}
 .card:hover{transform:none}
+/* Scores: the number carries the information; only the top band gets the accent */
 .ring span{font-family:var(--f-ui);font-weight:600;color:var(--ink)}
+/* Dialogs and sheets: 14px */
 dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop-filter:none}
 .modal h2,.drawer h2{font-size:22px}
 @media (min-width:761px){}
@@ -1128,6 +1203,7 @@ dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop
   .rail{background:var(--bg)}
   dialog.menu,.info-pop{background:var(--surface)}
 }
+/* Dashboard: status line, queue first, quiet empty states */
 .dashwrap{display:flex;flex-direction:column;gap:16px}
 .strip{flex-wrap:wrap;border-radius:var(--r);background:var(--surface);min-height:48px}
 .strip .si{align-items:center;gap:8px;min-width:0}
@@ -1162,6 +1238,7 @@ dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop
   .dash,.dash:not(:has(.a-track)){grid-template-columns:minmax(0,1fr);grid-template-areas:"top""att""pipe""track""week"}
   .dash:not(:has(.a-track)) .a-pipe{grid-column:auto;grid-row:auto}
 }
+/* New listings: two-fact rows, one status line, docked preview pane (Mail-style) on wide windows */
 .inbox-head{gap:8px 12px}
 .inbox-head p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;color:var(--muted)}
 .inbox-head p>b{color:var(--ink);font-weight:600}
@@ -1203,6 +1280,7 @@ dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop
   body.dock:has(#stubBanner) .peek{top:30px}
 }
 .peek .sk .chip.v-yes{background:var(--fill);color:var(--ink)}
+/* Applications: board columns shrink when empty; cards carry a quiet action; list filters use the selection tint */
 .board{gap:10px}
 .col{flex:1 1 0;padding:0 8px 8px;min-height:0;background:var(--fill-3);border-radius:var(--r)}
 .col .empty{border:0;padding:4px 6px 8px;text-align:left;color:var(--faint);font-size:12px}
@@ -1232,6 +1310,7 @@ dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop
 .tsec.s-todo .tablewrap{border-color:var(--line)}
 td.rs{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tsec-h .tsec-t{font-size:15px}
+/* Documents: base resumes as a grouped list, aligned job tables, neutral document states, stage as dot + text */
 .dbase-l{list-style:none;margin:0;padding:0}
 .dbase-l li{display:grid;gap:4px 16px;align-items:center;padding:8px 0;border-top:.5px solid var(--line)}
 .dbase-l li:first-child{border-top:0}
@@ -1254,6 +1333,7 @@ td.rs{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){
   .docs-t{table-layout:auto}
 }
+/* Settings: panes (one category at a time) with System Settings-style inset grouped rows */
 .settings{grid-template-columns:200px minmax(0,1fr);gap:28px;max-width:980px}
 .stoc{top:20px;gap:1px}
 .stoc a{padding:5px 10px;border-radius:6px;color:var(--ink);font-size:13px}
@@ -1284,6 +1364,7 @@ td.rs{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 .settings:not(.pf) .sbody .field:has(>input[type=number]):not(:has(>.hint))>span:first-child{grid-row:1/span 2}
 html{background:var(--bg)}
+/* Profile: one honest status line (no ring), plain checkboxes, sections keep their spacing */
 .pf .sbody{gap:16px}
 .pf-status{display:flex;align-items:flex-start;gap:16px}
 .pf-status>div{flex:1;min-width:0}
@@ -1296,6 +1377,7 @@ html{background:var(--bg)}
 .checks label{background:none!important;border:0;border-radius:6px;padding:4px 2px;display:flex;align-items:center;gap:8px;color:var(--ink)!important;min-height:24px}
 .checks label .sub{color:var(--muted);font-size:12px}
 .checks label:hover{background:var(--fill-3)!important}
+/* Save problems: a banner above the page until solved */
 .saveissue{display:flex;align-items:flex-start;gap:16px;padding:10px 14px;margin:0 0 12px;border-radius:var(--r-row);background:var(--bad-soft);box-shadow:0 0 0 .5px color-mix(in srgb,var(--bad) 30%,transparent)}
 .saveissue .si-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
 .saveissue .si-t span{color:var(--muted);font-size:12px}
@@ -1304,6 +1386,7 @@ html{background:var(--bg)}
 .saveissue .si-a{display:flex;gap:6px;flex-wrap:wrap;flex:none}
 .fetch-now{color:var(--accent-text);font-weight:600}
 .savestate.warn{color:var(--warn)}
+/* The palette field is the only control in the panel and shows a caret, like Spotlight: no focus ring. */
 dialog.pal .pal-field input:focus-visible,dialog.pal .pal-field input:focus{outline:none;box-shadow:none;border:0}
 #view:focus{outline:none}
 .saved-t{color:var(--good);font-weight:600}
@@ -1317,20 +1400,25 @@ dialog.pal .pal-field input:focus-visible,dialog.pal .pal-field input:focus{outl
 @media (prefers-reduced-motion:reduce){
   body.dock .peek{animation:none}
 }
+/* Every row gets the same hover, saved ones included; the selected (peeking) row keeps its tint */
 .lrow.qsaved:hover,.tmatch li.qsaved:hover,.todo li:hover{background:var(--fill-3)}
 .lrow.peeking,.lrow.peeking:hover,.tmatch li.peeking,.tmatch li.peeking:hover,.todo li.peeking{background:var(--sel)}
 .tracked-note{margin:12px 4px 0;font-size:12px;color:var(--muted)}
 .tracked-note a{color:var(--accent-text)}
 .start-l{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13px}
 .start-l a{color:var(--accent-text);white-space:nowrap}
+/* Long text: clamp names and roles so one long posting cannot stretch a card or row; the full text is in the row's accessible name, the tooltip and the preview */
 .card-top strong,.card .role,td.co>button,td.co .sub2,.tmatch li .what b,.todo li .what b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .card .role,td.co .sub2{-webkit-line-clamp:2}
 .tmatch li .what b,.todo li .what b{-webkit-line-clamp:1}
 .card .next,.card .meta>span{overflow-wrap:anywhere}
 .card .meta .next{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* Board fits a 1280px window: populated columns 176px minimum, empty ones 112px */
 .col{min-width:176px}
 .col.is-empty,.col.collapsed{flex:0 0 112px;min-width:112px}
+/* Off switches keep a visible edge in dark mode (3:1 for meaningful UI) */
 .switch input[type=checkbox]:not(:checked){box-shadow:inset 0 0 0 1px var(--line-strong)}
+/* Logo = link to the Dashboard (looks like the brand, not like a link) */
 a.brand{color:var(--ink);text-decoration:none;border-radius:8px;margin:-4px 0;padding:4px 8px;transition:background .15s var(--ease)}
 a.brand:hover{background:var(--fill-3);color:var(--ink)}
 a.brand:active .brand-mark{filter:brightness(.95)}
@@ -1340,6 +1428,7 @@ a.brand:active .brand-mark{filter:brightness(.95)}
 .job-err{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;background:var(--bad-soft);color:var(--ink)}
 .job-err b{color:var(--bad)}
 .busy-t{color:var(--accent-text)}
+/* Revise box on the resume step: a composer, like Messages, between the notes and the editor */
 .revise{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 .rv-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .rv-l b{font-size:13px}
@@ -1355,6 +1444,7 @@ a.brand:active .brand-mark{filter:brightness(.95)}
 @media (max-width:640px){
   .rv-box{flex-direction:column;align-items:stretch}
 }
+/* Base resumes: status, action and downloads per track */
 .dbase-l li{grid-template-columns:150px minmax(0,1fr) auto auto}
 .dbase-o{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .dbase-a{display:flex;justify-content:flex-end}
@@ -1362,6 +1452,7 @@ a.brand:active .brand-mark{filter:brightness(.95)}
   .dbase-l li{grid-template-columns:minmax(0,1fr)}
   .dbase-a{justify-content:flex-start}
 }
+/* Base resume review: page preview beside notes and the revise box */
 dialog.modal.tbd{width:min(1040px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
 .tb-dlg{max-height:calc(100vh - 48px);overflow:hidden}
 .tb-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
@@ -1377,6 +1468,7 @@ dialog.modal.tbd{width:min(1040px,calc(100vw - 32px));max-height:calc(100vh - 48
   .tb-paper{width:auto}
   .tb-paper .paper{zoom:.42}
 }
+/* fix-it lists: every "check" or "confirm" note links to the place to fix it */
 .notice.fix{align-items:flex-start}
 .fix-b{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .fix-b>.sub{color:var(--muted)}
@@ -1402,6 +1494,7 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){
   .goto-flash{animation:none;box-shadow:0 0 0 2px var(--tint)}
 }
+/* Apply: professional experience, ready to paste */
 .qa-h{font-size:15px;font-weight:600;margin:18px 0 8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .qa-h small{font-weight:400;font-size:12px;color:var(--muted)}
 .qa-exp{border:.5px solid var(--line);border-radius:var(--r-row);padding:10px 12px;margin:0 0 10px}
@@ -1414,6 +1507,7 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 }
 .fix-w .chip{align-self:flex-start}
 .qa dt:has(+dd.multi){align-self:start;padding-top:2px}
+/* Resume score */
 .rscore{border:.5px solid var(--line);border-radius:var(--r-row);padding:12px;margin:0 0 12px;background:var(--surface)}
 .rs-parts{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .rs-parts li{display:grid;grid-template-columns:92px minmax(60px,1fr) 30px;align-items:center;gap:4px 8px;font-size:12px}
@@ -1427,9 +1521,11 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 .rs-fixes ol{margin:6px 0 0;padding-left:18px;display:grid;gap:6px}
 .rs-fixes .chip{font-size:11px;padding:0 6px;text-transform:capitalize}
 .rs-fixes .fix-q{display:block;margin-top:2px}
+/* Before you send */
 .todo-panel{border:.5px solid var(--line);border-radius:var(--r-row);padding:8px 12px;margin:10px 0;background:var(--surface)}
 .todo-panel>summary{cursor:pointer;font-size:13px}
 .todo-panel>.notice{margin:8px 0 0;border:0;padding:4px 0;background:transparent}
+/* Version compare */
 .vd-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:60vh;overflow:auto}
 .vd-list li{padding:8px 10px;border-radius:var(--r-row);border:.5px solid var(--line);font-size:13px;display:grid;gap:4px}
 .vd-list del{color:var(--bad);text-decoration-thickness:1px}
@@ -1438,8 +1534,10 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 .vd-list del::before{content:"− "}
 .vd-pick{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
 .chip.listed{border-style:dashed}
+/* Resume toolbar wraps on narrow screens instead of pushing the versions menu off the page */
 .rs-bar{flex-wrap:wrap;min-width:0}
 .rs-bar #rsVer{min-width:0;max-width:100%}
+/* Resume page v2: the page first, the work beside it */
 .rs-grid.v2{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 .rs-view .rs-sticky{max-height:calc(100vh - 24px);overflow:auto;padding-right:2px}
 .rs-work{display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -1457,20 +1555,25 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 .ready .ready-a{display:flex;gap:8px;align-items:center;margin-left:auto}
 .ready.warn{padding:6px 8px;border-radius:var(--r-row);background:var(--hl-soft)}
 .dlpair.sm button{font-size:11px}
+/* Profile: points to confirm, one group per entry */
 .pf-tgroup{margin-top:10px}
 .pf-tg-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .pf-tg-h b{font-weight:600}
+/* Dashboard: an empty "Needs attention" stays small */
 .a-att.quiet{align-self:start}
 .a-att.quiet h2{margin:0}
 .rates small{font-weight:400;color:var(--muted)}
 .rs-view .rs-sticky>*{flex-shrink:0}
+/* Icons */
 .ic{display:block;flex:none}
 .btn.icon .ic{margin:auto}
 .dlp-l{display:inline-flex;align-items:center;gap:4px}
+/* No side stripes: state reads from the ring, the chip and the text */
 .verdict,.verdict.v-warn,.verdict.v-bad,.verdict.v-good{border-left:0}
 .lrow.peeking,.tmatch li.peeking,.todo li.peeking{box-shadow:none}
 .gets li{border-left:0;padding-left:0}
 .col{border-top:0}
+/* Contrast: secondary chips and low-importance keywords stay AA */
 .chip.imp1{opacity:1}
 .facts .chip:not(.v-yes):not(.miss),.kw-l .chip:not(.v-yes):not(.miss):not(.kw-can){color:var(--muted)}
 :root[data-theme="dark"] .facts .chip:not(.v-yes):not(.miss){color:#c7c7cc}
@@ -1478,27 +1581,36 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
   :root:not([data-theme="light"]) .facts .chip:not(.v-yes):not(.miss){color:#c7c7cc}
 }
 .seg .c,[data-stage] .c{opacity:1}
+/* Readable measure for intro copy */
 .view-sub,.page-sub,.sbody>.panel>p.sub,.panel>p.sub,.panel>.sub{max-width:60ch}
+/* 60ch of SF Pro is about 75 characters of prose */
+/* Lines over boxes: the editor and Profile entries are rows inside one panel, not cards inside cards */
 .rs-editw{border:0;padding:0;background:transparent}
 .rs-editw .rs-sec{border:0;border-top:.5px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
 .rs-editw .rs-ent{border:0;border-top:.5px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding-left:0;padding-right:0}
 .pf-entries .pf-entry{border:0;border-top:.5px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
 .pf-entries .pf-entry:first-child{border-top:0}
+/* Resume toolbar: versions menu at a sensible width, the one action on the right */
 .rs-bar #rsVer{flex:0 1 240px}
 .ready{margin-top:6px}
+/* Dashboard: a quiet "Needs attention" lets By track move up instead of leaving a hole */
 @media (min-width:1081px){
   .dash:has(.a-att.quiet):has(.a-track){grid-template-areas:"top att""top track""pipe track""week week"}
 }
 [data-stage] .c{color:inherit;opacity:.85}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
+/* Flatten nested containers on the resume page: sections separated by hairlines */
 .rs-work .rscore{margin:0}
 .rs-work .revise{border:0;box-shadow:none;background:transparent;border-radius:0;padding:0}
 .todo-panel .notice{border:0;box-shadow:none;background:transparent;padding-left:0;padding-right:0}
 .rs-editw .rs-hd{border:0;box-shadow:none;background:transparent;padding-left:0;padding-right:0}
+/* Profile sections count what still needs confirming */
 .stoc .toc-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:8px;background:var(--hl-soft);color:var(--warn);font-size:11px;font-weight:600}
+/* Data check */
 .dcheck .dc-sev{display:inline-block;min-width:38px;font-size:11px;font-weight:600;color:var(--muted)}
 .dcheck .dc-sev.bad{color:var(--bad)}
 .dcheck .dc-sev.warn{color:var(--warn)}
+/* Phones: search and theme sit beside the title instead of on their own row */
 @media (max-width:760px){
   .top{position:relative}
   .top-acts{position:absolute;top:0;right:0;order:0}
@@ -1508,6 +1620,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
   .rs-grid.v2{grid-template-columns:minmax(0,1fr)}
   .rs-view .rs-sticky{position:static;max-height:none;overflow:visible}
 }
+/* Resume page: edit on the left, the page on the right  One header row (status · versions · the one Claude action), then two columns: a segmented control picks what the left side does (Edit, Review, Ask Claude), and the page stays in view on the right with its own scroll. */
 .rs.v3{gap:0}
 .rs-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;padding-bottom:14px;border-bottom:.5px solid var(--line)}
 .rs-status{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -1518,6 +1631,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs.v3 .tailor-nudge{margin-top:14px}
 .rs-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:28px;align-items:start;margin-top:16px}
 .rs-left{min-width:0;display:flex;flex-direction:column;gap:12px}
+/* Segmented control, drawn like the Applications layout switch; stays at the top while the editor scrolls */
 .rs-seg{display:inline-flex;align-self:flex-start;gap:2px;padding:2px;border-radius:8px;background:var(--fill)}
 .rs-seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:400;padding:4px 14px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s var(--ease)}
 .rs-seg button:hover{background:var(--fill-3)}
@@ -1534,10 +1648,13 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs-tab-page{display:none!important}
 .rs-pane{display:flex;flex-direction:column;gap:12px;min-width:0}
 .rs-pane[hidden]{display:none}
+/* The one line that keeps open issues visible while editing */
 .rs-flag{display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:0;border-radius:11px;background:var(--fill-3);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .rs-flag:hover{background:var(--fill-2)}
 .rs-flag .grow{flex:1}
+/* The editor is the left side's main content: no wrapper box */
 .rs-editw{display:block}
+/* Review: compact score, the breakdown folds away once it is high */
 .rs.v3 .rscore{margin:0}
 .rs.v3 .rscore b small{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
 .rs-break{margin-top:10px}
@@ -1545,6 +1662,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs-break>summary .sub{font-variant-numeric:tabular-nums}
 .rs.v3 .revise{border:0;background:transparent;padding:0;box-shadow:none}
 #rsTodo:empty{display:none}
+/* The page: a canvas with the sheet on it, in view while you edit */
 .rs-right{min-width:0;align-self:stretch}
 .rs-right .rs-sticky{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:4px;overscroll-behavior:contain}
 .rs-right .rs-sticky>*{flex-shrink:0}
@@ -1561,6 +1679,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs-right .pv-tip{margin:0;text-align:center}
 #rsPageNote:empty{display:none}
 #rsPageNote .notice{margin:0}
+/* Narrow: one column; the page becomes a tab */
 @media (max-width:1080px){
   .rs-split{grid-template-columns:minmax(0,1fr)}
   .rs-tab-page{display:inline-flex!important}
@@ -1570,6 +1689,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
   .rs-canvas{padding:10px}
 }
 .rs-paper .pv-hit.cur{fill:rgba(0,113,227,.12)}
+/* The page column and the editor adapt to their own width, not the window's */
 .rs-right,.rs-left{container-type:inline-size}
 .rs-shead{flex-wrap:nowrap;gap:4px}
 .rs-shead>input{flex:1 1 auto;min-width:0;max-width:260px}
@@ -1578,23 +1698,31 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
   .rs-ptool .grow{display:none}
 }
 @container (max-width:520px){}
+/* No side stripes anywhere: urgency reads from the due text ("Tomorrow", "In 2 days") and its colour */
 .lrow.u-soon,.lrow.u-hot,tr.u-soon,tr.u-hot,li.u-soon,li.u-hot{box-shadow:none}
+/* Verdict checks: a link stays on the line of its sentence instead of becoming a column */
 .vd-checks li .linkbtn{white-space:nowrap}
 @media (max-width:760px){
+  /* Header: Search, Settings and Add as three 44 pt icon buttons beside the title, like a navigation bar */
   .verdict{align-items:start}
   #addBtn{width:40px;height:40px;margin-left:4px;padding:0;border-radius:50%;font-size:0;display:inline-grid;place-items:center}
   #addBtn::before{width:16px;height:16px;background:currentColor;-webkit-mask:linear-gradient(#000,#000) center/16px 2px no-repeat,linear-gradient(#000,#000) center/2px 16px no-repeat;mask:linear-gradient(#000,#000) center/16px 2px no-repeat,linear-gradient(#000,#000) center/2px 16px no-repeat}
+  /* Verdict: a smaller ring so the reasons get the width */
   .verdict{gap:10px 12px}
   .verdict>.ring{width:44px;height:44px}
   .verdict>.ring span{width:36px;height:36px;font-size:13px}
+  /* Profile status: the save state goes under the summary */
   .pf-status{flex-direction:column;gap:6px}
+  /* Touch targets: standalone links and small controls reach 24 px or more (WCAG 2.5.8) */
   .crumb{padding:4px 0;margin-bottom:0}
   .stepnav a,.sh-act .linkbtn,.ch-act .linkbtn{min-height:32px;display:inline-flex;align-items:center}
   input[type=checkbox]{width:20px;height:20px}
   button.sv{min-height:32px;padding:0 4px}
 }
+/* Type: Apple-tight headlines at 600 */
 h1{font-weight:600;letter-spacing:-.374px}
 .modal h2,.drawer h2{letter-spacing:-.28px}
+/* Buttons: primary pill + outline secondary pill */
 .btn{font-weight:400;background:transparent;color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
 .btn:hover{background:var(--sel);color:var(--link)}
 .btn:active:not(:disabled){transform:scale(.95)}
@@ -1615,24 +1743,30 @@ h1{font-weight:600;letter-spacing:-.374px}
 .btn.on,.rb-acts .btn.on{background:var(--sel);color:var(--link)}
 .btn:focus-visible,.btn.primary:focus-visible{box-shadow:var(--focus)}
 .btn.ghost:focus-visible{box-shadow:var(--focus)}
+/* Fields: search is a pill, like Apple's search input */
 input[type=search]{border-radius:999px}
+/* Segmented controls: capsules */
 .segctl,.stagef,.rs-seg{border-radius:999px}
 .segctl a,.stagef button,.rs-seg button{border-radius:999px}
 .segctl a[aria-current],.stagef button[aria-pressed="true"],.rs-seg button[aria-selected="true"],.rs-seg button[aria-pressed="true"]{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+/* Cards and panels: hairline, no shadow */
 .card{border-radius:var(--r-row);box-shadow:var(--card-shadow)}
 .card:hover{box-shadow:var(--card-shadow),0 0 0 1px color-mix(in srgb,var(--tint) 35%,transparent)}
 .strip{box-shadow:var(--card-shadow)}
 .jsteps a,.choice,.sh-act,.pk-open,.rs-paper,.info-pop,.rs-canvas{border-radius:var(--r)}
+/* Floating layers keep their shadow; sheets and dialogs use the large radius */
 dialog{border-radius:var(--r)}
 dialog.menu{border-radius:var(--r-row)}
 @media (min-width:761px){
   .peek,.drawer{border-radius:var(--r)}
 }
 .toast{border-radius:999px}
+/* Dark mode: tiles divided by colour, not lines */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .segctl a[aria-current],:root:not([data-theme="light"]) .stagef button[aria-pressed="true"],:root:not([data-theme="light"]) .rs-seg button[aria-selected="true"],:root:not([data-theme="light"]) .rs-seg button[aria-pressed="true"]{background:#48484A;box-shadow:none}
 }
 :root[data-theme="dark"] .segctl a[aria-current],:root[data-theme="dark"] .stagef button[aria-pressed="true"],:root[data-theme="dark"] .rs-seg button[aria-selected="true"],:root[data-theme="dark"] .rs-seg button[aria-pressed="true"]{background:#48484A;box-shadow:none}
+/* Download links (every .dlpair): blue text links after a download glyph, no grey capsule. Fixes the stacked "sent" label and the 3.8:1 dark-mode contrast on the fill. */
 .dlpair,.dlpair.sm{display:inline-flex;align-items:center;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;font-size:12px;line-height:16px}
 .dlpair .dlp-l{display:inline-flex;align-items:center;gap:4px;padding:0 2px 0 0;background:transparent;border:0;color:var(--muted);white-space:nowrap}
 .dlpair .dlp-l svg{width:13px;height:13px}
@@ -1640,6 +1774,7 @@ dialog.menu{border-radius:var(--r-row)}
 .dlpair button+button{border-left:0}
 .dlpair button:hover{background:var(--sel);color:var(--link)}
 .dlpair button:focus-visible{outline:none;box-shadow:var(--focus)}
+/* Documents table: two quiet lines per cell, state then downloads */
 .docs-t td{padding-block:12px}
 .docs-t .dc-st{display:flex;flex-wrap:wrap;align-items:baseline;gap:0;font-size:12px;line-height:16px;color:var(--muted)}
 .docs-t .dc-st>*+*::before{content:"·"/"";margin:0 6px;color:var(--faint)}
@@ -1648,13 +1783,17 @@ dialog.menu{border-radius:var(--r-row)}
 .docs-t .dc-dl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:2px 0 0-2px}
 .docs-t .dc-c .dlpair{margin:0}
 .dlpair .dlp-sent{color:var(--muted)}
+/* Outline pills carry their own surface, so blue text stays AA on tinted rows (dark: 3.6:1 → 5.7:1) */
+/* No single-word last lines in helper copy */
 p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
+/* Text on blue-tinted fills (tint and "on" buttons) needs a lighter blue in dark mode to stay AA */
 :root{--tint-text:var(--accent-text)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--tint-text:#86C5FF}
 }
 :root[data-theme="dark"]{--tint-text:#86C5FF}
 .btn.tint,.btn.tint:hover,.btn.on,.btn.on:hover,.rb-acts .btn.on{color:var(--tint-text)}
+/* New listings: job | fit | work authorization, aligned across rows. Columns when the list is wide enough, two compact lines under the job when it is not (container query, so a docked preview pane also folds it). */
 .lsec{container-type:inline-size}
 .lrow .lmain{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-items:center;text-align:left;justify-items:stretch}
 .lmain .lc{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}
@@ -1667,6 +1806,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .lmain .lc .neg{color:var(--bad);font-weight:600}
 .lmain .lc .pos{color:var(--good);font-weight:600}
 .lmain .lc-job .l1{font-size:13px}
+/* Columns only when the job column keeps room for company + role (an open preview pane folds the row to two lines). */
 @container (min-width: 900px){
   .lrow .lmain{grid-template-columns:minmax(0,1.8fr) minmax(140px,.75fr) minmax(170px,.9fr);column-gap:24px}
 }
@@ -1678,10 +1818,12 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
   .lmain .lc-fit .lc1,.lmain .lc-visa .lc1:not(.neg):not(.pos):not(.warn){color:var(--muted)}
   .lmain .lc-fit .lc1 b{font-weight:400}
 }
+/* What is working: full width under the weekly chart */
 .ins-tips{margin:0 0 8px;display:grid;gap:6px;font-size:13px;color:inherit}
 .ins-tips li.info::before{content:"•";color:var(--muted)}
 .ins-t tr.lead td{font-weight:600}
 .ins-t th[scope="row"]{font-weight:600;text-align:left}
+/* Row menus: company + role header, grouped items, right-aligned hints, submenu chevrons */
 .menu .mt{display:grid;gap:1px;padding:6px 10px 6px;max-width:300px}
 .menu .mt b{color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu .mt span{color:var(--faint);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1691,14 +1833,19 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .menu button .mc{margin-left:8px;color:var(--faint)}
 .menu button.quiet{color:var(--muted)}
 .menu button:hover .mh,.menu button:focus-visible .mh,.menu button:hover .mc,.menu button:focus-visible .mc{color:inherit;opacity:.75}
+/* A Fit ring (analyzed: your Profile against the posting) is solid-edged and labelled; a listing priority is not */
+/* "FIT" sits inside the ring under the number, so it never spills into the next row */
 .ring.fit>span{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+/* Listing rows: company + role stay inside their column (they used to run under the next column when long). Up to two lines, then an ellipsis; the full title is in the tooltip. */
 .lrow .lmain>.lc{min-width:0;overflow:hidden}
 .lmain .lc-job .l1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:18px}
 .lmain .lc-job .l1 b{white-space:normal;margin-right:6px}
 .lmain .lc-job .l1 .role{display:inline;white-space:normal;overflow:visible}
 .lmain .lc-job .l2{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Empty board columns: wide enough for "Interviewing 0" without the count spilling past the edge */
 .board .col.is-empty{min-width:128px}
 .board .col h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Hidden-for-degree dialog */
 .dh-list{list-style:none;margin:0;padding:0;max-height:min(60vh,560px);overflow:auto;border-top:.5px solid var(--line)}
 .dh-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 2px;border-bottom:.5px solid var(--line)}
 .dh-main{min-width:0;overflow-wrap:anywhere}
@@ -1708,26 +1855,33 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
   .dh-row{grid-template-columns:minmax(0,1fr)}
   .dh-acts{justify-content:flex-start}
 }
+/* Cleanup dialog */
 .cl-pick{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .cl-pick input{margin-top:3px}
 #dlg section h3{font-size:15px;margin:14px 0 4px}
 #dlg section .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* Dashboard v2: today only (queue + needs attention), then a pipeline summary linking to Insights */
 .dash.v2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top att";align-items:start}
 @media (max-width:1080px){
   .dash.v2{grid-template-columns:minmax(0,1fr);grid-template-areas:"top""att"}
 }
+/* Insights page */
 .ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+/* Phone tab bar (five tabs): Home, Apps, Listings, Insights, Docs. Profile and Settings are icons in the header. */
 @media (max-width:760px){
   .nav a[data-nav="profile"]{display:none}
 }
+/* Completed-step check on the job page: white on the bright dark-mode green was 2.0:1; dark ink is 9:1 */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .jsteps a.done .sn,:root:not([data-theme="light"]) .pk-steps li.done .sn{color:#0B0B0C}
 }
 :root[data-theme="dark"] .jsteps a.done .sn,:root[data-theme="dark"] .pk-steps li.done .sn{color:#0B0B0C}
 @container (max-width: 759.98px){
+  /* the skills line can be long ("Missing: Kotlin, Android +2"): it shrinks with an ellipsis instead of overflowing */
   .lmain .lc-fit .lc2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lmain .lc-fit .lc1{flex:none}
 }
+/* Job page: keyword block and the fit explanation line */
 .kw-block{margin-top:14px}
 .kw-block .sk-l .hint{font-weight:400;margin-left:6px}
 .kw-l .chip.imp3{font-weight:600}
@@ -1737,13 +1891,16 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .ins-t .ci{color:var(--muted);margin-left:2px}
 .auto-n{max-width:340px;margin-top:6px}
 .load-fail{position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 16px;background:#fff4e5;color:#1d1d1f;border-bottom:1px solid #e0c9a6;font-size:13px}
+/* fixed colors: shown even when the theme script did not load */
 .load-fail button{font:inherit;padding:4px 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+/* Application-form answers: question above answer at every width (a long question in a side column squeezed the answer to one word a line) */
 .qa{display:block}
 .qa dt{margin:12px 0 3px;font-size:12px}
 .qa dt:first-child{margin-top:0}
 .qa dd{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
 .qa dd>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .qa dd .btn{flex:none}
+/* Resume toolbar: one main action, the rest under More */
 .rs-more{position:relative}
 .rs-more>summary{list-style:none;cursor:pointer}
 .rs-more>summary::-webkit-details-marker{display:none}
@@ -1754,6 +1911,8 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 @media (max-width:760px){
   .rs-menu{right:0;left:auto;max-width:calc(100vw - 24px)}
 }
+/* opens toward the page, never past its right edge */
+/* Dashboard: housekeeping under Needs attention */
 .att-h{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:none}
 .a-att .att-h:first-child{margin-top:0}
 .todo-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -1767,6 +1926,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 }
 .tmatch .what>.q-meta{display:block;white-space:normal;overflow:visible;font-size:12px;color:var(--muted);margin-top:1px}
 .q-warn{color:var(--warn);font-weight:500}
+/* New listings: analyze tools and the quiet H-1B line */
 .lsec-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-top:.5px solid var(--line);background:var(--fill-3)}
 .lc-visa .lc1.quiet{color:var(--muted);font-weight:400}
 .lacts .s-main{display:inline-flex;gap:6px;align-items:center}
@@ -1780,6 +1940,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .el-q{margin-top:2px}
 .el-q>summary{font-size:12px;cursor:pointer;list-style:none;display:inline-block;padding:2px 0}
 .el-q>summary::-webkit-details-marker{display:none}
+/* Touch targets: at least 24px everywhere (WCAG 2.5.8), 40px+ where the pointer is a finger */
 .stagef button{min-height:28px}
 td.co>button{padding:3px 0;min-height:24px}
 .linkbtn,details>summary{min-height:24px}
@@ -1791,13 +1952,16 @@ td.co>button{padding:3px 0;min-height:24px}
   details>summary{padding-block:8px}
   input[type=number]{min-height:40px}
 }
+/* Smallest text 12px (confidence ranges, menu labels) */
 .ins-t .ci{font-size:12px}
 .lsec-tools{font-size:13px}
 .q-meta{font-size:13px}
+/* Applications list: no deadline is a quiet dash, not the words "not listed" on every row */
 .no-dl{color:var(--faint)}
 input[type=number]{min-height:28px}
 .chart text{font-size:12px}
 .crumb{padding-block:3px}
+/* Resume editor: source chips and small icon buttons reach 24px; larger under a finger */
 .rb-acts .src{min-height:24px;display:inline-flex;align-items:center}
 @media (pointer:coarse){
   .rb-acts .src{min-height:36px;padding-inline:8px}
@@ -1806,6 +1970,7 @@ input[type=number]{min-height:28px}
   .tsec-h{min-height:40px}
 }
 .rb-acts .src,button.src{font-size:12px}
+/* Documents on a phone: each job is a card (company, then application, resume and letter), not an 800px-wide table */
 @media (max-width:760px){
   .docs-t,.docs-t tbody,.docs-t tr,.docs-t td{display:block;width:auto}
   .docs-t thead,.docs-t colgroup{display:none}
@@ -1831,12 +1996,15 @@ input[type=number]{min-height:28px}
   .docs-t td[data-label]{row-gap:4px}
 }
 .why summary{max-width:100%;overflow-wrap:anywhere}
+/* Remaining 11px labels at 12px */
 .eff,.sbody .eff{font-size:12px}
 .vis{font-size:12px}
+/* Documents on a phone: status facts one per line, no leading separator on wrapped lines */
 @media (max-width:760px){
   .docs-t .dc-st{flex-direction:column;align-items:flex-start;gap:2px}
   .docs-t .dc-st>*+*::before{content:none}
 }
+/* Listing priority is an estimate: an outlined circle with no arc. Fit keeps the coloured arc and its FIT label. */
 .outcomes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .outcomes>div{display:flex;flex-direction:column;gap:2px}
 .outcomes b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -1854,21 +2022,30 @@ details.panel[open]>summary{margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){
   details.panel>summary h2::before{transition:none}
 }
+/* Fix lists in narrow panels (the base-resume dialog): the text takes the row and the buttons wrap below it. */
 .fixlist li{flex-wrap:wrap}
 .fixlist .fix-w{flex:1 1 220px}
 .fixlist .fix-a{flex:0 0 auto}
+/* A ring says what it is by its look alone (the 7px "FIT" label was below any readable size): coloured arc = Fit, plain circle = priority estimate. A small legend sits in the queue header. */
 .legend{white-space:nowrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:4px;vertical-align:-1px}
+/* "Posting says" links: 4.28:1 (light) and 4.14:1 (dark) were under 4.5:1; a touch toward the ink colour passes in both. */
 .el-q>summary{color:color-mix(in srgb,var(--accent-text) 82%,var(--ink))}
+/* Targets at least 24 by 24 px (WCAG 2.5.8): the goal counters and the preview zoom segments. */
 .strip .sv{display:inline-flex}
 .rs-seg button{min-height:24px}
+/* Score rings never stretch or squash inside flex rows (the job page's 56px ring rendered 47×56). */
 .ring{flex:none;aspect-ratio:1;align-self:center}
+/* New listings: every row reserves the same action column, so Fit and Work authorization line up whether or not a row has an Analyze button. */
 @media (min-width:761px){
   .lrow{grid-template-columns:40px minmax(0,1fr) 184px}
   .lrow .lacts{justify-content:end}
 }
+/* Invalid form fields (set with the error message): a red outline instead of a banner alone. */
 .drawer [aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+/* One blue in light mode: the Action Blue (#0066CC) for fills, links, tints, selection and focus. Dark keeps #2997FF. */
 :root{--tint:#0066CC;--sel:color-mix(in srgb,#0066CC 10%,transparent);--sel-strong:color-mix(in srgb,#0066CC 16%,transparent);--focus:0 0 0 2px #0066CC}
+/* Buttons, three levels only: primary = filled blue, one per view; secondary = tinted (soft blue fill, blue text), every other button with a frame; plain = blue text, no frame. Sizes: regular 30px, small 28px, extra small 24px; text 13px (12px only for xs). */
 .btn{min-height:30px;padding:0 14px;font-size:13px}
 .btn.sm{min-height:28px;padding:0 12px;font-size:13px}
 .btn.xs{min-height:24px;padding:0 10px;font-size:12px}
@@ -1877,7 +2054,9 @@ details.panel[open]>summary{margin-bottom:8px}
 .btn.primary{font-weight:500}
 .btn.danger,.btn.danger:hover{box-shadow:none;background:var(--bad-soft);color:var(--bad)}
 .btn.icon.sm{width:28px;height:28px;min-height:28px}
+/* The header "+ Add application" steps down to secondary when the page already has its own primary action. */
 body:has(#view .btn.primary) #addBtn:hover{filter:none}
+/* Secondary text a shade deeper in light mode so it stays at 4.5:1 on grey cards and the page background. */
 :root{--btn2-text:#0058B0}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--btn2-text:var(--tint-text)}
@@ -1887,14 +2066,18 @@ body:has(#view .btn.primary) #addBtn:hover{filter:none}
 .ins-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:12px}
 .q-note{color:var(--muted);font-weight:500}
 .tb-ok{color:var(--ink);font-weight:600}
+/* Phone layout */
 @media (max-width:760px){
+  /* Stage filter: one row that scrolls sideways, not a two-line capsule. */
   .stagef{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .stagef::-webkit-scrollbar{display:none}
   .stagef button{flex:none;white-space:nowrap}
+  /* Filters side by side. */
   .tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
   .tools #q{grid-column:1/-1}
   .tools select{width:100%;min-width:0}
   .tools #clearF{grid-column:1/-1}
+  /* Applications list: each row is a card with labelled facts, no sideways scrolling. */
   .tsec .tablewrap{overflow:visible}
   .tsec table,.tsec tbody,.tsec tr,.tsec td{display:block;width:auto}
   .tsec thead{display:none}
@@ -1914,6 +2097,7 @@ body:has(#view .btn.primary) #addBtn:hover{filter:none}
   .tsec td.rs{max-width:none}
   .tsec td.acts-c .lacts{justify-content:start}
 }
+/* Employer checks (E-Verify, H-1B cap): a compact two-row block in the preview and on the job page. */
 .emp-ck .emp-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:2px 10px;align-items:baseline;padding:4px 0}
 .emp-ck .emp-l{font-size:12px;color:var(--muted);font-weight:600}
 .emp-ck .emp-v{font-size:13px;min-width:0}
@@ -1937,13 +2121,16 @@ body:has(#view .btn.primary) #addBtn:hover{filter:none}
 .emp-tag.warn{color:var(--warn)}
 td.co .emp-tags{display:block;margin-top:2px}
 td.co .emp-tags .emp-tag:first-child{margin-left:0}
+/* Row actions size to their label (a fixed 96px column clipped "Write resume →" at 13px); every row's action column is as wide as its widest label, so buttons still line up. */
 .tmatch li .lacts,.todo li .lacts{grid-template-columns:auto 32px;justify-content:end}
 .lacts .s-main .btn{width:auto;min-width:104px;white-space:nowrap}
 .tmatch li{grid-template-columns:40px minmax(0,1fr) auto}
+/* After the internship: one line above the employer checks. */
 .emp-ck .path-line{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin:2px 0 8px;border-radius:8px;background:color-mix(in srgb,var(--fill-2) 45%,transparent)}
 .emp-ck .path-line b{font-size:13px;font-weight:600}
 .emp-ck .path-strong b{color:var(--good)}
 .emp-ck .path-unlikely b,.emp-ck .path-blocked b{color:var(--warn)}
+/* Work authorization pane: CPT periods and the timeline */
 #s-workauth .sub-h{font-size:13px;font-weight:600;margin:16px 0 6px}
 #s-workauth .sub-h small{font-weight:400;color:var(--muted);margin-left:6px}
 #s-workauth .wa-stem{align-self:end}
@@ -1976,23 +2163,29 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 @media (max-width:760px){
   #s-workauth .grid2{grid-template-columns:1fr}
 }
+/* Contact rows: referral switch and actions on one line */
 #contacts .c-acts{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #contacts .c-acts .grow{flex:1}
+/* Drawer footer: secondary links on the first line, Cancel and the primary action together on the right of the second (when everything fit on one line the primary wrapped alone to the left). */
 .dfoot{row-gap:10px}
 .dfoot .spacer{flex:1;margin:0}
 .dfoot:has(>:first-child:not(.spacer)) .spacer{flex:1 0 100%;height:0}
 .dfoot [data-action="close"]{margin-left:auto}
+/* board card: keep the primary label whole on narrow (mobile) columns */
 .card .qacts{gap:0}
 .card .qacts .btn.plain{flex:0 0 auto;justify-content:flex-start}
 .card .qacts>:last-child{flex:0 0 auto}
+/* dark: small link buttons on the tinted step hero need a lighter blue for 4.5:1 */
 :root[data-theme="dark"] .step-hero .linkbtn{color:var(--tint-text)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .step-hero .linkbtn{color:var(--tint-text)}
 }
+/* New listings: status line and rows (scan at 1024–1440) */
 .inbox-head .ih-l{display:flex;flex-wrap:wrap;align-items:center;margin:0 auto 0 0;color:var(--muted);font-size:13px;min-width:0}
 .inbox-head .ih-l>b{color:var(--ink);font-weight:600}
 .inbox-head .feedwarn{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .inbox-head .feedwarn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+/* actions: two buttons sized to their labels, never under the ⋯ button */
 .lrow .lacts{grid-template-columns:auto 28px;gap:4px;justify-content:end}
 .lrow .lacts .s-main{gap:6px}
 .lrow .lacts .s-main .btn{min-width:72px;width:auto}
@@ -2000,31 +2193,40 @@ td.co .emp-tags .emp-tag:first-child{margin-left:0}
 @media (min-width:900px){
   .lrow{grid-template-columns:40px minmax(0,1fr) auto}
 }
+/* sponsorship column: the count on one line, tags on the next, never cut mid-word */
 @media (min-width:900px){
   .lmain .lc-visa{flex-direction:column;align-items:flex-start;gap:2px}
   .lmain .lc-visa .lc1,.lmain .lc-visa .lc2{max-width:100%}
   .lmain .lc-visa .lc2::before{content:none}
   .lmain .lc-visa .lc2{flex:none;white-space:normal;overflow:visible;line-height:16px}
 }
+/* Documents: status first (date · score), each warning on its own line, no orphan separators */
 .docs-t .dc-st .warn-t{order:2;flex-basis:100%}
 .docs-t .dc-st .warn-t::before{content:none}
 .docs-t .dc-st .warn-t::first-letter{text-transform:uppercase}
+/* menu disclosure: a real chevron instead of a tiny ▾ that read as a dot */
 .rs-more>summary::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.8}
 .rs-more[open]>summary::after{transform:rotate(-135deg);margin-bottom:0}
+/* Profile: groups of fields get room to breathe (they sat flush: tracks / job types / regions) */
 .settings.pf .sbody>.panel{row-gap:16px}
 .settings.pf .sbody>.panel>h2+*{margin-top:-6px}
+/* Settings rows: the hairline spans the panel; a narrow control stays narrow */
 .settings:not(.pf) .sbody>.panel>.field[style*="max-width"]{max-width:none!important}
 .settings:not(.pf) .sbody>.panel>.field[style*="max-width"]>:is(select,input){max-width:260px}
+/* With the preview docked the page is narrow: filters share one row, the page action steps down */
 body.dock header.top .tools{flex-wrap:nowrap}
 body.dock header.top .tools>input{flex:1 1 140px;width:auto;min-width:110px}
 body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 .inbox-head{flex-wrap:nowrap;align-items:flex-start}
 .inbox-head .ih-l{flex:1 1 auto;padding-top:5px}
 .inbox-head>[data-action="view-menu"]{flex:none}
+/* Documents: each track group is a full-height table; no scroll area nested inside the page */
 .dgrp .tablewrap{max-height:none;overflow-x:auto;overflow-y:visible}
+/* Dashboard stats: when four do not fit on one line, two by two instead of one orphan */
 @media (min-width:761px) and (max-width:1150px){
   .strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
 }
+/* New listings status: groups separated by "·" on one line; stacked without separators when narrow */
 .inbox-head{container-type:inline-size}
 .inbox-head .ih-l{gap:2px 0}
 .inbox-head .ih-l .g,.inbox-head .ih-l .g2{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 0}
@@ -2044,22 +2246,27 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
   .inbox-head .ih-l{flex:1 1 100%;width:100%}
   .inbox-head>[data-action="view-menu"]{position:absolute;top:0;right:0}
 }
+/* phone: the segment filters fit the width instead of cutting the last label */
 @media (max-width:420px){
   .stagef button{padding-inline:9px}
   .stagef .c{margin-left:3px}
 }
+/* destructive buttons: text a touch darker in light mode so it clears 4.5:1 on its tint */
 :root:not([data-theme="dark"]) .btn.danger{color:color-mix(in srgb,var(--bad) 88%,#000)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .btn.danger{color:var(--bad)}
 }
+/* every row reserves the same action width, so the columns line up whether or not a row has Analyze */
 @media (min-width:900px){
   .lrow .lacts .s-main{min-width:146px;justify-content:flex-end}
 }
+/* Row states: no tint at rest; a light blue only under the pointer  The row shown in the preview keeps a thin blue edge instead of a filled background. */
 :root{--row-hover:color-mix(in srgb,var(--accent) 7%,transparent)}
 .lrow,.lrow.qsaved,.lrow.peeking,.lrow.picked,.tmatch li,.tmatch li.qsaved,.tmatch li.peeking,.todo li,.todo li.peeking{background:transparent;box-shadow:none}
 @media (hover:hover){
   .lrow:hover,.lrow.qsaved:hover,.lrow.peeking:hover,.tmatch li:hover,.tmatch li.qsaved:hover,.tmatch li.peeking:hover,.todo li:hover,.todo li.peeking:hover,tbody tr:hover td{background:var(--row-hover)}
 }
+/* Section header: the batch Analyze button sits in the header row, left of the disclosure chevron */
 .lsec-hrow{position:relative}
 .lsec-hrow.has-ab>.lsec-h{padding-right:170px}
 .lsec-hrow .lsec-ab{position:absolute;right:38px;top:50%;transform:translateY(-50%);min-height:26px;padding:0 12px;gap:0}
@@ -2068,17 +2275,20 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
   .lsec-hrow.has-ab>.lsec-h{padding-right:150px}
   .lsec-hrow .lsec-ab{right:34px}
 }
+/* Row actions: Save is always there; Analyze appears with the pointer (always shown on touch screens). Its space is kept, so nothing shifts. */
 .lrow .an-btn{transition:opacity .12s var(--ease)}
 @media (hover:hover) and (pointer:fine){
   .lrow .an-btn{opacity:0}
   .lrow:hover .an-btn,.lrow .an-btn:focus-visible{opacity:1}
 }
 .lsec-hrow.has-ab>.lsec-h .car{position:absolute;right:14px;top:50%;margin:-8px 0 0}
+/* Selection. The row shown in the preview, and rows picked in Select mode, carry the selection fill, as in Mail and Reminders: the stronger accent fill (16% light, 30% dark), clearly apart from the 7% pointer hover and the same family as the sidebar's selected page. No stripes or outlines. It follows j / k and clears when the preview closes. */
 .lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked{background:var(--sel-strong);box-shadow:none;outline:none}
 .lrow.peeking .lmain b,.tmatch li.peeking .what b,.todo li.peeking .what b{color:var(--ink)}
 @media (hover:hover){
   .lrow.peeking:hover,.tmatch li.peeking:hover,.todo li.peeking:hover,.lrow.picked:hover{background:color-mix(in srgb,var(--sel-strong) 100%,var(--accent) 5%)}
 }
+/* The row's own hairline and the next row's merge into the fill, so the selection reads as one shape */
 .lrow.peeking,.lrow.peeking+.lrow,.lrow.picked,.lrow.picked+.lrow,.tmatch li.peeking,.tmatch li.peeking+li,.todo li.peeking,.todo li.peeking+li{border-top-color:transparent}
 @media (hover:hover) and (pointer:fine){
   .lrow.peeking .an-btn{opacity:1}
@@ -2086,9 +2296,11 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 @media (prefers-contrast:more){
   .lrow.peeking,.tmatch li.peeking,.todo li.peeking,.lrow.picked{box-shadow:inset 0 0 0 2px var(--accent)}
 }
+/* Header "Add application": the same filled button on every page that shows it (Dashboard, Applications, New listings). It no longer steps down to tinted on some pages; rows never carry a filled button, so it stays the only filled button in those views. */
 body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{background:var(--accent);color:#fff;filter:none}
 #addBtn{display:inline-flex;align-items:center;gap:6px}
 #addBtn .ico{width:12px;height:12px;flex:none}
+/* Toolbar: search, pop-up buttons and the view menu share one height (30), one fill and one shape. */
 .tools{align-items:center}
 .tools #q,.tools select{height:30px;min-height:30px;box-sizing:border-box;border:0;border-radius:999px;background-color:var(--fill);box-shadow:none;font-size:13px}
 .tools select{padding:0 30px 0 12px;color:var(--ink)}
@@ -2098,7 +2310,9 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
 .lbar [data-action="view-menu"],.segctl,.stagef{min-height:30px}
 .btn .chev,.chev{display:inline-block;width:10px;height:10px;flex:none;vertical-align:-1px}
 .btn .chev{margin-left:4px;opacity:.8}
+/* Row actions are compact and never filled: Save / Analyze size to their label, with a shared minimum width so a column of them still lines up. */
 .tmatch li .lacts .s-main .btn,.todo li .lacts .s-main .btn{min-width:76px}
+/* One stat component. The Dashboard pace strip and Results use the same cell: a caption, a 22 pt number, then one line of context, in equal columns separated by hairlines. */
 .strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:12px 0;align-items:stretch}
 .strip .si{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;column-gap:10px;row-gap:2px;padding:0 18px;border-left:.5px solid var(--line)}
 .strip .si:first-child{border-left:0}
@@ -2108,6 +2322,7 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
 .strip .meter{grid-column:2;align-self:center;width:auto;max-width:96px}
 .strip .ss{grid-column:1/-1;font-size:12px;color:var(--muted)}
 .strip .si>.ss:nth-child(2){grid-row:2;align-self:center;line-height:28px}
+/* "Nothing due" when there is no number */
 .strip form{grid-column:1/-1}
 .outcomes{gap:0;margin:2px 0 0}
 .outcomes>div{background:none;border-radius:0;padding:4px 16px;border-left:.5px solid var(--line)}
@@ -2121,11 +2336,15 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
   .outcomes{row-gap:12px}
   .outcomes>div:nth-child(3){border-left:0;padding-left:0}
 }
+/* Sidebar counts are always secondary grey (Mail, Reminders): urgency is shown on the Dashboard itself. */
 .nav .n.hot{font-weight:400}
+/* Job steps: the current step is a tinted fill, not an outline ring. */
 .jsteps a[aria-current]{box-shadow:var(--card-shadow);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+/* Status pop-up in the Applications list: no inset shadow lines; a fill appears under the pointer. */
 .stwrap .stsel{box-shadow:none;background-color:transparent;border:0}
 .stwrap .stsel:hover{background-color:var(--fill)}
 .stwrap .stsel:focus-visible{background-color:var(--fill)}
+/* Phone header: four identical 44 pt icon buttons; Add is the same plain icon in the accent colour, not a filled circle. Page subtitles are hidden on a phone (the tab bar and title say where you are). */
 @media (max-width:760px){
   #addBtn,body:has(#view .btn.primary) #addBtn{width:44px;height:44px;border-radius:50%;background:transparent;color:var(--accent-text);gap:0}
   #addBtn:hover,body:has(#view .btn.primary) #addBtn:hover{background:var(--fill)}
@@ -2136,13 +2355,16 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
   .titlebar .sub{display:none}
   .tools #q{width:auto}
 }
+/* Navigation links end in a chevron (›), never an arrow; back links start with ‹. */
 .crumb{display:inline-flex;align-items:center;gap:2px}
+/* Disclosure rows use one chevron everywhere (the drawer sections' "›", rotated when open), never the browser's ▶ / ▼ triangles. */
 details.why>summary,details.pf-todo>summary{list-style:none;align-items:baseline;gap:6px;cursor:pointer}
 details.why>summary::-webkit-details-marker,details.pf-todo>summary::-webkit-details-marker{display:none}
 details.why>summary::before,details.pf-todo>summary::before{content:"›";flex:none;display:inline-block;width:10px;color:var(--faint);font-weight:600;transition:transform .15s var(--ease)}
 details.why[open]>summary::before,details.pf-todo[open]>summary::before{transform:rotate(90deg)}
 .el-q>summary::after{content:" ›"}
 .el-q[open]>summary::after{content:" ›";display:inline-block;transform:rotate(90deg)}
+/* Strip numbers sit at the start of their cell; legends keep a little air between their marks */
 .strip .sv{justify-content:flex-start}
 .legend{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .legend i+*,.legend i{margin-left:2px}
@@ -2150,6 +2372,7 @@ details.why[open]>summary::before,details.pf-todo[open]>summary::before{transfor
 @media (prefers-reduced-motion:reduce){
   details.why>summary::before,details.pf-todo>summary::before{transition:none}
 }
+/* Pay and offers */
 .pay{font-variant-numeric:tabular-nums}
 .card .meta .pay{color:var(--ink);font-weight:500}
 .tscroll{overflow-x:auto}
@@ -2165,27 +2388,36 @@ details.why[open]>summary::before,details.pf-todo[open]>summary::before{transfor
 .path-t.path-strong,.path-t.path-possible{color:var(--good)}
 .path-t.path-unlikely,.path-t.path-blocked{color:var(--warn)}
 .path-t.path-unknown{color:var(--muted);font-weight:400}
+/* Status pop-up uses the same up/down chevron as every other pop-up button (not a ▼ triangle). */
 .stwrap select.stsel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12' fill='none' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 4.5 4 1.5l3 3M1 7.5l3 3 3-3'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 4px center!important;background-size:7px 11px!important;padding-right:18px}
+/* Light-mode orange that reads as orange, not red, and still passes 4.5:1 on white and on grey cards (4.72:1). Red stays for overdue and blocked; orange for due within 3 days and "needs a next step". */
 :root{--warn:#AD5200}
+/* Disclosure summaries flow as one line of text (the chevron sits inline), so long hints wrap under the title */
 details.why>summary,details.pf-todo>summary{display:block}
 details.why>summary::before,details.pf-todo>summary::before{margin-right:6px;text-align:center}
+/* Settings / Profile pane titles: the caption sits right under the title */
 .sbody>.panel>h2{line-height:1.25}
 .sbody>.panel>h2 small{margin-top:4px;line-height:1.35}
+/* Phone list cards: label column fixed, every value (including two-line ones such as Next action) in the value column */
 @media (max-width:760px){
   .tsec td[data-label]{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:6px;row-gap:1px;align-items:baseline}
   .tsec td[data-label]::before{grid-column:1;grid-row:1/span 3}
   .tsec td[data-label]>*{grid-column:2;max-width:none;display:block}
   .tsec td[data-label]:not(:has(*:not(:empty))):empty,.tsec td[data-label]:empty{display:none}
 }
+/* Text fields never hide their text */
+/* Every textarea grows with its content (app.js FIT); beyond this height it scrolls with the wheel and keyboard. */
 textarea{overflow-y:auto;max-height:min(60vh,640px);overscroll-behavior:contain}
 textarea.auto{resize:none;overflow-y:auto}
 textarea:not(.auto):not(.one){resize:vertical}
+/* A one-line field that wraps looks exactly like a text field. */
 textarea.one{display:block;width:100%;resize:none;line-height:1.43;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px}
 .rs-ed textarea.b{font-weight:600}
 .rs-ed textarea.i{font-style:italic}
 .rs-ed textarea.r{text-align:right}
 .rs-ent.off .rs-eh textarea{text-decoration:line-through;color:var(--muted)}
 .rs-shead>textarea{flex:1 1 auto;min-width:0;max-width:none;width:auto}
+/* Resume entry header: the place / date column takes the room its text needs, and wraps rather than cutting. */
 .rs-eh{grid-template-columns:minmax(0,1fr) minmax(120px,36%);align-items:start}
 @container (max-width:520px){
   .rs-eh{grid-template-columns:minmax(0,1fr) minmax(100px,40%)}
@@ -2194,10 +2426,13 @@ textarea.one{display:block;width:100%;resize:none;line-height:1.43;min-height:0;
   .rs-eh{grid-template-columns:minmax(0,1fr)}
 }
 .pf-sk{align-items:start}
+/* Single-line fields: an ellipsis at rest shows there is more (hover shows it all; focus scrolls with the caret). */
 input[type=text],input:not([type]),input[type=email],input[type=url],input[type=tel],input[type=search]{text-overflow:ellipsis}
+/* Unsaved changes in the application sheet */
 .discard{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:13px}
 .discard b{font-weight:600}
 .discard[hidden]{display:none}
+/* Insights */
 .ins-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .ins-head .sub{font-size:12px;color:var(--muted)}
 .ins-seg{display:inline-flex;padding:2px;border-radius:999px;background:var(--fill);gap:2px}
@@ -2244,6 +2479,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .ins-funnel .conv{grid-column:1/-1;text-align:left}
   .ins-age .ag{grid-template-columns:96px minmax(0,1fr) 32px}
 }
+/* Watchlist, Contacts */
 .emp-tag.watch{color:var(--accent-text)}
 .watch-l{list-style:none;margin:0;padding:0}
 .watch-l li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:.5px solid var(--line)}
@@ -2292,8 +2528,17 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .watch-l .w-st{grid-column:1;grid-row:auto}
   .watch-l .w-acts{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap}
 }
+/* Contacts page; on a phone it is reached from Search (the tab bar keeps five tabs) */
+/* Guided tour */
+/* Contacts table headers match the Applications list (whose headers are sort buttons: 9×12 padding, 12 pt semibold) */
+/* "To tidy up" lines carry no side stripe; the tone is in the words and the action */
+/* Resume pane tabs stay on one line on a phone (scroll sideways if they must) */
+/* Watchlist on a phone: name, status and actions stack, so names and notes get the full width */
+/* On a selected row, tinted buttons sit on the card colour so they stay distinct from the selection fill */
 .lrow.peeking .btn:not(.primary):not(.plain):not(.ghost):not(.danger),.lrow.picked .btn:not(.primary):not(.plain):not(.ghost):not(.danger),.tmatch li.peeking .btn:not(.primary):not(.plain):not(.ghost),.todo li.peeking .btn:not(.primary):not(.plain):not(.ghost){background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+/* two buttons on a Tidy up line stay side by side */
 .todo-l .mini.nowrap{flex-wrap:nowrap;flex-shrink:0}
+/* Insights rebuilt for decided applications */
 .omix{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:16px 0 8px}
 .omix span{min-width:3px}
 .omix-l{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted)}
@@ -2319,6 +2564,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 @media (max-width:820px){
   .stoc .stoc-gap{display:none}
 }
+/* A Needs attention row with three actions puts them on a second line, so the company and the task stay readable */
 .todo li:has(>.mini>:nth-child(3)){grid-template-columns:82px minmax(0,1fr)}
 .todo li:has(>.mini>:nth-child(3))>.mini{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:-2px}
 @media (max-width:820px){
@@ -2326,6 +2572,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .todo li:has(>.mini>:nth-child(3))>.mini{grid-column:1}
 }
 .strip .sv.is-zero{color:var(--faint)}
+/* Insights: a week's bar opens its applications; resume changes are marked */
 .chartbox .stk{cursor:pointer;outline:none}
 .chartbox .stk .hit{fill:transparent;transition:fill .12s var(--ease)}
 @media (hover:hover){
@@ -2365,6 +2612,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .wk-h{flex-wrap:wrap}
 }
 .chartbox svg text,.chartbox .mark,.chartbox .goal,.chartbox .gl{pointer-events:none}
+/* Applications sections are the same card as New listings sections */
 .tsecs>.tsec.lsec{gap:0}
 .tsecs>.tsec.lsec+.tsec.lsec{margin-top:12px}
 .tsec.lsec>.tablewrap{box-shadow:none;border:0;border-radius:0;border-top:.5px solid var(--line);background:transparent}
@@ -2372,11 +2620,13 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .lsec-hrow.single>.lsec-h{cursor:default}
 .lsec-hrow.single.has-ab>.lsec-h{padding-right:140px}
 .lsec-hrow.single .lsec-ab{right:14px}
+/* A long skill from a posting wraps inside its chip instead of running past the panel */
 .kw-l .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;height:auto;line-height:1.35}
 @media (max-width:760px){
   .lsec-hrow.has-ab>.lsec-h .hint{display:none}
   .lsec-hrow.has-ab>.lsec-h{white-space:nowrap}
 }
+/* Applications open in the preview: the selected row is filled like a selected list row, and the preview edits what changes often */
 .tsec tr.peeking>td{background:var(--sel-strong)}
 .tsec tr.peeking .co button{color:var(--ink)}
 .col .card.peeking{box-shadow:0 0 0 2px var(--tint),var(--card-shadow)}
@@ -2388,6 +2638,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .pk-grid input,.pk-grid select{width:100%;height:36px;box-sizing:border-box}
 .pk-grid textarea{min-height:64px;resize:vertical}
 .tsec tr.peeking .chip.tag{background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+/* On the selected fill, small grey and orange text moves halfway toward the ink color so it stays above 4.5:1 */
 .tsec tr.peeking .na-s,.tsec tr.peeking td.rs,.tsec tr.peeking .rs span,.tsec tr.peeking .sub2,.tsec tr.peeking .pay{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}
 .tsec tr.peeking td.na .na-t.soon,.tsec tr.peeking .due.soon{color:color-mix(in srgb,var(--warn) 70%,var(--ink))}
 @media (prefers-contrast:more){
@@ -2395,6 +2646,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 }
 .rs-base{color:var(--faint)}
 .tsec tr.peeking .rs .rs-base{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}
+/* The Applications tables fit the space they are given. They follow the width of their own section, not the window, so opening the preview reflows them instead of adding a sideways scroll. Under 900px every column stays: spacing tightens and long text wraps. When even that does not fit (under 690px, the width In progress needs; every section switches at the same width so one page never mixes the two looks) each row becomes the labelled card used on a phone, still with every fact. */
 .tsec{container:tsec/inline-size}
 @container tsec (max-width:900px){
   .tsec table{min-width:0}
@@ -2428,10 +2680,14 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 }
 }
 /* The phone card keeps the selected fill on the whole card, not cell by cell */
+/* The phone card keeps the selected fill on the whole card, not cell by cell */
 @media (max-width:760px){.tsec tr.peeking{background:var(--sel-strong)}.tsec tr.peeking>td{background:transparent}}
+/* Between 1100 and 1279px the preview no longer covers the right side of Applications: the list makes room for it */
 @media (min-width:1100px) and (max-width:1279px){
   body.peek-open:has(.tsec,.board) main{padding-right:calc(440px + 24px)}
 }
+/* Apple palette, score rings, honest charts */
+/* Score ring: SVG arc with rounded caps from 12 o'clock over a quiet track. Arc color: ink (strong), secondary (okay), tertiary (low); each is at least 3:1 on its surface. A strong score is blue with a soft blue disc behind the figures. */
 .ring{position:relative;--rc:var(--tertiary);background:none!important;box-shadow:none!important}
 .ring>svg.rg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .ring .rg-t{fill:none;stroke:var(--track);stroke-width:3}
@@ -2442,10 +2698,13 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .ring.b3>span{color:var(--muted);font-weight:500}
 .ring.b1{--rc:var(--tint)}
 .ring.b1>span{width:64%!important;height:64%!important;background:var(--accent-soft)!important;color:var(--accent-text)!important}
+/* Not a score: no ring, just the sign (red xmark, or an em dash) */
 .ring.blocked>svg{width:44%;height:44%;fill:none;stroke:var(--bad);stroke-width:2.2;stroke-linecap:round}
 .ring.none>span{color:var(--muted);font-weight:400}
+/* Estimate from the listing alone: plain secondary text with a tilde, same footprint as a small ring so columns line up */
 .est{flex:none;align-self:center;width:38px;height:38px;display:inline-grid;place-items:center;font:500 13px/1 var(--f-ui);color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 .tsec td.sc-c>.est{width:38px;height:38px}
+/* Weekly chart: past weeks solid (no washed-out bars below 3:1); the unfinished week is hatched */
 .chart .bar{fill:var(--tint);opacity:1}
 .chart .bar.now{fill:url(#iat-hatch-now);stroke:var(--tint);stroke-width:1;opacity:1}
 .chart .seg-early{stroke:var(--tertiary);stroke-width:1}
@@ -2481,27 +2740,42 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 .kit-ic svg,.ck-i svg,.el-i svg,.sn svg{display:block}
 .chartbox .mark line{stroke:var(--muted)!important}
 .chartbox .mark path{fill:var(--muted)!important}
+/* Increase Contrast (macOS Accessibility › Display): Apple's accessible variants, ≥7:1 for text where the hue allows */
+/* Red never tints a background (it reads as pink): a gray chip with red words */
+/* one accent, quiet controls */
+/* Secondary buttons are gray with ink labels, like macOS; only the one primary action per view is blue. */
+/* Recommendations and "new" marks are neutral or blue; orange is kept for real warnings */
+/* Dates: soon is bold ink (as in Reminders), overdue is red */
+/* Row actions in lists stay quiet until hovered, so a screen of rows is not a screen of blue capsules */
+/* Status glyphs drawn as SF Symbols-style strokes (checkmark, xmark, exclamationmark), never text characters */
+/* A base-resume change is an event, not a warning: neutral ink, not orange */
 .legend i.mk{border-top-color:var(--muted)!important}
 .omix-note{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .chart-why{margin-top:10px}
 .chart-why p{margin:6px 0 0;font-size:13px;color:var(--muted);max-width:72ch}
+/* List rows: straight hairline dividers inset to the text, never the curved top of a rounded row */
 .tmatch li,.todo li{position:relative;border-top:0!important}
 .tmatch li+li::before,.todo li+li::before{content:"";position:absolute;left:12px;right:12px;top:0;height:.5px;background:var(--line);pointer-events:none}
 .tmatch li.peeking::before,.tmatch li.peeking+li::before,.todo li.peeking::before,.todo li.peeking+li::before,.tmatch li:hover::before,.tmatch li:hover+li::before,.todo li:hover::before,.todo li:hover+li::before{opacity:0}
+/* Every row action is quiet until its row is hovered or open */
 .tmatch li:hover .lacts .s-main .btn,.tmatch li.peeking .lacts .s-main .btn{background:var(--sel);color:var(--accent-text)}
+/* The More button keeps a 32px hit area (WCAG 2.5.8) */
 .more-btn{min-width:32px;min-height:32px}
+/* Empty states: centered, one line of purpose, one primary action */
 .empty-panel.center{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px}
 .empty-panel.center .ep-ic{color:var(--tertiary);margin-bottom:12px}
 .empty-panel.center .sub{max-width:420px;margin:0 auto}
 .empty-panel.center .row{justify-content:center}
 .c-adder{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .c-adder select{max-width:280px}
+/* WCAG 2.2 target size (2.5.8, 24px) and a visible focus on every row control */
 .strip .sv{min-width:24px;min-height:28px;text-align:center}
 .contacts-t td button,.ctab td button,table td button[data-open]{min-height:24px}
 .switch input[type=checkbox]{width:40px;height:24px}
 .switch input[type=checkbox]::after{width:20px;height:20px}
 .tmatch .what:focus-visible,.lrow .what:focus-visible,.todo .what:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:6px;box-shadow:none}
 .t-contacts td.co>button,.t-contacts td button.linkbtn{min-height:24px}
+/* Review: fix a bullet in place */
 .rv-opts{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:6px}
 .rv-opts>li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--fill-3)}
 .rv-opts>li>span{flex:1;font-size:13px;line-height:1.45;color:var(--ink)}
@@ -2510,7 +2784,9 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 div.rv-opts{padding:8px 0}
 .rv-undo{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent-text);font-size:13px}
 .rv-undo .btn{margin-left:auto}
+/* The editor can bring its last bullets to the middle of the window, too */
 .rs-split[data-pane="edit"] #rsp-edit::after{content:"";display:block;height:28vh}
+/* Review: key requirements → the bullet that proves each */
 .rq-list{list-style:none;margin:8px 0 4px;padding:0}
 .rq{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:10px 0;font-size:13px}
 .rq+.rq{box-shadow:inset 0 .5px 0 var(--line)}
@@ -2524,16 +2800,20 @@ div.rv-opts{padding:8px 0}
 .rq-add .rq-s{color:var(--warn)}
 .rs-req{margin-top:14px}
 .ins-kpi .see-season{display:block;margin-top:2px;font-size:12px}
+/* Insights: legend items keep their spacing; KPI tiles align their lines */
 .chart .legend,.omix-l{gap:6px 16px}
 .ins-kpi small{display:block}
+/* Analyze progress (0.20.2): a small ring that turns while postings are read, so a long run is visibly working. */
 .an-spin{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .lsec-ab.busy,.an-btn.busy{opacity:1!important;cursor:progress}
 @media (prefers-reduced-motion:reduce){
   .an-spin{animation:none;border-right-color:currentColor;opacity:.6}
 }
+/* every legend entry, notes included, sits on one baseline and one size. */
 .chart .legend>span,.chart .legend>.sub{font-size:12px;line-height:16px;display:inline-flex;align-items:center;color:var(--muted)}
 .chart .legend i{flex:none;margin:0 6px 0 0}
 .rs-canvas+#ltChecks{margin-top:14px}
+/* Estimate marker: a dashed ring with no arc. Same footprint and shape as a measured Fit ring, so rows line up; the dashes say "not measured yet" (the convention of a tentative calendar event), and with no arc it does not pretend to a precision it lacks. */
 .est{position:relative;font-weight:400}
 .est>svg.est-r{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .est>svg.est-r circle{fill:none;stroke:var(--tertiary);stroke-width:1.5;stroke-dasharray:3 3;stroke-linecap:round}
@@ -2541,12 +2821,15 @@ div.rv-opts{padding:8px 0}
 @media (prefers-contrast:more){
   .est>svg.est-r circle{stroke:var(--muted)}
 }
+/* A skill list that does not fit ends in an ellipsis (full list in the tooltip), never a cut-off word. */
 .lrow .lc-fit .lc2{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Board cards carry the same score mark as every list (ring = Fit, dashed ring = estimate), at card size. */
 .card-top{display:flex;align-items:center;gap:8px}
 .card-top>strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-top>.ring,.card-top>.est{width:30px;height:30px;font-size:11px}
 .card-top>.ring>span{font-size:11px}
 .chip.tag.hi{color:var(--tint-text);background:var(--accent-soft)}
+/* Application-form answers in groups: work authorization open, school and contact one click away. */
 .qa-g{border-top:1px solid var(--line);padding:4px 0}
 .qa-g:first-of-type{border-top:0}
 .qa-g>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px 0;font:600 14px/1.3 var(--f-ui);color:var(--ink)}
@@ -2555,10 +2838,12 @@ div.rv-opts{padding:8px 0}
 .qa-g[open]>summary::after{transform:rotate(45deg)}
 .qa-g>summary .cnt{font-weight:400;color:var(--muted)}
 .qa-g>summary:focus-visible{outline:2px solid var(--tint);outline-offset:2px;border-radius:4px}
+/* "N filtered out" reads as one link with its disclosure arrow after the words, not a stray chevron before them. */
 .inbox-head .exl>summary::before{content:none!important;display:none!important}
 .inbox-head .exl>summary{display:inline-flex;align-items:center;gap:4px;padding:0}
 .inbox-head .exl>summary::after{content:"›";display:inline-block;font-size:13px;line-height:1;transition:transform .15s var(--ease)}
 .inbox-head .exl[open]>summary::after{transform:rotate(90deg)}
+/* Batch analyze: "Analyze top 8 of N" with a quieter "All N" beside it, both in the section header. */
 .lsec-hrow .lsec-abs{position:absolute;right:38px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
 .lsec-hrow.single .lsec-abs{right:14px}
 .lsec-abs .lsec-ab,.lsec-abs .lsec-all{position:static;transform:none;min-height:26px;padding:0 12px;gap:0}
@@ -2568,6 +2853,7 @@ div.rv-opts{padding:8px 0}
   .lsec-abs .lsec-all .cost{display:none}
 }
 .lsec-hrow:has(.lsec-abs)>.lsec-h{padding-right:340px}
+/* Short answers ("Why <company>?") on the Apply step. */
 .why-box{display:flex;flex-direction:column;gap:12px;padding:4px 0 12px}
 .why-box .field{margin:0}
 .why-box .field>span small{font-weight:400;margin-left:6px}
@@ -2578,6 +2864,7 @@ div.rv-opts{padding:8px 0}
 .why-foot{display:flex;align-items:center;gap:8px}
 .why-hint{padding:8px 10px;border-radius:8px;background:var(--fill)}
 .why-iss{margin:0;padding-left:18px;font-size:13px;color:var(--warn)}
+/* Application-form answers: one compact row per question. Short answers sit on one line (question | answer | Copy); long ones wrap under the question. The small note after a short answer explains it and is never copied. */
 .qa2{display:flex;flex-direction:column}
 .qa2-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 16px;padding:9px 0;border-top:.5px solid var(--line)}
 .qa2-r:first-child{border-top:0}
@@ -2591,6 +2878,7 @@ div.rv-opts{padding:8px 0}
 .qa2-c{border:0;background:none;padding:4px 2px;min-height:24px;font:500 13px/1 var(--f-ui);color:var(--tint-text);cursor:pointer;border-radius:6px}
 .qa2-c:hover{text-decoration:underline}
 .qa2-c:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+/* Insights › About these numbers: the checks and the raw data, one click away and out of the reading path. */
 .ins-about>summary{cursor:pointer;list-style:none;display:flex;align-items:center}
 .ins-about>summary::-webkit-details-marker{display:none}
 .ins-about>summary h2{margin:0;flex:1}
@@ -2603,6 +2891,7 @@ div.rv-opts{padding:8px 0}
 @media print{
   .ins-about{display:none}
 }
+/* Contacts: "Who could refer you" leads, and the contact form. */
 .c-leads{margin-top:16px}
 .c-leads-l{list-style:none;margin:0;padding:0}
 .c-leads-l li{display:flex;align-items:center;gap:10px;padding:10px 0}
@@ -2611,6 +2900,7 @@ div.rv-opts{padding:8px 0}
 .cl-co b{font-weight:600}
 .cl-co .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #personForm .switch.full{grid-column:1/-1}
+/* Written answers: its own card in the Apply step. The question is the block's title (editable in place); settings fold away once an answer exists; one primary action per block. */
 .wa-panel{display:flex;flex-direction:column;gap:4px}
 .wa-ph{display:flex;align-items:baseline;gap:12px}
 .wa-ph h2{flex:1;margin:0}
@@ -2637,11 +2927,13 @@ div.rv-opts{padding:8px 0}
 .wa-panel input.wa-title[type=text]{border:0;border-bottom:1px solid transparent;border-radius:0;background:none;box-shadow:none;padding:4px 0;min-height:0;height:auto;font:600 16px/1.3 var(--f-ui)}
 .wa-panel input.wa-title[type=text]:hover{border-bottom-color:var(--line)}
 .wa-panel input.wa-title[type=text]:focus{border-bottom-color:var(--tint);box-shadow:none}
+/* Needs attention: one visible action per follow-up, the rest in ···; a batch "Mark all followed up". */
 .todo .mini .more{min-width:32px;padding:0 8px;letter-spacing:1px}
 .panel-foot{align-items:center}
 .panel-foot>.grow{flex:1}
 .lrow .lc-fit a.lc-paste{color:var(--tint-text);text-decoration:none;position:relative;z-index:1}
 .lrow .lc-fit a.lc-paste:hover{text-decoration:underline}
+/* Progress while Claude works: a placeholder shaped like the result, the likely stage and the time so far. */
 .busy-card{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--fill);display:flex;flex-direction:column;gap:10px}
 .bz-head{display:flex;align-items:center;gap:8px}
 .bz-head .bz-time{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -2663,10 +2955,12 @@ div.rv-opts{padding:8px 0}
 }
 .todo .mini .more{color:var(--muted)}
 .todo .mini .more:hover{color:var(--ink)}
+/* Follow-up message dialog. */
 .fu-dlg .field{margin-top:12px}
 .fu-dlg textarea{width:100%;resize:vertical;font:14px/1.5 var(--f-ui)}
 .fu-after{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}
 .todo .mini a.btn{text-decoration:none}
+/* Expected salary: one figure, its basis, a meter on one hourly scale, the answers to copy. */
 .pay-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .pay-fig{display:flex;align-items:baseline;gap:6px}
 .pay-ask{font:600 28px/1 var(--f-ui);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -2685,6 +2979,7 @@ div.rv-opts{padding:8px 0}
   .pay-meter.est .pm-range{opacity:1}
   .pay-meter .pm-track{background:var(--line-strong)}
 }
+/* Analyses that need you (Applications › To apply): which job, why, one action. */
 .an-need{display:flex;gap:10px;margin:0 16px 12px;padding:12px 14px;border-radius:10px;background:var(--fill-3);font-size:13px;color:var(--ink)}
 .an-need-i{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--warn);color:var(--surface);margin-top:1px}
 .an-need-b{flex:1;min-width:0}
@@ -2694,22 +2989,27 @@ div.rv-opts{padding:8px 0}
 .an-need li:first-child{border-top:0}
 .an-need li>span{flex:1;min-width:0;display:flex;flex-direction:column}
 .an-need .sub{font-size:12px;color:var(--muted)}
+/* Expected salary, refined: header link, market band, one fold for the reasons. */
 .pay-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .pay-h h2{margin-right:auto}
 .pay-mk{margin:-2px 0 0;font-size:13px;color:var(--ink);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .pay-mk b{font-weight:600;font-variant-numeric:tabular-nums}
 .pay-mk .sub{color:var(--muted)}
+/* Insights › Pay: one row per track on one hourly axis (dots = postings, blue = middle half, gray band = market). */
 @media (prefers-contrast:more){
   .ps-mk,.pm-mk{border-color:var(--ink)}
 }
+/* A button whose action is running is gray, never a faded blue: it reads as "not now", not as a weaker primary. */
 .btn.primary:disabled,.btn.busy:disabled{background:var(--fill);color:var(--muted);opacity:1;box-shadow:none;border-color:transparent}
 textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
+/* Pay, traceable: rows open the postings behind them; every line of the card says its source. */
 .pr>summary,.pay-axis{display:grid;grid-template-columns:140px minmax(0,1fr) 290px;gap:16px;align-items:center}
 .pr>summary{list-style:none;cursor:pointer;padding:10px 6px;margin:0-6px;border-radius:8px}
 .pr>summary::-webkit-details-marker{display:none}
 .pr>summary:hover{background:var(--fill-3)}
 .pr>summary:focus-visible{outline:2px solid var(--tint);outline-offset:-2px}
 .pr[open]>summary{background:var(--fill-3)}
+/* Apply card lines: each says where its number comes from. */
 .pay-lines{display:flex;flex-direction:column;gap:6px}
 .pay-line{margin:0;display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--ink);line-height:1.45}
 .pay-line b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -2720,4 +3020,5 @@ textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
   .pay-axis>span:first-child,.pay-axis>span:last-child{display:none}
   .pay-t th:nth-child(2),.pay-t td.pw{display:none}
 }
+/* The salary-site line keeps 3:1 against the card in both themes. */
 .jb-grid.one{grid-template-columns:minmax(0,1fr)}
