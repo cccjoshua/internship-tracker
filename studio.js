@@ -1014,8 +1014,8 @@ function stepHero(J) {
   const act = ready('analyze')
     ? `<button class="btn primary lg" type="button" data-jb="analyze" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'analyze' ? 'Reading the posting…' : 'Analyze with Claude'}</button>
       ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Scoring your fit', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · saved, so it runs once per job</span>`}
-      ${ST.err && ST.err.task === 'analyze' && ST.err.key === J.key && !ST.busy ? `<div class="job-err" role="alert"><b>The analysis did not finish.</b> <span>${esc(ST.err.msg)}</span></div>` : ''}
-      <button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>`
+      ${ST.err && ST.err.task === 'analyze' && ST.err.key === J.key && !ST.busy ? `<div class="job-err" role="alert"><b>The analysis did not finish.</b> <span>${esc(ST.err.msg)}</span>${ST.paste ? '' : '<button class="btn sm" type="button" data-jb="paste">Paste the description</button>'}</div>` : ''}
+      ${ST.busy || ST.paste ? '' : '<button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>'}`
     : `<a class="btn primary lg" href="#settings/claude">Connect Claude</a><span class="sub">${esc(notReadyTip('analyze'))}</span>`;
   return `<section class="panel step-hero"><div class="sh-main"><h2>Analyze the posting</h2>
       <p class="sub">Claude reads the posting once. Everything after this step uses the result, and fit and eligibility are computed here for free.</p>
@@ -1085,8 +1085,10 @@ function afterApply(J, id) {
 }
 function pasteBox() {
   return ST.paste ? `<section class="panel"><h2>Paste the job description <small>use this when the posting page cannot be read, or to analyze a newer version</small></h2>
-    <textarea id="jbPaste" rows="8" placeholder="Paste the full posting text here">${esc(ST.pasteText || '')}</textarea><div class="row"><button class="btn primary" type="button" data-jb="analyze-paste" ${ready('analyze') ? '' : 'disabled'}>Analyze pasted text</button><button class="btn ghost" type="button" data-jb="paste-cancel">Cancel</button>
-    <span class="sub">Boilerplate (EEO, benefits) is trimmed before sending.</span></div></section>` : '';
+    <textarea id="jbPaste" rows="8" placeholder="Paste the full posting text here" ${ST.busy === 'analyze' ? 'readonly aria-busy="true"' : ''}>${esc(ST.pasteText || '')}</textarea><div class="row">${ST.busy === 'analyze'
+      ? `<button class="btn busy" type="button" disabled aria-live="polite"><span class="an-spin" aria-hidden="true"></span>Analyzing…</button><span class="sub">Claude is reading the text you pasted. You can keep working; it finishes in the background.</span>`
+      : `<button class="btn primary" type="button" data-jb="analyze-paste" ${ready('analyze') ? '' : 'disabled'}>Analyze pasted text</button><button class="btn ghost" type="button" data-jb="paste-cancel">Cancel</button>
+    <span class="sub">Boilerplate (EEO, benefits) is trimmed before sending.</span>`}</div></section>` : '';
 }
 
 function rsEditor(m) {
@@ -1665,8 +1667,10 @@ function payFor(x) {
   const an = st && st.job && st.job.analysis;
   const posting = an ? C.payRangeOf(an) : k.pay ? C.payRangeOf({ pay: k.payFull || k.pay, payRange: k.payRange }) : null;
   const track = x.track && TRACKS.includes(x.track) ? x.track : C.inferTrack(x.role);
-  const adv = C.payAdvice({ key, company: x.company, market: payMarket(), track, trackName: I.TRACK_NAME[track] || track, posting, background: payBackground(), peers: payPeers() });
-  return { key, posting, adv, track, analyzed: !!an || !!k.analyzed };
+  const adv = C.payAdvice({ key, company: x.company, track, trackName: I.TRACK_NAME[track] || track, posting, background: payBackground(), peers: payPeers() });
+  if (!PAYM.state) loadPayMarket();
+  const asWritten = (x.app && x.app.pay) || (an && an.pay) || k.payFull || k.pay || '';
+  return { key, posting, adv, track, analyzed: !!an || !!k.analyzed, asWritten, analyzedAt: !(x.app && x.app.pay) && st && st.job ? st.job.analyzedAt : '', fromApp: !!(x.app && x.app.pay) };
 }
 window.IATPay = { adviceFor: (a) => (payFor(a) || {}).adv };
 const perHr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).toLocaleString('en-US', { maximumFractionDigits: 1 });
@@ -1679,15 +1683,17 @@ function payHourlyNote(a) {
 function payPanel(J) {
   const g = payFor(J); if (!g) return '';
   const A = g.adv, est = A.basis === 'track' || A.basis === 'all' || A.basis === 'company', none = A.basis === 'none', id = esc(encodeURIComponent(J.id));
-  const mk = C.marketFor(g.track, payMarket());
+  const mk = C.marketFor(g.track);
   const qaRow = ({ k, v }) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
   const lv = `<a class="linkbtn pay-lv" href="https://www.levels.fyi/internships/?search=${encodeURIComponent(J.company)}" target="_blank" rel="noopener">${esc(J.company)} on Levels.fyi ↗</a>`;
-  const mkLine = mk ? `<p class="pay-mk"><span class="pay-key mk" aria-hidden="true"></span>Market for ${esc(mk.track === 'all' ? 'interns' : (I.TRACK_NAME[mk.track] || mk.track) + ' interns')}: <b>${perHr(mk.lo)}${mk.hi - mk.lo >= 0.5 ? '–' + perHr(mk.hi) : ''}</b> an hour <span class="sub">${esc(mk.sources.map((s) => s.src).join(', '))}${!none && A.mid ? ` · this ${est ? 'estimate' : 'posting'} is ${A.mid > mk.hi * 1.05 ? 'above' : A.mid < mk.lo * 0.95 ? 'below' : 'within'} it` : ''}</span></p>` : '';
+  const rel = !none && mk && A.mid ? (A.mid > mk.hi * 1.05 ? 'above' : A.mid < mk.lo * 0.95 ? 'below' : 'within') : '';
+  const mkLine = mk ? `<p class="pay-line"><span class="pay-key mk" aria-hidden="true"></span><span>Salary sites, ${esc(mk.track === 'all' ? 'all interns' : (I.TRACK_NAME[mk.track] || mk.track) + ' interns')}: <b>${perHr(mk.lo)}${mk.hi - mk.lo >= 0.5 ? '–' + perHr(mk.hi) : ''}</b> an hour${rel ? ` · this ${est ? 'estimate' : 'posting'} is ${rel} that` : ''} <span class="sub">${esc(mk.sources.map((s) => s.src).join(', '))} · ${marketAge(mk)}</span></span></p>` : '';
+  const srcLine = g.asWritten ? `<p class="pay-line pay-asis"><span class="pay-key src" aria-hidden="true"></span><span>As written: “${esc(g.asWritten)}” <span class="sub">${g.analyzedAt ? 'read ' + esc(I.fmt(String(g.analyzedAt).slice(0, 10))) : ''}${g.fromApp ? 'typed in the application' : ''}</span></span></p>` : '';
   if (none) return `<section class="panel pay-panel"><div class="pay-h"><h2>Expected salary <small>for the form’s pay question</small></h2>${lv}</div>
     <p class="empty">${esc(A.why[0])}${g.analyzed ? '' : ` <a class="linkbtn" href="#job/${id}">Analyze the posting ›</a> reads its pay.`}</p>${mkLine}
     <div class="qa2">${A.answers.map(qaRow).join('')}</div></section>`;
-  /* One hourly scale holds the posted range (blue), the market (gray band), your answer (ink tick) and, for an
-     estimate, its median: the same meter idea as Glassdoor's percentile bar, with color kept for the one comparison. */
+  /* One hourly scale holds the posted range (blue), the salary sites (thin gray line below it), your answer (ink tick)
+     and, for an estimate, its median (DESIGN.md §34–36). */
   const lo0 = Math.min(A.lo, mk ? mk.lo : A.lo), hi0 = Math.max(A.hi, mk ? mk.hi : A.hi);
   const span = Math.max(hi0 - lo0, hi0 * 0.1), from = Math.max(0, lo0 - span * 0.25), to = hi0 + span * 0.25;
   const pct = (v) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100)).toFixed(1);
@@ -1696,72 +1702,127 @@ function payPanel(J) {
   const ck = (c) => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const near = [...peers.filter((p) => ck(p.company) === ck(J.company)), ...peers.filter((p) => ck(p.company) !== ck(J.company) && p.track === g.track)]
     .filter((p) => { const m = (p.range.hourlyLo + p.range.hourlyHi) / 2; return m >= 10 && m <= 150; }).slice(0, 8);
-  const unit = A.unit;
+  const L = A.likely, lk = L && (L.hi - L.lo >= 0.5 ? `${perHr(L.lo)}–${perHr(L.hi)}` : perHr(L.hi));
+  const steps = (A.steps || []).length ? `<table class="pay-steps"><caption>How ${esc(A.askText)} was set</caption><tbody>${A.steps.map((s) => `<tr><td>${esc(s.k)}${s.src ? `<span class="sub">${esc(s.src)}</span>` : ''}</td><td class="num">${s.v > 0 && s !== A.steps[0] ? '+' : ''}${Math.round(s.v * 100)}%</td></tr>`).join('')}
+    <tr class="tot"><td>Position in the ${est ? 'estimated' : 'posted'} range (${perHr(A.lo)} to ${perHr(A.hi)})</td><td class="num">${Math.round(A.pos * 100)}% → ${perHr(A.ask)}</td></tr></tbody></table>` : '';
   return `<section class="panel pay-panel" aria-labelledby="payH"><div class="pay-h"><h2 id="payH">Expected salary <small>for the form’s pay question</small></h2>${lv}</div>
     <div class="pay-head">
-      <div class="pay-fig${est ? ' est' : ''}"><span class="pay-ask">${est ? '~' : ''}${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${unit}</span></div>
+      <div class="pay-fig${est ? ' est' : ''}"><span class="pay-ask">${est ? '~' : ''}${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${A.unit}</span></div>
       <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `One rate · ${perHr(A.hi)} an hour · ≈ ${perMo(A.hi)} a month` : `${est ? 'Estimate' : 'Range'} ${perHr(A.lo)}–${perHr(A.hi)} an hour${A.tier ? ` · ${esc(A.tier)}’s rate` : ''} · ≈ ${perMo(A.lo)}–${perMo(A.hi)} a month`}</span></div>
     </div>
-    <div class="pay-meter${est ? ' est' : ''}" role="img" aria-label="${esc(`${est ? 'Estimated' : 'Posted'} ${A.single ? 'rate ' + perHr(A.hi) : `range ${perHr(A.lo)} to ${perHr(A.hi)}`} an hour; suggested answer ${perHr(A.ask)}${mk ? `; market ${perHr(mk.lo)} to ${perHr(mk.hi)}` : ''}`)}">
+    <div class="pay-meter${est ? ' est' : ''}" role="img" aria-label="${esc(`${est ? 'Estimated' : 'Posted'} ${A.single ? 'rate ' + perHr(A.hi) : `range ${perHr(A.lo)} to ${perHr(A.hi)}`} an hour; suggested answer ${perHr(A.ask)}${mk ? `; salary sites ${perHr(mk.lo)} to ${perHr(mk.hi)}` : ''}`)}">
       <span class="pm-track"></span>${mk ? `<span class="pm-mk" style="left:${pct(mk.lo)}%;width:${Math.max(0.8, pct(mk.hi) - pct(mk.lo)).toFixed(1)}%"></span>` : ''}<span class="pm-range" style="left:${pct(A.lo)}%;width:${(pct(A.hi) - pct(A.lo)).toFixed(1)}%"></span>
       ${est && A.basis !== 'company' ? `<span class="pm-mid" style="left:${pct(A.mid)}%" title="Median ${perHr(A.mid)}"></span>` : ''}
       <span class="pm-ask" style="left:${pct(A.ask)}%"><span>You ${perHr(A.ask)}</span></span>
       ${A.single ? '' : `<span class="pm-lo" style="left:${pct(A.lo)}%">${perHr(A.lo)}</span><span class="pm-hi" style="left:${pct(A.hi)}%">${perHr(A.hi)}</span>`}
     </div>
-    ${mkLine}
+    <div class="pay-lines">${srcLine}${mkLine}${lk ? `<p class="pay-line"><span class="pay-key lk" aria-hidden="true"></span><span>Likely offer: <b>${lk}</b> an hour <span class="sub">${A.single ? 'the posted rate' : 'a quarter of the way up to the middle: most hires are paid below the middle of a posted range (Glassdoor)'}</span></span></p>` : ''}</div>
     <div class="qa2">${A.answers.map(qaRow).join('')}</div>
     ${J.app ? `<div class="pay-rec">${mine ? `<span class="sub">You gave <b>${esc(mine)}</b>${mine === A.askText ? '' : ` · suggested ${esc(A.askText)}`}</span><span class="grow"></span>${mine === A.askText ? '' : `<button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)} instead</button>`}`
-      : `<span class="sub">Record what you write, so an offer can be compared with it.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}
-    <details class="pay-more"><summary>Why ${esc(A.askText)}${near.length ? ` · ${near.length} similar postings` : ''}</summary>
-      <ul class="pay-why">${A.why.map((w) => `<li>${esc(w)}</li>`).join('')}${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>
-      ${near.length ? `<ul class="pay-near">${near.map((p) => `<li><span class="pn-co">${esc(p.company)}<span class="sub">${esc(p.role)}</span></span><span class="pn-v">${perHr(p.range.hourlyLo)}${p.range.hourlyHi - p.range.hourlyLo >= 0.5 ? '–' + perHr(p.range.hourlyHi) : ''}<small>/hr</small></span></li>`).join('')}</ul>` : ''}
-      ${mk ? `<p class="sub pay-note">Market figures: ${mk.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${s.stat} ${perHr(s.h)}`).join(' · ')} (checked ${esc(I.fmt(mk.checked))}). Sites measure different things; your postings are the closest evidence.</p>` : ''}
+      : `<span class="sub">Record what you write, so Insights can compare it with offers.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}
+    <details class="pay-more"><summary>How this was worked out${near.length ? ` · ${near.length} similar postings` : ''}</summary>
+      ${steps}
+      <ul class="pay-why">${((A.steps || []).length ? A.why.filter((w) => /posting sets a separate|Raised to the minimum/.test(w)) : A.why).map((w) => `<li>${esc(w)}</li>`).join('')}${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>
+      ${near.length ? `<h3 class="pay-sub">Similar postings you analyzed <small>same company first, then ${esc(I.TRACK_NAME[g.track] || g.track)}</small></h3><ul class="pay-near">${near.map((p) => `<li><span class="pn-co">${esc(p.company)}<span class="sub">${esc(p.role)}</span></span><span class="pn-v">${perHr(p.range.hourlyLo)}${p.range.hourlyHi - p.range.hourlyLo >= 0.5 ? '–' + perHr(p.range.hourlyHi) : ''}<small>/hr</small></span></li>`).join('')}</ul>` : ''}
+      ${mk ? `<p class="sub pay-note">Salary-site figures: ${mk.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${esc(s.stat)} ${perHr(s.h)}${s.asOf ? ` (${esc(s.asOf)})` : ''}`).join(' · ')}. ${esc(marketAge(mk))}. Sites measure different people (self-reported, postings, surveys), so they are shown as a spread; this posting is the closest evidence.</p>` : ''}
     </details>
   </section>`;
 }
-/* Market figures: the built-in table, overridable in Settings (settings.payMarket) when a new season's numbers appear. */
-function payMarket() { const m = I.S.settings.payMarket; return m && m.tracks ? m : C.PAY_MARKET; }
-/* ---------- Insights › Pay (DESIGN.md §35): what your sent applications pay, the market, your target, what you asked, offers. */
+/* ---------- Market pay (DESIGN.md §36): salary-site figures, checked monthly by the server (ai.market_refresh) ---------- */
+const PAYM = { state: null, loading: false, busy: false };
+function loadPayMarket() {
+  if (PAYM.loading || !P.server) return;
+  PAYM.loading = true;
+  api('GET', 'api/pay/market').then((s) => { PAYM.state = s; C.setPayMarket(s && s.market); PAY.memo = ''; I.render(); }).catch(() => {}).finally(() => { PAYM.loading = false; });
+}
+const payMarket = () => C.mergeMarket(PAYM.state && PAYM.state.market);
+const marketDays = (mk) => { const d = String((mk && mk.checked) || '').slice(0, 10); return d ? Math.max(0, -I.daysFrom(d)) : null; };
+function marketAge(mk) {
+  const d = marketDays(mk), when = mk && mk.checked ? I.fmt(String(mk.checked).slice(0, 10)) : '';
+  return `${mk && mk.live ? 'checked' : 'built in,'} ${when}${d !== null && d > 45 ? ` · ${d} days old` : ''}`;
+}
+function marketControl() {
+  const s = PAYM.state || {}, mk = C.marketFor('SWE'), d = marketDays(mk);
+  return `<span class="mkt-ctl"><span class="sub">Salary-site figures: ${esc(marketAge(mk))}${s.auto && s.configured ? ' · updated monthly' : ''}</span>${s.configured ? `<button class="linkbtn" type="button" data-pay-mkt ${PAYM.busy ? 'disabled' : ''}>${PAYM.busy ? 'Checking the sites…' : d !== null && d > 45 ? 'Update now' : 'Check again'}</button>` : ''}</span>`;
+}
+async function refreshMarket() {
+  if (PAYM.busy) return;
+  PAYM.busy = true; I.render();
+  try { const s = await api('POST', 'api/pay/market/refresh', {}); PAYM.state = s; C.setPayMarket(s.market); PAY.memo = ''; I.toast(`Salary-site figures updated · ${money((s.market || {}).cost || 0)}`); }
+  catch (e) { I.toast(e.message || 'Could not update the salary-site figures'); }
+  finally { PAYM.busy = false; I.render(); }
+}
+/* ---------- Insights › Pay (DESIGN.md §35–36) ----------
+   Per track on one hourly axis: the middle half of every posting the tracker analyzed (light blue: the live market
+   from postings), a tick per posting you sent (blue), the salary sites (thin gray line), your target (ink) and what
+   you asked (ink caret). Each row opens the postings behind it; the ones not counted say why. */
+const PAYI = { rows: [] };
 I.HOOKS.payInsights = (appliedA) => {
-  const bg = payBackground(), rows = appliedA.map((a) => {
+  if (!PAYM.state) loadPayMarket();
+  const bg = payBackground(), peers = payPeers(), rows = appliedA.map((a) => {
     const k = I.kitOf(a) || {}, r = a.pay ? C.parsePay(a.pay) : null;
     const range = r || (k.pay ? C.payRangeOf({ pay: k.payFull || k.pay, payRange: k.payRange }) : null);
     const asked = a.expectedPay ? (C.parsePay(a.expectedPay) || {}).hourlyLo || 0 : 0;
     const offer = a.status === 'offer' && a.pay ? (C.parsePay(a.pay) || {}).hourlyLo || 0 : 0;
-    const track = a.track && TRACKS.includes(a.track) ? a.track : C.inferTrack(a.role);
-    return { track: TRACKS.includes(track) ? track : 'Other', range, asked, offer };
+    const t0 = a.track && TRACKS.includes(a.track) ? a.track : C.inferTrack(a.role);
+    return { track: TRACKS.includes(t0) ? t0 : 'Other', range, asked, offer, meta: { id: a.id, company: a.company, role: a.role, status: a.status, payText: a.pay || k.payFull || k.pay || '', expectedPay: a.expectedPay || '' } };
   });
   const P0 = C.payStats(rows, bg), Al = P0.all, T = P0.tracks.filter((t) => t.n);
-  if (!Al.withPay) return `<section class="panel ins-pay"><h2>Pay <small>per hour · from the postings you applied to</small></h2><p class="empty">None of your sent applications’ postings states pay yet. Analyze them (or type the pay in each application) to see what they pay.</p></section>`;
-  const mkt = (t) => t.market;
-  const vals = []; for (const t of T) { vals.push(...t.mids); if (mkt(t)) vals.push(mkt(t).lo, mkt(t).hi); if (t.target) vals.push(t.target); }
+  PAYI.rows = Al.items;
+  const head = `<h2>Pay <small>per hour · the ${plural(Al.n, 'application')} you sent · ${Al.withPay} state pay</small></h2>`;
+  if (!Al.withPay) return `<section class="panel ins-pay">${head}<p class="empty">None of your sent applications’ postings states pay yet. Analyze them (or type the pay in each application) to see what they pay.</p><div class="ins-pay-f">${marketControl()}</div></section>`;
+  const live = Object.fromEntries(T.map((t) => [t.track, C.postingMarket(peers, t.track)]));
+  const vals = []; for (const t of T) { vals.push(...t.mids); const m = t.market; if (m && m.track !== 'all') vals.push(m.lo, m.hi); if (t.target) vals.push(t.target); if (live[t.track].p25) vals.push(live[t.track].p25, live[t.track].p75); }
   const from = Math.max(0, Math.floor((Math.min(...vals) - 3) / 5) * 5), to = Math.ceil((Math.max(...vals) + 3) / 5) * 5;
-  const pct = (v) => (((v - from) / (to - from)) * 100).toFixed(1);
-  const ticks = []; for (let v = from; v <= to; v += (to - from) > 60 ? 20 : 10) ticks.push(v);
+  const pct = (v) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100)).toFixed(1);
+  const step = (to - from) > 60 ? 20 : 10, ticks = []; for (let v = Math.ceil(from / step) * step; v <= to; v += step) ticks.push(v);
   const tile = (v, l, d, tip) => `<div role="listitem" title="${esc(tip)}"><b class="mono">${v}</b><span>${l}</span>${d ? `<small>${d}</small>` : ''}</div>`;
-  const few = (t) => `${t.withPay} of ${t.n} state pay · too few for a range`;
+  const few = (n, what) => `${n} ${what} · too few to tell`;
+  const asked = Al.asked.length;
   const kpi = `<div class="outcomes ins-kpi" role="list">
-    ${tile(Al.enough ? perHr(Al.med) : '—', 'posted, typical', Al.enough ? `middle half ${perHr(Al.p25)}–${perHr(Al.p75)} · ${Al.withPay} postings` : few(Al), 'Median of each posting’s mid-point, per hour, for the applications you sent. A range appears from 5 postings.')}
-    ${Al.marketMix ? tile(perHr(Al.marketMix.mid), 'market, your tracks', 'salary sites · weighted by applications', 'The middle of the salary sites’ figures for each track you applied to, weighted by how many applications you sent in it. Sources under the chart.') : tile(Al.market ? perHr(Al.market.lo) : '—', 'market average', 'all interns · NACE', 'Average for bachelor’s-level interns (NACE 2026 guide).')}
-    ${tile(Al.targets.length >= P0.minN ? perHr(Al.target) : '—', 'your target', Al.targets.length >= P0.minN ? 'what the guide suggests for you' : 'needs 5 postings with pay', 'Median of the answer the Expected salary guide suggests for each posting, from your degree and past internship.')}
-    ${tile(Al.asked.length ? perHr(Al.askedMed) : '—', 'you asked', Al.asked.length ? `median of ${Al.asked.length}` : 'record it in the Apply step', 'The expected pay you recorded on your applications.')}
-    ${tile(Al.offers.length ? perHr(Al.offerMed) : '—', 'offered', Al.offers.length ? `median of ${Al.offers.length}` : 'no offers yet', 'Pay on applications at the Offer stage.')}</div>`;
+    ${tile(Al.enough ? perHr(Al.med) : '—', 'posted, typical', Al.enough ? `middle half ${perHr(Al.p25)}–${perHr(Al.p75)}` : few(Al.withPay, 'with pay'), 'Median of each posting’s mid-point, per hour, for the applications you sent. A range appears from 5 postings.')}
+    ${Al.marketMix ? tile(perHr(Al.marketMix.mid), 'salary sites', 'your tracks, weighted', 'The middle of the salary sites’ figures for each track you applied to, weighted by how many applications you sent in it. Sites cover more companies than you apply to.') : tile('—', 'salary sites', 'no figures for your tracks', '')}
+    ${tile(Al.enough && Al.likely ? `${perHr(Al.likely.lo)}–${perHr(Al.likely.hi)}` : '—', 'likely offer', Al.enough ? 'quarter-way up to the middle' : 'needs 5 postings with pay', 'For each posting, from a quarter of the way up its range to its middle (Glassdoor: most hires are paid below the middle of the posted range); the median of those. Replaced by your real offers once you record them.')}
+    ${tile(Al.enough ? perHr(Al.target) : '—', 'your target', Al.enough ? 'what the guide suggests' : 'needs 5 postings with pay', 'Median of the answer the Expected salary guide suggests for each posting, from your degree and past internship.')}
+    ${Al.offers.length ? tile(perHr(Al.offerMed), 'offered', `median of ${Al.offers.length}`, 'Pay on applications at the Offer stage.')
+      : tile(asked >= P0.minN ? perHr(Al.askedMed) : asked ? Al.asked.map(perHr).join(', ') : '—', 'you asked', asked >= P0.minN ? `median of ${asked}` : asked ? few(asked, asked === 1 ? 'answer' : 'answers') : 'record it in the Apply step', 'The expected pay you recorded on your applications. Offers appear here once you have one.')}</div>`;
   const row = (t) => {
-    const m = mkt(t), name = I.TRACK_NAME[t.track] || t.track;
-    const dots = t.mids.map((v) => `<i class="pd" style="left:${pct(v)}%"></i>`).join('');
-    const nums = `<span>${t.enough ? `<b>${perHr(t.p25)}–${perHr(t.p75)}</b> posted, middle half` : t.withPay ? `<b>${t.withPay}</b> with pay · too few for a range` : 'No pay stated'}</span><span>${[m && m.track !== 'all' ? `market ${perHr(m.lo)}${m.hi - m.lo >= 0.5 ? '–' + perHr(m.hi) : ''}` : '', t.enough && t.target ? `your target ${perHr(t.target)}` : ''].filter(Boolean).join(' · ')}</span>`;
-    return `<li><span class="pr-l"><b>${esc(name)}</b><span class="sub">${plural(t.n, 'application')}</span></span>
-      <span class="pr-s" aria-hidden="true"><span class="ps-t"></span>${m && m.track !== 'all' ? `<span class="ps-mk" style="left:${pct(m.lo)}%;width:${Math.max(0.8, pct(m.hi) - pct(m.lo))}%"></span>` : ''}${t.enough ? `<span class="ps-iqr" style="left:${pct(t.p25)}%;width:${(pct(t.p75) - pct(t.p25))}%"></span>` : ''}${dots}${t.enough && t.target ? `<span class="ps-tg" style="left:${pct(t.target)}%"></span>` : ''}${t.asked.map((v) => `<i class="pa" style="left:${pct(v)}%" title="You asked ${perHr(v)}"></i>`).join('')}</span>
-      <span class="pr-n">${nums}</span></li>`;
+    const m = t.market && t.market.track !== 'all' ? t.market : null, lv = live[t.track] || {}, name = I.TRACK_NAME[t.track] || t.track;
+    const ticksH = t.mids.map((v) => `<i class="ptk" style="left:${pct(v)}%"></i>`).join('');
+    const lines = [`<span>${t.enough ? `<b>${perHr(t.p25)}–${perHr(t.p75)}</b> yours, middle half` : t.withPay ? `<b>${t.withPay}</b> with pay · too few for a range` : 'No pay stated'}</span>`,
+      `<span>${[lv.p25 ? `all postings ${perHr(lv.p25)}–${perHr(lv.p75)} (${lv.n})` : '', m ? `sites ${perHr(m.lo)}${m.hi - m.lo >= 0.5 ? '–' + perHr(m.hi) : ''}` : '', t.enough ? `target ${perHr(t.target)}` : ''].filter(Boolean).join(' · ')}</span>`].join('');
+    const items = t.items.slice().sort((a, b) => (b.counted || 0) - (a.counted || 0) || (b.mid || 0) - (a.mid || 0));
+    return `<li><details class="pr"><summary><span class="pr-l"><b>${esc(name)}</b><span class="sub">${plural(t.n, 'application')}</span></span>
+      <span class="pr-s" aria-hidden="true"><span class="ps-t"></span>${m ? `<span class="ps-mk" style="left:${pct(m.lo)}%;width:${Math.max(0.8, pct(m.hi) - pct(m.lo))}%"></span>` : ''}${lv.p25 ? `<span class="ps-live" style="left:${pct(lv.p25)}%;width:${Math.max(0.8, pct(lv.p75) - pct(lv.p25))}%"></span>` : ''}${ticksH}${t.enough ? `<span class="ps-tg" style="left:${pct(t.target)}%"></span>` : ''}${t.asked.map((v) => `<i class="pa" style="left:${pct(v)}%"></i>`).join('')}</span>
+      <span class="pr-n">${lines}</span></summary>
+      <div class="pr-b"><div class="tscroll"><table class="pay-t"><thead><tr><th scope="col">Company · role</th><th scope="col">Pay as written</th><th scope="col" class="num">Per hour</th></tr></thead>
+        <tbody>${items.map((x) => `<tr class="${x.counted ? '' : 'off'}"><td><a href="#job/${esc(encodeURIComponent(x.id))}/apply">${esc(x.company)}</a><span class="sub">${esc(x.role)} · ${esc(I.LABEL[x.status] || x.status)}${x.expectedPay ? ` · you gave ${esc(x.expectedPay)}` : ''}</span></td><td class="pw">${x.payText ? `<span class="pw-t" title="${esc(x.payText)}">${esc(x.payText)}</span>` : '<span class="sub">—</span>'}${x.why ? `<span class="sub">Not counted: ${esc(x.why)}</span>` : ''}</td>
+          <td class="num">${x.counted ? `${perHr(x.lo)}${x.hi - x.lo >= 0.5 ? '–' + perHr(x.hi) : ''}<span class="sub">target ${perHr(x.target)}</span>` : '—'}</td></tr>`).join('')}</tbody></table></div></div></details></li>`;
   };
-  return `<section class="panel ins-pay"><h2>Pay <small>per hour · postings of the ${plural(Al.n, 'application')} you sent · ${Al.withPay} state pay</small></h2>
+  const ex = Object.entries(Al.excluded).sort((a, b) => b[1] - a[1]);
+  return `<section class="panel ins-pay">${head}
     ${kpi}
     <ul class="pay-rows">${T.map(row).join('')}</ul>
     <div class="pay-axis" aria-hidden="true"><span></span><span class="pa-s">${ticks.map((v) => `<i style="left:${pct(v)}%">$${v}</i>`).join('')}</span><span></span></div>
-    <div class="legend"><span><i class="lg-dot"></i>A posting (mid-point)</span><span><i class="lg-iqr"></i>Middle half of your postings</span><span><i class="lg-mk"></i>Market (salary sites)</span><span><i class="lg-tg"></i>Your target</span><span><i class="lg-ask"></i>You asked</span></div>
-    <details class="why"><summary>Where the market figures come from</summary><p class="sub">${Object.entries(payMarket().tracks).map(([k, xs]) => `<b>${esc(k === 'all' ? 'All interns' : I.TRACK_NAME[k] || k)}:</b> ${xs.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${s.stat} ${perHr(s.h)}${s.n ? ` (${s.n.toLocaleString('en-US')})` : ''}`).join(', ')}`).join('<br>')}<br>Checked ${esc(I.fmt(payMarket().checked))}. Levels.fyi is self-reported and tech-heavy; Indeed and ZipRecruiter come from postings; Payscale and Salary.com from surveys. They disagree by design, so they are shown as a band, and your own postings come first. Glassdoor finds most hires are paid below the middle of a posted range, so expect offers near the middle.</p></details>
+    <div class="legend"><span><i class="lg-t"></i>A posting you sent</span><span><i class="lg-live"></i>All postings analyzed, middle half</span><span><i class="lg-mk"></i>Salary sites</span><span><i class="lg-tg"></i>Your target</span><span><i class="lg-ask"></i>You asked</span></div>
+    <p class="sub ins-pay-x">${ex.length ? `Not counted: ${ex.map(([k, v]) => `${v} ${esc(k.toLowerCase())}`).join(' · ')}. ` : ''}Select a track to see every posting behind it.</p>
+    <div class="ins-pay-f">${marketControl()}<span class="grow"></span><button type="button" class="btn sm" data-pay-csv>Download pay data (.csv)</button></div>
+    <details class="why"><summary>How to read this, and where the figures come from</summary><p class="sub">Amounts are per hour (a year is 2,080 hours; a month 173). <b>Yours</b> is each posting’s mid-point for the applications you sent; ranges appear from 5 postings. <b>All postings</b> is every posting the tracker has analyzed, so it moves as new postings come in. <b>Salary sites</b> measure different people (Levels.fyi self-reported and tech-heavy, Indeed and ZipRecruiter postings, Payscale and Salary.com surveys, NACE employers), so they are shown as a spread and never averaged into one market rate; they also cover more companies than you apply to. <b>Likely offer</b> follows Glassdoor’s finding that most hires are paid below the middle of a posted range. Postings outside $10–$150 an hour or in another currency are not counted.</p>
+      <p class="sub">${Object.entries(payMarket().tracks).map(([k, xs]) => `<b>${esc(k === 'all' ? 'All interns' : I.TRACK_NAME[k] || k)}:</b> ${xs.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a> ${esc(s.stat)} ${perHr(s.h)}${s.n ? ` (${Number(s.n).toLocaleString('en-US')})` : ''}${s.asOf ? `, ${esc(s.asOf)}` : ''}`).join(', ')}`).join('<br>')}</p></details>
   </section>`;
 };
+function payCsv() {
+  const q = (v) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['company', 'role', 'track', 'status', 'pay_as_written', 'hourly_low', 'hourly_high', 'hourly_mid', 'counted', 'not_counted_because', 'target_hourly', 'expected_pay_you_gave', 'offer_hourly'];
+  const r2 = (x) => (x || x === 0) && x !== '' ? Math.round(x * 100) / 100 : '';
+  const lines = PAYI.rows.map((x) => [x.company, x.role, x.track, x.status, x.payText, x.counted ? r2(x.lo) : '', x.counted ? r2(x.hi) : '', x.counted ? r2(x.mid) : '', x.counted ? 'yes' : 'no', x.why || '', x.counted ? r2(x.target) : '', x.expectedPay, x.offer ? r2(x.offer) : ''].map(q).join(','));
+  const blob = new Blob([[head.join(','), ...lines].join('\n') + '\n'], { type: 'text/csv' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `pay-${I.iso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-pay-mkt],[data-pay-csv]'); if (!t) return;
+  if (t.hasAttribute('data-pay-mkt')) refreshMarket(); else payCsv();
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-pay-use]'); if (!b || !JOB || !JOB.app) return;
   I.checkpoint(); JOB.app.expectedPay = b.dataset.payUse; I.save(); I.render(); I.toast(`Recorded ${b.dataset.payUse} as your expected pay`, true);
@@ -1915,6 +1976,7 @@ async function letterAction(k, el) {
 
 /* ---------- actions ---------- */
 async function analyze(pasted, refetch) {
+  if (ST.busy === 'analyze') return I.toast('Already analyzing this posting…');
   const J = JOB; ST.busy = 'analyze'; ST.err = null; I.render();
   try {
     const r = await api('POST', 'api/ai/analyze', Object.assign(meta(J), { text: pasted || undefined, refetch: !!refetch }));
@@ -2284,6 +2346,9 @@ function rSettings() {
     <div class="field"><span>API key</span>${st.configured ? `<div class="row"><span class="chip v-yes">Connected</span><span class="mono sub">sk-ant-…${esc(st.keyEnds)}${st.keySource === 'environment' ? ' · from ANTHROPIC_API_KEY' : ' · stored in data/secrets.json'}</span><button class="btn sm" type="button" data-ai="verify">Test (free)</button>${st.keySource === 'file' ? '<button class="btn sm ghost danger" type="button" data-ai="remove">Remove</button>' : ''}</div>` : ''}
       <div class="copy"><input id="aiKey" type="password" autocomplete="off" placeholder="${st.configured ? 'Replace with a new key' : 'sk-ant-…'}" aria-label="Anthropic API key"><button class="btn" type="button" data-ai="save">Save key</button></div>
       <span class="hint">Create a key at console.anthropic.com. It stays on your Mac (file mode 600, git-ignored) and is never sent to this page or anywhere except api.anthropic.com.</span></div>
+    <div class="field"><span>Market pay</span><div class="row">${marketControl()}</div>
+      <label class="switch"><input type="checkbox" data-ai-market ${c.marketAuto !== false ? 'checked' : ''}> Check the salary sites once a month for current intern pay (Claude with web search, about $0.10 a check, within the monthly budget)</label>
+      <span class="hint">Only figures whose page appeared in the search results are kept, each with its link and date. Your own postings update every time one is analyzed.</span></div>
     <div class="grid2"><label class="field"><span>Job analysis model</span>${sel('analyze')}<span class="hint">extraction is simple: the cheapest model is enough</span></label>
       <label class="field"><span>Resume tailoring model</span>${sel('tailor')}<span class="hint">writing quality matters most here</span></label>
       <label class="field"><span>Cover letter model</span>${sel('cover')}<span class="hint">about $0.03 per letter on Sonnet</span></label>
@@ -2365,6 +2430,7 @@ document.addEventListener('change', (e) => {
   if (t.hasAttribute('data-auto-an')) { I.S.settings.autoAnalyze = t.checked; AUTO.triedThisVisit = false; I.save(); I.render(); return I.toast(t.checked ? `Auto-analysis on: up to ${autoLimit()} listings a day` : 'Auto-analysis off'); }
   if (t.hasAttribute('data-auto-n')) { I.S.settings.autoAnalyzePerDay = Math.max(1, Math.min(20, Math.round(+t.value || 5))); I.save(); return; }
   if (t.hasAttribute('data-ai-fallback')) return aiConfig({ fallback: t.checked }, t.checked ? 'API fallback on' : 'API fallback off');
+  if (t.hasAttribute('data-ai-market')) { if (PAYM.state) PAYM.state.auto = t.checked; return aiConfig({ marketAuto: t.checked }, t.checked ? 'Monthly market pay check on' : 'Monthly market pay check off'); }
   if (t.id === 'h1bFile' && t.files && t.files[0]) {
     const f = t.files[0]; I.toast(`Reading ${f.name}…`);
     fetch('api/h1b', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f })

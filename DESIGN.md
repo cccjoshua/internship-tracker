@@ -334,3 +334,11 @@ A card in the Apply step, after Written answers. **One figure** in 28 px ink (th
 **Insights › Pay** follows the Glassdoor/LinkedIn rule of naming every number's source. Five tiles (typical posted pay, market for your tracks, your target, you asked, offered), then one row per track on a shared hourly axis: hollow blue dots are postings (every one, so a handful stays honest), a blue bar is their middle half only from 5 postings (§32), a gray band is the salary sites' range, an ink tick your target and an ink caret what you asked. Two lines of numbers per row. "Other" sorts last. Sources are one disclosure under the legend.
 
 **Market band.** On the Apply card the market is a thin gray line under the posted range, not behind it (a band behind the blue range disappeared). Its key is the same thin line. Sites disagree by design (self-reported vs postings vs surveys), so the app shows their spread and never averages them into one "market rate"; your own postings come first.
+
+## 36. Pay you can check (Dec 17, 2026)
+
+Four rules for every pay number. **Fair:** the answer stays inside the posted range, and each adjustment for your background is a visible step with its source (NACE for degree level). **Objective:** salary sites are shown as a spread with their names, never averaged into one market rate; a site figure is kept only with a page that was in the search results. **Clear:** one figure, then one line per source with a small key (outline box = as written, gray line = sites, light blue = likely offer). **Traceable:** every Insights row opens its postings (as written, per hour, target, what you gave, or why not counted), the same rows download as CSV, and every market figure links to its page and shows its date; figures over 45 days old say so.
+
+Insights rows: ticks for postings you sent (blue), a light blue band for all analyzed postings, a gray line for the sites, an ink tick for your target, an ink caret for what you asked. A row is a disclosure (chevron after the track name). Tables inside Pay override the app-wide 860px table width so they never scroll sideways in a card.
+
+Busy and disabled buttons are gray fill with secondary-label text (opacity 1): a faded blue still looked pressable.

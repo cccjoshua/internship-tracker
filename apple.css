@@ -2379,24 +2379,73 @@ div.rv-opts{padding:8px 0}
 .pay-more .pay-note{margin-top:8px}.pay-note a{color:var(--tint-text)}
 /* Insights › Pay: one row per track on one hourly axis (dots = postings, blue = middle half, gray band = market). */
 .ins-pay .pay-rows{list-style:none;margin:4px 0 0;padding:0}
-.pay-rows li,.pay-axis{display:grid;grid-template-columns:140px minmax(0,1fr) 280px;gap:16px;align-items:center}
-.pay-rows li{padding:10px 0;border-top:.5px solid var(--line)}.pay-rows li:first-child{border-top:0}
 .pr-l{display:flex;flex-direction:column;font-size:13px}.pr-l b{font-weight:600;color:var(--ink)}.pr-l .sub{font-size:12px;color:var(--muted)}
 .pr-s{position:relative;height:22px}
 .ps-t{position:absolute;left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--fill)}
 .ps-mk{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--fill-2);border:1px solid var(--line-strong);box-sizing:border-box}
-.ps-iqr{position:absolute;top:8px;height:6px;border-radius:3px;background:var(--tint);opacity:.85}
-.pr-s .pd{position:absolute;top:7px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--surface);border:1.5px solid var(--tint-text);box-sizing:border-box}
 .pr-s .pa{position:absolute;top:3px;width:0;height:0;margin-left:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--ink)}
 .ps-tg{position:absolute;top:2px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:var(--ink)}
 .pr-n{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.pr-n b{color:var(--ink);font-weight:600}
 .pay-axis{margin-top:2px}.pa-s{position:relative;height:16px;border-top:.5px solid var(--line)}
 .pa-s i{position:absolute;top:3px;transform:translateX(-50%);font:400 11px/1 var(--f-ui);font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
 .ins-pay .legend i{display:inline-block;vertical-align:middle;margin-right:6px}
-.lg-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--tint-text);box-sizing:border-box}
-.lg-iqr{width:16px;height:6px;border-radius:3px;background:var(--tint)}
 .lg-mk{width:16px;height:10px;border-radius:5px;background:var(--fill-2);border:1px solid var(--line-strong);box-sizing:border-box}
-.lg-tg{width:2px;height:12px;background:var(--ink)}
-.lg-ask{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--ink)}
-@media (max-width:760px){.pay-rows li,.pay-axis{grid-template-columns:minmax(0,1fr)}.pay-axis>span:first-child,.pay-axis>span:last-child{display:none}}
+.ins-pay .legend .lg-tg{width:2px;height:12px;background:var(--ink)}
+.ins-pay .legend .lg-ask{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--ink)}
+
 @media (prefers-contrast: more){.ps-mk,.pm-mk{border-color:var(--ink)}}
+
+/* A button whose action is running is gray, never a faded blue: it reads as "not now", not as a weaker primary (DESIGN.md §36). */
+.btn.primary:disabled,.btn.busy:disabled{background:var(--fill);color:var(--muted);opacity:1;box-shadow:none;border-color:transparent}
+textarea[aria-busy="true"]{color:var(--muted);background:var(--fill-3)}
+
+/* 0.27.0 Pay, traceable (DESIGN.md §36): rows open the postings behind them; every line of the card says its source. */
+.pay-rows>li{border-top:.5px solid var(--line)}.pay-rows>li:first-child{border-top:0}
+.pr>summary,.pay-axis{display:grid;grid-template-columns:140px minmax(0,1fr) 290px;gap:16px;align-items:center}
+.pr>summary{list-style:none;cursor:pointer;padding:10px 6px;margin:0 -6px;border-radius:8px}
+.pr>summary::-webkit-details-marker{display:none}
+.pr>summary:hover{background:var(--fill-3)}
+.pr>summary:focus-visible{outline:2px solid var(--tint);outline-offset:-2px}
+.pr[open]>summary{background:var(--fill-3)}
+.pr-l b::after{content:"";display:inline-block;width:5px;height:5px;margin-left:7px;vertical-align:2px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s var(--ease)}
+.pr[open] .pr-l b::after{transform:rotate(45deg)}
+.ps-live{position:absolute;top:6px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
+.pr-s .ptk{position:absolute;top:5px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--tint);opacity:.75}
+.ps-mk{top:19px;height:3px;border:0;border-radius:2px;background:var(--line-strong)}
+.pr-s{height:24px}
+.pr-b{padding:4px 0 12px}
+.pay-t{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.pay-t th:nth-child(1){width:44%}.pay-t th:nth-child(3){width:104px}
+.pay-t th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:.5px solid var(--line)}
+.pay-t td{padding:7px 8px;border-bottom:.5px solid var(--line);vertical-align:top;color:var(--ink)}
+.pay-t .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pay-t td .sub{display:block;font-size:12px;color:var(--muted)}
+.pay-t td a{color:var(--ink);font-weight:600;text-decoration:none}.pay-t td a:hover{color:var(--tint-text);text-decoration:underline}
+.pay-t td.pw{color:var(--muted)}
+.pw-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pr-b .tscroll{overflow-x:auto}
+.pay-t tr.off td{color:var(--muted)}.pay-t tr.off td a{font-weight:500;color:var(--muted)}
+.ins-pay-x{margin:0;font-size:12px}
+.ins-pay-f{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mkt-ctl{display:inline-flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:12px}
+.ins-pay .legend .lg-t{width:2px;height:12px;border-radius:1px;background:var(--tint)}
+.ins-pay .legend .lg-live{width:16px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
+.ins-pay .legend .lg-mk{width:16px;height:3px;border:0;border-radius:2px;background:var(--line-strong)}
+/* Apply card lines: each says where its number comes from. */
+.pay-lines{display:flex;flex-direction:column;gap:6px}
+.pay-line{margin:0;display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--ink);line-height:1.45}
+.pay-line b{font-weight:600;font-variant-numeric:tabular-nums}.pay-line .sub{color:var(--muted)}
+.pay-key{flex:none;display:inline-block;width:14px;align-self:center}
+.pay-key.src{height:10px;border-radius:2px;border:1.5px solid var(--muted);box-sizing:border-box}
+.pay-key.lk{height:8px;border-radius:4px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
+.pay-asis span{overflow-wrap:anywhere}
+.pay-steps{width:100%;min-width:0;border-collapse:collapse;font-size:13px;margin-top:8px}
+.pay-steps caption{text-align:left;font-weight:600;color:var(--ink);padding-bottom:4px}
+.pay-steps td{padding:5px 0;border-top:.5px solid var(--line);color:var(--ink)}
+.pay-steps td .sub{display:block;font-size:12px;color:var(--muted)}
+.pay-steps .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
+.pay-steps tr.tot td{font-weight:600;border-top:1px solid var(--line-strong)}
+@media (max-width:760px){.pr>summary,.pay-axis{grid-template-columns:minmax(0,1fr)}.pay-axis>span:first-child,.pay-axis>span:last-child{display:none}.pay-t th:nth-child(2),.pay-t td.pw{display:none}}
+.pay-sub{margin:12px 0 0;font:600 13px/1.3 var(--f-ui);color:var(--ink)}.pay-sub small{font-weight:400;color:var(--muted)}
+/* The salary-site line keeps 3:1 against the card in both themes. */
+.ps-mk,.pay-meter .pm-mk,.ins-pay .legend .lg-mk,.pay-key.mk{background:color-mix(in srgb,var(--muted) 60%,transparent)}

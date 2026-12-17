@@ -339,6 +339,22 @@ def refresh_due(now, last_iso, hours):
 
 
 TICK = 30  # seconds
+_MARKET = {"tried": ""}
+
+
+def market_tick():
+    """Once a month, when automatic market checks are on and an API key is set: refresh the salary-site pay figures.
+    One attempt a day at most, so a failure (budget, network) never turns into a loop of paid calls."""
+    st = ai.market_state()
+    today = dt.date.today().isoformat()
+    if not st["auto"] or not st["configured"] or _MARKET["tried"] == today or not ai.market_due():
+        return
+    _MARKET["tried"] = today
+    try:
+        m = ai.market_refresh("monthly")
+        print(f"Market pay: salary-site figures refreshed ({m.get('searches', 0)} searches, ${m.get('cost', 0):.3f}).", flush=True)
+    except Exception as e:
+        print(f"Market pay: refresh skipped ({e}).", flush=True)
 
 
 def scheduler():
@@ -359,6 +375,7 @@ def scheduler():
             if now_wall - last_changes >= 300:
                 last_changes = now_wall
                 ai.check_changes(log=lambda m: print(m, flush=True))  # once a day: did analyzed postings change or close? (no AI calls)
+                market_tick()
         except Exception:
             print(traceback.format_exc(), flush=True)
         time.sleep(TICK)
@@ -795,6 +812,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._json(503, {"error": str(e), "corrupt": True})
             if path == "/api/ai/status":
                 return self._json(200, ai.status())
+            if path == "/api/pay/market":
+                return self._json(200, ai.market_state())
             if path == "/api/studio/index":
                 return self._json(200, ai.studio_index())
             if path == "/api/studio/docs":
@@ -1054,6 +1073,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if b.get("withJob"):  # analyzed jobs no longer in the feed: who and what, for the Insights check
                         out[key].update(company=str(rec.get("company") or "")[:120], role=str(rec.get("role") or "")[:200])
             return self._json(200, {"facts": out})
+        if self._path() == "/api/pay/market/refresh":
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            try:
+                ai.market_refresh("manual")
+            except ai.AIError as e:
+                return self._json(e.code if isinstance(e.code, int) else 502, {"error": str(e)})
+            return self._json(200, ai.market_state())
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():

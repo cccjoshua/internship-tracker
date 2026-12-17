@@ -609,3 +609,39 @@ test('payStats: per track, ranges only from 5 postings, market weighted by your 
   assert.equal(C.marketFor('Quant').track, 'all');
   assert.ok(C.marketFor('SWE').sources.every((x) => /^https:\/\//.test(x.url)));
 });
+
+test('payAdvice shows its working: steps add up to the position, and a likely offer below the middle', () => {
+  const a = C.payAdvice({ company: 'Acme', track: 'DA', posting: C.parsePay('$40–$50 per hour'), background: { degree: 'Master', internships: 1 }, peers: [] });
+  assert.equal(Math.round(a.steps.reduce((t, s) => t + s.v, 0) * 100), Math.round(a.pos * 100));
+  assert.deepEqual([a.likely.lo, a.likely.hi], [42.5, 45]);
+  assert.ok(a.likely.hi <= a.mid && a.ask > a.likely.hi);
+  const one = C.payAdvice({ company: 'Acme', posting: C.parsePay('$40 per hour'), background: { degree: 'Master' }, peers: [] });
+  assert.deepEqual(one.steps, []); assert.deepEqual([one.likely.lo, one.likely.hi], [40, 40]);
+});
+
+test('payStats traces every posting: counted or the reason it was not', () => {
+  const s = C.payStats([
+    { track: 'DS', range: C.parsePay('$40–$50/hr'), meta: { company: 'A' } },
+    { track: 'DS', range: null, meta: { company: 'B' } },
+    { track: 'DS', range: C.parsePay('29 CAD – 69 CAD per hour'), meta: { company: 'C' } },
+    { track: 'DS', range: C.parsePay('$400,000 a year'), meta: { company: 'D' } },
+  ], {});
+  const it = s.all.items;
+  assert.equal(it.length, 4);
+  assert.deepEqual(it.map((x) => !!x.counted), [true, false, false, false]);
+  assert.deepEqual(Object.keys(s.all.excluded).sort(), ['No pay stated', 'Over $150 an hour (likely a full-time job-code range)', 'Pay in CAD']);
+  assert.equal(s.all.askedMed, null); // no median from fewer than 5 answers
+});
+
+test('market: a monthly check replaces a track only where it found figures', () => {
+  const m = C.mergeMarket({ checked: '2027-01-05T10:00:00', tracks: { SWE: [{ src: 'X', stat: 'median', h: 50, url: 'https://x.test' }], DS: [] } });
+  assert.equal(m.tracks.SWE[0].h, 50);
+  assert.equal(m.tracks.DS, C.PAY_MARKET.tracks.DS);
+  C.setPayMarket({ checked: '2027-01-05', tracks: { SWE: [{ src: 'X', stat: 'median', h: 50, url: 'https://x.test' }] } });
+  assert.deepEqual([C.marketFor('SWE').mid, C.marketFor('SWE').live, C.marketFor('SWE').checked], [50, true, '2027-01-05']);
+  C.setPayMarket(null);
+  assert.equal(C.marketFor('SWE').live, false);
+  const live = C.postingMarket(['$30/hr', '$40/hr', '$50/hr', '$60/hr', '$70/hr'].map((t) => ({ track: 'DS', range: C.parsePay(t) })), 'DS');
+  assert.deepEqual([live.n, live.med], [5, 50]);
+  assert.equal(C.postingMarket([], 'DS').p25, undefined);
+});

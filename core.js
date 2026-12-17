@@ -1411,10 +1411,15 @@
     if (mid === null) mid = (lo + hi) / 2;
     const single = hi - lo < 0.5;
     let pos = 0.5;
+    const steps = []; // how the aim was set, step by step, so the number can be checked (DESIGN.md §36)
     if (single) { /* one rate: nothing to aim within */ }
-    else if (basis === 'posting' && tierUsed) why.push(`The posting sets a separate range for ${tierUsed}'s students; this uses yours.`);
-    else if (/^(Master|PhD|MBA)$/.test(deg)) { pos += 0.15; why.push(`A ${deg}'s student usually sits above the middle of a range shared with undergraduates.`); }
-    if (!single && (me.internships || 0) > 0) { pos += 0.05; why.push(`You have ${me.internships === 1 ? 'a past internship' : me.internships + ' past internships'}.`); }
+    else {
+      steps.push({ k: 'Middle of the range', v: 0.5 });
+      if (basis === 'posting' && tierUsed) why.push(`The posting sets a separate range for ${tierUsed}'s students; this uses yours.`);
+      else if (/^(Master|PhD|MBA)$/.test(deg)) { pos += 0.15; steps.push({ k: `${deg}'s student in a range shared with undergraduates`, v: 0.15, src: 'NACE: intern pay rises with degree level' }); why.push(`A ${deg}'s student usually sits above the middle of a range shared with undergraduates (NACE: intern pay rises with degree level).`); }
+      if ((me.internships || 0) > 0) { pos += 0.05; steps.push({ k: me.internships === 1 ? 'One past internship' : me.internships + ' past internships', v: 0.05 }); why.push(`You have ${me.internships === 1 ? 'a past internship' : me.internships + ' past internships'}.`); }
+      if (pos > 0.75) steps.push({ k: 'Capped at 75%, below the top', v: 0.75 - pos });
+    }
     pos = Math.min(pos, 0.75);
     let ask = hi - lo < 0.5 ? hi : lo + (hi - lo) * pos;
     if (me.minHourly > 0 && ask < me.minHourly) { ask = me.minHourly; why.push('Raised to the minimum in your Profile.'); }
@@ -1437,7 +1442,10 @@
       ? `${askU} per ${UNIT_WORD[unit]}, within the posted range of ${rangeU}. I am flexible and open to discussing the full offer.`
       : basis === 'posting' ? `${askU} per ${UNIT_WORD[unit]}, the posted rate. I am flexible and open to discussing the full offer.`
       : `Around ${askU} per ${UNIT_WORD[unit]}. I am flexible and open to discussing the full offer.` });
-    return { basis, label, lo, hi, mid, n, ask, pos, unit, single, askText: `${askU}/${unit === 'hour' ? 'hr' : unit === 'month' ? 'mo' : 'yr'}`, tier: tierUsed, answers, why, notes };
+    /* What an offer is likely to be: between a quarter of the way up and the middle (Glassdoor: most hires are paid below
+       the middle of the posted range, and about 1 in 5 below it). For an estimate, its lower quarter to its median. */
+    const likely = single ? { lo: hi, hi } : basis === 'posting' || basis === 'company' ? { lo: lo + (hi - lo) * 0.25, hi: mid } : { lo, hi: mid };
+    return { basis, label, lo, hi, mid, n, ask, pos, steps, likely, unit, single, askText: `${askU}/${unit === 'hour' ? 'hr' : unit === 'month' ? 'mo' : 'yr'}`, tier: tierUsed, answers, why, notes };
   }
   /* Market reference for U.S. internships, per hour, from salary sites (checked Dec 17, 2026). Each site measures
      something different: Levels.fyi is self-reported and tech-heavy, Indeed and ZipRecruiter come from job postings,
@@ -1456,32 +1464,56 @@
     BIE: [{ src: 'Indeed', stat: 'average', h: 22.45, lo: 14.48, hi: 34.8, n: 115, kind: 'job postings', url: 'https://www.indeed.com/salaries/business-intelligence-analyst-intern-Salaries' }],
     all: [{ src: 'NACE', stat: 'average', h: 23.35, kind: "employers, bachelor's-level interns", url: 'https://naceweb.org/talent-acquisition/internships/hourly-wage-for-interns-climbs-but-is-down-over-last-10-years-in-real-terms' }],
   } };
+  /* A monthly check replaces a track's built-in figures only where it found some; NACE (all interns) stays built in. */
+  function mergeMarket(m) {
+    if (!m || !m.tracks) return PAY_MARKET;
+    const tracks = Object.assign({}, PAY_MARKET.tracks);
+    for (const [k, v] of Object.entries(m.tracks)) if (Array.isArray(v) && v.length) tracks[k] = v;
+    return { checked: m.checked || PAY_MARKET.checked, tracks, live: true };
+  }
   /* { lo, hi, mid, sources } across the sites' central figures for a track (all interns when the track has none). */
   function marketFor(track, market) {
-    const M = market || PAY_MARKET, src = (M.tracks[track] && M.tracks[track].length ? M.tracks[track] : M.tracks.all) || [];
+    const M = mergeMarket(market || PAY_MARKET_LIVE.m), src = (M.tracks[track] && M.tracks[track].length ? M.tracks[track] : M.tracks.all) || [];
     if (!src.length) return null;
     const hs = src.map((s) => s.h);
-    return { lo: Math.min(...hs), hi: Math.max(...hs), mid: quantile(hs, 0.5), sources: src, track: M.tracks[track] && M.tracks[track].length ? track : 'all', checked: M.checked };
+    return { lo: Math.min(...hs), hi: Math.max(...hs), mid: quantile(hs, 0.5), sources: src, track: M.tracks[track] && M.tracks[track].length ? track : 'all', checked: String(M.checked || '').slice(0, 10), live: !!M.live };
   }
   /* Insights › Pay: per track, what your applications' postings pay, what the sites say, what this guide suggests for
-     you, what you asked and what offers came. rows: [{ track, range (parsePay shape), asked (hourly), offer (hourly) }]. */
+     you, what you asked and what offers came. rows: [{ track, range (parsePay shape), asked (hourly), offer (hourly), meta }].
+     Every posting is kept as an item with the reason it was or was not counted, so each number can be traced. */
   function payStats(rows, background) {
     const me = background || {}, out = {};
     const posOf = (r) => { if (r.hourlyHi - r.hourlyLo < 0.5) return null; const t = (r.groups || []).find((g) => (g.tier || []).includes(me.degree) && (g.tier || []).length < 3); let p = 0.5; if (!t && /^(Master|PhD|MBA)$/.test(me.degree || '')) p += 0.15; if ((me.internships || 0) > 0) p += 0.05; return Math.min(p, 0.75); };
+    const blank = (k) => ({ track: k, n: 0, withPay: 0, mids: [], los: [], his: [], targets: [], likelyLo: [], likelyHi: [], asked: [], offers: [], items: [], excluded: {} });
     for (const x of rows) {
-      const k = x.track || 'Other', o = out[k] || (out[k] = { track: k, n: 0, withPay: 0, mids: [], los: [], his: [], targets: [], asked: [], offers: [] });
+      const k = x.track || 'Other', o = out[k] || (out[k] = blank(k));
       o.n++;
-      if (x.range && x.range.currency === 'USD' && x.range.hourlyLo > 0) {
-        const r = x.range, m = (r.hourlyLo + r.hourlyHi) / 2;
-        if (m >= 10 && m <= 150) { o.withPay++; o.mids.push(m); o.los.push(r.hourlyLo); o.his.push(r.hourlyHi); const p = posOf(r); o.targets.push(p === null ? r.hourlyHi : r.hourlyLo + (r.hourlyHi - r.hourlyLo) * p); }
+      const it = Object.assign({ track: k, asked: x.asked || 0, offer: x.offer || 0 }, x.meta || {});
+      const r = x.range;
+      if (!r) it.why = 'No pay stated';
+      else if (r.currency !== 'USD') it.why = `Pay in ${r.currency}`;
+      else {
+        const m = (r.hourlyLo + r.hourlyHi) / 2;
+        if (m < 10 || m > 150) it.why = m > 150 ? 'Over $150 an hour (likely a full-time job-code range)' : 'Under $10 an hour (likely not hourly pay)';
+        else {
+          o.withPay++; o.mids.push(m); o.los.push(r.hourlyLo); o.his.push(r.hourlyHi);
+          const p = posOf(r), w = r.hourlyHi - r.hourlyLo;
+          const tg = p === null ? r.hourlyHi : r.hourlyLo + w * p; o.targets.push(tg);
+          o.likelyLo.push(p === null ? r.hourlyHi : r.hourlyLo + w * 0.25); o.likelyHi.push(p === null ? r.hourlyHi : m);
+          Object.assign(it, { counted: true, lo: r.hourlyLo, hi: r.hourlyHi, mid: m, target: tg });
+        }
       }
+      if (it.why) o.excluded[it.why] = (o.excluded[it.why] || 0) + 1;
       if (x.asked > 0) o.asked.push(x.asked);
       if (x.offer > 0) o.offers.push(x.offer);
+      o.items.push(it);
     }
     const sum = (o) => Object.assign(o, { enough: o.withPay >= MIN_PEERS, p25: quantile(o.mids, 0.25), med: quantile(o.mids, 0.5), p75: quantile(o.mids, 0.75),
-      target: quantile(o.targets, 0.5), askedMed: quantile(o.asked, 0.5), offerMed: quantile(o.offers, 0.5), market: marketFor(o.track) });
-    const all = { track: 'All', n: 0, withPay: 0, mids: [], los: [], his: [], targets: [], asked: [], offers: [] };
-    for (const o of Object.values(out)) { all.n += o.n; all.withPay += o.withPay; for (const f of ['mids', 'los', 'his', 'targets', 'asked', 'offers']) all[f].push(...o[f]); sum(o); }
+      min: o.mids.length ? Math.min(...o.mids) : null, max: o.mids.length ? Math.max(...o.mids) : null,
+      target: quantile(o.targets, 0.5), likely: o.likelyLo.length ? { lo: quantile(o.likelyLo, 0.5), hi: quantile(o.likelyHi, 0.5) } : null,
+      askedMed: o.asked.length >= MIN_PEERS ? quantile(o.asked, 0.5) : null, offerMed: o.offers.length ? quantile(o.offers, 0.5) : null, market: marketFor(o.track) });
+    const all = blank('All');
+    for (const o of Object.values(out)) { all.n += o.n; all.withPay += o.withPay; for (const f of ['mids', 'los', 'his', 'targets', 'likelyLo', 'likelyHi', 'asked', 'offers', 'items']) all[f].push(...o[f]); for (const [k, v] of Object.entries(o.excluded)) all.excluded[k] = (all.excluded[k] || 0) + v; sum(o); }
     sum(all); all.market = marketFor('all');
     /* The market for your mix of tracks: each track's middle figure, weighted by how many applications you sent there. */
     const wt = Object.values(out).filter((o) => o.market && o.market.track !== 'all');
@@ -1489,11 +1521,20 @@
     all.marketMix = W ? { mid: wt.reduce((t, o) => t + o.market.mid * o.n, 0) / W, tracks: wt.length } : null;
     return { tracks: Object.values(out).sort((a, b) => (a.track === 'Other') - (b.track === 'Other') || b.withPay - a.withPay || b.n - a.n), all, minN: MIN_PEERS };
   }
+  /* The figures in use: the page sets the last monthly check here (setPayMarket); the built-in table otherwise. */
+  const PAY_MARKET_LIVE = { m: null };
+  function setPayMarket(m) { PAY_MARKET_LIVE.m = m || null; }
+  /* The live market from postings: every posting the tracker has analyzed in a track (not only the ones you sent),
+     middle half of their mid-points. Updates whenever more postings are analyzed. */
+  function postingMarket(peers, track) {
+    const ms = (peers || []).filter((p) => p.range && p.range.currency === 'USD' && (!track || p.track === track)).map((p) => (p.range.hourlyLo + p.range.hourlyHi) / 2).filter((m) => m >= 10 && m <= 150);
+    return ms.length >= MIN_PEERS ? { n: ms.length, p25: quantile(ms, 0.25), med: quantile(ms, 0.5), p75: quantile(ms, 0.75) } : { n: ms.length };
+  }
   /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
   function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
 
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, wilson, fisherP, spearman, agreement, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, outcomeInsights, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
-    parsePay, payRangeOf, payAdvice, minHourlyOf, HOURS_YEAR, PAY_MARKET, marketFor, payStats };
+    parsePay, payRangeOf, payAdvice, minHourlyOf, HOURS_YEAR, PAY_MARKET, marketFor, payStats, setPayMarket, mergeMarket, postingMarket };
 });
