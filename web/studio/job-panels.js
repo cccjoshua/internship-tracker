@@ -142,7 +142,6 @@ function staleBanner(job) {
 }
 function stepHero(J) {
   const st = JOBS.get(J.key) || {}, tl = st.job && st.job.text ? st.job.text.length : 9000, e = est('analyze', tl / 3.6 + 1100, 2400);
-  const gets = [['Eligibility', 'degree, graduation window and sponsorship, with quotes from the posting'], ['Fit score', 'your Profile against its requirements'], ['Keywords', 'what your resume should cover'], ['Responsibilities', 'for your cover letter and interviews']];
   const act = ready('analyze')
     ? `<button class="btn primary lg" type="button" data-jb="analyze" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'analyze' ? 'Reading the posting…' : 'Analyze with Claude'}</button>
       ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Scoring your fit', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · saved, so it runs once per job</span>`}
@@ -150,8 +149,7 @@ function stepHero(J) {
       ${ST.busy || ST.paste ? '' : '<button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>'}`
     : `<a class="btn primary lg" href="#settings/claude">Connect Claude</a><span class="sub">${esc(notReadyTip('analyze'))}</span>`;
   return `<section class="panel step-hero"><div class="sh-main"><h2>Analyze the posting</h2>
-      <p class="sub">Claude reads the posting once. Everything after this step uses the result, and fit and eligibility are computed here for free.</p>
-      <ul class="gets">${gets.map(([b, t]) => `<li><b>${b}</b><span>${t}</span></li>`).join('')}</ul></div>
+      <p class="sub">Claude reads the posting once and returns who it is for, sponsorship wording, required skills and keywords, with quotes. Eligibility and your fit score are then computed here, at no cost.</p></div>
     <div class="sh-act">${act}<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/resume">Skip to the resume ›</a></div></section>`;
 }
 const isTailored = () => !!(ST.notes && ST.notes.model);

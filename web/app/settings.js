@@ -5,7 +5,7 @@
 /* Grouped the way macOS System Settings groups its sidebar: what you look for, how it is ranked, your routine, the app. */
 /* Settings is how the app works for you; facts about you (preferences, work authorization, resume versions) live in
    Profile (DESIGN.md §21). Grouped like System Settings: the feed, ranking, your routine, the app. */
-const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring', 1], ['outcomes', 'Score vs. outcomes'], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
+const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring', 1], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
@@ -40,9 +40,8 @@ R.settings = () => {
       ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'The recency points halve every this many days.')}
     </div>
     <div class="row"><button class="btn sm plain" type="button" data-action="scoring-reset" title="Undo is available">Reset scoring to defaults</button></div>
-    <div class="field"><span>Preview: top listings now <span class="hint">· arrows show the change since you opened this page</span></span>${previewList()}</div></section>
-
-  <section class="panel" id="s-outcomes"><h2>Score vs. outcomes <small>use this to calibrate the weights</small></h2>${calibration()}</section>
+    <div class="field"><span>Preview: top listings now <span class="hint">· arrows show the change since you opened this page</span></span>${previewList()}</div>
+    <h3 class="sub-h" id="s-outcomes-h">Score vs. outcomes</h3>${calibration()}</section>
 
   <section class="panel" id="s-goals"><h2>Goals and reminders ${eff(true)}</h2>
     <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}

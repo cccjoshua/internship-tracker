@@ -76,7 +76,7 @@ function workAuthPane() {
     <p class="hint">From the F-1 rules (8 CFR 214.2(f)). Your school's DSO has the final word on CPT and OPT, and USCIS announces each H-1B registration period. Dashboard reminders appear 45 days ahead.</p></div>`;
 }
 function setWa(patch) { checkpoint(true); S.settings.workAuth = Object.assign(waOf(), patch); save(); render(); }
-function settingsPaneNow() { const sub = (location.hash.split('/')[1] || '').trim(); if (MOVED_TO_PROFILE[sub]) { setTimeout(() => go('#profile/' + MOVED_TO_PROFILE[sub]), 0); return 'search'; } return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
+function settingsPaneNow() { let sub = (location.hash.split('/')[1] || '').trim(); if (sub === 'outcomes') sub = 'scoring'; if (MOVED_TO_PROFILE[sub]) { setTimeout(() => go('#profile/' + MOVED_TO_PROFILE[sub]), 0); return 'search'; } return SECTIONS.some(([k]) => k === sub) ? sub : (UI.setPane && SECTIONS.some(([k]) => k === UI.setPane) ? UI.setPane : 'search'); }
 function applySettingsPane(k) {
   k = k || settingsPaneNow(); UI.setPane = k;
   const box = $('.settings'); if (!box) return; box.dataset.pane = k;

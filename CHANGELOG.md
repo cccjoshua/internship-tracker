@@ -15,6 +15,9 @@ I cut what I could not defend in an interview.
 - Smaller fixes: no empty Visa column, one card instead of two empty ones for a job added by hand, a Settings switch whose label had split in two, and a stale line on Contacts.
 - The sidebar takes the season from your Profile, so the app works for any year.
 - Repository: the page moved to `web/`, the design notes to `docs/`, a LaunchAgent template to `scripts/`, and internal review notes and a one-off migration script were removed.
+- Code: `app.js` and `studio.js` (about 3,000 lines each) split into 21 page-sized files under `web/app/` and `web/studio/`; two stylesheets with dated override layers became one `styles.css`, with 592 always-overridden declarations removed. Screenshots of every view are pixel-identical before and after.
+- Settings: Score vs. outcomes moved into Scoring. Apply: when the posting states no pay, Expected salary is one row. Insights shows counts, not dashes, before rates are available. The job page's Analyze step explains itself in one sentence.
+- `docs/DESIGN.md` rewritten as a design system (color, type, shape, components, writing, accessibility).
 - Shorter README with setup steps for your own search; the full feature list moved to [docs/FEATURES.md](docs/FEATURES.md).
 
 ## 0.9 · Apply kit and follow-ups (Dec 12–17, 2026)

@@ -162,11 +162,13 @@ resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on th
 clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
 search.py, safeio.py  hidden-listings search; atomic file writes
 
-web/               the page: no framework, no build step
-  internship-tracker.html   shell              styles.css   one stylesheet; design tokens on :root (light and dark)
+web/               the page: plain scripts in load order, no framework, no build step
+  internship-tracker.html   shell; styles.css   one stylesheet, design tokens on :root (light and dark)
   core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
-  app.js            views and state: Dashboard, Applications, New listings, Contacts, Insights, Settings
-  studio.js         Profile, the job page (analyze, resume, cover letter, apply), Documents
+  app/              base (state, storage, helpers), dashboard, contacts, insights, applications, listings, settings,
+                    render, dialogs, events, boot
+  studio/           profile, profile-page, jobs, job-panels, job-page (analyze, resume, cover letter, apply),
+                    actions, settings, events, documents, register
   search.js, palette.js, tour.js   ⌘K search and the guided tour
 
 extension/         Tracker Clipper (Chrome, Manifest V3)

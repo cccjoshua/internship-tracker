@@ -327,8 +327,8 @@ function payPanel(J) {
   const qaRow = ({ k, v }) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
   const srcLine = g.asWritten ? `<p class="pay-line pay-asis"><span>As written: “${esc(g.asWritten)}” <span class="sub">${g.analyzedAt ? 'read ' + esc(I.fmt(String(g.analyzedAt).slice(0, 10))) : ''}${g.fromApp ? 'typed in the application' : ''}</span></span></p>` : '';
   const head = `<div class="pay-h"><h2 id="payH">Expected salary <small>for the form’s pay question</small></h2></div>`;
-  if (A.basis === 'none') return `<section class="panel pay-panel" aria-labelledby="payH">${head}
-    <p class="empty">The posting states no pay.${g.analyzed ? '' : ` <a class="linkbtn" href="#job/${id}">Analyze the posting ›</a> reads its pay.`}</p>
+  /* No pay in the posting: one row to copy, not a card of its own. */
+  if (A.basis === 'none') return `<section class="panel pay-panel pay-none" aria-labelledby="payH"><div class="pay-h"><h2 id="payH">Expected salary <small>the posting states no pay${g.analyzed ? '' : ` · <a class="linkbtn" href="#job/${id}">Analyze it ›</a>`}</small></h2></div>
     <div class="qa2">${A.answers.map(qaRow).join('')}</div></section>`;
   const mine = J.app && J.app.expectedPay;
   return `<section class="panel pay-panel" aria-labelledby="payH">${head}
