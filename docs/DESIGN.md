@@ -1,67 +1,81 @@
-# Design system
+# Design system: Mist Blue
 
-The tracker should feel like a native macOS app (Mail, Reminders, System Settings): quiet, dense where it helps, and
-calm. Information comes before decoration. Every value below is a custom property on `:root` in
-[`web/styles.css`](../web/styles.css), with dark values under `prefers-color-scheme: dark` and `[data-theme="dark"]`,
-and higher-contrast values under `prefers-contrast: more`.
+The tracker should feel like a macOS productivity app: clear hierarchy, quiet color and one way to do each thing.
+The brand promise is "every application knows its next step", so a visit should answer three questions fast: which
+job needs me, which resume did I send, and where does each application stand. Company, role, status, deadline and
+next step come first; trends and decoration come after.
+
+The icon carries the brand: a mist-blue folder (the application record), a white page (the resume) and an ice-blue
+clip whose edge forms a check (progress). Light and depth stay in the icon. The pages use flat color, white space and
+1 px dividers: no large gradients, no glass blur, no neon, no thick shadows, no cards inside cards.
+
+Every value below is a custom property in the Mist Blue layer at the end of [`web/styles.css`](../web/styles.css),
+with dark values under `prefers-color-scheme: dark` and `[data-theme="dark"]` (a manual choice in Settings wins over
+the system), and higher-contrast values under `prefers-contrast: more`.
 
 ## Color
 
-Color carries meaning. Everything else is gray.
-
 | Role | Token | Light | Dark | Used for |
 |---|---|---|---|---|
-| Page | `--bg` | #F5F5F7 | #000000 | window background |
-| Surface | `--surface` | #FFFFFF | #1C1C1E | cards, panels, the preview |
-| Sunken | `--sunk` | #F0F0F3 | #2C2C2E | inputs, inset areas |
-| Text | `--ink` | #1D1D1F | #F5F5F7 | primary text |
-| Secondary text | `--muted` | #5E5E63 | #AEAEB2 | captions, hints (4.5:1 or better) |
-| Lines | `--line`, `--line-strong` | #E0E0E0, #C7C7CC | #38383A, #48484A | dividers, control borders |
-| Accent | `--accent`, `--link` | #0066CC | #0071E3 / #2997FF | the one primary button per view, links, focus |
-| Good | `--good` | #1E7A34 | #30D158 | eligible, offer, a goal met |
-| Bad | `--bad` | #D70015 | #FF6961 | not eligible, overdue |
-| Highlight | `--hl` | #FF9F0A | #FF9F0A | due within 3 days |
+| Page | `--bg` | #F3F6F9 | #12202D | window and sidebar background |
+| Surface | `--surface` | #FFFFFF | #1C2D3B | cards, menus, the preview |
+| Text | `--ink` | #182F43 | #EFF6FB | primary text |
+| Secondary text | `--muted` | #50677B | #B0C5D5 | captions, hints |
+| Action | `--accent`, `--link` | #245A83 | #ACDBFF | the one filled button per area, links, focus |
+| Selection | `--sel` | #DFEDF7 | #263F53 | the current page, the selected row |
+| Dividers | `--line` | #D6E1EA | #395164 | card borders, row dividers |
+| Progress | `--good`, `--st-interview`, `--st-offer` | #1B705D | #8CE1C6 | interview, offer, moved forward |
+| Deadline | `--warn`, `--hl` | #925117 | #FFCA8A | due soon, never the status itself |
+| Problem | `--bad` | #D70015 | #FF9A92 | not eligible, overdue |
 
-**Outcomes** have one name each everywhere: Moved forward (indigo), Rejected (dark gray), No reply (gray), Waiting (hatched).
+**Stages** keep their names and always show their text; color only supports it. Saved, Rejected and Withdrawn are
+neutral slate, Applied is the action blue, Assessment a deeper teal blue (`--st-oa`), Interview and Offer green.
+A deadline is marked on its own (amber date), so it never hides the stage.
 
-**Stages** use one color each, everywhere (board, list, charts): Saved and Rejected gray, Applied blue
-(`--st-applied`), Assessment and Interview indigo (`--st-oa`, `--st-interview`), Offer green (`--st-offer`).
-Charts add `--ch-rej` (rejected, dark gray) and `--ch-none` (no reply, mid gray); "too early to tell" is a hatch,
-not a color, so it never reads as a result.
+**Outcomes** have one name each everywhere: Moved forward (green), Rejected (dark slate), No reply (light slate),
+Waiting (hatched). Charts are mostly blue and slate; green appears only for progress.
 
 Rules:
-- One filled accent button per view. Other buttons are gray fills or text links.
-- Red and orange only for something you must act on; never for decoration.
-- Dark mode is not inverted light mode: surfaces step up in lightness (#000 → #1C1C1E → #2C2C2E) instead of using shadows.
-- Increase Contrast darkens secondary text and lines and uses deeper accents; axe-core checks all four appearances.
+- One filled button per area, in the action color with surface-colored text. Other actions are quiet fills or text links; the rest go into the ⋯ menu.
+- Amber and red only for something you must act on; never for decoration.
+- Dark mode is not inverted light mode: surfaces step up from #12202D to #1C2D3B, with lines instead of shadows.
+- Text meets 4.5:1 in all four appearances; `npm run test:a11y` checks it.
 
 ## Type
 
-The system font (SF Pro on a Mac, then Helvetica Neue, PingFang TC and Hiragino Sans for Chinese and Japanese names).
+The system font: `-apple-system, BlinkMacSystemFont, system-ui, "PingFang TC", sans-serif`.
 
 | Size | Weight | Use |
 |---|---|---|
-| 28 px | 600 | page title |
-| 22 px | 600 | big numbers (stat tiles) |
-| 17 px | 600 | panel titles on the phone |
-| 15 px | 600 | panel titles, the main value in a row |
-| 13 px | 400 / 600 | body text, table cells, buttons |
-| 12 px | 400 | captions, hints, secondary lines |
-| 11 px | 500 | chart axes, keyboard hints |
+| 30 px (28 on small screens) | 600 | page title |
+| 24 px | 600 | big numbers in stat tiles |
+| 19 px | 600 | section and card titles |
+| 16 px | 400 / 600 | body text, rows, table cells |
+| 15 px | 400 / 600 | buttons, inputs |
+| 14 px | 400 | captions, secondary lines, counts |
+| 12 px | 500 | chart axes, keyboard hints |
 
-Numbers use tabular figures. A panel title is followed by a small gray qualifier (`h2 small`) that says what the
-numbers cover ("season · rates from 10 decided applications"); it replaces explanatory paragraphs.
+Headings are 600, body 400. Numbers use tabular figures. A card title is followed by a gray qualifier
+(`h2 small`) that says what the numbers cover; it replaces explanatory paragraphs.
 
 ## Shape and space
 
-- Radii: 18 px cards (`--r`), 11 px rows and list groups (`--r-row`), 8 px controls (`--r-ctl`), 6 px chips, capsules for segmented controls and tags.
-- Spacing on a 4 px grid: 8 inside controls, 12 between rows, 16 inside cards, 24 between sections.
-- Cards have a hairline (`--card-shadow`) in light mode and no shadow in dark mode. Only dialogs and the palette float (`--shadow`).
-- Targets are at least 24 × 24 px; phone header buttons are 44 × 44.
+- 4 px grid. Sidebar 232 px, content padding 28 px (16 px under 950 px), 16 px between sections.
+- Cards: white, 1 px `--line` border, 18 px radius (`--r`), 20 px padding, no shadow. Board cards 12 px. A selected row or nav item is a 10 px tinted shape (`--r-row`).
+- Buttons: the filled action is at least 44 px tall; quiet buttons 36 px; small row buttons 30 px.
+- Only dialogs, menus and the palette float (`--shadow`); they are solid, not translucent.
+
+## Brand mark
+
+`web/mark-40.png` with `mark-80.png` and `mark-120.png` for 2x and 3x, 12 px from the name, top left, linking to the
+Dashboard. Never cropped, recolored or given a shadow. `favicon.ico` (16 and 32 px, simplified: no folded corner or
+lines), `icon-180.png` for the home screen, and `icon-192.png` / `icon-512.png` in `site.webmanifest`. The Chrome
+extension uses the same artwork.
 
 ## Components
 
-- **Sidebar** (desktop) and **tab bar** (phone): Dashboard, Applications, New listings, Contacts, Insights, Documents, Profile; Settings at the bottom. Counts are gray: urgency lives on the Dashboard, not in the sidebar.
+- **Sidebar** (232 px) on wide screens; under 950 px it becomes a **top bar** with the brand and a Menu button that unfolds the same list (Esc or a choice closes it). Dashboard, Applications, New listings, Contacts, Insights, Documents, Profile; Settings at the bottom. The current page has a tinted background and a heavier weight. Counts are gray: urgency lives on the Dashboard.
+- **Dashboard**: the goal strip on one row, then Today’s queue on the left and Needs attention on the right (1.7 : 1). On small screens the queue comes first.
 - **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows separated by inset hairlines. New listings and Applications use the same group.
 - **Score ring**: a solid ring is a measured Fit (the posting was analyzed); a dashed ring is an estimate from the listing alone. The number inside is the one shown in the preview header.
 - **Preview**: opens beside a list; the list keeps its place. J / K move, Esc closes.
@@ -83,5 +97,6 @@ numbers cover ("season · rates from 10 decided applications"); it replaces expl
 - Transitions are 150–200 ms with `--ease`; all motion stops under `prefers-reduced-motion`.
 - Every view works from the keyboard (⌘K search, J / K, Esc), with a visible focus ring.
 - WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast).
+- Layouts are checked at 1440, 1024, 768, 390 and 320 px in light and dark: no sideways scrolling, no clipped buttons.
 
 The history of how the design got here is in [release-notes-2026.md](release-notes-2026.md).

@@ -53,9 +53,9 @@ import search
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
 PAGE = "internship-tracker.html"
-# The page's own files only: web/*.js|css|svg, web/app/*.js and web/studio/*.js. Nothing else under the repository is served.
-STATIC_PATH = re.compile(r"^/((?:app/|studio/)?[a-z0-9][a-z0-9.-]*\.(js|css|svg))$")
-CTYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "svg": "image/svg+xml"}
+# The page's own files only: web/*.js|css|svg|png|ico|webmanifest, web/app/*.js and web/studio/*.js. Nothing else under the repository is served.
+STATIC_PATH = re.compile(r"^/((?:app/|studio/)?[a-z0-9][a-z0-9.-]*\.(js|css|svg|png|ico|webmanifest))$")
+CTYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon", "webmanifest": "application/manifest+json"}
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKUP_EVERY = dt.timedelta(minutes=30)
 KEEP_ALL_DAYS = 3

@@ -15,7 +15,7 @@ const settle = (p, ms = 500) => p.waitForTimeout(ms);
 async function open(p, hash) {
   await p.goto(base + '/' + hash, { waitUntil: 'networkidle' });
   if (await p.locator('dialog#dlg[open]').count()) await p.keyboard.press('Escape'); // first-run guide
-  await p.addStyleTag({ content: '.stub-banner,#toast{display:none!important}' }).catch(() => {}); // demo-mode notice and toasts
+  await p.addStyleTag({ content: '.stub-banner,#toast{display:none!important}body .rail{top:0!important}' }).catch(() => {}); // demo-mode notice and toasts
   await settle(p);
 }
 

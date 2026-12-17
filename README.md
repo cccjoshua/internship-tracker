@@ -5,7 +5,7 @@
 [![tests](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml)
 Python standard library · vanilla JavaScript · Chrome extension (Manifest V3) · optional Claude API · no build step, no account, no cloud database
 
-![A 25-second tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor](docs/demo.gif)
+![A short tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor, insights](docs/demo.gif)
 
 **Try it in 30 seconds** (Python 3.9+, nothing to install, no API key):
 
@@ -172,7 +172,7 @@ web/               the page: plain scripts in load order, no framework, no build
   search.js, palette.js, tour.js   ⌘K search and the guided tour
 
 extension/         Tracker Clipper (Chrome, Manifest V3)
-scripts/           demo data, screenshots, accessibility scan, macOS LaunchAgent
+scripts/           demo data, screenshots, demo GIF, accessibility scan, macOS LaunchAgent
 tests/             unit, regression, fixture, parity, browser end-to-end and extension tests
 docs/              case study, features, design system, product brief, release notes
 ```

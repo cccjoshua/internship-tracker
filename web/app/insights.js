@@ -23,7 +23,7 @@ function outcomeOf(a) {
 /* Outcomes (docs/DESIGN.md › Color): the one outcome you want is the only hue; a rejection is information, not an error, so it is dark
    gray, not red; "too early" is a hatch because it is not an outcome yet. Third field: CSS background; fourth: SVG fill. */
 const HATCH_CSS = 'repeating-linear-gradient(135deg,var(--tertiary) 0 1.5px,var(--surface) 1.5px 4.5px);box-shadow:inset 0 0 0 1px var(--tertiary)';
-const OUTCOMES = [['adv', 'Moved forward', 'var(--st-oa)', 'var(--st-oa)'], ['rej', 'Rejected', 'var(--ch-rej)', 'var(--ch-rej)'],
+const OUTCOMES = [['adv', 'Moved forward', 'var(--good)', 'var(--good)'], ['rej', 'Rejected', 'var(--ch-rej)', 'var(--ch-rej)'],
   ['none', 'No reply', 'var(--ch-none)', 'var(--ch-none)'], ['early', 'Waiting', HATCH_CSS, 'url(#iat-hatch)']];
 /* What each outcome means, in one line, for tooltips and the How to read notes. */
 const OUTCOME_HINT = { adv: 'reached an assessment, interview or offer', rej: 'rejected after applying', none: `no reply after ${MATURE} days, or closed without one`, early: `sent under ${MATURE} days ago, no reply yet` };
@@ -50,7 +50,7 @@ const RATE_MIN_N = 10;
 const MED_MIN_N = 5;
 /* ---------- Insights page ----------
    Four cards, in the order a person asks: where do I stand, am I keeping pace, where do applications stop, what is
-   waiting. Every outcome has one name and one color everywhere: Moved forward (indigo), Rejected (dark gray),
+   waiting. Every outcome has one name and one color everywhere: Moved forward (green), Rejected (dark slate),
    No reply (gray), Waiting (hatched: not a result yet). Rates appear only from RATE_MIN_N applications with a result. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;

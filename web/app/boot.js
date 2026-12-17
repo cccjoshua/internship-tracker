@@ -116,3 +116,15 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && UI.insWeek && e.target.closest && e.target.closest('#weekChart,#wkDetail')) { e.preventDefault(); UI.wkFocus = UI.insWeek; UI.insWeek = ''; render(); return; }
   const g = e.target.closest && e.target.closest('[data-wk]'); if (!g || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+/* Under 950px the sidebar is a top bar and the views sit behind a Menu button. Choosing a view, Escape or a click
+   outside closes it; focus goes back to the button when Escape closes it. */
+(() => {
+  const rail = document.querySelector('.rail'), btn = document.getElementById('railMenu');
+  if (!rail || !btn) return;
+  const set = (open) => { rail.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', () => set(!rail.classList.contains('open')));
+  rail.addEventListener('click', (e) => { if (e.target.closest('#railNav a')) set(false); });
+  document.addEventListener('click', (e) => { if (rail.classList.contains('open') && !rail.contains(e.target)) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rail.classList.contains('open')) { set(false); btn.focus(); } });
+  window.addEventListener('hashchange', () => set(false));
+})();

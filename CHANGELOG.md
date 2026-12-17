@@ -2,6 +2,16 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.2 · Mist Blue (Dec 18, 2026)
+
+- New app icon: a mist-blue folder holding a resume, with an ice-blue clip that forms a check. It is the favicon, the home-screen icon, the 40 px mark beside the name (with 2x and 3x versions) and the Chrome extension icon. The server now serves the PNG, ICO and manifest files and nothing else new.
+- One palette across every page: cool gray page, white cards, steel-blue actions, green only for interview, offer and moved forward, amber only for deadlines. Interview is no longer purple.
+- Flat surfaces: 1 px card borders instead of shadows, a solid sidebar, solid menus and palette. No glass blur.
+- Type follows one scale: 30 px page titles, 19 px card titles, 16 px body, 14 px captions. The filled action button is 44 px tall.
+- Under 950 px the sidebar becomes a top bar with a Menu button (Esc or a choice closes it), replacing the floating phone tab bar; content goes to one column with 16 px margins.
+- Dashboard: Today's queue and Needs attention at 1.7 : 1; the goal strip stays on one row down to 768 px.
+- Checked at 1440, 1024, 768, 390 and 320 px in light and dark with no sideways scrolling; axe-core still finds 0 WCAG 2.2 AA issues. Screenshots in the README are regenerated.
+
 ## 1.1 · Insights anyone can read (Dec 18, 2026)
 
 - Insights is four cards: **Where you stand** (sent, moved forward, did not move on, waiting: four numbers that add up, and one line on what to do), **Weekly pace** (the chart, the goal and the next four weeks in one sentence), **Where applications stop** (one share per step) and **Waiting for a reply**.

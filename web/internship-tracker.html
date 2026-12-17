@@ -6,17 +6,21 @@
 <title>Internship Tracker</title>
 <meta name="description" content="Track internship applications and rank new listings, locally.">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#F3F6F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12202D" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div class="app" id="app">
   <aside class="rail">
-    <a class="brand" href="#dashboard" data-brand title="Go to Dashboard (G D)"><img class="brand-mark" src="icon.svg" width="28" height="28" alt=""><span class="brand-t"><b>Internship Tracker</b><span id="brandSeason">Internship season</span></span></a>
+    <a class="brand" href="#dashboard" data-brand title="Go to Dashboard (G D)"><img class="brand-mark" src="mark-40.png" srcset="mark-80.png 2x, mark-120.png 3x" width="40" height="40" alt=""><span class="brand-t"><b>Internship Tracker</b><span id="brandSeason">Internship season</span></span></a>
+    <button class="rail-menu" id="railMenu" type="button" aria-expanded="false" aria-controls="railNav">Menu<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>
     <button class="rail-search" type="button" data-action="palette" aria-keyshortcuts="Meta+K Control+K /"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>Search</span><span class="kbd" id="kHint">⌘K</span></button>
-    <nav class="nav" aria-label="Views">
+    <nav class="nav" id="railNav" aria-label="Views">
       <a href="#dashboard" data-nav="dashboard"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span class="lbl">Dashboard</span><span class="lbl-s">Home</span><span class="n" id="nDash"></span></a>
       <a href="#board" data-nav="apps" id="navApps"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="3.4" height="11" rx="1"/><rect x="6.3" y="2.5" width="3.4" height="7" rx="1"/><rect x="10.6" y="2.5" width="3.4" height="9" rx="1"/></svg><span class="lbl">Applications</span><span class="lbl-s">Apps</span><span class="n" id="nApps"></span></a>
       <a href="#inbox" data-nav="inbox"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9.5 4 3h8l2 6.5V13H2z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/></svg><span class="lbl">New listings</span><span class="lbl-s">Listings</span><span class="n" id="nInbox"></span></a>
