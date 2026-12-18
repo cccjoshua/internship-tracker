@@ -2,6 +2,10 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.4.1 · One click is enough (Dec 18, 2026)
+
+- Fix: with a preview open, a button outside it (such as Analyze 8 on a list group) needed two clicks. The preview closed as the mouse went down, the list widened under the pointer and the click missed. Beside the list (split view) the preview now stays open, as in Mail; as an overlay it closes after the button has done its job.
+
 ## 1.4 · Mist Blue on macOS (Dec 18, 2026)
 
 Mist Blue stays the brand (colors and icon); type, controls, layout and interaction now follow Apple's platform conventions. Rules: [docs/DESIGN.md](docs/DESIGN.md).

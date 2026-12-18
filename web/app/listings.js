@@ -286,6 +286,11 @@ document.addEventListener('pointerdown', (e) => {
   const t = e.target;
   if (!(t instanceof Element) || !document.contains(t)) return;
   if (t.closest('#peek, .lrow, [data-peek], [data-open], dialog, #drawer, #scrim, .toast, .menu, [role="menu"], .selbar')) return;
+  if (docked()) return; // beside the list (a split view) the preview stays open, as in Mail
+  /* On a button or link, let its click happen first: closing now would move the layout under the pointer, so the
+     click would miss and the button would need a second press. */
+  const ctl = t.closest('button, a[href], input, select, summary, label, [role="button"]');
+  if (ctl) { ctl.addEventListener('click', () => setTimeout(() => { if (UI.peek) closePeek(false); }, 0), { once: true }); return; }
   closePeek(false);
 }, true);
 function peekStep(dir) {
