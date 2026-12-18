@@ -10,6 +10,10 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Expected salary (Apply step) answers per hour and shows where this job sits: a bar for its range, a dot for each of your other applications with pay, a dashed line at their middle, and a sentence with the same facts for VoiceOver.
 - New in Settings › Goals: the lowest pay you'd take, per hour. Pay below it is marked (↓) in Listings and Applications and drawn on the Expected salary chart. Nothing is hidden.
 
+**Fit on every application.** Board cards say what their number is: **Fit** once Claude has analyzed the posting, **Est.** before (the listing estimate), or **Not eligible**. The List view shows a Fit column in every section, not only To apply.
+
+**Chrome extension 1.5: record applications when you submit them.** Off by default; turn it on at the bottom of the extension's popup and Chrome asks once for the application sites (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Handshake, LinkedIn). When you press a submit button and a confirmation follows in the same tab, a saved job moves to Applied (⌘Z in the tracker undoes it), a job not yet tracked is added as Applied and its posting read in the background, and one already Applied or further along is left alone. A job description that only says "Thank you for your interest" is never taken as a submission. Turning the switch off removes the script and gives the sites back.
+
 **Settings, regrouped.** The Claude pane had become a catch-all. Now: Listings feed (sources, places, posting checks) · Scoring (skills, fit weights) · Goals · Notifications (new-listing alerts, the daily reminder, the calendar feed) · Claude (who writes, API key, models, usage) · Sponsorship data (DOL LCA and USCIS files) · Data check · Your data · Appearance.
 
 ## 1.4.1 · One click is enough (Dec 18, 2026)

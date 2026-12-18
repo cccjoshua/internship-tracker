@@ -135,6 +135,30 @@ class ClipTest(unittest.TestCase):
         self.assertEqual(m["id"], "x1")
         self.assertEqual(self.j("POST", "/api/clip", {"company": "Acme", "role": "Data Analyst Intern"}, EXT)[0], 409)
 
+    def test_submitted_marks_a_saved_job_once_and_leaves_later_stages_alone(self):
+        server.write_state({"rev": 1, "apps": [
+            {"id": "s1", "company": "Acme", "role": "Data Engineer Intern", "status": "saved", "url": "https://boards.greenhouse.io/acme/jobs/77", "history": [{"s": "saved", "d": "2026-12-01"}]},
+            {"id": "i1", "company": "Beta", "role": "SWE Intern", "status": "interview", "url": "https://jobs.lever.co/beta/9", "history": []}]})
+        self.assertEqual(self.j("POST", "/api/clip/submitted", {"url": "https://boards.greenhouse.io/acme/jobs/77"}, {"Origin": "https://evil.example"})[0], 403)
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://boards.greenhouse.io/acme/jobs/77?gh_src=x", "company": "", "role": ""}, EXT)
+        self.assertEqual((code, r["result"], r["match"]["id"]), (200, "marked", "s1"))
+        self.j("POST", "/api/clip/submitted", {"url": "https://boards.greenhouse.io/acme/jobs/77"}, EXT)  # the confirmation seen twice
+        q = [c for c in clips.pending() if c.get("kind") == "applied"]
+        self.assertEqual([(c["appId"], c["company"]) for c in q], [("s1", "Acme")])
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/beta/9"}, EXT)
+        self.assertEqual((code, r["result"]), (200, "already"))
+
+    def test_submitted_adds_an_unknown_job_as_applied_or_asks_when_it_cannot_tell(self):
+        server.write_state({"rev": 1, "apps": []})
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.ashbyhq.com/zeta/application/submitted"}, EXT)
+        self.assertEqual((code, r["result"]), (422, "needs"))
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.ashbyhq.com/zeta/123", "company": "Zeta", "role": "Data Science Intern", "source": "Ashby"}, EXT)
+        self.assertEqual((code, r["clip"]["status"], r["clip"]["company"]), (200, "applied", "Zeta"))
+        # a clip still waiting for the page is the match the next time: no second copy
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.ashbyhq.com/zeta/123", "company": "Zeta", "role": "Data Science Intern"}, EXT)
+        self.assertEqual((code, r["result"]), (200, "marked"))
+        self.assertEqual(len(clips.pending()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

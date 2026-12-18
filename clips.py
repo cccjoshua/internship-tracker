@@ -205,3 +205,33 @@ def add(body, state):
         d["pending"].append(c)
         _write(d)
     return c, None
+
+
+# ---- "I just submitted an application" (the extension saw a submit button pressed, then a confirmation)
+ONWARD = ("applied", "oa", "interview", "offer", "rejected", "ghosted", "withdrawn", "expired")
+
+
+def submitted(body, state):
+    """Record a submitted application. Returns (result, match):
+    "marked"  - a saved application (or a clip still waiting) is queued to become Applied today;
+    "already" - it is already Applied or further along, so nothing changes;
+    "new"     - nothing matches: the caller adds it as a new clip with status Applied (needs company and role)."""
+    url, company, role = str(body.get("url") or ""), str(body.get("company") or "")[:120], str(body.get("role") or "")[:200]
+    m = find(state, url, company, role)
+    if not m:
+        return "new", None
+    with LOCK:
+        d = _read()
+        if m["pending"]:
+            for c in d["pending"]:
+                if c.get("id") == m["id"] and c.get("status") != "applied":
+                    c["status"] = "applied"; _write(d)
+            return "marked", m
+        if m["status"] in ONWARD:
+            return "already", m
+        if not any(c.get("kind") == "applied" and c.get("appId") == m["id"] for c in d["pending"]):
+            d["pending"].append({"id": secrets.token_hex(6), "kind": "applied", "appId": m["id"], "company": m["company"], "role": m["role"],
+                                 "url": canonical_url(url), "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            _write(d)
+    return "marked", m
+

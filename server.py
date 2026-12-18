@@ -770,7 +770,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _clip(self, method, path):
         """Returns True when handled."""
-        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract")}
+        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
         if (method, path) not in ext | page:
             return False
@@ -806,6 +806,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 tr = fetcher.infer_track(str(b.get("role") or ""))
                 return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url,
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
+            if path == "/api/clip/submitted":
+                # The extension saw an application go out (a submit button, then a confirmation page). A saved job
+                # becomes Applied today; a job not in the tracker is added as Applied and its posting read in the background.
+                res, m = clips.submitted(b, state)
+                if res != "new":
+                    return self._json(200, {"result": res, "match": m}) or True
+                if not str(b.get("company") or "").strip() or not str(b.get("role") or "").strip():
+                    return self._json(422, {"result": "needs", "error": "The page did not say which job this was."}) or True
+                b = dict(b, status="applied", fetchText=True, description="",
+                         notes="Recorded as applied by the Chrome extension when you submitted the application.")
             try:
                 c, dup = clips.add(b, state)
             except ValueError as e:

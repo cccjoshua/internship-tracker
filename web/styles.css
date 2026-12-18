@@ -3445,3 +3445,10 @@ dialog.modal:has(.gloss){width:min(560px,calc(100vw - 32px))}
 .pay.pay-low::after{content:"↓";margin-left:2px;font-weight:600;speak:never}
 .pay-cmp .pc-floor{top:0;bottom:0;width:0;border-left:2px solid var(--warn)}
 .pay-cmpw .lg-floor{width:0;height:12px;border-left:2px solid var(--warn)}
+
+/* Board cards: the score carries its name (Fit after analysis, Est. before), so it reads as a match rate, not a badge. */
+.cscore{flex:none;display:inline-flex;flex-direction:column;align-items:center;gap:1px;line-height:1}
+.cscore small{font-size:10px;letter-spacing:.02em;color:var(--muted);font-weight:500}
+.cscore.blocked{color:var(--bad)}
+.cscore .cs-x{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;font-size:12px}
+.cscore.blocked small{color:var(--bad)}

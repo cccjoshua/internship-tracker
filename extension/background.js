@@ -53,6 +53,48 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
+/* ---- Record applications when you submit them (off until turned on in the popup) ----
+   The popup asks Chrome for these sites once; submitted.js then runs there and reports a submit-then-confirmation.
+   Turning it off removes the script and gives the sites back. */
+const SUBMIT_SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
+  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
+const SUBMIT_ID = 'iat-submitted';
+async function syncSubmitScript() {
+  const on = await getSync('detectSubmit', false);
+  let granted = false; try { granted = await chrome.permissions.contains({ origins: SUBMIT_SITES }); } catch (_) { /* old Chrome */ }
+  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: [SUBMIT_ID] }).catch(() => [])).length > 0;
+  if (on && granted && !have) await chrome.scripting.registerContentScripts([{ id: SUBMIT_ID, matches: SUBMIT_SITES, js: ['submitted.js'], runAt: 'document_idle', allFrames: true, persistAcrossSessions: true }]).catch(() => {});
+  if (!(on && granted) && have) await chrome.scripting.unregisterContentScripts({ ids: [SUBMIT_ID] }).catch(() => {});
+  return on && granted;
+}
+chrome.runtime.onStartup.addListener(syncSubmitScript);
+chrome.runtime.onInstalled.addListener(syncSubmitScript);
+chrome.permissions.onRemoved.addListener(syncSubmitScript);
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg && msg.type === 'iat-sync-submit') { syncSubmitScript().then((v) => reply({ on: v })); return true; }
+  if (!msg || msg.type !== 'iat-submitted' || !sender.tab || !sender.tab.id) return;
+  const tab = sender.tab, frame = sender.frameId || 0;
+  (async () => {
+    const note = (kind, title, sub, open) => chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frame] }, func: toast, args: [kind, title, sub, open || ''] }).catch(() => {});
+    const base = String(await getSync('base', DEF_BASE)).replace(/\/+$/, '');
+    const j = msg.job || {}, what = [j.company, j.role].filter(Boolean).join(' · ');
+    try {
+      const r = await fetch(base + '/api/clip/submitted', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' },
+        body: JSON.stringify({ company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true) }) });
+      const b = await r.json().catch(() => ({}));
+      const m = b.match || {}, open = m.id ? `${base}/#job/${encodeURIComponent(m.id)}` : b.open || base;
+      if (r.status === 422) { await chrome.storage.session.set({ prefill: Object.assign({ at: Date.now(), status: 'applied' }, j) }); note('dup', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); return; }
+      if (!r.ok && r.status !== 409) throw new Error(b.error || `Tracker answered ${r.status}`);
+      if (b.result === 'already' || r.status === 409) note('dup', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);
+      else if (b.result === 'marked') note('ok', 'Recorded as applied', `${m.company || j.company} · ${m.role || j.role} moved to Applied in your tracker.`, open);
+      else note('ok', 'Added as applied', `${what || 'This job'} is now in your tracker as Applied today.`, open);
+    } catch (e) {
+      note('err', /fetch|network|Failed/i.test(e.message) ? 'Application sent, but the tracker is not running' : 'Not recorded', /fetch|network|Failed/i.test(e.message) ? 'Start it, then add this job with the extension icon.' : e.message, '');
+    }
+  })();
+});
+
 /* Runs in the page. Finds the link you right-clicked and reads the job card around it. Self-contained. */
 function readCard(linkUrl) {
   const one = (s) => (s || '').replace(/\s+/g, ' ').trim();

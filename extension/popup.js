@@ -86,6 +86,8 @@ async function readPage() {
     const from = {}; for (const k of ['company', 'role', 'location', 'posted']) if (pre[k]) from[k] = 'job card';
     S.job = Object.assign({ signals: {} }, pre, { from, pageText: pre.cardText || '' }); S.url = pre.url || ''; S.fromLink = true;
     fill(S.job);
+    if (pre.status === 'applied') { const r = document.querySelector('input[name="status"][value="applied"]'); if (r) r.checked = true;
+      $('#pageNote').textContent = 'You just submitted an application. Fill in the company and role, then save it as Applied.'; $('#pageNote').hidden = false; return; }
     $('#pageNote').textContent = `From a job link${pre.from ? ' on ' + pre.from : ''}. The tracker reads the full posting from the link after you save.`;
     $('#pageNote').hidden = false; return;
   }
@@ -252,6 +254,22 @@ async function submit(e) {
 $('#f').addEventListener('submit', submit);
 $('#description').addEventListener('input', descSummary);
 $('#analyze').addEventListener('change', () => { S.anTouched = true; });
+/* Record applications when I submit them: the permission request must happen in this click, so it lives here; the
+   background worker then registers submitted.js on those sites (or removes it when turned off). */
+const SUBMIT_SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
+  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
+(async () => {
+  const box = $('#detectSubmit'); if (!box) return;
+  const granted = await chrome.permissions.contains({ origins: SUBMIT_SITES }).catch(() => false);
+  box.checked = (await store.get('detectSubmit', false)) && granted;
+  box.addEventListener('change', async () => {
+    let on = box.checked;
+    if (on) on = await chrome.permissions.request({ origins: SUBMIT_SITES }).catch(() => false);
+    else await chrome.permissions.remove({ origins: SUBMIT_SITES }).catch(() => {});
+    store.set('detectSubmit', on); box.checked = on;
+    chrome.runtime.sendMessage({ type: 'iat-sync-submit' }).catch(() => {});
+  });
+})();
 $('#track').addEventListener('change', () => { S.trackTouched = true; });
 for (const id of ['company', 'role']) $('#' + id).addEventListener('change', checkDup);
 $('#url').addEventListener('change', () => { S.url = val('url'); checkDup(); });

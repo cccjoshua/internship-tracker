@@ -48,7 +48,7 @@ function card(a) {
   if (a.nextText) meta += `<span class="next">→ ${esc(a.nextText)}${a.nextDate ? ' · ' + fmt(a.nextDate) : ''}</span>`;
   if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting') + meta;
   return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
-    <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${(() => { const sc = appScore(a); return sc ? ring(sc.n, sc.kind) : ''; })()}</div>
+    <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${cardScore(a)}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
     <div class="chips">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
     <div class="meta">${meta}</div>
@@ -107,13 +107,13 @@ function nextAction(a) {
 /* Applications › List: separate sections, because Saved and Applied rows need different columns. */
 const TSEC = {
   todo: { title: 'To apply', hint: 'saved, not submitted yet', filter: (a) => a.status === 'saved', def: { key: 'deadline', dir: 1 },
-    cols: [['company', 'Company · Role'], ['score', 'Score'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['resume', 'Resume'], ['', ' ']],
+    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['resume', 'Resume'], ['', ' ']],
     empty: 'Nothing saved. Press Save on a listing in New listings or the dashboard queue.' },
   active: { title: 'In progress', hint: 'applied, waiting or interviewing', filter: (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), def: { key: 'action', dir: 1 },
-    cols: [['company', 'Company · Role'], ['status', 'Status'], ['applied', 'Applied'], ['action', 'Next action'], ['resume', 'Resume'], ['sponsor', 'Visa']],
+    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['status', 'Status'], ['applied', 'Applied'], ['action', 'Next action'], ['resume', 'Resume'], ['sponsor', 'Visa']],
     empty: 'No applications in progress yet.' },
   closed: { title: 'Closed', hint: 'rejected, withdrawn, no response, posting closed', filter: (a) => CLOSED.includes(a.status), def: { key: 'closed', dir: -1 },
-    cols: [['company', 'Company · Role'], ['status', 'Status'], ['applied', 'Applied'], ['closed', 'Closed on'], ['resume', 'Resume']],
+    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['status', 'Status'], ['applied', 'Applied'], ['closed', 'Closed on'], ['resume', 'Resume']],
     empty: 'Nothing closed.' } };
 const STAGE_SECS = { open: ['todo', 'active'], todo: ['todo'], active: ['active'], closed: ['closed'], all: ['todo', 'active', 'closed'] };
 function sortVal(a, key) {
@@ -143,11 +143,19 @@ function cellLabels(tr, cols) {
   let i = -1;
   return tr.replace(/<td(?=[\s>])/g, (m) => { i++; const c = cols[i]; return i && c && c[0] ? `<td data-label="${c[1]}" data-col="${c[0]}"` : m; });
 }
+/* Fit after Claude has analyzed the posting; before that, the listing estimate, labelled "Est." so the two never read
+   as the same number. Shown on board cards and in every List section (Jobscan shows a match rate on each card). */
+const scoreCell = (a) => { const sc = appScore(a); return `<td class="sc-c">${sc ? ring(sc.n, sc.kind) : '<span class="na-s" title="Not analyzed yet">—</span>'}</td>`; };
+function cardScore(a) {
+  const v = eligOf(a); if (v && v.verdict === 'blocked') return '<span class="cscore blocked" title="Not eligible as your Profile stands"><span class="cs-x" aria-hidden="true">✕</span><small>Not eligible</small></span>';
+  const sc = appScore(a); if (!sc) return '';
+  return `<span class="cscore">${ring(sc.n, sc.kind)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Fit' : 'Est.'}</small></span>`;
+}
 function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}
-      <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
+      ${scoreCell(a)}
       <td class="dt" title="${esc(fullDate(a.deadline))}">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
       <td class="dt" title="${esc(fullDate(savedOn(a)))}">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
@@ -155,10 +163,10 @@ function rowFor(k, a) {
   }
   if (k === 'active') {
     const na = nextAction(a);
-    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td>
+    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td>
       <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
   }
-  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
+  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }
 /* Columns: right-click a column header to show or hide columns, as in Finder's list view (Company · Role always shows). */
 const HIDEABLE = [['score', 'Score'], ['status', 'Status'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['applied', 'Applied'], ['action', 'Next action'], ['closed', 'Closed on'], ['resume', 'Resume'], ['sponsor', 'Visa']];
