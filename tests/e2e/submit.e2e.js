@@ -152,7 +152,7 @@ const PAGES = {
 
     /* 7. the popup's switch is a real, full-size checkbox */
     const id = new URL(sw.url()).host, pop = await ctx.newPage();
-    await pop.goto(`chrome-extension://${id}/popup.html`); await pop.locator('details summary').first().click();
+    await pop.goto(`chrome-extension://${id}/popup.html`); await pop.locator('.foot details summary').click();
     const bb = await pop.locator('#detectSubmit').boundingBox();
     assert.ok(bb && bb.width >= 14 && bb.height >= 14, `switch is ${bb && bb.width}x${bb && bb.height}`);
     step('the popup switch is full size (' + Math.round(bb.width) + '×' + Math.round(bb.height) + ')');
