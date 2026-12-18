@@ -60,22 +60,39 @@ document.addEventListener('change', (e) => {
   if (t.hasAttribute('data-auto-an')) { I.S.settings.autoAnalyze = t.checked; AUTO.triedThisVisit = false; I.save(); I.render(); return I.toast(t.checked ? `Auto-analysis on: up to ${autoLimit()} listings a day` : 'Auto-analysis off'); }
   if (t.hasAttribute('data-auto-n')) { I.S.settings.autoAnalyzePerDay = Math.max(1, Math.min(20, Math.round(+t.value || 5))); I.save(); return; }
   if (t.hasAttribute('data-ai-fallback')) return aiConfig({ fallback: t.checked }, t.checked ? 'API fallback on' : 'API fallback off');
-  if (t.id === 'h1bFile' && t.files && t.files[0]) {
-    const f = t.files[0]; I.toast(`Reading ${f.name}…`);
-    fetch('api/h1b', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f })
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Import failed'); AI.status = d.status; await I.refreshFeed(); I.render(); I.toast(`H-1B data updated to ${d.h1b.label} · ${Number(d.h1b.employers).toLocaleString('en-US')} employers · listings re-scored`); })
-      .catch((e) => I.toast(e.message));
-    return;
-  }
-  if (t.id === 'lcaFile' && t.files && t.files[0]) {
-    const f = t.files[0]; I.toast(`Reading ${f.name}… a full quarter takes about a minute`);
-    fetch('api/lca', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f })
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Import failed'); AI.status = d.status; await I.refreshFeed(); I.render(); I.toast(`DOL filings updated: ${d.lca.label} · ${Number(d.lca.techFilings).toLocaleString('en-US')} tech H-1B filings · listings re-scored`); })
-      .catch((e) => I.toast(e.message));
-    return;
-  }
+  if ((t.id === 'h1bFile' || t.id === 'lcaFile') && t.files && t.files[0]) return importData(t.id === 'lcaFile' ? 'lca' : 'h1b', t.files[0]);
   if (t.dataset.fitw) { I.S.settings.fitWeights = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {}, { [t.dataset.fitw]: Math.max(0, Math.min(100, +t.value || 0)) }); I.settingChanged('Fit weights saved', false); }
 });
+/* Importing a DOL quarter or a USCIS file takes up to a minute. While it runs, the field shows a disabled button with
+   a running timer (and blocks a second import); the result or the error stays in the field until the next import. */
+const IMP = { kind: '', name: '', t0: 0, timer: 0, done: null, err: null };
+function importData(kind, f) {
+  if (IMP.kind) return I.toast('An import is already running. Wait for it to finish.');
+  Object.assign(IMP, { kind, name: f.name, t0: Date.now(), done: null, err: null });
+  IMP.timer = setInterval(() => { const el = document.getElementById('impClock'); if (el) el.textContent = impClock(); }, 1000);
+  I.render();
+  fetch(kind === 'lca' ? 'api/lca' : 'api/h1b', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f })
+    .then(async (r) => { let d = {}; try { d = await r.json(); } catch (e) { /* not JSON */ }
+      if (!r.ok) throw new Error(d.error || `Import failed (HTTP ${r.status}).`);
+      AI.status = d.status; await I.refreshFeed();
+      const n = (x) => Number(x || 0).toLocaleString('en-US');
+      IMP.done = { kind, text: kind === 'lca' ? `Imported ${f.name}: now ${d.lca.label}, ${n(d.lca.techFilings)} tech H-1B filings. Listings re-scored.` : `Imported ${f.name}: ${d.h1b.label}, ${n(d.h1b.employers)} employers. Listings re-scored.` };
+      I.toast(kind === 'lca' ? 'DOL filings imported' : 'USCIS data imported'); })
+    .catch((e) => { IMP.err = { kind, text: e.message === 'Failed to fetch' ? 'The local server did not answer. Is it still running?' : e.message }; I.toast('Import failed'); })
+    .finally(() => { clearInterval(IMP.timer); IMP.kind = ''; I.render(); });
+}
+const impClock = () => { const s2 = Math.floor((Date.now() - IMP.t0) / 1000); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
+/* The field's button and its status line, shared by both imports. */
+function importControls(kind, label, cls) {
+  const busy = IMP.kind === kind, other = IMP.kind && !busy;
+  const btn = busy ? `<button class="btn sm busy" type="button" disabled><span class="an-spin" aria-hidden="true"></span>Reading ${esc(IMP.name)}… <span id="impClock" class="mono">${impClock()}</span></button>`
+    : `<button class="btn sm${cls ? ' ' + cls : ''}" type="button" data-ai="${kind}pick"${other ? ' disabled' : ''}>${label}</button>`;
+  const msg = busy ? `<span class="sub imp-st">${kind === 'lca' ? 'A full quarter takes about a minute. Keep this window open; you can use other pages meanwhile.' : 'This takes a few seconds.'}</span>`
+    : IMP.err && IMP.err.kind === kind ? `<span class="imp-st imp-err">${esc(IMP.err.text)} <button class="btn xs" type="button" data-ai="${kind}pick">Try again</button></span>`
+    : IMP.done && IMP.done.kind === kind ? `<span class="imp-st imp-ok">${esc(IMP.done.text)}</span>` : '';
+  return { btn, msg: `<div class="imp-row" role="status" aria-live="polite">${msg}</div>` };
+}
+window.addEventListener('beforeunload', (e) => { if (IMP.kind) { e.preventDefault(); e.returnValue = ''; } });
 async function aiConfig(patch, msg) { try { AI.status = await api('POST', 'api/ai/config', patch); I.toast(msg); I.render(); } catch (e) { I.toast(e.message); } }
 document.addEventListener('click', async (e) => {
   const t = e.target;
@@ -109,6 +126,7 @@ document.addEventListener('click', async (e) => {
       }
       if (k === 'cccheck') { ai.disabled = true; AI.status = await api('POST', 'api/ai/claude-check', {}); I.render(); return I.toast(ccOK() ? 'Claude Code is ready with your Claude plan' : 'Claude Code is not ready yet'); }
       if (k === 'h1bpick') { const fi = $('#h1bFile'); fi.value = ''; return fi.click(); }
+      if ((k === 'lcapick' || k === 'h1bpick') && IMP.kind) return I.toast('An import is already running. Wait for it to finish.');
       if (k === 'lcapick') { const fi = $('#lcaFile'); if (!fi) { location.hash = '#settings/claude'; return; } fi.value = ''; return fi.click(); }
       if (k === 'verify') { ai.disabled = true; const r = await api('POST', 'api/ai/verify', {}); const want = Object.values(AI.status.config.models); const miss = want.filter((m) => !r.models.includes(m)); return I.toast(miss.length ? `Key works, but these models are not available to it: ${miss.join(', ')}` : `Key works · ${r.models.length} models available`); }
     } catch (err) { I.toast(err.message); } finally { ai.disabled = false; }

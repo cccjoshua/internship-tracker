@@ -69,10 +69,10 @@ function dataCheckPanel() {
 }
 /* ---------- settings: DOL LCA filings (current sponsorship signal) ---------- */
 function lcaField(m) {
-  const n = (x) => Number(x || 0).toLocaleString('en-US');
+  const n = (x) => Number(x || 0).toLocaleString('en-US'), lc = importControls('lca', 'Import a DOL quarter…');
   return `<div class="field" id="s-lca"><span>Recent H-1B filings <span class="hint">U.S. Department of Labor · the current signal that an employer sponsors software and data roles</span></span>
     <div class="row">${m.to ? `<span class="chip v-yes">${esc(m.label)}</span><span class="sub">${n(m.techFilings)} tech filings (SOC 15-) of ${n(m.filings)} certified H-1B filings · ${n(m.employers)} employers · ${esc((m.files || []).join(', ').replace(/_/g, ' '))}</span>` : '<span class="chip tag">Not imported</span><span class="sub">Listings use USCIS approvals only</span>'}
-      <button class="btn sm" type="button" data-ai="lcapick">Import a DOL quarter…</button><input type="file" id="lcaFile" accept=".xlsx,.csv" hidden></div>
+      ${lc.btn}<input type="file" id="lcaFile" accept=".xlsx,.csv" hidden></div>${lc.msg}
     <details class="why"><summary>How to import and what the number means</summary><ol class="jb-ul">
       <li>Open DOL’s <a href="https://www.dol.gov/agencies/eta/foreign-labor/performance" target="_blank" rel="noopener noreferrer">OFLC performance data</a> page, Disclosure Data, LCA Programs (H-1B, H-1B1, E-3).</li>
       <li>Download the newest quarter (for example LCA_Disclosure_Data_FY2026_Q4.xlsx). Files are large; import as many quarters as you like, a case is counted once.</li>
@@ -101,7 +101,7 @@ function rSettings() {
         : `<span class="chip v-yes">Ready</span><span class="sub">Claude Code ${esc(cc.version)} · ${esc(cc.method)}</span>`;
   const PROV = [['analyze', 'Job analysis', 'API recommended: ~$0.001, fast, guaranteed format'], ['tailor', 'Resume tailoring', 'Pro saves ~$0.04 each'], ['cover', 'Cover letters', 'Pro saves ~$0.03 each'], ['rewrite', 'Bullet and paragraph rewrites', 'API recommended: under $0.001 and faster']];
   const provSel = (k) => `<select data-ai-prov="${k}" aria-label="Who runs ${esc(k)}"><option value="api" ${c.providers[k] !== 'pro' ? 'selected' : ''}>Claude API · billed per token</option><option value="pro" ${c.providers[k] === 'pro' ? 'selected' : ''}>Claude Pro · via Claude Code, no API cost</option></select>`;
-  const h = st.h1b || {}, ch = st.changes || {};
+  const h = st.h1b || {}, ch = st.changes || {}, hc = importControls('h1b', 'Import a USCIS file…', 'ghost');
   return `<section class="panel" id="s-claude"><h2>Claude <small>who writes, API key, models, usage and data sources</small></h2>
     <div class="field"><span>Claude Pro through Claude Code</span><div class="row">${ccLine}<button class="btn sm ghost" type="button" data-ai="cccheck">Check again</button></div>
       <span class="hint">Runs on this Mac with your own Pro plan: no API charges, but it shares your Pro usage limits with claude.ai and takes about a minute. For your own use only.</span></div>
@@ -125,7 +125,7 @@ function rSettings() {
     ${lcaField(st.lca || {})}
     <div class="field"><span>USCIS H-1B approvals <span class="hint">past outcomes; the stronger of the two records counts in listing scores</span></span>
       <div class="row"><span class="chip ${h.label && h.label !== 'FY2023' ? 'v-yes' : 'tag'}">${esc(h.label || 'FY2023')}</span><span class="sub">${h.employers ? `${Number(h.employers).toLocaleString('en-US')} employers · imported ${esc((h.importedAt || '').slice(0, 10))}` : 'USCIS archive file: the last year USCIS published as a file'}</span>
-        <button class="btn sm ghost" type="button" data-ai="h1bpick">Import a USCIS file…</button><input type="file" id="h1bFile" accept=".csv,.xlsx,.txt,text/csv" hidden></div>
+        ${hc.btn}<input type="file" id="h1bFile" accept=".csv,.xlsx,.txt,text/csv" hidden></div>${hc.msg}
       <span class="hint">USCIS has not published an employer file after FY2023. If the <a href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer">Employer Data Hub</a> offers a newer year as a full download (all employers, Excel or CSV), import it here.</span></div>
     <div class="field"><span>Posting change checks <span class="hint">free · once a day, analyzed postings are re-read (no Claude call)</span></span>
       <span class="sub">${ch.lastRun ? `Last run ${esc(ch.lastRun)}: ${ch.checked} read, ${ch.changed} changed, ${ch.closed} closed.` : 'Runs after the next listings refresh.'}</span></div>

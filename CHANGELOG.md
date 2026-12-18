@@ -4,6 +4,7 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 ## 1.3 · Launch review (Dec 18, 2026)
 
+- Importing a DOL quarter or a USCIS file now shows its progress in place: a disabled button with a running timer while it reads (a second import waits), then the result or the error with a Try again button. Closing the window mid-import asks first.
 - Insights has a **Pay** card: the lowest, middle and highest hourly pay of what you sent (with the monthly equivalent), pay bands with how many moved forward, and an above-vs-below-middle comparison once 6 applications with pay have a result. Applications without listed pay are counted and left out.
 - The "Where you stand" line now starts from your own numbers ("3 of 5 applications have not moved past the resume screen yet") before the one thing that helps most at that step.
 - Type is one step calmer: 15 px body, 13 px captions, 18 px card titles, 28 px page titles; tight line heights left over from the old scale are now about 1.4.

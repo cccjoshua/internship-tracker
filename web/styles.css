@@ -3126,6 +3126,14 @@ dialog.pal,:root:not([data-theme="light"]) dialog.pal,:root[data-theme="dark"] d
 /* rows: the selected row is a 10px tinted shape; status keeps its text */
 .lrow.peeking,.lrow.picked,.tmatch li.peeking,.todo li.peeking{border-radius:10px;background:var(--sel)}
 
+/* Settings › imports: the status line under an import button (reading, done or failed) */
+.imp-row:empty{display:none}
+.imp-row{margin-top:6px;font-size:13px}
+.imp-st{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.imp-ok{color:var(--good)}
+.imp-err{color:var(--bad)}
+.btn.busy #impClock{font-variant-numeric:tabular-nums;color:var(--muted)}
+
 /* the job page's current step is tinted like the current page in the sidebar */
 .jsteps a[aria-current]{background:var(--sel);border-color:var(--accent);box-shadow:none}
 
