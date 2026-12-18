@@ -102,6 +102,7 @@ async function bootApp() {
   S.ui.q = ''; $('#fTrack').value = S.ui.track || ''; $('#fSponsor').value = S.ui.sponsor || ''; $('#q').value = '';
   await Promise.all([window.IATStudio ? window.IATStudio.boot() : null, loadKit()]);
   render();
+  renderInstallHint();
   setSaved(Store.mode === 'file' ? 'Saved to data/tracker.json' : 'Saved in this browser only', Store.mode !== 'file');
   if (Store.mode === 'file' && (!user || user.v !== SCHEMA)) save();
   if (!S.settings.onboarded && !S.apps.length) showOnboarding(1);
@@ -123,6 +124,7 @@ document.addEventListener('keydown', (e) => {
   if (!rail || !btn) return;
   const set = (open) => { rail.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
   btn.addEventListener('click', () => set(!rail.classList.contains('open')));
+  rail.addEventListener('click', (e) => { if (e.target === rail && rail.classList.contains('open')) set(false); }); // the dimmed area beside the iPad sidebar
   rail.addEventListener('click', (e) => { if (e.target.closest('#railNav a')) set(false); });
   document.addEventListener('click', (e) => { if (rail.classList.contains('open') && !rail.contains(e.target)) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rail.classList.contains('open')) { set(false); btn.focus(); } });

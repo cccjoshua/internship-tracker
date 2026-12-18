@@ -8,36 +8,21 @@
   const I = window.IAT; if (!I) return;
   const $ = (s) => document.querySelector(s);
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  /* Six steps in the order of a working day: facts first, then what to apply to, then keeping it moving.
+     Contacts, Insights and Settings are named in the last step rather than toured one by one. */
   const STEPS = [
-    { view: 'dashboard', sel: null, title: 'Welcome to your internship tracker',
-      body: 'This tour takes about a minute. It shows the daily routine: see what to apply to, apply with a tailored resume, keep every application moving, and learn from the results. Everything stays on your Mac.' },
-    { view: 'dashboard', sel: '.strip', title: 'Your pace for today',
-      body: 'Applications sent today and this week against your goals, what needs you within three days, and what you saved but have not sent. Select a number to change a goal or open that list.' },
-    { view: 'dashboard', sel: '.a-top', title: 'Today’s queue',
-      body: 'The few things worth doing now, ranked by your own rules: deadlines first, then saved applications, then the best new listings. Select a row to preview it; Save or Analyze moves it forward.' },
-    { view: 'dashboard', sel: '#attn', title: 'Needs attention',
-      body: 'Deadlines, next steps, interviews, follow-ups and companies on your Watchlist that just opened. Each line has its own action, such as Copy email for a follow-up.',
-      alt: { sel: '.a-att', title: 'Get started', body: 'With no applications yet, this column lists your first three steps. Once you apply, it becomes Needs attention: deadlines, next steps, interviews and follow-ups, each with its own action.' } },
+    { view: 'profile', sel: '[data-nav="profile"]', title: 'Start with your Profile',
+      body: 'Six stops, about a minute. Your Profile is the only source of facts for scores, eligibility, resumes and letters: nothing is invented, and points you have not confirmed are never used. Everything stays on your Mac.' },
     { view: 'inbox', sel: '[data-nav="inbox"]', title: 'New listings',
-      body: 'Fresh internships from the feed every two hours, scored for your tracks, skills and visa situation. Select a row to see why it ranks where it does. With the preview open, S saves and X skips.' },
-    { view: 'inbox', sel: '[data-action="view-menu"]', title: 'Sort, filter and watch',
-      body: 'Sort by priority or date, hide postings that will not sponsor, select many at once, or Watch a company to be told the moment it posts an internship.' },
+      body: 'Fresh internships every two hours, ranked for your tracks, skills and visa situation. Select a row to see why; with the preview open, S saves and X skips. Watch a company to hear when it posts.' },
+    { view: 'dashboard', sel: '.a-top', title: 'Today’s queue',
+      body: 'Each morning, the few things worth doing now: deadlines first, then saved jobs, then the best new listings. Beside it, Needs attention lists next steps, interviews and follow-ups.' },
     { view: 'board', sel: '[data-nav="apps"]', title: 'Applications',
-      body: 'Every job you saved or sent. Drag a card to change its stage, or switch to List for dates, next actions and sorting. Open any application to edit dates, interviews, contacts and notes.' },
-    { view: 'board', sel: '#addBtn', title: 'Add an application',
-      body: 'For a job you found elsewhere. The Chrome extension in the extension folder clips a posting from any page in one click. Shortcut: N.' },
+      body: `Every job you saved or sent. Drag a card to change its stage, or switch to List to sort by date. Add a job you found elsewhere with + (${MOD} N), or clip it with the Chrome extension.` },
     { view: 'board', sel: null, title: 'One job, four steps',
-      body: 'Open a job page to Analyze the posting (fit and eligibility, computed from your Profile), build a tailored Resume, write an optional Cover letter, then Apply with the answers application forms ask for.' },
-    { view: 'contacts', sel: '[data-nav="contacts"]', title: 'Contacts',
-      body: 'Recruiters, referrals and alumni from all your applications in one list, with follow-up dates. Add people inside an application; log a conversation here with Contacted today.' },
-    { view: 'insights', sel: '[data-nav="insights"]', title: 'Insights',
-      body: 'Are you doing better than last month, where do applications stop, what is waiting for a reply, and which track works best. Switch between 30 days, 90 days and the season.' },
-    { view: 'profile', sel: '[data-nav="profile"]', title: 'Your Profile comes first',
-      body: 'The only source of facts for scores, eligibility, resumes and letters. Fill it in before you tailor anything: nothing is ever invented, and points you have not confirmed are never used.' },
+      body: 'Open a job to Analyze the posting (fit and eligibility from your Profile), build a tailored Resume, write an optional Cover letter, then Apply with the answers forms ask for.' },
     { view: 'dashboard', sel: '.rail-search', title: 'Find anything',
-      body: `Press ${MOD} K (or /) to search applications, contacts, listings, settings and actions. Press ? for every keyboard shortcut.` },
-    { view: 'dashboard', sel: null, title: 'You are ready',
-      body: 'Start with your Profile, then save three listings you like. You can take this tour again from Settings › Appearance, from the shortcuts sheet (?) or by searching “tour”.', last: true },
+      body: `${MOD} K searches applications, contacts, listings and settings. Contacts and Insights are in the sidebar; press ? for every shortcut. Take this tour again by searching “tour”.`, last: true },
   ];
   let i = 0, root = null, ring = null, card = null, lastFocus = null, raf = 0;
   const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };

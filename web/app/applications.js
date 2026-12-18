@@ -141,27 +141,43 @@ const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" 
    The first cell (company and role) and the actions cell need no label. */
 function cellLabels(tr, cols) {
   let i = -1;
-  return tr.replace(/<td(?=[\s>])/g, (m) => { i++; const c = cols[i]; return i && c && c[0] ? `<td data-label="${c[1]}"` : m; });
+  return tr.replace(/<td(?=[\s>])/g, (m) => { i++; const c = cols[i]; return i && c && c[0] ? `<td data-label="${c[1]}" data-col="${c[0]}"` : m; });
 }
 function rowFor(k, a) {
   if (k === 'todo') {
     const n = daysFrom(a.deadline), d = savedDays(a), old = d >= (+S.settings.savedStaleDays || 7);
     return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}
       <td class="sc-c">${appScore(a) ? ring(appScore(a).n, appScore(a).kind) : '<span class="na-s">—</span>'}</td>
-      <td class="dt">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
-      <td class="dt">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
+      <td class="dt" title="${esc(fullDate(a.deadline))}">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
+      <td class="dt" title="${esc(fullDate(savedOn(a)))}">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
   }
   if (k === 'active') {
     const na = nextAction(a);
-    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td>
+    return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td>
       <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
   }
-  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${stCell(a)}<td class="dt">${appliedCell(a)}</td><td class="dt">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
+  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
+}
+/* Columns: right-click a column header to show or hide columns, as in Finder's list view (Company · Role always shows). */
+const HIDEABLE = [['score', 'Score'], ['status', 'Status'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['applied', 'Applied'], ['action', 'Next action'], ['closed', 'Closed on'], ['resume', 'Resume'], ['sponsor', 'Visa']];
+function applyColHide() {
+  let st = document.getElementById('colHide');
+  if (!st) { st = document.createElement('style'); st.id = 'colHide'; document.head.appendChild(st); }
+  const h = (S.ui.hideCols || []).filter((k) => HIDEABLE.some(([c]) => c === k));
+  st.textContent = h.length ? h.map((k) => `.tsec [data-col="${k}"]`).join(',') + '{display:none}' : '';
+}
+function columnsMenu(x, y) {
+  const h = new Set(S.ui.hideCols || []);
+  showMenu(x, y, 'Columns', HIDEABLE.map(([k, l]) => ({ value: k, label: l, hint: h.has(k) ? 'hidden' : 'shown' })), (k) => {
+    const n = new Set(S.ui.hideCols || []); n.has(k) ? n.delete(k) : n.add(k); S.ui.hideCols = [...n]; save(); applyColHide();
+    toast(`${HIDEABLE.find(([c]) => c === k)[1]} ${n.has(k) ? 'hidden' : 'shown'} · right-click a column title to change`);
+  });
 }
 R.table = () => {
   if (!S.apps.length) return emptyState();
+  applyColHide();
   const all = filtered(), stage = STAGE_F[S.ui.stage] ? S.ui.stage : 'open';
   const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show stage">${Object.entries(STAGE_F).map(([k, [l, f, tip]]) => `<button type="button" data-stage="${k}" aria-pressed="${k === stage}" title="${tip}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
     <span class="grow"></span><button class="btn sm ghost" type="button" data-action="export-csv">Export CSV</button>${layoutCtl('table')}</div>`;
@@ -178,7 +194,7 @@ R.table = () => {
     const head = single ? `<div class="lsec-h">${inner}</div>` : `<button class="lsec-h" type="button" data-tsec="${k}" aria-expanded="${open}">${inner}<span class="car" aria-hidden="true">›</span></button>`;
     const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>${k === 'todo' && open ? needsYou(rows) : ''}`;
     if (!open) return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
-    const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${cols.map(([c, l]) => c ? `<th scope="col" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
+    const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${cols.map(([c, l]) => c ? `<th scope="col" data-col="${c}" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
       <tbody>${shown.map((a) => cellLabels(noVisa ? rowFor(k, a).replace(/<td class="vi">[\s\S]*?<\/td>/, '') : rowFor(k, a), cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`
       : `<p class="empty tsec-empty">${filtersOn() ? 'Nothing here with these filters.' : T.empty}</p>`;
     return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}${table}</section>`;

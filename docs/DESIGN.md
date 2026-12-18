@@ -1,17 +1,22 @@
-# Design system: Mist Blue
+# Design system: Mist Blue on macOS
 
-The tracker should feel like a macOS productivity app: clear hierarchy, quiet color and one way to do each thing.
+Two layers decide how the tracker looks.
+
+- **Mist Blue is the brand**: the colors and the icon. Nothing else carries the brand, so the colors never change
+  per page and the icon is never redrawn, recolored or cropped.
+- **Apple's platform conventions decide everything else**: type, control sizes, layout, symbols, menus and
+  interaction. With a mouse or trackpad the app follows macOS; on a phone or other touch screen it follows iOS.
+  When a Mist Blue guideline and a platform convention disagree on anything but color or the icon, the platform wins.
+
 The brand promise is "every application knows its next step", so a visit should answer three questions fast: which
 job needs me, which resume did I send, and where does each application stand. Company, role, status, deadline and
-next step come first; trends and decoration come after.
+next step come first; trends and decoration come after. Light and depth stay in the icon; the pages use flat color,
+white space and 1 px dividers: no large gradients, no glass blur, no neon, no thick shadows, no cards inside cards.
 
-The icon carries the brand: a mist-blue folder (the application record), a white page (the resume) and an ice-blue
-clip whose edge forms a check (progress). Light and depth stay in the icon. The pages use flat color, white space and
-1 px dividers: no large gradients, no glass blur, no neon, no thick shadows, no cards inside cards.
-
-Every value below is a custom property in the Mist Blue layer at the end of [`web/styles.css`](../web/styles.css),
-with dark values under `prefers-color-scheme: dark` and `[data-theme="dark"]` (a manual choice in Settings wins over
-the system), and higher-contrast values under `prefers-contrast: more`.
+The values live in [`web/styles.css`](../web/styles.css): the colors in the **Mist Blue layer**, everything in this
+document from Type down in the **macOS layer** that closes the file. Dark values sit under `prefers-color-scheme: dark`
+and `[data-theme="dark"]` (a manual choice in Settings wins over the system); higher-contrast values under
+`prefers-contrast: more`.
 
 ## Color
 
@@ -29,63 +34,154 @@ the system), and higher-contrast values under `prefers-contrast: more`.
 | Problem | `--bad` | #D70015 | #FF9A92 | not eligible, overdue |
 
 **Stages** keep their names and always show their text; color only supports it. Saved, Rejected and Withdrawn are
-neutral slate, Applied is the action blue, Assessment a deeper teal blue (`--st-oa`), Interview and Offer green.
+neutral slate, Applied and Assessment are the action blue, Interview and Offer green. Assessment is told apart from
+Applied by its symbol (a stopwatch where other stages show a dot), not by a second blue, so it reads the same with
+color-blindness; there are no free hues left that stay apart from blue, green, amber and slate for every viewer.
 A deadline is marked on its own (amber date), so it never hides the stage.
 
 **Outcomes** have one name each everywhere: Moved forward (green), Rejected (dark slate), No reply (light slate),
 Waiting (hatched). Charts are mostly blue and slate; green appears only for progress.
 
 Rules:
-- One filled button per area, in the action color with surface-colored text. Other actions are quiet fills or text links; the rest go into the ⋯ menu.
+- One filled (default) button per area, in the action color with surface-colored text. Other actions are quiet fills or text links; the rest go into the ⋯ menu and the right-click menu.
 - Amber and red only for something you must act on; never for decoration.
-- Dark mode is not inverted light mode: surfaces step up from #12202D to #1C2D3B, with lines instead of shadows.
+- Dark mode is not inverted light mode: surfaces step up from #12202D (window) to #1C2D3B (cards) to #243849 (menus, sheets, the palette and a floating preview), with lines instead of shadows.
 - Text meets 4.5:1 in all four appearances; `npm run test:a11y` checks it.
-- Every click target is at least 24 × 24 px or has that much clear space around it (WCAG 2.2, 2.5.8); the filled action is 44 px.
+- Every click target is at least 24 × 24 px or has that much clear space around it (WCAG 2.2, 2.5.8); on touch screens, 44 × 44 pt.
 
 ## Type
 
-The system font: `-apple-system, BlinkMacSystemFont, system-ui, "PingFang TC", sans-serif`.
+The system font: `-apple-system, BlinkMacSystemFont, system-ui, "PingFang TC", sans-serif`. It is the font the
+system already has (SF Pro on Apple devices); the SF font files are never bundled, which their license forbids.
 
-| Size | Weight | Use |
+Sizes are Apple's text styles, as tokens. A pointer gets the macOS sizes; `pointer: coarse` or a width under 761 px
+gets the iOS sizes. Change a token, never a rule.
+
+| Token | macOS | iOS / touch | Style | Used for |
+|---|---|---|---|---|
+| `--t-large` | 22 px | 28 px | Title 1 | big numbers in stat tiles; the large page title on a phone |
+| `--t-title` | 17 px | 22 px | Title 2 | Settings and Profile pane titles, sheet and dialog titles |
+| `--t-headline` | 15 px | 17 px | Title 3 | the toolbar title, card and list-group titles |
+| `--t-body` | 13 px | 17 px | Body | rows, table cells, buttons, fields, menus |
+| `--t-callout` | 12 px | 15 px | Callout | secondary lines, small buttons, card qualifiers |
+| `--t-caption` | 11 px | 13 px | Caption | the toolbar subtitle, chart axes, counts, keyboard keys |
+
+- 11 px is the smallest text anywhere. The one exception is the phone tab bar's 10 pt labels, which is iOS's own size.
+- Headings 600; body 400; 500 only for the default button, the selected segment and tab-bar labels. No bold for
+  selection: a selected row or sidebar item is shown by its tint.
+- Body line height about 1.4. Numbers use tabular figures.
+- Labels are sentence case. No all-caps labels with letter spacing.
+- A card title is followed by a gray qualifier (`h2 small`) that says what the numbers cover; it replaces
+  explanatory paragraphs.
+
+## Shape, size and space
+
+Corners are concentric: an inner shape is rounder than nothing and less round than what holds it.
+
+| Token | Value | Used for |
 |---|---|---|
-| 28 px (26 on small screens) | 600 | page title |
-| 24–28 px | 600 | big numbers in stat tiles |
-| 18 px | 600 | section and card titles |
-| 15 px | 400 / 600 | body text, rows, table cells, buttons, inputs |
-| 13 px | 400 | captions, secondary lines, counts |
-| 12–13 px | 500 | chart axes, keyboard hints |
+| `--r` | 12 px | cards, list groups, tables, stat strips |
+| `--r-ctl` | 8 px (10 px on touch) | buttons, fields, pop-up buttons, segmented controls, board cards, the preview's job-page link |
+| `--r-row` | 6 px (10 px on touch) | a selected row, a sidebar item |
+| `--r-sm` | 6 px | small buttons, segments inside a segmented control |
+| 999 px | | the search field (a capsule), switches, tags |
+| 14 px / 10 px | | sheets and dialogs / menus |
 
-15 px sits between the Mac's 13 pt system text and the 16 px web default: dense enough for a table of
-applications, large enough to read at arm's length. Multi-line text keeps a line height of about 1.4.
-Headings are 600, body 400. Numbers use tabular figures. A card title is followed by a gray qualifier
-(`h2 small`) that says what the numbers cover; it replaces explanatory paragraphs.
+| Token | macOS | Touch | Used for |
+|---|---|---|---|
+| `--h-ctl` | 28 px | 44 pt | buttons, fields, pop-up buttons, icon buttons |
+| `--h-ctl-sm` | 24 px | 36 pt | small row buttons |
+| `--h-bar` | 52 px | | the toolbar |
 
-## Shape and space
+- 4 px grid. Sidebar 232 px; content padding 28 px (16 px under 951 px); 16 px between sections; card padding 16 px.
+- Cards are white with a 1 px `--line` border and no shadow. Only sheets, menus, the palette and the preview float.
 
-- 4 px grid. Sidebar 232 px, content padding 28 px (16 px under 950 px), 16 px between sections.
-- Cards: white, 1 px `--line` border, 18 px radius (`--r`), 20 px padding, no shadow. Board cards 12 px. A selected row or nav item is a 10 px tinted shape (`--r-row`).
-- Buttons: the filled action is at least 44 px tall; quiet buttons 36 px; small row buttons 30 px.
-- Only dialogs, menus and the palette float (`--shadow`); they are solid, not translucent.
-
-## Brand mark
+## Brand mark (Mist Blue)
 
 `web/mark-40.png` with `mark-80.png` and `mark-120.png` for 2x and 3x, 12 px from the name, top left, linking to the
 Dashboard. Never cropped, recolored or given a shadow. `favicon.ico` (16 and 32 px, simplified: no folded corner or
 lines), `icon-180.png` for the home screen, and `icon-192.png` / `icon-512.png` in `site.webmanifest`. The Chrome
 extension uses the same artwork.
 
-## Components
+## Layout and components
 
-- **Sidebar** (232 px) on wide screens; under 950 px it becomes a **top bar** with the brand and a Menu button that unfolds the same list (Esc or a choice closes it). Dashboard, Applications, New listings, Contacts, Insights, Documents, Profile; Settings at the bottom. The current page has a tinted background and a heavier weight. Counts are gray: urgency lives on the Dashboard.
-- **Dashboard**: the goal strip on one row, then Today’s queue on the left and Needs attention on the right (1.7 : 1). On small screens the queue comes first.
-- **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows separated by inset hairlines. New listings and Applications use the same group.
-- **Score ring**: a solid ring is a measured Fit (the posting was analyzed); a dashed ring is an estimate from the listing alone. The number inside is the one shown in the preview header.
-- **Preview**: opens beside a list; the list keeps its place. J / K move, Esc closes.
-- **Stat tile**: a colored dot and caption, the value, one gray line of context. Tiles in one row add up when they split a whole (Insights › Where you stand). A rate appears only once 10 applications have a result; before that the tile shows the count.
+**Window (951 px and wider).** A source-list sidebar on the left and the content on the right, like Mail or Notes.
+
+- **Sidebar**: the brand mark and name, a search field (⌘K), then Dashboard, Applications, New listings, Contacts,
+  Insights, Documents, Profile; Settings at the bottom; the save state and `?` under it. Rows are 28 px, 13 px text,
+  16 px line symbols in the accent color. The current page is a 6 px tinted shape (`--sel`) in regular weight.
+  Counts are gray.
+- **Toolbar**: one bar at the top of the content that stays put while the page scrolls, with a hairline under it.
+  On the left, the page title (15 px, 600) with a subtitle (11 px gray) or a ‹ back link above it; on the right, the
+  page's capsule search field, its filter pop-up buttons and the one action (+ Add application). When the window is
+  narrower than 1280 px, or a preview is open, the title and the action share the first row and the search field and
+  filters move to a second row. Page-level controls that are not filters (Board / List, 30 / 90 days, Export) sit in
+  the first row of the content, under the toolbar.
+- **Preview** (inspector): opens on the right beside a list; the list keeps its place and stays usable. J / K move,
+  Esc closes. Its left edge is a split-view divider: drag it (320 px up to what leaves the list 560 px), double-click
+  to reset; the width is remembered. Its actions are same-size buttons: the next step, one secondary, the posting ↗, then ⋯.
+
+**As a Mac app.** Installed from Safari (*File › Add to Dock*) or Chrome (*Install*), the tracker runs in its own
+window with its Dock icon; the icon's badge is the number due within 3 days (the same number as Dashboard's count).
+In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains how; it can be hidden for good.
+⌃⌘S hides the sidebar; a sidebar button then appears at the start of the toolbar.
+
+**Phone (760 px and narrower).** iOS layout.
+
+- A **tab bar** at the bottom: Home, Apps, Listings, Insights, Docs (24 pt symbols, 10 pt labels, 49 pt tall,
+  current tab in the accent color). Contacts opens from search (⌘K or the search button).
+- The **navigation bar**: search, Profile, Settings and + as 44 pt icon buttons on their own row, then the large
+  page title (28 px, 700) at full width, then the search field and filters at full width.
+- **iPad width** (761–950 px): a top bar with a sidebar button; the sidebar slides in from the left (280 px) over a
+  dimmed page, as on iPadOS. Esc, a choice or the dimmed area closes it.
+
+**Controls.**
+
+- **Push buttons** are rounded rectangles (`--r-ctl`); there are no pill-shaped buttons. One default button per area
+  is filled with the action color; the rest are quiet fills. Small buttons (24 px) only inside rows.
+- **Pop-up buttons** for filters show the up-down chevron and size to their longest choice, so a choice is never cut off.
+- **Segmented controls** for views (Board / List, 30 days / 90 days / Season): a gray track, the selected segment white.
+- **Switches** for settings that act right away (40 × 24 px, accent when on).
+- **Menus** (the ⋯ button and right-click): the company and role as the title, groups split by dividers, gray hints
+  on the right, 24 px rows; the highlighted item is filled with the accent color, white text. Right-click anywhere on
+  a row opens the same menu at the pointer; text fields and outside links keep the browser's own menu.
+- **Keyboard**, as in Mail and Finder: ⌘1–⌘7 the sidebar pages in order, ⌘N new application, ⌘K search, ⌘F filter,
+  ⌘, Settings, ⌘Z / ⌘⇧Z undo and redo, ⌃⌘S hide or show the sidebar, Space opens the focused row in the preview and
+  closes it (Quick Look), J / K next and previous, ⌫ or X marks a listing not interested, Esc, `?` for the list. Keys
+  are shown with Mac symbols (⌘ ⇧ ⌥ ⌃ ↩ ⎋) on a Mac and spelled out (Ctrl) elsewhere. In a browser tab the browser
+  may keep ⌘N and ⌘1–⌘9; in the installed app window they reach the page.
+- **Pressed state**: a held button darkens (88 % for the default button, 92 % for the rest), as on macOS.
+- **Selection** has two strengths: `--sel-strong` while the list has the keyboard focus, `--sel` when the focus is
+  elsewhere (usually the preview), so it is always clear where the keys will act.
+
+**Content.**
+
+- **Dashboard**: the goal strip on one row, then Today's queue on the left and Needs attention on the right
+  (1.7 : 1). On small screens the queue comes first.
+- **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows
+  separated by inset hairlines. New listings and Applications use the same group. On a phone the group's action moves
+  under its title.
+- **Score ring**: a circular gauge, as in Apple's own gauges. A solid ring is a measured Fit (the posting was
+  analyzed); a dashed ring is an estimate from the listing alone. The number inside is the one shown in the preview.
+  The preview lists the parts of the score as label, bar and points, with one label column so the bars line up.
+- **Stat tile**: a colored dot and caption, the value (22 px, 600), one gray line of context. Tiles in one row add
+  up when they split a whole. A rate appears only once 10 applications have a result; before that, the count.
 - **Takeaway line**: one sentence in a soft gray box under the numbers it comes from, saying what to do. One per card at most.
-- **Segmented control** for views (Board / List, 30 days / 90 days / Season); **pop-up buttons** for filters.
-- **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers. The summary line shows the answer, so opening it is optional.
-- **Charts**: bars with exact counts on top, a legend in the same order as the stack, three gridlines, and a "How to read this chart" fold. A goal is a dashed line when it fits within twice the tallest bar; otherwise the sentence under the chart names it, so the bars stay readable. No pie charts and no dual axes.
+- **Empty state**: centered in a card: one line symbol, a title, one sentence on what will appear and when, one
+  button that gets there. Every page uses it, so a new user never meets a blank page.
+- **Tables** (Applications › List): sortable column titles; right-click a title to show or hide columns (Company · Role
+  always shows). A date cell shows the short form ("Jan 31", "3d ago") and the whole date on hover.
+- **Glossary**: every term a new user may not know, in one sheet (? › Glossary, or search "glossary"). Add a term
+  there whenever the app introduces one.
+- **Tour**: six stops in the order of a working day; anything else is named, not toured.
+- **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers.
+- **Charts** follow Swift Charts: bars with exact counts on top, three light gridlines, 11 px axis labels, a legend in
+  the same order as the stack, and a "How to read this chart" fold. A goal is a dashed line only when it is within
+  1.25 × the tallest bar, so short bars are never squashed under it; otherwise the sentence under the chart names it. No pie charts, no dual axes, no 3D.
+
+**Symbols.** 16 px line icons drawn for this app (1.5 px stroke, round caps and joins, `currentColor`), in the
+spirit of SF Symbols. SF Symbols themselves are licensed only for apps on Apple platforms, so the web app never
+uses or traces them. One meaning has one symbol everywhere, always beside a word.
 
 ## Writing
 
@@ -97,9 +193,11 @@ extension uses the same artwork.
 ## Motion and accessibility
 
 - Transitions are 150–200 ms with `--ease`; all motion stops under `prefers-reduced-motion`.
-- Every view works from the keyboard (⌘K search, J / K, Esc), with a visible focus ring.
-- WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast).
-- The sticky top bar never hides the focused control (WCAG 2.2, 2.4.11): the page keeps 72 px of scroll padding under it.
-- Layouts are checked at 1440, 1024, 768, 390 and 320 px in light and dark: no sideways scrolling, no clipped buttons.
+- Every view works from the keyboard, with a visible focus ring in the action color.
+- WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast), plus 2.5.8
+  (targets) and 2.4.11 (the sticky toolbar and top bar never cover the focused control: the page keeps scroll padding
+  under them).
+- Layouts are checked at 1440, 1280, 1024, 768, 390 and 320 px in light and dark: no sideways scrolling, no clipped
+  text or buttons.
 
 The history of how the design got here is in [release-notes-2026.md](release-notes-2026.md).

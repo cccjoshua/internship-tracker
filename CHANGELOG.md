@@ -2,6 +2,35 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.4 · Mist Blue on macOS (Dec 18, 2026)
+
+Mist Blue stays the brand (colors and icon); type, controls, layout and interaction now follow Apple's platform conventions. Rules: [docs/DESIGN.md](docs/DESIGN.md).
+
+- **Type** uses Apple's text styles as tokens: 13 px body, 12 px secondary, 11 px captions, 15 px titles and 22 px big numbers with a mouse or trackpad (macOS); 17 px body, 28 px large titles and 44 pt targets on a phone or touch screen (iOS). Every font size in `styles.css` now comes from one of six tokens. Labels are sentence case.
+- **Toolbar**: each page's title, search field, filters and + Add application share one sticky bar with a hairline under it; with a preview open or under 1280 px the search and filters move to a second row, so pop-up buttons are never cut off.
+- **Sidebar** as a macOS source list: 28 px rows, accent-colored symbols, a tinted current page in regular weight.
+- **Controls**: rounded-rectangle buttons at 28 px (24 px small), a capsule search field, 40 × 24 switches; corners nest 12 / 8 / 6 px.
+- **Menus**: right-click on any row opens its menu at the pointer (the same choices as ⋯); the highlighted item is filled with the accent color. ⌘, opens Settings.
+- **Phone**: a bottom tab bar (Home, Apps, Listings, Insights, Docs) and an iOS navigation bar (icon buttons above a full-width large title); a list group's Analyze button moves under its title at 320 px instead of covering it.
+- **Preview**: same-size action buttons; the score parts share one label column, so "Sponsorship evidence" no longer wraps; the job-page link ends in ›.
+- **Mac app**: install from Safari (File › Add to Dock) or Chrome for a window of its own; the Dock icon shows how many items are due within 3 days. A tip at the bottom of the sidebar says how, and can be hidden.
+- **Shortcuts** as in Mail and Finder: ⌘1–⌘7 pages, ⌘N new application, ⌘⇧Z redo, ⌃⌘S hide the sidebar, Space opens and closes the preview, ⌫ marks a listing not interested.
+- Buttons darken while pressed; a selected row is stronger while its list has the focus; in dark mode menus, sheets and the floating preview sit one step brighter than cards.
+- **New users start clean**: the built-in defaults no longer carry the author's own skills (Python, C#, Tableau …) and locations (TX, Remote). The first-run setup starts with nothing ticked; existing data keeps its saved choices.
+- **Install by double-click**: `install.command` checks Python, sets up the LaunchAgent and opens the app; `uninstall.command` removes it (data kept). It refuses to add a second copy when another LaunchAgent already runs this folder.
+- **API key in the Keychain** on a Mac (*Internship Tracker - Anthropic API key*, one per data folder), written through stdin rather than the command line; a key already in `secrets.json` moves there once, and the file stays the fallback when the Keychain refuses.
+- **Morning reminder**: one Mac notification after 8:00 with deadlines today or tomorrow, next steps and interviews due, and follow-ups, sent by the server so it arrives with the window closed (Settings › Goals and reminders). Fix: that switch and the new-listings switch shared one id, so the reminder switch changed the other setting.
+- **Assessment** shares Applied's blue and shows a stopwatch instead of a dot, so the two stages differ by symbol, not by two close blues.
+- **Split view**: drag the preview's left edge to resize it; double-click resets. ⌘-click and ⇧-click select listings without entering Select mode first.
+- **Weekly pace** draws the goal line only when it is within 1.25 × the tallest bar, so a far-off goal no longer squashes the bars; the sentence under the chart still names it.
+- Insights has the same empty state as the other pages (symbol, title, one sentence, one button).
+- **Glossary** of every term the app uses (Listing priority, Fit, Eligibility, H-1B filings, LCA, CPT/OPT …), from the shortcuts sheet (?) or by searching "glossary".
+- **Columns**: right-click a column title in Applications › List to show or hide it, as in Finder; remembered.
+- **Dates**: hovering a date cell or a listing's "today / 3 days ago" shows the whole date.
+- **iPad width** (761–950 px): a sidebar button replaces the Menu drop-down, and the sidebar slides in from the left over a dimmed page.
+- **Tour**: six stops instead of fourteen, in the order of a working day (Profile, New listings, Today's queue, Applications, one job's four steps, search).
+- `docs/DESIGN.md` rewritten as "Mist Blue on macOS".
+
 ## 1.3 · Launch review (Dec 18, 2026)
 
 - Importing a DOL quarter or a USCIS file now shows its progress in place: a disabled button with a running timer while it reads (a second import waits), then the result or the error with a Try again button. Closing the window mid-import asks first.

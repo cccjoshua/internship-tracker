@@ -64,6 +64,8 @@ const rel = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + n); retu
 const parse = (s) => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const daysFrom = (s) => { const p = parse(s); return p ? Math.round((p - TODAY) / 864e5) : null; };
 const fmt = (s) => { const p = parse(s); if (!p) return '—'; const o = { month: 'short', day: 'numeric' }; if (p.getFullYear() !== TODAY.getFullYear()) o.year = 'numeric'; return p.toLocaleDateString('en-US', o); };
+/* The whole date for a tooltip ("Friday, January 31, 2027"), where a cell shows the short form or "3d ago". */
+const fullDate = (s) => { const p = parse(s); return p ? p.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : ''; };
 const maxDate = (x, y) => (!y || (x && x > y)) ? x : y;
 const ago = (s) => { const n = -daysFrom(s); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
 /* Disclosure glyphs (DESIGN.md §12): a pull-down ends in a chevron, never a ▾ character. */
@@ -475,11 +477,19 @@ function snapshots() { try { return Object.keys(localStorage).filter((x) => x.st
 
 /* ---------- undo ---------- */
 const undoStack = [];
-function checkpoint(withSettings) { undoStack.push(JSON.stringify({ apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, people: S.people || [], settings: withSettings ? S.settings : null })); if (undoStack.length > 30) undoStack.shift(); }
+const redoStack = []; // ⌘⇧Z: steps taken back by ⌘Z; any new change clears it
+const snapshot = (withSettings) => JSON.stringify({ apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, people: S.people || [], settings: withSettings ? S.settings : null });
+function restore(j) { const d = JSON.parse(j); S.apps = d.apps; S.people = d.people || []; S.manualListings = d.manualListings || []; S.dismissed = d.dismissed || []; S.dismissLog = d.dismissLog || []; if (d.settings) S.settings = d.settings; return d; }
+function checkpoint(withSettings) { undoStack.push(snapshot(withSettings)); if (undoStack.length > 30) undoStack.shift(); redoStack.length = 0; }
 function undo() {
   const j = undoStack.pop(); if (!j) return toast('Nothing to undo');
-  const d = JSON.parse(j); S.apps = d.apps; S.people = d.people || []; S.manualListings = d.manualListings || []; S.dismissed = d.dismissed || []; S.dismissLog = d.dismissLog || []; if (d.settings) S.settings = d.settings;
+  redoStack.push(snapshot(!!JSON.parse(j).settings)); restore(j);
   UI.scoredRev++; save(true); render(); toast(undoStack.length ? `Undone · ${plural(undoStack.length, 'more step')} available` : 'Undone');
+}
+function redo() {
+  const j = redoStack.pop(); if (!j) return toast('Nothing to redo');
+  undoStack.push(snapshot(!!JSON.parse(j).settings)); restore(j);
+  UI.scoredRev++; save(true); render(); toast('Redone');
 }
 
 /* ---------- logic ---------- */

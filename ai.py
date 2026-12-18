@@ -1,7 +1,8 @@
 """Claude API features for the Internship Tracker: job analysis, resume tailoring and bullet rewrites.
 
 Design rules
-- The API key lives in data/secrets.json (file mode 600) or the ANTHROPIC_API_KEY environment variable.
+- The API key lives in the macOS Keychain (on a Mac), else data/secrets.json (file mode 600), or the
+  ANTHROPIC_API_KEY environment variable.
   The page never receives it; only "set, ends with abcd".
 - Every call is on demand (a button), never in the background, and its result is cached on disk:
   data/ai/jobs/<hash>.json   posting text + analysis for one job
@@ -22,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.parse
@@ -98,20 +100,79 @@ class AIError(Exception):
 
 
 # ---------------------------------------------------------------- key and config
+KC_SERVICE = "Internship Tracker - Anthropic API key"
+_kc_cache = {}
+
+
+def _keychain_on():
+    """The macOS Keychain holds the key on a Mac. Off in demo/stub mode, in tests (IAT_KEYCHAIN=0) and elsewhere."""
+    return sys.platform == "darwin" and os.environ.get("IAT_KEYCHAIN", "1") != "0" and not stub_mode() and bool(shutil.which("security"))
+
+
+def _kc_account():
+    return os.path.abspath(DATA or ".")  # one key per data folder, so a second folder never reuses the first one's key
+
+
+def _kc_get():
+    acct = _kc_account()
+    if acct in _kc_cache:
+        return _kc_cache[acct]
+    try:
+        r = subprocess.run(["security", "find-generic-password", "-s", KC_SERVICE, "-a", acct, "-w"], capture_output=True, text=True, timeout=10)
+        k = r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    _kc_cache[acct] = k
+    return k
+
+
+def _kc_set(key):
+    """Store (or with key="" delete) the key. It goes through stdin, never the command line other processes can list."""
+    acct = _kc_account()
+    _kc_cache.pop(acct, None)
+    q = lambda x: '"' + x.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    cmd = (f"add-generic-password -U -s {q(KC_SERVICE)} -a {q(acct)} -w {q(key)}\n" if key
+           else f"delete-generic-password -s {q(KC_SERVICE)} -a {q(acct)}\n")
+    try:
+        r = subprocess.run(["security", "-i"], input=cmd, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    ok = r.returncode == 0 and "error" not in (r.stderr or "").lower()
+    if key and ok:
+        ok = _kc_get() == key  # read it back: only then is the file copy removed
+    return ok or not key
+
+
 def api_key():
     k = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
     if k:
         return k, "environment"
     s = _read(_p("secrets.json"), {}) or {}
-    return (s.get("anthropicApiKey") or "").strip(), "file"
+    fk = (s.get("anthropicApiKey") or "").strip()
+    if _keychain_on():
+        kk = _kc_get()
+        if kk:
+            return kk, "keychain"
+        if fk and _kc_set(fk):  # a key saved before the Keychain was used moves there once
+            s.pop("anthropicApiKey", None)
+            _write(_p("secrets.json"), s, private=True)
+            return fk, "keychain"
+    return fk, "file"
 
 
 def set_key(key):
     key = (key or "").strip()
+    if key and not re.match(r"^sk-ant-[A-Za-z0-9_\-]{20,}$", key):
+        raise AIError("That does not look like an Anthropic API key (it starts with sk-ant-).")
     s = _read(_p("secrets.json"), {}) or {}
+    if _keychain_on():
+        if not key:
+            _kc_set("")
+        elif _kc_set(key):
+            s.pop("anthropicApiKey", None)
+            _write(_p("secrets.json"), s, private=True)
+            return
     if key:
-        if not re.match(r"^sk-ant-[A-Za-z0-9_\-]{20,}$", key):
-            raise AIError("That does not look like an Anthropic API key (it starts with sk-ant-).")
         s["anthropicApiKey"] = key
     else:
         s.pop("anthropicApiKey", None)

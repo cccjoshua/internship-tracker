@@ -194,7 +194,7 @@ function analyzeBar(items) {
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? `<span class="pay" title="Pay as the posting states it">${esc(kitOf(l).pay)}</span>` : '', l.posted ? `<span>${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? `<span class="pay" title="Pay as the posting states it">${esc(kitOf(l).pay)}</span>` : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}
@@ -337,8 +337,8 @@ function renderPeek() {
   const dl = x.deadline, sp = (a ? a.sponsor : l.sponsor), id = a ? a.id : l.id;
   const meta = [x.track || (l && l.t) ? `<span class="chip tag">${esc(x.track || l.t)}</span>` : '', x.location ? `<span>${esc(x.location.split('; ').slice(0, 2).join('; '))}${x.location.split('; ').length > 2 ? ' +' + (x.location.split('; ').length - 2) : ''}</span>` : '',
     x.posted ? `<span>Posted ${ago(x.posted)}</span>` : '', dl ? dlTag(dl) : '', a ? stChip(a.status) : ''].filter(Boolean).join('');
-  const secondary = a ? (a.status === 'saved' ? `<button class="btn sm" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn sm" type="button" data-pkm="edit">Edit details</button>`)
-    : `<button class="btn sm" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
+  const secondary = a ? (a.status === 'saved' ? `<button class="btn" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn" type="button" data-pkm="edit">Edit details</button>`)
+    : `<button class="btn" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
   /* Display only (the score itself is unchanged): round the parts with largest remainders so the shown points add up to
      the shown total, hide zero-weight parts (degree level is a filter, not points), and name a cap when one applies. */
   const shownPts = (ps) => { const fl = ps.map((v) => Math.floor(v)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
@@ -358,7 +358,7 @@ function renderPeek() {
       <button class="btn icon ghost" type="button" data-pkclose aria-label="Close preview" title="Close (Esc)"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>
     <div class="pk-meta">${meta}</div>
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
-    <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">→</span></a>
+    <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">›</span></a>
     ${a ? pkEdit(a) : ''}
     <section class="pk-sec"><h3>${l ? (l.kind === 'fit' && typeof l.priority === 'number' ? `Fit ${l.total} <small>listing priority before analysis: ${l.priority}</small>` : `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}`) : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>

@@ -68,6 +68,7 @@ function actions() {
     ['export', 'Export JSON backup', 'download', null, 'backup download data', () => P.doExport()],
     ['ics', 'Download calendar (.ics)', 'calendar', null, 'ics calendar deadlines subscribe', () => { location.href = 'calendar.ics?download=1'; }],
     ['help', 'Keyboard shortcuts', 'keyboard', ['?'], 'help keys shortcuts', () => P.showHelp()],
+    ['glossary', 'Glossary', 'search', null, 'glossary terms meaning definitions fit priority h-1b lca cpt opt eligibility what is', () => { if (window.showGlossary) window.showGlossary(); }],
     ['tour', 'Take the tour', 'search', null, 'tour guide onboarding walkthrough help how to start getting started', () => { if (window.IATTour) window.IATTour.start(); }],
     ['watch', 'Watch a company', 'plus', null, 'watchlist opening open dates notify alert company', () => I.palette.watch()],
     ['theme', 'Toggle dark mode', 'moon', null, 'appearance theme light dark', () => P.cycleTheme()],

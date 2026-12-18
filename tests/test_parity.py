@@ -39,7 +39,7 @@ def random_listing(r, today):
         "h1b": r.choice([None, 0, 1, 7, 150, 2400, 90000]),
         "lca": r.choice([None, None, 0, 3, 40, 5000]),
         "friendly": r.random() < 0.2, "noSponsor": r.random() < 0.15, "source": "simplify", "textRead": r.random() < 0.8,
-        "skillsFound": r.sample(fetcher.DEFAULT_MY_SKILLS + ["Spark", "Airflow", "AWS", "Excel", "Statistics"], r.randint(0, 8)),
+        "skillsFound": r.sample(["Python", "SQL", "pandas", "NumPy", "scikit-learn", "PyTorch", "Machine learning", "Tableau", "ETL", "Git", "Java", "C#", "C/C++", "Spark", "Airflow", "AWS", "Excel", "Statistics"], r.randint(0, 8)),
         "locations": r.sample(["Austin, TX", "Remote in USA", "Seattle, WA", "Houston, Texas", "New York, NY"], r.randint(0, 3)) if r.random() < 0.75
         else r.sample(["London, UK", "Markham, ON", "Hsinchu, Taiwan", "Tokyo, Japan", "Toronto, ON, Canada", "Bengaluru, India"], r.randint(1, 2)),
     }
@@ -67,7 +67,7 @@ def random_settings(r):
     if r.random() < 0.5:
         s["places"] = r.sample(["TX", "Remote", "Seattle", " ", "new york"], r.randint(0, 3))
     if r.random() < 0.5:
-        s["mySkills"] = r.sample(fetcher.DEFAULT_MY_SKILLS, r.randint(0, 10))
+        s["mySkills"] = r.sample(["Python", "SQL", "pandas", "NumPy", "scikit-learn", "PyTorch", "Machine learning", "Tableau", "ETL", "Git", "Java", "C#", "C/C++"], r.randint(0, 10))
     if r.random() < 0.4:
         s["noSponsorPenalty"] = r.choice([0, 10, 20, 35])
     if r.random() < 0.4:

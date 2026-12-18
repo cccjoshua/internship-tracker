@@ -59,7 +59,7 @@ TERM = "Summer 2027"
 # Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
 DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
-DEFAULT_PLACES = ["TX", "Remote"]
+DEFAULT_PLACES = []  # as core.js: a new user picks their own
 NO_SPONSOR_PENALTY = 20
 NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sponsor (core.js DEFAULTS.noSponsorCap)
 INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
@@ -68,13 +68,8 @@ RECENCY_HALF_LIFE = 7
 UNKNOWN_SKILLS = 0.35  # listing skills value when the posting names none of the catalog skills (mirrors core.js)
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
-# Skills you can truthfully claim (from Experience_Details.md). The page lets you edit
-# this list in Settings; this is the starting value.
-DEFAULT_MY_SKILLS = [
-    "Python", "SQL", "pandas", "NumPy", "scikit-learn", "PyTorch", "Machine learning", "Deep learning", "NLP",
-    "Regression", "Tableau", "Data visualization", "ETL", "Data modeling", "Databases", "Git", "Java", "C#", "C/C++",
-    "JavaScript", "LLMs", "Prompt engineering",
-]
+# Skills you can truthfully claim: none until you tick them (first-run setup or Settings), as core.js.
+DEFAULT_MY_SKILLS = []
 SKILLS = {
     "Python", "SQL", "pandas", "NumPy", "scikit-learn", "PyTorch", "Machine learning", "Deep learning",
     "NLP", "Regression", "Tableau", "Data visualization", "ETL", "Data modeling", "Databases", "Git",

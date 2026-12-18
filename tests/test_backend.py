@@ -12,6 +12,7 @@ import unittest
 import urllib.error
 import urllib.request
 
+os.environ["IAT_KEYCHAIN"] = "0"  # tests never touch the real macOS Keychain
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import fetcher  # noqa: E402

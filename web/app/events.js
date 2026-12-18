@@ -80,6 +80,7 @@ async function pollFetch() {
 
 /* ---------- notifications ---------- */
 function notifyCheck() {
+  if (IS_MAC) return; // on a Mac the server sends one morning reminder (server.py daily_reminder), so nothing twice
   if (!S || !S.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   let sent; try { sent = JSON.parse(localStorage.getItem('iat-notified') || '{}'); } catch (e) { sent = {}; }
   const today = iso(TODAY), out = [];
@@ -110,15 +111,57 @@ function setTheme(m) { try { localStorage.setItem('iat-theme', m); } catch (_) {
 function cycleTheme() { const order = ['system', 'light', 'dark']; const next = order[(order.indexOf(themeNow()) + 1) % 3]; setTheme(next); toast('Theme: ' + next); }
 
 /* ---------- events ---------- */
+/* ⌃⌘S hides or shows the sidebar, as in Mail and Finder; the choice is remembered on this Mac. */
+function toggleRail(force) {
+  const on = force === undefined ? !document.body.classList.contains('rail-hidden') : force;
+  document.body.classList.toggle('rail-hidden', on);
+  try { localStorage.setItem('iat-rail-hidden', on ? '1' : ''); } catch (err) { /* private mode: not remembered */ }
+}
+try { if (localStorage.getItem('iat-rail-hidden')) document.body.classList.add('rail-hidden'); } catch (err) { /* nothing stored */ }
+/* A row's menu, from its ⋯ button or (macOS) a right-click anywhere on the row, opened at the pointer. */
+function rowMenuItems(ref) {
+  const it = menuFor(ref);
+  let items = UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it;
+  if (items[0] && items[0].sep) items = [Object.assign({}, items[0], { sep: false }), ...items.slice(1)];
+  return items;
+}
+function rowMenuTitle(ref) {
+  const x = ref[0] === 'l' ? (scored().find((y) => y.id === ref.slice(2)) || {}) : (S.apps.find((y) => y.id === ref.slice(2)) || {});
+  return { title: x.company || '', sub: x.role || '' };
+}
+function openRowMenu(btn, at) {
+  const ref = btn.dataset.rowmenu, items = rowMenuItems(ref);
+  if (!items.length) return;
+  if (at) return showMenu(at.x, at.y, rowMenuTitle(ref), items, (v) => runMenu(ref, v, btn));
+  return menuAt(btn, rowMenuTitle(ref), items, (v) => runMenu(ref, v, btn), { align: 'right' });
+}
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target;
+  const th = t.closest && t.closest('.tsec thead th'); if (th) { e.preventDefault(); return columnsMenu(e.clientX, e.clientY); }
+  if (!t.closest || t.closest('input, textarea, select, [contenteditable], a[href^="http"], dialog, .peek')) return; // keep the browser menu for text and links
+  if (String(window.getSelection && window.getSelection()) !== '') return;
+  const row = t.closest('[data-rowmenu]') ? t : t.closest('tr, li, article, .lrow, .card');
+  const btn = row && (row.closest('[data-rowmenu]') || row.querySelector('[data-rowmenu]'));
+  if (!btn) return;
+  e.preventDefault();
+  openRowMenu(btn, { x: e.clientX, y: e.clientY });
+});
 document.addEventListener('click', (e) => {
   const t = e.target;
   $$('details.info[open]').forEach((d) => { if (!d.contains(t)) d.open = false; }); // close the labels popover on an outside click
   if (t.closest('#dlg') && t.closest('[data-close]')) return dlg.close();
   const go1 = t.closest('[data-goto]'); if (go1) { UI.expanded.add(go1.dataset.goto); return; }
   const pkx = t.closest('[data-pkclose]'); if (pkx) return closePeek();
+  /* ⌘-click or ⇧-click a listing selects it, as in Finder: Select mode starts without its button (⇧ selects a range). */
+  const pkSel = t.closest('[data-peek^="l:"]');
+  if (pkSel && (e.metaKey || e.ctrlKey || e.shiftKey) && route() === 'inbox') {
+    e.preventDefault(); const id = pkSel.dataset.peek.slice(2);
+    if (!UI.select) { UI.select = true; UI.selected.clear(); UI.lastPick = null; if (UI.peek) closePeek(false); }
+    return pickToggle(id, !UI.selected.has(id), e.shiftKey && UI.lastPick != null);
+  }
   const pk = t.closest('[data-peek]'); if (pk) return UI.peek === pk.dataset.peek ? closePeek(false) : openPeek(pk.dataset.peek);
   const ssrc = t.closest('[data-skillsrc]'); if (ssrc) { checkpoint(true); S.settings.skillsSource = ssrc.dataset.skillsrc === 'manual' ? 'manual' : 'profile'; UI.scoredRev++; save(); render(); return toast(S.settings.skillsSource === 'manual' ? 'Listing scores use the skills you tick' : 'Listing scores read your Profile skills', true); }
-  const rm2 = t.closest('[data-rowmenu]'); if (rm2) { const ref = rm2.dataset.rowmenu, it = menuFor(ref); const x = (ref[0] === 'l' ? (scored().find((y) => y.id === ref.slice(2)) || {}) : (S.apps.find((y) => y.id === ref.slice(2)) || {})); let items = UI.peek === ref || !['inbox', 'dashboard'].includes(route()) ? it.filter((m) => m.value !== 'peek') : it; if (items[0] && items[0].sep) items = [Object.assign({}, items[0], { sep: false }), ...items.slice(1)]; return menuAt(rm2, { title: x.company || '', sub: x.role || '' }, items, (v) => runMenu(ref, v, rm2), { align: 'right' }); }
+  const rm2 = t.closest('[data-rowmenu]'); if (rm2) return openRowMenu(rm2);
   const pkm = t.closest('[data-pkm]'); if (pkm && UI.peek) return runMenu(UI.peek, pkm.dataset.pkm, pkm);
   const ptg = t.closest('[data-picktoggle]'); if (ptg) { pickToggle(ptg.dataset.picktoggle, !UI.selected.has(ptg.dataset.picktoggle), e.shiftKey); return; }
   /* The logo goes to the Dashboard. Already there: back to the top instead (a same-hash link would do nothing).
@@ -172,6 +215,10 @@ document.addEventListener('click', (e) => {
     if (k === 'add') return openDrawer(null);
     if (k === 'palette') return showPalette();
     if (k === 'help') return showHelp();
+    if (k === 'toggle-rail') return toggleRail();
+    if (k === 'glossary') return showGlossary();
+    if (k === 'install-help') return showInstallHelp();
+    if (k === 'install-hint-off') { try { localStorage.setItem('iat-install-hint', 'off'); } catch (err) { /* not remembered */ } return renderInstallHint(); }
     if (k === 'onboarding') return showOnboarding(1);
     if (k === 'goal-cancel') { UI.editGoal = null; return render(); }
     if (k === 'save-retry') { Store.blocked = null; Store.fails = 0; clearTimeout(Store.rt); if (!Store.queued) Store.queued = userData(); setSaved('Saving…'); return Store.flush(); }
@@ -349,7 +396,8 @@ document.addEventListener('change', (e) => {
   if (t.dataset.weight) { S.settings.weights = Object.assign({}, S.settings.weights, { [t.dataset.weight]: Math.max(0, Math.min(100, +t.value || 0)) }); return settingChanged('Weights saved · listings re-ranked'); }
   if (t.id === 'p-places') { S.settings.places = t.value.split(',').map((x) => x.trim()).filter(Boolean); return settingChanged('Locations saved · listings re-ranked'); }
   if (t.id === 'p-theme') return setTheme(t.value);
-  if (t.id === 'p-notify') {
+  if (t.id === 'p-remind') { S.settings.remindDue = t.checked; save(); return toast(t.checked ? 'A reminder will arrive each morning when something is due' : 'Morning reminders off'); }
+  if (t.id === 'p-remind-web') {
     if (!t.checked) { S.settings.notify = false; return settingChanged('Notifications off'); }
     Notification.requestPermission().then((p) => { S.settings.notify = p === 'granted'; settingChanged(p === 'granted' ? 'Notifications on' : 'The browser did not allow notifications'); notifyCheck(); });
     return;
@@ -373,6 +421,12 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return showPalette(); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',') { e.preventDefault(); location.hash = 'settings'; return; }
+  /* Mac app shortcuts: ⌘1–⌘7 the sidebar pages in order, ⌘N a new application, ⌃⌘S the sidebar.
+     In a browser tab the browser may keep ⌘N and ⌘1–⌘9 for itself; in the installed app window they reach the page. */
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[1-7]$/.test(e.key)) { e.preventDefault(); return go(['dashboard', appsView(), 'inbox', 'contacts', 'insights', 'docs', 'profile'][+e.key - 1]); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); return openDrawer(null); }
+  if (e.ctrlKey && e.metaKey && e.key.toLowerCase() === 's') { e.preventDefault(); return toggleRail(); }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { const f = !$('#tools').hidden ? $('#q') : $('#docQ'); if (f) { e.preventDefault(); f.focus(); f.select(); return; } } // filter this page; elsewhere the browser's Find
   const inText = e.target.closest('textarea,select,input:not([type=checkbox]):not([type=radio])');
   if (e.key === 'Escape' && UI.peek && !inText) { e.preventDefault(); return closePeek(); }
@@ -380,14 +434,15 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest('input,textarea,select')) return;
   if ((UI.peek || docked()) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'j' || e.key === 'k')) { e.preventDefault(); return peekStep(e.key === 'j' ? 1 : -1); }
   /* Triage in the preview: S saves, X marks not interested; either way the next listing opens. */
-  if (UI.peek && UI.peek.startsWith('l:') && route() === 'inbox' && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'x')) {
+  if (UI.peek && UI.peek.startsWith('l:') && route() === 'inbox' && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'x' || e.key === 'Backspace' || e.key === 'Delete')) {
     e.preventDefault(); const id = UI.peek.slice(2);
     const refs = $$('[data-peek]').map((b) => b.dataset.peek).filter((r, i, arr) => arr.indexOf(r) === i), i = refs.indexOf(UI.peek), next = refs[i + 1] || refs[i - 1];
-    if (e.key === 's') trackListings([id], 'saved'); else dismissListings([id], '');
+    if (e.key === 's') trackListings([id], 'saved'); else dismissListings([id], ''); // x, ⌫ and Delete: not interested
     if (next && next !== UI.peek) { openPeek(next); const row = $(`.lrow[data-ref="${CSS.escape(next)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } else closePeek();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return redo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const c = e.target.closest('.card');
   if (c && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
@@ -395,6 +450,11 @@ document.addEventListener('keydown', (e) => {
     if (i < 0) return toast('Open the card to reopen a closed application.');
     const ni = i + (e.key === 'ArrowRight' ? 1 : -1); if (ni < 0 || ni >= FLOW.length) return;
     checkpoint(); moveToStage(a, FLOW[ni]); save(); render(); focusCard(a.id); return toast(`${a.company} → ${LABEL[a.status]}`, true);
+  }
+  /* Space works like Quick Look: it opens the focused row in the preview, and closes the preview when it is open. */
+  if (e.key === ' ' && !e.shiftKey && !e.target.closest('button,a,select,input,summary')) {
+    if (UI.peek && !e.target.closest('li[data-open]')) { e.preventDefault(); return closePeek(); }
+    const r = e.target.closest('[data-ref]'); if (r && !r.matches('li.card')) { e.preventDefault(); return UI.peek === r.dataset.ref ? closePeek() : openPeek(r.dataset.ref); }
   }
   if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button,a,select,input')) { const o = e.target.closest('li[data-open]'); if (o) { e.preventDefault(); return APPS_PEEK() ? openPeek('a:' + o.dataset.open) : openDrawer(o.dataset.open); } }
   if (gPrefix && Date.now() - gPrefix < 1200) {
@@ -440,3 +500,21 @@ setInterval(() => { if (!document.hidden) ingestClips(); }, 15000);
 window.addEventListener('focus', () => ingestClips());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); checkRemote(); } });
 window.addEventListener('beforeunload', (e) => { if (Store.queued || Store.busy) Store.flush(); if (Store.queued || Store.busy || drawerDirty()) { e.preventDefault(); e.returnValue = ''; } });
+/* Split view: drag the preview's left edge to resize it (320 px up to what leaves the list 560 px); double-click resets.
+   The width is remembered on this Mac. */
+(() => {
+  const KEYW = 'iat-peek-w';
+  const set = (w) => { if (w) document.body.style.setProperty('--peekw', w + 'px'); else document.body.style.removeProperty('--peekw'); };
+  try { const w = +localStorage.getItem(KEYW); if (w) set(w); } catch (err) { /* nothing stored */ }
+  const onEdge = (e) => { const p = e.target.closest && e.target.closest('#peek'); if (!p || window.innerWidth < 1100) return null; const r = p.getBoundingClientRect(); return e.clientX - r.left <= 6 ? p : null; };
+  document.addEventListener('dblclick', (e) => { if (!onEdge(e)) return; set(0); try { localStorage.removeItem(KEYW); } catch (err) { /* fine */ } });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !onEdge(e)) return;
+    e.preventDefault(); document.body.classList.add('resizing');
+    const rail = document.querySelector('.rail'), railW = rail && !document.body.classList.contains('rail-hidden') ? rail.getBoundingClientRect().width : 0;
+    let w = 0;
+    const move = (ev) => { w = Math.round(Math.max(320, Math.min(720, window.innerWidth - railW - 560, window.innerWidth - ev.clientX))); set(w); };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.body.classList.remove('resizing'); if (w) { try { localStorage.setItem(KEYW, String(w)); } catch (err) { /* not remembered */ } } };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
+})();

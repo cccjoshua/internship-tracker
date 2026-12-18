@@ -23,6 +23,7 @@ function render() {
   const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
   { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
+  if ('setAppBadge' in navigator) { try { (nAtt ? navigator.setAppBadge(nAtt) : navigator.clearAppBadge()).catch(() => {}); } catch (err) { /* no badge here */ } } // the Dock icon, once installed
   badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;

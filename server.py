@@ -329,6 +329,78 @@ def notify_strong(listings, user):
     return msg
 
 
+CLOSED_STAGES = ("rejected", "withdrawn", "missed", "ghosted", "expired")
+REMIND_HOUR = 8  # the morning reminder goes out on the first check at or after 8:00 local time
+
+
+def _days(iso_date, today):
+    try:
+        return (dt.date.fromisoformat(str(iso_date)[:10]) - today).days
+    except ValueError:
+        return None
+
+
+def reminder_lines(user, today):
+    """What the morning reminder says: the same items the page's Dashboard counts, for today and tomorrow.
+    Deadlines of jobs not sent yet, next steps due today, interviews today or tomorrow, and follow-ups due."""
+    st = (user or {}).get("settings") or {}
+    fu_days, stale_days = int(st.get("followUpDays") or 14), int(st.get("staleDays") or 45)
+    lines, follow = [], []
+    for a in (user or {}).get("apps") or []:
+        if not isinstance(a, dict) or a.get("status") in CLOSED_STAGES:
+            continue
+        co = (a.get("company") or "an application").strip()
+        if a.get("status") == "saved" and a.get("deadline"):
+            n = _days(a["deadline"], today)
+            if n in (0, 1):
+                lines.append((n, f"Apply by {'today' if n == 0 else 'tomorrow'}: {co}"))
+        if a.get("nextText") and a.get("nextDate") and _days(a["nextDate"], today) == 0:
+            lines.append((0, f"{co}: {a['nextText']}"))
+        for r in a.get("rounds") or []:
+            n = _days((r or {}).get("date") or "", today)
+            if n in (0, 1):
+                at = f" at {r['time']}" if r.get("time") else ""
+                lines.append((n, f"Interview {'today' if n == 0 else 'tomorrow'}{at}: {co}"))
+        if a.get("status") == "applied":
+            snooze = _days(a.get("snoozeUntil") or "", today)
+            if snooze is not None and snooze > 0:
+                continue
+            hist = a.get("history") or []
+            last = max([d for d in ((hist[-1] or {}).get("d") if hist else a.get("applied"), a.get("followedUp")) if d] or [""])
+            q = _days(last, today) if last else None
+            if q is not None and fu_days <= -q < stale_days:
+                follow.append(co)
+    lines.sort(key=lambda x: x[0])
+    out = [t for _, t in lines]
+    if follow:
+        out.append(f"{len(follow)} follow-up{'s' if len(follow) > 1 else ''} due: {', '.join(follow[:3])}{' and more' if len(follow) > 3 else ''}")
+    return out
+
+
+def daily_reminder(user, now):
+    """Once a day after REMIND_HOUR, one Mac notification with what is due (Settings › Goals and reminders).
+    Works with the window closed, since the server sends it. Silent elsewhere, in tests and when there is nothing."""
+    st = (user or {}).get("settings") or {}
+    if st.get("remindDue") is False or sys.platform != "darwin" or os.environ.get("IAT_NO_NOTIFY") or now.hour < REMIND_HOUR:
+        return None
+    mark = os.path.join(DATA_DIR, "reminded.json")
+    today = now.date()
+    if (_read(mark) or {}).get("day") == today.isoformat():
+        return None
+    _write(mark, {"day": today.isoformat()})
+    lines = reminder_lines(user, today)
+    if not lines:
+        return None
+    body = (" · ".join(lines[:3]) + (f" · {len(lines) - 3} more" if len(lines) > 3 else "")).replace("\\", "").replace('"', "'")
+    title = f"{len(lines)} thing{'s' if len(lines) > 1 else ''} due"
+    try:
+        subprocess.run(["osascript", "-e", f'display notification "{body}" with title "Internship Tracker" subtitle "{title}"'], timeout=5, check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:  # a reminder must never break the scheduler
+        pass
+    return body
+
+
 def refresh_due(now, last_iso, hours):
     """Is a scheduled refresh due? `now` is an aware datetime; `last_iso` the last refresh time (ISO) or None."""
     if not last_iso:
@@ -362,6 +434,7 @@ def scheduler():
             last = (load_listings().get("fetch") or {}).get("at")
             if refresh_due(dt.datetime.now().astimezone(), last, (state.get("settings") or {}).get("fetchHours")):
                 run_fetch()
+            daily_reminder(state, dt.datetime.now().astimezone())
             if now_wall - last_changes >= 300:
                 last_changes = now_wall
                 ai.check_changes(log=lambda m: print(m, flush=True))  # once a day: did analyzed postings change or close? (no AI calls)

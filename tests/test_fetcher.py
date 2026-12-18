@@ -111,17 +111,22 @@ class Scoring(unittest.TestCase):
         l.update(kw)
         return l
 
+    MINE = {"places": ["TX", "Remote"], "mySkills": ["Python", "SQL"]}  # a new user has none until they pick
+
     def test_perfect_listing_scores_high(self):
-        c = fetcher.score_parts(self.listing(), {}, self.TODAY)
+        c = fetcher.score_parts(self.listing(), self.MINE, self.TODAY)
         self.assertEqual(c["track"], "DA")
         self.assertEqual(c["matched"], ["Python", "SQL"])
         self.assertGreaterEqual(c["total"], 90)
 
     def test_settings_change_scores(self):
-        base = fetcher.score(self.listing(), {}, self.TODAY)
-        self.assertLess(fetcher.score(self.listing(), {"targets": ["SWE"]}, self.TODAY), base)
-        self.assertLess(fetcher.score(self.listing(), {"places": ["Seattle"]}, self.TODAY), base)
-        self.assertLess(fetcher.score(self.listing(), {"mySkills": []}, self.TODAY), base)
+        base = fetcher.score(self.listing(), self.MINE, self.TODAY)
+        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "targets": ["SWE"]}, self.TODAY), base)
+        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "places": ["Seattle"]}, self.TODAY), base)
+        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "mySkills": []}, self.TODAY), base)
+
+    def test_a_new_user_starts_with_no_skills_or_places(self):
+        self.assertEqual((fetcher.DEFAULT_MY_SKILLS, fetcher.DEFAULT_PLACES), ([], []))
 
     def test_no_sponsor_penalty_and_recency(self):
         l = self.listing(noSponsor=True)

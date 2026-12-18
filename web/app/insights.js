@@ -54,7 +54,7 @@ const MED_MIN_N = 5;
    No reply (gray), Waiting (hatched: not a result yet). Rates appear only from RATE_MIN_N applications with a result. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
-  if (!applied) return `<div class="panel"><p class="empty">Insights appear after your first application. Mark one as applied from Applications or a job page.</p></div>`;
+  if (!applied) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg><h2>No results yet</h2><p class="sub">Your pace, where applications stop and who has not replied appear here after your first application. Mark one as applied from Applications or a job page.</p><a class="btn primary" href="#table">Open Applications</a></div>`;
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
   const c = insStats(cur), p = prev ? insStats(prev) : null, season = insStats(appliedA);
@@ -105,7 +105,7 @@ R.insights = () => {
   const paceLine = `You sent <b>${pace}</b> a week over the last 4 weeks${goalW ? ` (goal ${goalW})` : ''}. At that pace, about <b>${next}</b> more in the next 4 weeks.${ahead}`;
   const activity = `<section class="panel chart"><h2>Weekly pace <small>applications sent per week · last 12 weeks</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, bg]) => `<span><i style="background:${bg}"></i>${esc(l)}</span>`).join('')}${goalW && goalW <= Math.max(2, 2 * Math.max(...wk.map((w) => w.c))) ? `<span><i class="dash"></i>Goal ${goalW} a week</span>` : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, bg]) => `<span><i style="background:${bg}"></i>${esc(l)}</span>`).join('')}${goalW && goalW <= Math.max(2, 1.25 * Math.max(...wk.map((w) => Math.max(w.c, w.r || 0)))) ? `<span><i class="dash"></i>Goal ${goalW} a week</span>` : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
     <p class="pace">${paceLine}</p>
     ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications; select a bar to see them. Colors show what happened since: ${OUTCOMES.map(([o, l]) => `${l.toLowerCase()} = ${OUTCOME_HINT[o]}`).join('; ')}. Recent weeks are mostly “waiting”, so read results from the older weeks${marks.length ? '. A ▼ marks a base resume change; treat a difference before and after it as a hint, not proof' : ''}.</p></details>`}</section>`;
 

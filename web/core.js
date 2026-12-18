@@ -25,11 +25,9 @@
     /* Scoring v2 (Dec 2026): role fit and degree were near-constant after the feed's own filters (every listing is a
        target track at your degree), so they no longer take 35% of the points; skills and freshness decide more. */
     weights: { fit: 20, skills: 35, sponsor: 10, recency: 25, degree: 0, location: 10 },
-    places: ['TX', 'Remote'],
-    /* Skills you can truthfully claim (from Experience_Details.md). Editable in Settings. */
-    mySkills: ['Python', 'SQL', 'pandas', 'NumPy', 'scikit-learn', 'PyTorch', 'Machine learning', 'Deep learning', 'NLP',
-      'Regression', 'Tableau', 'Data visualization', 'ETL', 'Data modeling', 'Databases', 'Git', 'Java', 'C#', 'C/C++',
-      'JavaScript', 'LLMs', 'Prompt engineering'],
+    places: [],              // a new user picks their own in the first-run setup (nothing is assumed)
+    /* Skills you can truthfully claim: none until you tick them in the first-run setup or Settings. */
+    mySkills: [],
     noSponsorPenalty: 20,
     /* A posting that turns away CPT/OPT candidates (or a full-time role that will not sponsor) never ranks above this. */
     noSponsorCap: 40,

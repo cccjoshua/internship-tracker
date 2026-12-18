@@ -42,12 +42,50 @@ function showHelp() {
     <dt>${k('N')}</dt><dd>New application</dd><dt>${k('/')}</dt><dd>Search (same as ${MOD} K)</dd><dt>${k(MOD, 'F')}</dt><dd>Filter the current list</dd>
     <dt>${k('G', 'D')}</dt><dd>Go to Dashboard (also G I insights, G A applications, G B board, G T list, G L listings, G C contacts, G O documents, G P profile, G S settings)</dd>
     <dt>${k('J')} ${k('K')}</dt><dd>Next / previous job while the preview panel is open</dd>
-    <dt>${k('S')} ${k('X')}</dt><dd>In New listings with a preview open: save it, or mark it not interested, and open the next one</dd>
+    <dt>${k('S')} ${k('X')}</dt><dd>In New listings with a preview open: save it, or mark it not interested (also ⌫), and open the next one</dd>
     <dt>${k('Shift', '←', '→')}</dt><dd>Move the focused card to the previous or next stage</dd>
     <dt>${k('Enter')}</dt><dd>Open the focused card</dd><dt>${k(MOD, 'Z')}</dt><dd>Undo (up to 30 steps)</dd>
+    <dt>${k(MOD, ',')}</dt><dd>Settings</dd><dt>${k(MOD, '1')} … ${k(MOD, '7')}</dt><dd>Dashboard, Applications, New listings, Contacts, Insights, Documents, Profile</dd><dt>${k(MOD, 'N')}</dt><dd>New application (also N)</dd><dt>${k(MOD, 'Shift', 'Z')}</dt><dd>Redo</dd><dt>${k('Ctrl', MOD, 'S')}</dt><dd>Hide or show the sidebar</dd><dt>${k('Space')}</dt><dd>Open the focused row in the preview, or close the preview</dd><dt>${MOD}-click, Shift-click</dt><dd>In New listings: select listings (Shift selects a range) to save, analyze or dismiss them together</dd><dt>Right-click</dt><dd>A row's menu (the same choices as its ⋯ button); on a column title in Applications › List, show or hide columns</dd>
     <dt>${k('Esc')}</dt><dd>Close a dialog, the edit panel or the preview; leave Select mode</dd><dt>${k('?')}</dt><dd>Show this list</dd></dl>
-    <div class="mfoot"><button class="btn ghost" type="button" data-action="tour">Take the tour</button><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
+    <div class="mfoot"><button class="btn ghost" type="button" data-action="tour">Take the tour</button><button class="btn ghost" type="button" data-action="glossary">Glossary</button><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
   $('[data-close]', dlg).focus();
+}
+
+/* Glossary: every term the app uses that a new user may not know, in one place (? › Glossary, or search "glossary"). */
+const GLOSSARY = [
+  ['Listing priority', 'A 0–100 rank for a listing from what the listing alone says, using your Scoring weights: role fit, skills, sponsorship evidence, recency and location. Shown as a plain number in a dashed ring.'],
+  ['Fit', 'A 0–100 score after you Analyze a job: your Profile against Claude’s reading of the full posting. Shown in a solid ring. It replaces the listing priority for that job.'],
+  ['Top priority', 'The top 15% of today’s eligible listings, or a job whose Fit is at or above your Top score (Settings › Scoring).'],
+  ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not required, or what is missing.'],
+  ['Track', 'The kind of role: SWE (software engineering), DE (data engineering), DA (data analyst), DS (data science), BIE (business intelligence). Each track has its own base resume.'],
+  ['Sponsorship', 'What the posting text says: yes (it sponsors or welcomes CPT/OPT), not stated, or no. An employer’s H-1B history alone never counts as yes.'],
+  ['CPT / OPT', 'Work permission for F-1 students: CPT during your studies, OPT after (or during). Most internships for international students use one of them.'],
+  ['H-1B approvals', 'How many H-1B petitions USCIS approved for this employer in one fiscal year (USCIS H-1B Employer Data Hub). Past sponsorship, not a promise.'],
+  ['H-1B filings · LCA', 'Labor Condition Applications: the Department of Labor filing an employer makes before an H-1B petition. Counted over the last 12 months when you import DOL data (Settings › Data check).'],
+  ['Confirmed fact', 'A Profile point you pressed Confirm on, because you can defend it in an interview. Only confirmed facts reach a tailored resume or letter.'],
+  ['Base resume', 'The starting resume for a track, built from your Profile. Every job resume in that track starts from it.'],
+  ['Moved forward · No reply · Waiting', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: quiet past your close mark. Waiting: still inside it.'],
+];
+function showGlossary() {
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Glossary</h2><dl class="keys gloss">${GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>
+    <div class="mfoot"><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
+  $('[data-close]', dlg).focus();
+}
+
+/* Installed as an app (Safari: File › Add to Dock; Chrome: Install), the tracker gets its own window and Dock icon. */
+const STANDALONE = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstallHelp() {
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Use the tracker as a Mac app</h2>
+    <p>Installed, it opens in its own window with a Dock icon, no address bar, and a Dock badge with what is due. Your data stays where it is.</p>
+    <dl class="keys"><dt>Safari</dt><dd>File › Add to Dock…</dd><dt>Chrome</dt><dd>The install icon at the right end of the address bar, then Install</dd></dl>
+    <p class="sub">The server still has to be running (it starts at login if you set up the LaunchAgent in the README).</p>
+    <div class="mfoot"><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
+  $('[data-close]', dlg).focus();
+}
+function renderInstallHint() {
+  const el = $('#installHint'); if (!el) return;
+  let off = false; try { off = localStorage.getItem('iat-install-hint') === 'off'; } catch (err) { /* show it */ }
+  el.hidden = !IS_MAC || STANDALONE() || off;
 }
 
 /* Search palette (⌘K / Ctrl K, /): palette.js */

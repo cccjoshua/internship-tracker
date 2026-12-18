@@ -89,6 +89,10 @@ Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
 
 ### Start automatically on macOS (optional)
 
+Double-click **`install.command`** in Finder. It checks for Python 3.9+, sets the tracker to start at login (a LaunchAgent), and opens it. **`uninstall.command`** stops that again; your `data/` folder is never touched. If macOS says the file is from an unidentified developer, right-click it and choose *Open*. On a Mac without Python, the first `python3` asks to install the Command Line Tools; accept, or install Python from python.org.
+
+Or do the same by hand:
+
 Copy [scripts/launchagent.plist](scripts/launchagent.plist), replace `REPO` with the full path of your clone, and load it:
 
 ```bash
@@ -99,6 +103,10 @@ launchctl bootout   gui/$(id -u)/local.internship-tracker         # stop and unl
 ```
 
 Under launchd the server exits when its own code changes, so launchd restarts it with the new code.
+
+### Use it as a Mac app (optional)
+
+With the server running, install the page as an app: in **Safari**, *File › Add to Dock…*; in **Chrome**, the install icon at the right end of the address bar. It then opens in its own window with a Dock icon and a Dock badge for what is due within 3 days, and shortcuts such as ⌘N and ⌘1–⌘7 reach the app instead of the browser. Press `?` in the app for every shortcut.
 
 ## Claude (optional)
 
@@ -129,7 +137,7 @@ Everything lives in `data/` (git-ignored). Use `--data` to keep it somewhere els
 | `resumes/`, `letters/` | drafts, up to 25 versions per job, export records |
 | `exports/` | every exported file, named `<your name>__<job>-<kind>-<content hash>`, so nothing is overwritten |
 | `ai/` | posting text and analysis per job, usage ledger, model settings |
-| `secrets.json` | API key (file mode 600); `ANTHROPIC_API_KEY` also works |
+| `secrets.json` | API key off a Mac (file mode 600). On a Mac the key is in the Keychain (*Internship Tracker - Anthropic API key*), and a key already in this file moves there. `ANTHROPIC_API_KEY` also works |
 | `backups/` | tracker backups (all for 3 days, then daily for 60 days); `backups/corrupt/` keeps any file that could not be read |
 
 Safety measures:

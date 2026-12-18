@@ -11,6 +11,7 @@ from unittest import mock
 import urllib.error
 import urllib.request
 
+os.environ["IAT_KEYCHAIN"] = "0"  # tests never touch the real macOS Keychain
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import server  # noqa: E402
@@ -165,6 +166,28 @@ class ServerTest(unittest.TestCase):
         self.assertIn("text/calendar", headers["Content-Type"])
         self.assertIn("attachment", headers["Content-Disposition"])
         self.assertIn(b"END:VCALENDAR", body)
+
+
+class ReminderTest(unittest.TestCase):
+    """The morning reminder lists what the Dashboard counts for today and tomorrow (server.reminder_lines)."""
+    def test_lists_deadlines_steps_interviews_and_follow_ups(self):
+        today = dt.date(2026, 12, 18)
+        user = {"settings": {"followUpDays": 14, "staleDays": 45}, "apps": [
+            {"company": "Acme", "status": "saved", "deadline": "2026-12-19"},
+            {"company": "Old", "status": "saved", "deadline": "2026-12-30"},
+            {"company": "Beta", "status": "oa", "nextText": "Finish the assessment", "nextDate": "2026-12-18"},
+            {"company": "Gamma", "status": "interview", "rounds": [{"date": "2026-12-18", "time": "10:00"}]},
+            {"company": "Quiet", "status": "applied", "applied": "2026-11-30", "history": [{"d": "2026-11-30"}]},
+            {"company": "Snoozed", "status": "applied", "applied": "2026-11-01", "snoozeUntil": "2026-12-25"},
+            {"company": "Gone", "status": "rejected", "deadline": "2026-12-18"}]}
+        lines = server.reminder_lines(user, today)
+        self.assertEqual(lines[:2], ["Beta: Finish the assessment", "Interview today at 10:00: Gamma"])
+        self.assertIn("Apply by tomorrow: Acme", lines)
+        self.assertEqual(lines[-1], "1 follow-up due: Quiet")
+        self.assertFalse(any("Old" in l or "Gone" in l or "Snoozed" in l for l in lines))
+
+    def test_nothing_due_says_nothing(self):
+        self.assertEqual(server.reminder_lines({"apps": []}, dt.date(2026, 12, 18)), [])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+os.environ["IAT_KEYCHAIN"] = "0"  # tests never touch the real macOS Keychain
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import ai  # noqa: E402
@@ -447,6 +448,43 @@ class StudioTest(unittest.TestCase):
         self.assertGreaterEqual(size, 10.0)  # never below the Rice guide's 10 pt minimum
         too_long = {"header": {"name": "A"}, "sections": [{"kind": "entries", "title": "E", "entries": [{"title": "X", "bullets": bullets * 3}]}]}
         self.assertEqual(resume_export.fit(too_long)[0], 10.0)
+
+
+class KeychainKey(unittest.TestCase):
+    """On a Mac the key lives in the Keychain; a key already in secrets.json moves there once. Fake Keychain, no Mac needed."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(); self.old = (ai.DATA, ai._keychain_on, ai._kc_get, ai._kc_set)
+        ai.DATA = self.tmp; self.store = {}
+        ai._keychain_on = lambda: True
+        ai._kc_get = lambda: self.store.get("k", "")
+        def kc_set(k):
+            if k: self.store["k"] = k
+            else: self.store.pop("k", None)
+            return True
+        ai._kc_set = kc_set
+
+    def tearDown(self):
+        ai.DATA, ai._keychain_on, ai._kc_get, ai._kc_set = self.old
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_saved_key_goes_to_the_keychain_not_the_file(self):
+        ai.set_key(KEY)
+        self.assertEqual(ai.api_key(), (KEY, "keychain"))
+        secrets = os.path.join(self.tmp, "secrets.json")
+        self.assertNotIn(KEY, open(secrets).read() if os.path.exists(secrets) else "")
+        ai.set_key("")
+        self.assertEqual(ai.api_key()[0], "")
+
+    def test_a_key_in_the_file_moves_to_the_keychain(self):
+        import safeio
+        safeio.write_json(os.path.join(self.tmp, "secrets.json"), {"anthropicApiKey": KEY}, private=True)
+        self.assertEqual(ai.api_key(), (KEY, "keychain"))
+        self.assertNotIn(KEY, open(os.path.join(self.tmp, "secrets.json")).read())
+
+    def test_when_the_keychain_refuses_the_file_keeps_it(self):
+        ai._kc_set = lambda k: False
+        ai.set_key(KEY)
+        self.assertEqual(ai.api_key(), (KEY, "file"))
 
 
 if __name__ == "__main__":
