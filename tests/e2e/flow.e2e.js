@@ -267,7 +267,10 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
   await p.evaluate(() => window.IATTour.start());
   await p.waitForSelector('.tour-card h2');
-  for (let k = 0; k < 5; k++) await p.click('[data-tour="next"]');
+  await p.waitForTimeout(300);
+  assert.match(await p.locator('.tour-n').textContent(), /^1 of 6$/, 'six stops');
+  assert.match(await p.evaluate(() => location.hash), /profile/, 'the tour starts at the Profile');
+  await p.click('[data-tour="next"]');
   await p.waitForTimeout(300);
   assert.match(await p.evaluate(() => location.hash), /inbox/, 'the tour opened New listings');
   await p.keyboard.press('Escape');
