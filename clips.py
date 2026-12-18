@@ -211,15 +211,67 @@ def add(body, state):
 ONWARD = ("applied", "oa", "interview", "offer", "rejected", "ghosted", "withdrawn", "expired")
 
 
+CO_SUFFIX = re.compile(r"\b(inc|incorporated|llc|ltd|limited|corp|corporation|co|company|plc|gmbh|ag|sa|technologies|technology|labs?|group|holdings|usa|us|the)\b", re.I)
+ROLE_STOP = {"intern", "internship", "summer", "fall", "spring", "winter", "co", "op", "coop", "the", "and", "of", "for", "a", "an", "to", "in", "at", "with", "remote", "hybrid", "onsite"}
+
+
+def co_key(s):
+    """Company name without legal suffixes, so "Acme Robotics, Inc." and the Greenhouse slug "acmerobotics" agree."""
+    return re.sub(r"[^a-z0-9]", "", CO_SUFFIX.sub(" ", (s or "").lower()))
+
+
+def role_words(s):
+    w = re.findall(r"[a-z0-9]+", (s or "").lower())
+    out = set()
+    for x in w:
+        if x in ROLE_STOP or re.fullmatch(r"20\d\d", x):
+            continue
+        while len(x) > 4 and re.search(r"(ing|er|s)$", x):  # engineering / engineer / engineers -> engine
+            x = re.sub(r"(ing|er|s)$", "", x)
+        out.add(x)
+    return out
+
+
+def near(state, company, role):
+    """The tracked application this company and role most likely mean, when the exact match fails: same company (suffixes
+    ignored, or one name inside the other) and role words that overlap by 60% or more. Only one clear winner counts."""
+    ck = co_key(company)
+    if len(ck) < 3:
+        return None
+    rw, best, score, tie, close = role_words(role), None, 0.0, False, []
+    for a in (state or {}).get("apps") or []:
+        ak = co_key(a.get("company"))
+        if not ak or not (ak == ck or (min(len(ak), len(ck)) >= 4 and (ak in ck or ck in ak))):
+            continue
+        aw = role_words(a.get("role"))
+        j = len(rw & aw) / max(1, len(rw | aw)) if rw else 0.0
+        if j >= 0.6:
+            close.append({"id": a.get("id"), "company": a.get("company"), "role": a.get("role"), "status": a.get("status")})
+        if j > score:
+            best, score, tie = a, j, False
+        elif j == score and j > 0:
+            tie = True
+    if best is None or score < 0.6:
+        return None
+    if tie:
+        return {"ambiguous": True, "options": close[:5]}
+    hist = best.get("history") or []
+    applied = next((h.get("d") for h in hist if h.get("s") == "applied"), "") or best.get("applied") or ""
+    return {"id": best.get("id"), "status": best.get("status"), "company": best.get("company"), "role": best.get("role"), "applied": applied, "pending": False}
+
+
 def submitted(body, state):
     """Record a submitted application. Returns (result, match):
     "marked"  - a saved application (or a clip still waiting) is queued to become Applied today;
     "already" - it is already Applied or further along, so nothing changes;
+    "ambiguous" - two or more tracked roles at this company fit equally well; nothing changes, the person picks;
     "new"     - nothing matches: the caller adds it as a new clip with status Applied (needs company and role)."""
     url, company, role = str(body.get("url") or ""), str(body.get("company") or "")[:120], str(body.get("role") or "")[:200]
-    m = find(state, url, company, role)
+    m = find(state, url, company, role) or near(state, company, role)
     if not m:
         return "new", None
+    if m.get("ambiguous"):
+        return "ambiguous", m  # two tracked roles fit equally well: the person picks, nothing changes here
     with LOCK:
         d = _read()
         if m["pending"]:

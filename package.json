@@ -5,6 +5,7 @@
   "scripts": {
     "test": "IAT_KEYCHAIN=0 node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js tests/search.test.js && IAT_KEYCHAIN=0 python3 -m unittest discover -s tests",
     "test:e2e": "tests/e2e/run.sh",
+    "test:submit": "SUBMIT_ONLY=1 tests/e2e/run.sh",
     "demo": "python3 scripts/make_demo_data.py demo-data && IAT_AI_STUB=1 python3 server.py --data demo-data --no-fetch --port 8766",
     "screenshots": "D=$(mktemp -d) && python3 scripts/make_demo_data.py $D/data && (IAT_AI_STUB=1 IAT_KEYCHAIN=0 python3 server.py --data $D/data --no-fetch --no-browser --port 8767 & echo $! > $D/pid) && sleep 2 && node scripts/screenshots.js; s=$?; kill $(cat $D/pid) 2>/dev/null; rm -rf $D; exit $s",
     "test:a11y": "D=$(mktemp -d) && python3 scripts/make_demo_data.py $D/data && (IAT_AI_STUB=1 python3 server.py --data $D/data --no-fetch --no-browser --port 8767 & echo $! > $D/pid) && sleep 2 && node scripts/a11y.js; s=$?; kill $(cat $D/pid) 2>/dev/null; rm -rf $D; exit $s",

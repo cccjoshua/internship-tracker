@@ -148,6 +148,20 @@ class ClipTest(unittest.TestCase):
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/beta/9"}, EXT)
         self.assertEqual((code, r["result"]), (200, "already"))
 
+    def test_submitted_matches_a_saved_job_worded_differently_but_never_guesses_between_two(self):
+        server.write_state({"rev": 1, "apps": [
+            {"id": "a", "company": "Acme Robotics, Inc.", "role": "Software Engineering Intern", "status": "saved", "url": "https://www.linkedin.com/jobs/view/4000000001/"},
+            {"id": "b", "company": "Initech", "role": "Software Engineer Intern - Backend", "status": "saved"},
+            {"id": "c", "company": "Initech", "role": "Software Engineer Intern - Frontend", "status": "saved"}]})
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://boards.greenhouse.io/acmerobotics/jobs/4001", "company": "Acmerobotics", "role": "Software Engineer Intern, Summer 2027"}, EXT)
+        self.assertEqual((code, r["result"], r["match"]["id"]), (200, "marked", "a"))
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://initech.wd5.myworkdayjobs.com/x", "company": "Initech", "role": "Software Engineer Intern"}, EXT)
+        self.assertEqual((code, r["result"]), (200, "ambiguous"))
+        self.assertEqual(sorted(o["id"] for o in r["match"]["options"]), ["b", "c"])
+        self.assertEqual([c for c in clips.pending() if c.get("appId") in ("b", "c")], [])  # nothing changes until you pick
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/hooli/1", "company": "Acme Robotics", "role": "Hardware Intern"}, EXT)
+        self.assertEqual(r["clip"]["status"], "applied")  # a different role at a known company is a new application
+
     def test_submitted_adds_an_unknown_job_as_applied_or_asks_when_it_cannot_tell(self):
         server.write_state({"rev": 1, "apps": []})
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.ashbyhq.com/zeta/application/submitted"}, EXT)

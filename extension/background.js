@@ -86,6 +86,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const m = b.match || {}, open = m.id ? `${base}/#job/${encodeURIComponent(m.id)}` : b.open || base;
       if (r.status === 422) { await chrome.storage.session.set({ prefill: Object.assign({ at: Date.now(), status: 'applied' }, j) }); note('dup', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); return; }
       if (!r.ok && r.status !== 409) throw new Error(b.error || `Tracker answered ${r.status}`);
+      if (b.result === 'ambiguous') { const opts = ((m.options) || []).map((o) => o.role).slice(0, 3).join(' / '); note('dup', 'Application sent: which one was it?', `You track more than one similar role at ${j.company || 'this company'}${opts ? ` (${opts})` : ''}. Open the tracker and move the right one to Applied.`, `${base}/#table`); return; }
       if (b.result === 'already' || r.status === 409) note('dup', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);
       else if (b.result === 'marked') note('ok', 'Recorded as applied', `${m.company || j.company} · ${m.role || j.role} moved to Applied in your tracker.`, open);
       else note('ok', 'Added as applied', `${what || 'This job'} is now in your tracker as Applied today.`, open);
