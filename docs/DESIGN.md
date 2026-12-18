@@ -183,6 +183,18 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 spirit of SF Symbols. SF Symbols themselves are licensed only for apps on Apple platforms, so the web app never
 uses or traces them. One meaning has one symbol everywhere, always beside a word.
 
+## Numbers: pay
+
+- One unit everywhere: **per hour**, converted at 2,080 hours a year (40 h × 52 w). Monthly ×12, bi-weekly ×26, semi-monthly ×24, weekly ×52, daily ÷8. The posting's own words stay one hover away (title), and the Expected salary card prints them as "As written".
+- Cents below $100 an hour ($37.50), whole dollars at or above it. A range uses an en dash: $45–$49/hr. Other currencies keep their symbol (CA$29–CA$69/hr) and are never mixed into a USD comparison.
+- Never let one outlier speak for the set: yearly ranges above $100/hr are job-code bands, marked with a dotted underline and left out of comparisons; whatever is left out is counted in the sentence under the chart.
+- Charts are HTML positioned by percent, not a scaled SVG, so labels stay at the caption size at any width. Every chart has a sentence that says what it shows.
+- The user's floor (Settings › Goals) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
+
+## Settings layout
+
+Grouped by the question the user has: where listings come from (Listings feed), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
+
 ## Writing
 
 - Say what a number is and what it covers, in the caption, once.

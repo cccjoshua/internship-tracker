@@ -5,7 +5,10 @@
 /* Grouped the way macOS System Settings groups its sidebar: what you look for, how it is ranked, your routine, the app. */
 /* Settings is how the app works for you; facts about you (preferences, work authorization, resume versions) live in
    Profile (DESIGN.md §21). Grouped like System Settings: the feed, ranking, your routine, the app. */
-const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring', 1], ['goals', 'Goals and reminders', 1], ['calendar', 'Calendar'], ['claude', 'Claude'], ['health', 'Data check', 1], ['data', 'Your data'], ['appearance', 'Appearance']];
+/* Four groups, as in System Settings: your search (feed, scoring), your routine (goals, notifications), Claude, and
+   your data (the sponsorship records scores rely on, the data check, backups). Each setting lives in the pane about
+   what it changes, so nothing has to be looked for in two places. */
+const SECTIONS = [['search', 'Listings feed'], ['scoring', 'Scoring'], ['goals', 'Goals', 1], ['calendar', 'Notifications'], ['claude', 'Claude', 1], ['sponsor', 'Sponsorship data', 1], ['health', 'Data check'], ['data', 'Your data'], ['appearance', 'Appearance', 1]];
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
@@ -22,11 +25,11 @@ R.settings = () => {
   <section class="panel" id="s-search"><h2>Listings feed <small>which new listings come in, and how often</small></h2>
     <div class="notice"><span><b>What you are looking for lives in your Profile:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
-    <label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score</span></span></label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
-    <p class="empty">The refresh runs on your Mac with no AI calls. The Mac must be awake; a missed run happens within 5 minutes of waking.</p></section>
+    <p class="empty">The refresh runs on your Mac with no AI calls. The Mac must be awake; a missed run happens within 5 minutes of waking.</p>
+    ${HOOKS.postingChecks ? HOOKS.postingChecks() : ''}</section>
 
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
     <div class="field"><span>Weights <span class="hint">relative, any scale; the share column shows each one’s part of 100 points</span></span>
@@ -39,26 +42,31 @@ R.settings = () => {
       ${numField('p-pen', 'No-sponsorship penalty (points)', 'noSponsorPenalty', 0, 100, 'Subtracted when a posting says it will not sponsor.')}
       ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'The recency points halve every this many days.')}
     </div>
+    ${HOOKS.fitWeights ? HOOKS.fitWeights() : ''}
     <div class="row"><button class="btn sm plain" type="button" data-action="scoring-reset" title="Undo is available">Reset scoring to defaults</button></div>
     <div class="field"><span>Preview: top listings now <span class="hint">· arrows show the change since you opened this page</span></span>${previewList()}</div>
     <h3 class="sub-h" id="s-outcomes-h">Score vs. outcomes</h3>${calibration()}</section>
 
-  <section class="panel" id="s-goals"><h2>Goals and reminders ${eff(true)}</h2>
+  <section class="panel" id="s-goals"><h2>Goals ${eff(true)} <small>your pace, and when to follow up or close</small></h2>
     <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}
       ${(() => { const d = +S.settings.dailyGoal || 3, w = +S.settings.weeklyGoal || 10; return d * 5 !== w ? `<p class="sub goal-sync" style="grid-column:1/-1">At ${d} a day, five weekdays make ${d * 5}; your weekly goal is ${w}, so the two tiles on the Dashboard disagree. <button type="button" class="linkbtn" data-action="sync-goals">Set the weekly goal to ${d * 5}</button></p>` : ''; })()}
-      ${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
+      ${numField('p-minpay', 'Lowest pay you’d take ($ per hour, 0 = none)', 'minHourly', 0, 300, 'Pay below it is marked in Listings and Applications; nothing is hidden.', 0.5)}${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
       ${numField('p-maxage', 'Close saved jobs not sent once the posting is older than (days)', 'maxPostAge', 7, 120, 'Interview chances fall as a posting ages. Closed as “Missed deadline”, never deleted; a future deadline keeps a job open.')}
       <label class="switch"><input type="checkbox" id="p-autoclose" ${st.autoCloseOld !== false ? 'checked' : ''}> Close them automatically once a day, with Undo (off: the Dashboard asks first)</label>
       ${numField('p-sstale', 'Remind me about a saved application after (days)', 'savedStaleDays', 2, 30)}${numField('p-slimit', 'Saved list limit', 'savedLimit', 3, 60, 'Saved applications lead today’s queue. Past the limit, the dashboard asks you to apply or drop a few first.')}</div>
-    <div class="field"><span>Reminders</span>${IS_MAC ? `<label class="switch"><input type="checkbox" id="p-remind" ${st.remindDue !== false ? 'checked' : ''}> Remind me on this Mac each morning about deadlines, interviews, next steps and follow-ups</label>
-      <span class="hint">One notification after 8:00, sent by the tracker on your Mac, so it arrives with the window closed. Nothing is sent on a day with nothing due.</span>` : `<label class="switch"><input type="checkbox" id="p-remind-web" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new “Apply now” matches</label>
-      <span class="hint">${notifState}</span>${st.notify && 'Notification' in window && Notification.permission === 'granted' ? '<div class="row"><button class="btn sm" type="button" data-action="notify-test">Send a test notification</button></div>' : ''}`}</div></section>
+</section>
 
   ${HOOKS.settings ? HOOKS.settings() : ''}
+  ${HOOKS.sponsorData ? HOOKS.sponsorData() : ''}
   ${HOOKS.dataCheck ? HOOKS.dataCheck() : ''}
 
 
-  <section class="panel" id="s-calendar"><h2>Calendar</h2>
+  <section class="panel" id="s-calendar"><h2>Notifications <small>what reaches you outside the app</small></h2>
+    <div class="field"><span>New listings</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score</span></span></label></div>
+    <div class="field"><span>Reminders</span>${IS_MAC ? `<label class="switch"><input type="checkbox" id="p-remind" ${st.remindDue !== false ? 'checked' : ''}> Remind me on this Mac each morning about deadlines, interviews, next steps and follow-ups</label>
+      <span class="hint">One notification after 8:00, sent by the tracker on your Mac, so it arrives with the window closed. Nothing is sent on a day with nothing due.</span>` : `<label class="switch"><input type="checkbox" id="p-remind-web" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new “Apply now” matches</label>
+      <span class="hint">${notifState}</span>${st.notify && 'Notification' in window && Notification.permission === 'granted' ? '<div class="row"><button class="btn sm" type="button" data-action="notify-test">Send a test notification</button></div>' : ''}`}</div>
+    <h3 class="sub-h">Calendar</h3>
     ${Store.mode === 'file' ? `<p class="empty">Deadlines of saved applications, next steps and interview rounds, as a calendar your calendar app can subscribe to. It updates on its own while the tracker is running.</p>
     <div class="field"><span>Subscription address</span><div class="copy"><input id="calUrl" type="text" readonly value="${esc(calUrl)}" aria-label="Calendar subscription address"><button class="btn" type="button" data-action="copy-cal">Copy</button></div>
     <span class="hint">Apple Calendar: File › New Calendar Subscription, paste the address. Google Calendar cannot reach your Mac, so download the file and import it instead.</span></div>

@@ -119,8 +119,12 @@ R.insights = () => {
 
   /* 4. Pay: what the sent applications pay, per hour, from the pay you entered or the posting. A range counts at its
      middle. Pay bands come first; a higher- vs lower-pay comparison appears only once enough of them have a result. */
-  const payH = (a) => { const r = C.parsePay(payOf(a)); return r && r.hourlyLo > 0 ? (r.hourlyLo + r.hourlyHi) / 2 : null; };
-  const paid = cur.map((a) => ({ a, h: payH(a) })).filter((x) => x.h !== null).sort((x, y) => x.h - y.h), noPay = cur.length - paid.length;
+  /* Per hour from any period (C.payLabel). Pay in another currency, and yearly job-code ranges above $100 an hour, are
+     left out of the figures and named in the last line, so one full-time salary range cannot become "Highest". */
+  const labelled = cur.map((a) => ({ a, L: C.payLabel(payOf(a)) }));
+  const paid = labelled.filter((x) => x.L && x.L.currency === 'USD' && !x.L.jobCode).map((x) => ({ a: x.a, h: x.L.mid })).sort((x, y) => x.h - y.h);
+  const jobCode = labelled.filter((x) => x.L && x.L.jobCode).length, otherCur = labelled.filter((x) => x.L && x.L.currency !== 'USD').length;
+  const noPay = labelled.filter((x) => !x.L).length;
   const hr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).toLocaleString('en-US') + '/hr';
   const mo = (v) => '≈ $' + (Math.round(v * C.HOURS_YEAR / 12 / 50) * 50).toLocaleString('en-US') + ' a month';
   let payCard = '';
@@ -140,7 +144,7 @@ R.insights = () => {
         const up = decided.filter((x) => x.h >= mid), dn = decided.filter((x) => x.h < mid), f = (L) => `${L.filter((x) => outcomeOf(x.a) === 'adv').length} of ${L.length}`;
         cmp = `Of those with a result, roles paying ${hr(mid)} or more moved forward ${f(up)} times; roles paying less, ${f(dn)}.`;
       } else cmp = `A higher- vs lower-pay comparison appears once ${PAY_MIN} applications with pay have a result (now ${decided.length}).`;
-      payCard = `<section class="panel ins-pay" aria-labelledby="insPayH"><h2 id="insPayH">Pay <small>per hour · ${paid.length} of ${c.n} sent list pay</small></h2>
+      payCard = `<section class="panel ins-pay" aria-labelledby="insPayH"><h2 id="insPayH">Pay <small>per hour · ${paid.length} of ${c.n} sent compared</small></h2>
         <div class="sm-grid pay-grid" role="list">
           <div role="listitem" class="sm-c"><span class="sm-k">Lowest</span><b class="mono">${hr(lo)}</b><small>${mo(lo)}</small></div>
           <div role="listitem" class="sm-c"><span class="sm-k">Middle</span><b class="mono">${hr(mid)}</b><small>half pay more, half less</small></div>
@@ -148,7 +152,7 @@ R.insights = () => {
         </div>
         ${paid.length >= 2 ? `<div class="funnel ins-funnel pay-bands" role="img" aria-label="${esc(bands.map((b) => `${b.l} an hour: ${b.n} sent, ${b.adv} moved forward`).join('; '))}">${brows}</div>
         <div class="legend"><span><i style="background:var(--st-applied)"></i>Sent</span><span><i style="background:var(--good)"></i>Moved forward</span></div>` : ''}
-        <p class="sm-take">${esc(cmp)}${noPay ? ` ${noPay} without listed pay ${noPay === 1 ? 'is' : 'are'} left out.` : ''}</p></section>`;
+        <p class="sm-take">${esc(cmp)}${[noPay ? `${noPay} without listed pay` : '', jobCode ? `${jobCode} with a yearly job-code range above $100/hr` : '', otherCur ? `${otherCur} paid in another currency` : ''].filter(Boolean).map((t, i, arr) => (i ? (i === arr.length - 1 ? ' and ' : ', ') : ' Left out: ') + t).join('')}${noPay || jobCode || otherCur ? '.' : ''} Every figure is per hour, converted from each posting’s own pay period.</p></section>`;
     }
   }
 

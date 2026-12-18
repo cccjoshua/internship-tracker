@@ -98,6 +98,16 @@ const CLOSE_REASONS = [['rejected', 'Rejected', 'They said no'], ['withdrawn', '
 
 /* Pay: what you entered, else the posting's pay as Claude read it (display only, never written back). */
 function payOf(a) { return (a && a.pay) || ((typeof kitOf === 'function' && kitOf(a)) || {}).pay || ''; }
+/* Pay as one figure per hour everywhere (DESIGN.md › Pay), with how the posting wrote it on hover. Text with no amount
+   ("Competitive") is shown as written. */
+function payHtml(text, src) {
+  const t = String(text || '').trim(); if (!t) return '';
+  const L = C.payLabel(t);
+  if (!L) return `<span class="pay" title="${esc(src || 'Pay as the posting states it')}">${esc(t.length > 40 ? t.slice(0, 39) + '…' : t)}</span>`;
+  const floor = +S.settings.minHourly || 0, low = floor > 0 && L.currency === 'USD' && !L.jobCode && L.hi < floor;
+  const tip = [`${src || 'From the posting'}: “${t}”`, L.note, low ? `Below the lowest you’d take ($${floor}/hr, Settings › Goals)` : ''].filter(Boolean).join(' · ');
+  return `<span class="pay${L.jobCode ? ' pay-jc' : ''}${low ? ' pay-low' : ''}" title="${esc(tip)}">${esc(L.short)}${low ? '<span class="vh"> (below your lowest)</span>' : ''}</span>`;
+}
 /* The salary guide's suggestion, shown as the Expected pay field's placeholder (the field itself stays yours). */
 function expectedHint(a) { try { const g = window.IATPay && window.IATPay.adviceFor(a); return g && g.basis === 'posting' ? `Posted: ${g.askText}` : 'e.g. $45/hr'; } catch (_) { return 'e.g. $45/hr'; } }
 /* A follow-up email for an application with no reply: short, specific, from your Profile. Copied, never sent. */

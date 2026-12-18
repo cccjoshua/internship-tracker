@@ -2,6 +2,16 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.5 · Pay you can compare, Settings you can find (Dec 18, 2026)
+
+**Pay, per hour everywhere.** Every posting's pay is converted to one hourly figure (2,080 work hours a year), wherever it shows: Listings, Applications (table and cards), the Dashboard's offers, Job facts and Insights. Hover a figure for the posting's own words.
+- Fix: bi-weekly pay was read as monthly (a $4,154 bi-weekly range showed about $24/hr; it is $51.92/hr). Bi-weekly, semi-monthly and daily pay now convert at their own rate, and when the posting names a different period than the analysis, the posting wins.
+- Yearly ranges above $100 an hour (a job-code band such as $266k–$442k, not an internship's pay) are marked and left out of Insights' Lowest / Middle / Highest, which no longer report $170/hr as your highest. Pay in another currency keeps its own symbol (CA$) and is left out of the comparison too. Insights says how many it left out, and why.
+- Expected salary (Apply step) answers per hour and shows where this job sits: a bar for its range, a dot for each of your other applications with pay, a dashed line at their middle, and a sentence with the same facts for VoiceOver.
+- New in Settings › Goals: the lowest pay you'd take, per hour. Pay below it is marked (↓) in Listings and Applications and drawn on the Expected salary chart. Nothing is hidden.
+
+**Settings, regrouped.** The Claude pane had become a catch-all. Now: Listings feed (sources, places, posting checks) · Scoring (skills, fit weights) · Goals · Notifications (new-listing alerts, the daily reminder, the calendar feed) · Claude (who writes, API key, models, usage) · Sponsorship data (DOL LCA and USCIS files) · Data check · Your data · Appearance.
+
 ## 1.4.1 · One click is enough (Dec 18, 2026)
 
 - Fix: with a preview open, a button outside it (such as Analyze 8 on a list group) needed two clicks. The preview closed as the mouse went down, the list widened under the pointer and the click missed. Beside the list (split view) the preview now stays open, as in Mail; as an overlay it closes after the button has done its job.

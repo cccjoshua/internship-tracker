@@ -318,9 +318,36 @@ const perHr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).to
 const perMo = (h) => '$' + (Math.round(h * C.HOURS_YEAR / 12 / 50) * 50).toLocaleString('en-US');
 /* The posting's pay converted to an hourly figure, for Job facts ("≈ $37.50–$54.81 an hour"). */
 function payHourlyNote(a) {
-  const r = C.payRangeOf(a); if (!r || r.unit === 'hour' || r.currency !== 'USD') return '';
-  return ` <span class="sub">≈ ${perHr(r.hourlyLo)}${r.hourlyHi - r.hourlyLo >= 0.5 ? '–' + perHr(r.hourlyHi) : ''} an hour</span>`;
+  const L = C.payLabel(C.payRangeOf(a)); if (!L || L.unit === 'hour') return '';
+  return ` <span class="sub">≈ ${esc(L.short.replace('/hr', ''))} an hour${L.jobCode ? ' · likely the full-time job code' : ''}</span>`;
 }
+/* Where this job's hourly range sits among the pay of your other applications (same currency; yearly job-code ranges
+   above $100 an hour left out). A bar for this job, a dot per application, a dashed line at their middle. Drawn only
+   with 3 or more to compare; the sentence under it says the same in words. */
+function payCompare(J, A) {
+  if (!(A.lo > 0)) return '';
+  const self = J.app ? J.app.id : '';
+  const others = I.S.apps.filter((a) => a.id !== self).map((a) => C.payLabel(payOf(a))).filter((L) => L && L.currency === (A.currency || 'USD') && !L.jobCode).map((L) => L.mid).sort((x, y) => x - y);
+  if (others.length < 3) return '';
+  const mid = others.length % 2 ? others[(others.length - 1) / 2] : (others[others.length / 2 - 1] + others[others.length / 2]) / 2;
+  const me = (A.lo + A.hi) / 2, below = others.filter((v) => v < me).length;
+  const floor = (A.currency || 'USD') === 'USD' ? +I.S.settings.minHourly || 0 : 0;
+  const lo0 = Math.min(A.lo, others[0], floor || Infinity), hi0 = Math.max(A.hi, others[others.length - 1], floor);
+  const step = [5, 10, 20, 25, 50].find((st) => (hi0 - lo0) / st <= 6) || 50, from = Math.floor(lo0 / step) * step, to = Math.ceil(hi0 / step) * step || from + step;
+  const x = (v) => ((v - from) / (to - from) * 100).toFixed(2) + '%';
+  const ticks = []; for (let v = from; v <= to + 0.01; v += step) ticks.push(v);
+  const sym = A.currency === 'CAD' ? 'CA$' : '$';
+  const svg = `<div class="pay-cmp" role="img" aria-label="${esc(`This job ${A.askText}. Your ${others.length} other applications with pay: middle ${sym}${perHrPlain(mid)} an hour; this job pays more than ${below} of them.`)}">
+    <div class="pc-track">${ticks.map((v) => `<i class="pc-grid" style="left:${x(v)}"></i>`).join('')}
+      ${others.map((v) => `<i class="pc-dot" style="left:${x(v)}"></i>`).join('')}
+      <i class="pc-mid" style="left:${x(mid)}"></i>${floor ? `<i class="pc-floor" style="left:${x(floor)}"></i>` : ''}
+      <i class="pc-me" style="left:${x(A.lo)};width:${A.single ? '0' : ((A.hi - A.lo) / (to - from) * 100).toFixed(2) + '%'}"></i></div>
+    <div class="pc-axis" aria-hidden="true">${ticks.map((v) => `<span style="left:${x(v)}">${sym}${v}</span>`).join('')}</div></div>`;
+  return `<figure class="pay-cmpw">${svg}
+    <figcaption class="legend"><span><i class="lg-me"></i>This job</span><span><i class="lg-dot"></i>Your other ${plural(others.length, 'application')} with pay</span><span><i class="lg-mid"></i>Their middle, ${sym}${perHrPlain(mid)}/hr</span>${floor ? `<span><i class="lg-floor"></i>Your lowest, $${perHrPlain(floor)}/hr</span>` : ''}</figcaption>
+    <p class="sub">${floor && A.hi < floor ? '<b>Below the lowest you’d take.</b> ' : ''}Pays more than ${below} of ${others.length}${below === others.length ? ' (the highest so far)' : below === 0 ? ' (the lowest so far)' : ''}. Every figure is per hour, converted from how each posting states its pay.</p></figure>`;
+}
+const perHrPlain = (v) => { const c = v >= 100 ? Math.round(v) : Math.round(v * 100) / 100; return Number.isInteger(c) ? String(c) : c.toFixed(2); };
 function payPanel(J) {
   const g = payFor(J); if (!g) return '';
   const A = g.adv, id = esc(encodeURIComponent(J.id));
@@ -334,8 +361,9 @@ function payPanel(J) {
   return `<section class="panel pay-panel" aria-labelledby="payH">${head}
     <div class="pay-head">
       <div class="pay-fig"><span class="pay-ask">${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${A.unit}</span></div>
-      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `${perHr(A.hi)} an hour · ≈ ${perMo(A.hi)} a month` : `${perHr(A.lo)}–${perHr(A.hi)} an hour · ≈ ${perMo(A.lo)}–${perMo(A.hi)} a month`}</span></div>
+      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `≈ ${perMo(A.hi)} a month` : `≈ ${perMo(A.lo)}–${perMo(A.hi)} a month`}${A.postedUnit && A.postedUnit !== 'hour' ? ' · converted from the posting’s pay' : ''}</span></div>
     </div>
+    ${payCompare(J, A)}
     <div class="pay-lines">${srcLine}</div>
     <div class="qa2">${A.answers.map(qaRow).join('')}</div>
     ${A.notes.length ? `<ul class="pay-why">${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>` : ''}

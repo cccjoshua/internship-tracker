@@ -272,6 +272,6 @@ function offerCompare() {
   return `<section class="panel offers"><h2>Offers <small>${plural(O.length, 'offer')} · side by side</small></h2>
     <div class="tscroll"><table class="calib offer-t"><thead><tr><th scope="col">Company · Role</th><th scope="col">Pay</th><th scope="col">Location</th><th scope="col">After the internship</th><th scope="col">Answer by</th></tr></thead>
     <tbody>${O.map((a) => `<tr data-open="${a.id}"><td class="co"><button type="button" data-open="${a.id}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}</span></td>
-      <td>${payOf(a) ? `<b>${esc(payOf(a))}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}${a.expectedPay ? `<span class="na-s">you asked ${esc(a.expectedPay)}</span>` : ''}</td>
+      <td>${payOf(a) ? `<b>${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}</b>${a.pay ? '' : '<span class="na-s">from the posting</span>'}` : `<button type="button" class="linkbtn" data-open="${a.id}">Add pay</button>`}${a.expectedPay ? `<span class="na-s">you asked ${esc(a.expectedPay)}</span>` : ''}</td>
       <td>${esc(a.location) || '<span class="na-s">—</span>'}</td><td>${path(a)}</td><td class="dt">${ans(a)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }

@@ -141,7 +141,7 @@ function visaCol(l) {
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
   const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
-    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Data check imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
@@ -194,7 +194,7 @@ function analyzeBar(items) {
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? `<span class="pay" title="Pay as the posting states it">${esc(kitOf(l).pay)}</span>` : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}

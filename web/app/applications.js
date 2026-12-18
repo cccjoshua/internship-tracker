@@ -46,7 +46,7 @@ function card(a) {
   const r = !CLOSED.includes(a.status) && upcomingRounds(a)[0];
   if (r) meta += `<span class="rd">◆ ${esc(r.kind)} · ${fmt(r.date)}${r.time ? ' ' + esc(r.time) : ''}</span>`;
   if (a.nextText) meta += `<span class="next">→ ${esc(a.nextText)}${a.nextDate ? ' · ' + fmt(a.nextDate) : ''}</span>`;
-  if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = `<span class="pay" title="${a.pay ? 'Pay you entered' : 'Pay as the posting states it'}">${esc(payOf(a))}</span>` + meta;
+  if (payOf(a) && ['interview', 'offer'].includes(a.status)) meta = payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting') + meta;
   return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
     <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${(() => { const sc = appScore(a); return sc ? ring(sc.n, sc.kind) : ''; })()}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
@@ -135,7 +135,7 @@ const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
   return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? `<span class="pay"> · ${esc(payOf(a))}</span>` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -215,7 +215,7 @@ function evidence(l) {
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No H-1B record found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
   const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
-  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Data check imports the Department of Labor’s newer H-1B filings."' : '';
+  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Sponsorship data imports the Department of Labor’s newer H-1B filings."' : '';
   return h || fl ? `<div class="ev"><span${stale}>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {

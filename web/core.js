@@ -42,6 +42,7 @@
     lowShare: 25,
     topScore: 75,
     minScore: 55,
+    minHourly: 0,             // lowest pay you'd take, per hour (0 = none): pay below it is flagged, never hidden
     followUpDays: 14,
     staleDays: 45,
     savedStaleDays: 7,
@@ -1202,12 +1203,19 @@
   /* ---------- Pay: read a posting's pay as numbers ----------
      Amounts are compared per hour (U.S. internships are paid hourly; 2,080 hours a year). */
   const HOURS_YEAR = 2080;
-  const PER_HOUR = { hour: 1, week: 1 / 40, month: 12 / HOURS_YEAR, year: 1 / HOURS_YEAR };
+  const PER_HOUR = { hour: 1, day: 1 / 8, week: 1 / 40, biweek: 1 / 80, semimonth: 24 / HOURS_YEAR, month: 12 / HOURS_YEAR, year: 1 / HOURS_YEAR };
   const CUR = { '$': 'USD', 'US$': 'USD', USD: 'USD', US: 'USD', 'C$': 'CAD', 'CA$': 'CAD', CAD: 'CAD', '€': 'EUR', EUR: 'EUR', '£': 'GBP', GBP: 'GBP' };
   const MONEY = /((?:USD|CAD|EUR|GBP|US)\s?)?((?:US|CA|C)?\$|€|£)?\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s?[kK]\b)?(\s?(?:USD|CAD|EUR|GBP)\b)?/g;
-  const unitWord = (s) => { const m = /\b(hour(?:ly)?|hr|h)\b|\/\s?(?:hr|h|hour)\b|\b(week(?:ly)?|wk)\b|\b(month(?:ly)?|mo)\b|\/\s?mo\b|\b(year(?:ly)?|yr|annual(?:ly)?|annum|salary)\b/i.exec(s || ''); if (!m) return ''; const w = m[0].toLowerCase(); return /h/.test(w[0] === '/' ? w.slice(1).trim()[0] : w[0]) ? 'hour' : /^w/.test(w) ? 'week' : /^(m|\/\s?mo)/.test(w) ? 'month' : 'year'; };
+  /* The pay period a posting names. Bi-weekly and semi-monthly come first so "biweekly" is never read as weekly or monthly. */
+  const unitWord = (s) => {
+    const m = /\b(bi-?weekly|every (?:two|2) weeks|fortnightly)\b|\b(semi-?monthly|twice (?:a|per) month)\b|\b(daily|per day)\b|\/\s?day\b|\b(hour(?:ly)?|hr|h)\b|\/\s?(?:hr|h|hour)\b|\b(week(?:ly)?|wk)\b|\b(month(?:ly)?|mo)\b|\/\s?mo\b|\b(year(?:ly)?|yr|annual(?:ly)?|annum|salary)\b/i.exec(s || '');
+    if (!m) return '';
+    if (m[1]) return 'biweek'; if (m[2]) return 'semimonth'; if (m[3] || /\/\s?day/i.test(m[0])) return 'day';
+    const w = m[0].toLowerCase();
+    return /h/.test(w[0] === '/' ? w.slice(1).trim()[0] : w[0]) ? 'hour' : /^w/.test(w) ? 'week' : /^(m|\/\s?mo)/.test(w) ? 'month' : 'year';
+  };
   const byMagnitude = (v) => v < 300 ? 'hour' : v < 1500 ? 'week' : v < 25000 ? 'month' : 'year';
-  const fits = (u, v) => u === 'hour' ? v < 400 : u === 'week' ? v >= 200 && v < 8000 : u === 'month' ? v >= 800 && v < 60000 : v >= 12000;
+  const fits = (u, v) => u === 'hour' ? v < 400 : u === 'day' ? v >= 40 && v < 3000 : u === 'week' ? v >= 200 && v < 8000 : u === 'biweek' ? v >= 400 && v < 16000 : u === 'semimonth' ? v >= 400 && v < 30000 : u === 'month' ? v >= 800 && v < 60000 : v >= 12000;
   const tierOf = (s) => [/\b(bachelor|undergrad|b\.?s\.?\b)/i.test(s) && 'Bachelor', /\b(master|m\.?s\.?\b|graduate|grad student)/i.test(s) && 'Master', /\b(ph\.?\s?d|doctoral)/i.test(s) && 'PhD'].filter(Boolean);
   /* "$32 – $55 Hourly", "$6,500 to $9,500 per month", "115,685.00 USD annually; Seattle: 100,640.00 USD annually" ->
      { lo, hi, unit, currency, hourlyLo, hourlyHi, groups: [{ lo, hi, unit, label, tier }] }, or null when no amount is stated. */
@@ -1240,15 +1248,16 @@
       const head = s.slice(prevEnd, a.start);
       const lo = Math.min(a.v, b ? b.v : a.v), hi = Math.max(a.v, b ? b.v : a.v);
       let unit = unitWord(tail) || unitWord(s.slice(Math.max(prevEnd, a.start - 25), a.start)) || unitWord(s);
-      if (!unit || !fits(unit, hi)) unit = byMagnitude(hi);
+      const named = !!unit && fits(unit, hi); // the posting names the period (else it is guessed from the amount)
+      if (!named) unit = byMagnitude(hi);
       const label = head.replace(/^[\s;,.)(]+|[\s:;,(-]+$/g, '').split(/[.;]\s/).pop().slice(-40).trim();
-      groups.push({ lo, hi, unit, cur: a.cur || last.cur || 'USD', label, tier: tierOf(head + ' ' + tail), end: last.end });
+      groups.push({ lo, hi, unit, named, cur: a.cur || last.cur || 'USD', label, tier: tierOf(head + ' ' + tail), end: last.end });
     }
     const cur = groups[0].cur, same = groups.filter((g) => g.cur === cur);
     const units = [...new Set(same.map((g) => g.unit))];
     const hourly = same.map((g) => [g.lo * PER_HOUR[g.unit], g.hi * PER_HOUR[g.unit]]);
     const r2 = (x) => Math.round(x * 100) / 100;
-    return { lo: Math.min(...same.map((g) => g.lo)), hi: Math.max(...same.map((g) => g.hi)), unit: units.length === 1 ? units[0] : 'hour', currency: cur,
+    return { lo: Math.min(...same.map((g) => g.lo)), hi: Math.max(...same.map((g) => g.hi)), unit: units.length === 1 ? units[0] : 'hour', currency: cur, named: same.every((g) => g.named),
       hourlyLo: r2(Math.min(...hourly.map((h) => h[0]))), hourlyHi: r2(Math.max(...hourly.map((h) => h[1]))),
       groups: same.map((g) => ({ lo: g.lo, hi: g.hi, unit: g.unit, label: g.label, tier: g.tier, hourlyLo: r2(g.lo * PER_HOUR[g.unit]), hourlyHi: r2(g.hi * PER_HOUR[g.unit]) })) };
   }
@@ -1256,6 +1265,9 @@
   function payRangeOf(analysis) {
     const a = analysis || {}, r = a.payRange;
     const parsed = parsePay(a.pay);
+    /* When the posting's own words name a pay period that differs from the analysis ("$4,153 biweekly" read as a month),
+       the words win: a wrong period changes the hourly figure by a factor of two or more. */
+    if (r && parsed && parsed.named && parsed.unit !== r.unit && r.min > 0) return Object.assign(parsed, { from: 'text' });
     if (r && typeof r === 'object' && r.min > 0 && PER_HOUR[r.unit]) {
       const hi = r.max > 0 ? Math.max(r.min, r.max) : r.min, k = PER_HOUR[r.unit], r2 = (x) => Math.round(x * 100) / 100;
       return { lo: r.min, hi, unit: r.unit, currency: (r.currency || 'USD').toUpperCase(), hourlyLo: r2(r.min * k), hourlyHi: r2(hi * k),
@@ -1264,6 +1276,23 @@
     return parsed ? Object.assign(parsed, { from: 'text' }) : null;
   }
   const money = (v, unit) => { const n = unit === 'hour' ? (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2) : Math.round(v); return '$' + n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 }); };
+  const SYM = { USD: '$', CAD: 'CA$', EUR: '€', GBP: '£' };
+  /* Dollars and cents as posted after conversion: $40, $37.50, $51.92 (whole dollars from $100 up). */
+  const perHourText = (v) => { const c = v >= 100 ? Math.round(v) : Math.round(v * 100) / 100; return Number.isInteger(c) ? c.toLocaleString('en-US') : c.toFixed(2); };
+  const UNIT_WORD = { hour: 'per hour', day: 'per day', week: 'per week', biweek: 'every two weeks', semimonth: 'twice a month', month: 'per month', year: 'per year' };
+  /* One way to show any pay: per hour, in its own currency ("$52–$58/hr", "CA$29–$69/hr"), with how it was posted for a
+     tooltip. A yearly range above $100 an hour is flagged: it is usually the full-time job code's range, not the
+     internship's. Null when the text states no amount. */
+  function payLabel(textOrRange) {
+    const r = typeof textOrRange === 'string' ? parsePay(textOrRange) : textOrRange;
+    if (!r || !(r.hourlyLo > 0)) return null;
+    const sym = SYM[r.currency] || (r.currency ? r.currency + ' ' : '$'), lo = r.hourlyLo, hi = Math.max(r.hourlyLo, r.hourlyHi);
+    const single = hi - lo < 0.5, short = single ? `${sym}${perHourText(hi)}/hr` : `${sym}${perHourText(lo)}–${sym}${perHourText(hi)}/hr`;
+    const jobCode = r.unit === 'year' && hi > 100;
+    const posted = r.unit === 'hour' ? '' : `posted ${UNIT_WORD[r.unit] || r.unit}`;
+    return { short, lo, hi, mid: (lo + hi) / 2, currency: r.currency || 'USD', unit: r.unit, single, jobCode, posted,
+      note: [posted, r.named === false && r.unit !== 'hour' ? 'period not stated, read from the amount' : '', jobCode ? 'a yearly range this high is usually the full-time job code, not the internship' : ''].filter(Boolean).join(' · ') };
+  }
   /* What to write in an "Expected salary" box. Only the posting's own pay is used: when the posting states none, the
      answer stays "flexible" and no number is suggested. A posting that sets a separate range for your degree level uses
      that one. Returns { basis: 'posting' | 'none', label, lo, hi, unit, single, tier, askText, answers[], notes[] }. */
@@ -1273,19 +1302,20 @@
     const flexible = 'Flexible; I am open to the standard rate for this internship.';
     if (!posted) return { basis: 'none', label: 'The posting states no pay', lo: null, hi: null, unit: 'hour', single: false, tier: '', askText: '', answers: [{ k: 'Expected salary (text box)', v: flexible }], notes: [] };
     const g = deg && (posted.groups || []).find((x) => (x.tier || []).includes(deg) && (x.tier || []).length < 3);
-    const src = g || posted, unit = src.unit === 'week' ? 'hour' : src.unit;
-    const lo = g ? g.lo : posted.lo, hi = g ? g.hi : posted.hi;
-    const loU = unit === src.unit ? lo : src.hourlyLo !== undefined ? src.hourlyLo : posted.hourlyLo;
-    const hiU = unit === src.unit ? hi : src.hourlyHi !== undefined ? src.hourlyHi : posted.hourlyHi;
-    const single = hiU - loU < 0.5, per = { hour: 'hr', month: 'mo', year: 'yr' }[unit] || unit;
-    const askText = single ? `${money(hiU, unit)}/${per}` : `${money(loU, unit)}–${money(hiU, unit)}/${per}`;
-    const answers = [{ k: `Expected pay (number, per ${unit})`, v: String(+(single ? hiU : loU).toFixed(2)) + (single ? '' : `–${+hiU.toFixed(2)}`) },
-      { k: 'Expected salary (text box)', v: single ? `${money(hiU, unit)} per ${unit}, the posted rate. I am flexible and open to discussing the full offer.`
-        : `Within the posted range of ${money(loU, unit)}–${money(hiU, unit)} per ${unit}. I am flexible and open to discussing the full offer.` }];
+    /* Every answer is per hour, whatever period the posting uses, so all jobs compare in one unit; the posting's own
+       wording stays visible beside it. */
+    const unit = 'hour', loU = g ? g.hourlyLo : posted.hourlyLo, hiU = g ? g.hourlyHi : posted.hourlyHi;
+    const sym = SYM[posted.currency] || '$', m = (v) => sym + perHourText(v);
+    const single = hiU - loU < 0.5;
+    const askText = single ? `${m(hiU)}/hr` : `${m(loU)}–${m(hiU)}/hr`;
+    const answers = [{ k: 'Expected pay (number, per hour)', v: String(+(single ? hiU : loU).toFixed(2)) + (single ? '' : `–${+hiU.toFixed(2)}`) },
+      { k: 'Expected salary (text box)', v: single ? `${m(hiU)} per hour, the posted rate. I am flexible and open to discussing the full offer.`
+        : `Within the posted range of ${m(loU)}–${m(hiU)} per hour. I am flexible and open to discussing the full offer.` }];
     const notes = [];
-    if (unit === 'year') notes.push('The posting states a yearly salary; it may describe the job code rather than the internship.');
+    if (posted.unit === 'year') notes.push('The posting states a yearly salary; it may describe the job code rather than the internship.');
+    if (posted.unit !== 'hour') notes.push(`Converted to an hourly rate from the posting's pay ${UNIT_WORD[posted.unit] || ''} (${HOURS_YEAR} working hours a year).`);
     if (posted.hourlyHi > 100) notes.push('Over $100 an hour is unusual for an internship; check that this range is for the internship.');
-    return { basis: 'posting', label: g ? `From the posting, ${deg}'s rate` : 'From the posting', lo: g ? g.hourlyLo : posted.hourlyLo, hi: g ? g.hourlyHi : posted.hourlyHi, unit, single, tier: g ? deg : '', askText, answers, notes };
+    return { basis: 'posting', label: g ? `From the posting, ${deg}'s rate` : 'From the posting', lo: loU, hi: hiU, unit, postedUnit: posted.unit, currency: posted.currency || 'USD', single, tier: g ? deg : '', askText, answers, notes };
   }
   /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
   function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
@@ -1293,5 +1323,5 @@
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
-    parsePay, payRangeOf, payAdvice, minHourlyOf, HOURS_YEAR };
+    parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
 });

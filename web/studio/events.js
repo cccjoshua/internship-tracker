@@ -127,7 +127,7 @@ document.addEventListener('click', async (e) => {
       if (k === 'cccheck') { ai.disabled = true; AI.status = await api('POST', 'api/ai/claude-check', {}); I.render(); return I.toast(ccOK() ? 'Claude Code is ready with your Claude plan' : 'Claude Code is not ready yet'); }
       if (k === 'h1bpick') { const fi = $('#h1bFile'); fi.value = ''; return fi.click(); }
       if ((k === 'lcapick' || k === 'h1bpick') && IMP.kind) return I.toast('An import is already running. Wait for it to finish.');
-      if (k === 'lcapick') { const fi = $('#lcaFile'); if (!fi) { location.hash = '#settings/claude'; return; } fi.value = ''; return fi.click(); }
+      if (k === 'lcapick') { const fi = $('#lcaFile'); if (!fi) { location.hash = '#settings/sponsor'; return; } fi.value = ''; return fi.click(); }
       if (k === 'verify') { ai.disabled = true; const r = await api('POST', 'api/ai/verify', {}); const want = Object.values(AI.status.config.models); const miss = want.filter((m) => !r.models.includes(m)); return I.toast(miss.length ? `Key works, but these models are not available to it: ${miss.join(', ')}` : `Key works · ${r.models.length} models available`); }
     } catch (err) { I.toast(err.message); } finally { ai.disabled = false; }
   }

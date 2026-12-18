@@ -93,7 +93,6 @@ function rSettings() {
   const c = st.config, u = st.usage, budget = c.monthlyBudget, pct = budget ? Math.min(100, u.spend / budget * 100) : 0;
   const models = Object.keys(st.prices);
   const sel = (task) => { const cur = c.models[task]; const all = models.includes(cur) ? models : [...models, cur]; return `<select data-ai-model="${task}">${all.map((m) => { const p = st.prices[m]; return `<option value="${m}" ${m === cur ? 'selected' : ''}>${esc(st.modelLabels[m] || m)}${p ? ` · $${p[0]} in / $${p[1]} out per M` : ''}</option>`; }).join('')}</select>`; };
-  const fw = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {});
   const cc = st.claudeCode || {}, ok = ccOK();
   const ccLine = !cc.found ? `<span class="chip v-no">Not installed</span><span class="sub">Install Claude Code, then sign in with your Pro account, to write resumes and letters on your plan.</span>`
     : !cc.loggedIn ? `<span class="chip v-no">Not signed in</span><span class="sub">Open Terminal, run <span class="kbd">claude</span> and sign in with your Claude Pro account.</span>`
@@ -101,8 +100,7 @@ function rSettings() {
         : `<span class="chip v-yes">Ready</span><span class="sub">Claude Code ${esc(cc.version)} · ${esc(cc.method)}</span>`;
   const PROV = [['analyze', 'Job analysis', 'API recommended: ~$0.001, fast, guaranteed format'], ['tailor', 'Resume tailoring', 'Pro saves ~$0.04 each'], ['cover', 'Cover letters', 'Pro saves ~$0.03 each'], ['rewrite', 'Bullet and paragraph rewrites', 'API recommended: under $0.001 and faster']];
   const provSel = (k) => `<select data-ai-prov="${k}" aria-label="Who runs ${esc(k)}"><option value="api" ${c.providers[k] !== 'pro' ? 'selected' : ''}>Claude API · billed per token</option><option value="pro" ${c.providers[k] === 'pro' ? 'selected' : ''}>Claude Pro · via Claude Code, no API cost</option></select>`;
-  const h = st.h1b || {}, ch = st.changes || {}, hc = importControls('h1b', 'Import a USCIS file…', 'ghost');
-  return `<section class="panel" id="s-claude"><h2>Claude <small>who writes, API key, models, usage and data sources</small></h2>
+  return `<section class="panel" id="s-claude"><h2>Claude <small>who writes, API key, models and usage</small></h2>
     <div class="field"><span>Claude Pro through Claude Code</span><div class="row">${ccLine}<button class="btn sm ghost" type="button" data-ai="cccheck">Check again</button></div>
       <span class="hint">Runs on this Mac with your own Pro plan: no API charges, but it shares your Pro usage limits with claude.ai and takes about a minute. For your own use only.</span></div>
     <div class="field"><span>Who runs each task</span><div class="prov">${PROV.map(([k, l, hint]) => `<label class="field"><span>${l} <span class="hint">${hint}</span></span>${provSel(k)}</label>`).join('')}</div>
@@ -122,13 +120,33 @@ function rSettings() {
       <div class="share"><span class="prog ${pct >= 90 ? '' : 'done'}"><span style="width:${pct}%"></span></span>${money(u.spend)} of ${budget ? money(budget) : 'no limit'}</div>
       <table class="calib" tabindex="0"><thead><tr><th>Task</th><th>Calls</th><th>Via Pro</th><th>Input</th><th>Cached</th><th>Output</th><th>API cost</th><th>Saved by Pro</th></tr></thead><tbody>${Object.entries(u.byTask).map(([k, b]) => `<tr><td>${esc(st.taskLabels[k] || k)}</td><td class="n">${b.calls}</td><td class="n">${b.proCalls || 0}</td><td class="n">${(b.in + b.cacheWrite).toLocaleString('en-US')}</td><td class="n">${b.cacheRead.toLocaleString('en-US')}</td><td class="n">${b.out.toLocaleString('en-US')}</td><td class="n">${money(b.cost)}</td><td class="n">${b.saved ? money(b.saved) : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No calls yet this month.</td></tr>'}</tbody></table>
       ${u.recent.length ? `<details class="why"><summary>Last ${u.recent.length} calls · ${money(u.allTime)} all time</summary><ul class="snaps">${u.recent.map((r) => `<li><span class="mono">${esc(r.at.slice(5, 16).replace('T', ' '))}</span><span>${esc(st.taskLabels[r.task] || r.task)} · ${esc(r.target)}</span><span class="mono" style="margin-left:auto">${money(r.cost)}</span></li>`).join('')}</ul></details>` : ''}</div>
+    <p class="empty">How tokens are saved: analysis uses the cheapest model on boilerplate-trimmed text and is cached per job; tailoring caches your profile (re-tailoring within 5 minutes reads it at a tenth of the price) and only sends confirmed points; rewrites send one bullet and its source facts; match and keyword scores run here without any call.</p></section>`;
+}
+
+/* ---------- settings: data the scores rely on, each in the pane about what it affects ---------- */
+/* Sponsorship data: DOL filings (current) and USCIS approvals (past), the two records behind every H-1B count. */
+function sponsorPanel() {
+  const st = AI.status;
+  if (!st) return `<section class="panel" id="s-sponsor"><h2>Sponsorship data</h2><p class="empty">Start the local server (python3 server.py) to import sponsorship data.</p></section>`;
+  const h = st.h1b || {}, hc = importControls('h1b', 'Import a USCIS file…', 'ghost');
+  return `<section class="panel" id="s-sponsor"><h2>Sponsorship data <small>the records behind every “H-1B filings” and “H-1B approvals” count</small></h2>
+    <p class="sub">Two public records show whether an employer has sponsored software and data roles. Listing scores use the stronger of the two; neither is a promise for your role. Nothing here is downloaded on its own: import a new file when one is published (Data check tells you when yours is out of date).</p>
     ${lcaField(st.lca || {})}
     <div class="field"><span>USCIS H-1B approvals <span class="hint">past outcomes; the stronger of the two records counts in listing scores</span></span>
       <div class="row"><span class="chip ${h.label && h.label !== 'FY2023' ? 'v-yes' : 'tag'}">${esc(h.label || 'FY2023')}</span><span class="sub">${h.employers ? `${Number(h.employers).toLocaleString('en-US')} employers · imported ${esc((h.importedAt || '').slice(0, 10))}` : 'USCIS archive file: the last year USCIS published as a file'}</span>
         ${hc.btn}<input type="file" id="h1bFile" accept=".csv,.xlsx,.txt,text/csv" hidden></div>${hc.msg}
       <span class="hint">USCIS has not published an employer file after FY2023. If the <a href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer">Employer Data Hub</a> offers a newer year as a full download (all employers, Excel or CSV), import it here.</span></div>
-    <div class="field"><span>Posting change checks <span class="hint">free · once a day, analyzed postings are re-read (no Claude call)</span></span>
-      <span class="sub">${ch.lastRun ? `Last run ${esc(ch.lastRun)}: ${ch.checked} read, ${ch.changed} changed, ${ch.closed} closed.` : 'Runs after the next listings refresh.'}</span></div>
-    <div class="field"><span>Fit score weights ${I.eff(true)} <span class="hint">relative; the job page’s match breakdown</span></span><div class="weights" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr) 70px);max-width:720px">${C.FIT_KEYS.map((k) => `<label for="fw-${k}">${C.FIT_LABEL[k]}</label><input id="fw-${k}" type="number" min="0" max="100" step="5" data-fitw="${k}" value="${fw[k]}">`).join('')}</div></div>
-    <p class="empty">How tokens are saved: analysis uses the cheapest model on boilerplate-trimmed text and is cached per job; tailoring caches your profile (re-tailoring within 5 minutes reads it at a tenth of the price) and only sends confirmed points; rewrites send one bullet and its source facts; match and keyword scores run here without any call.</p></section>`;
+  </section>`;
+}
+/* Listings feed › Posting change checks (no Claude call) */
+function postingChecksField() {
+  const st = AI.status; if (!st) return '';
+  const ch = st.changes || {};
+  return `<div class="field"><span>Posting change checks <span class="hint">free · once a day, analyzed postings are re-read (no Claude call)</span></span>
+      <span class="sub">${ch.lastRun ? `Last run ${esc(ch.lastRun)}: ${ch.checked} read, ${ch.changed} changed, ${ch.closed} closed.` : 'Runs after the next listings refresh.'}</span></div>`;
+}
+/* Scoring › Fit score weights (the job page’s match breakdown) */
+function fitWeightsField() {
+  const fw = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {});
+  return `<div class="field"><span>Fit score weights ${I.eff(true)} <span class="hint">relative; the job page’s match breakdown</span></span><div class="weights" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr) 70px);max-width:720px">${C.FIT_KEYS.map((k) => `<label for="fw-${k}">${C.FIT_LABEL[k]}</label><input id="fw-${k}" type="number" min="0" max="100" step="5" data-fitw="${k}" value="${fw[k]}">`).join('')}</div></div>`;
 }

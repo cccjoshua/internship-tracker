@@ -38,7 +38,7 @@ const ccOK = () => { const c = AI.status && AI.status.claudeCode; return !!(c &&
 const ready = (task) => !!(AI.status && AI.status.stub) || (prov(task) === 'pro' ? (ccOK() || (AI.status.config.fallback && aiReady())) : aiReady());
 const usesPro = (task) => prov(task) === 'pro' && ccOK();
 function costLabel(task, e) { return usesPro(task) ? `${esc(modelName(task))} · Claude Pro · no API cost` : `${esc(modelName(task))} · ≈ ${money(e)}`; }
-const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed in with your Claude plan (Settings › Claude API)' : 'Add an API key in Settings › Claude API';
+const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed in with your Claude plan (Settings › Claude)' : 'Add an API key in Settings › Claude';
 /* Toast text for a finished call: what it cost, or that Claude Pro did it. */
 function usedText(u) {
   if (!u) return '';

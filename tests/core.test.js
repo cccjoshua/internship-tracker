@@ -513,6 +513,36 @@ test('parsePay reads the pay formats postings use, per hour', () => {
   assert.deepEqual(C.parsePay("$29 to $49 per hour for master's and Ph.D positions").groups[0].tier, ['Master', 'PhD']);
 });
 
+test('pay periods: bi-weekly, semi-monthly and daily convert at their own rate, never as weekly or monthly', () => {
+  const h = (t) => { const r = C.parsePay(t); return [r.hourlyLo, r.hourlyHi, r.unit]; };
+  assert.deepEqual(h('$4153.85-$4615.38 biweekly; pay zone varies by work location'), [51.92, 57.69, 'biweek']);
+  assert.deepEqual(h('$3,200 every two weeks'), [40, 40, 'biweek']);
+  assert.deepEqual(h('$2,500 semi-monthly'), [28.85, 28.85, 'semimonth']);
+  assert.deepEqual(h('$300 per day'), [37.5, 37.5, 'day']);
+  assert.deepEqual(h('$62.00/hour, paid biweekly'), [62, 62, 'hour']);
+});
+
+test('payLabel: one hourly figure for any period, currency kept, job-code ranges flagged', () => {
+  assert.equal(C.payLabel('$6,500 to $9,500 per month').short, '$37.50–$54.81/hr');
+  assert.equal(C.payLabel('$45/hour - $49/hour').short, '$45–$49/hr');
+  assert.equal(C.payLabel('29 CAD – 69 CAD per hour').short, 'CA$29–CA$69/hr');
+  assert.ok(C.payLabel('The range for this role is $266,000.00 - $442,000.00.').jobCode);
+  assert.ok(!C.payLabel('$90,000 to $120,000 annual base pay').jobCode);
+  assert.equal(C.payLabel('Competitive compensation'), null);
+});
+
+test('payRangeOf: when the posting names a period the analysis got wrong, the posting wins', () => {
+  const r = C.payRangeOf({ pay: '$4153.85-$4615.38 biweekly', payRange: { min: 4153.85, max: 4615.38, unit: 'month', currency: 'USD', tier: '' } });
+  assert.deepEqual([r.hourlyLo, r.hourlyHi, r.from], [51.92, 57.69, 'text']);
+});
+
+test('payAdvice answers per hour whatever the posting\'s period', () => {
+  const a = C.payAdvice({ posting: C.parsePay('$6,500 to $9,500 per month'), background: {} });
+  assert.equal(a.askText, '$37.50–$54.81/hr');
+  assert.equal(a.unit, 'hour'); assert.equal(a.postedUnit, 'month');
+  assert.match(a.answers[1].v, /per hour/);
+});
+
 test('payRangeOf prefers the analysis numbers and falls back to the text', () => {
   assert.deepEqual([C.payRangeOf({ pay: 'x', payRange: { min: 6500, max: 9500, unit: 'month', currency: 'USD', tier: '' } }).hourlyHi], [54.81]);
   assert.equal(C.payRangeOf({ pay: '$40 per hour', payRange: { min: null, max: null, unit: '', currency: '', tier: '' } }).hourlyLo, 40);
