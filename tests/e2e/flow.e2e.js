@@ -143,8 +143,9 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator(`[data-jb="${fmt}"]`).click()]);
     assert.ok(dl.suggestedFilename().endsWith('.' + fmt), dl.suggestedFilename());
   }
-  await p.waitForTimeout(800);
-  const doc = (await api(p, 'api/job?key=' + encodeURIComponent(await keyOf(appId)))).resume;
+  /* The export is recorded by a save after the download starts: wait for it (up to 5 s) instead of a fixed pause. */
+  let doc;
+  for (let t = 0; t < 25; t++) { doc = (await api(p, 'api/job?key=' + encodeURIComponent(await keyOf(appId)))).resume; if (doc.state.exported && (doc.state.exportedFormats || []).length === 2) break; await p.waitForTimeout(200); }
   assert.equal(doc.state.exported, true); assert.deepEqual(doc.state.exportedFormats, ['docx', 'pdf']); assert.equal(doc.state.reviewed, true);
   step('exported .docx and .pdf; reviewed + exported recorded for this exact content');
 
