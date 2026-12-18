@@ -101,6 +101,9 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.req("GET", path)[0], 404, path)
         _, headers, _ = self.req("GET", "/")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertIn("script-src 'self';", headers["Content-Security-Policy"])
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
 
     def test_migration_moves_listings_out(self):
         old = {"rev": 7, "apps": [{"id": "a1", "company": "A", "status": "saved", "liveAt": "2026-10-27"}],

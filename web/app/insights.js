@@ -49,8 +49,8 @@ const RATE_MIN_N = 10;
 /* A typical reply time needs at least this many replies; with fewer, one fast or slow reply is the whole answer. */
 const MED_MIN_N = 5;
 /* ---------- Insights page ----------
-   Four cards, in the order a person asks: where do I stand, am I keeping pace, where do applications stop, what is
-   waiting. Every outcome has one name and one color everywhere: Moved forward (green), Rejected (dark slate),
+   Five cards, in the order a person asks: where do I stand, am I keeping pace, where do applications stop, what do
+   they pay, what is waiting. Every outcome has one name and one color everywhere: Moved forward (green), Rejected (dark slate),
    No reply (gray), Waiting (hatched: not a result yet). Rates appear only from RATE_MIN_N applications with a result. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
@@ -65,9 +65,12 @@ R.insights = () => {
   /* Where applications stop: each stage from the one before; the biggest drop (from a stage with 3+) is named once. */
   const st = [['Sent', c.n, 'var(--st-applied)'], ['Assessment', c.adv, 'var(--st-oa)'], ['Interview', c.iv, 'var(--st-interview)'], ['Offer', c.off, 'var(--st-offer)']];
   let worst = null;
-  st.forEach(([l, v], i) => { if (!i) return; const pr = st[i - 1][1]; if (pr >= 3) { const r = v / pr; if (!worst || r < worst.r) worst = { r, a: st[i - 1][0], b: l }; } });
-  const advice = (w) => !w ? '' : w.a === 'Sent' ? 'Most applications stop at the resume screen: aim at stronger fits, use the posting’s required skills, apply in the first week and look for referrals.'
-    : w.a === 'Assessment' ? 'Most stop at the assessment: practice timed problems for your tracks.' : 'Most stop at the interview: a mock interview for your track may help.';
+  st.forEach(([l, v], i) => { if (!i) return; const pr = st[i - 1][1]; if (pr >= 3) { const r = v / pr; if (!worst || r < worst.r) worst = { r, a: st[i - 1][0], b: l, from: pr, on: v }; } });
+  /* One sentence from the user's own numbers, then the one thing that helps most at that step. */
+  const advice = (w) => { if (!w) return ''; const k = `${w.from - w.on} of ${w.from}`;
+    return w.a === 'Sent' ? `${k} applications have not moved past the resume screen yet. Matching the posting’s required skills and applying in the first week help most here.`
+      : w.a === 'Assessment' ? `${k} assessments did not lead to an interview. Timed practice for your tracks helps most here.`
+      : `${k} interviews did not lead to an offer. A mock interview for your track helps most here.`; };
 
   /* 1. Summary: four numbers that add up to the applications sent, and one line on what to do. */
   const cell = (o, n, l, sub) => `<div role="listitem" class="sm-c"><span class="sm-k"><i style="background:${col[o] || 'var(--st-applied)'}" aria-hidden="true"></i>${l}</span><b class="mono">${n}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -76,7 +79,7 @@ R.insights = () => {
     : worst && worst.r < 1 && c.dec >= 3 ? advice(worst)
     : !c.dec ? `Results start to arrive about ${MATURE} days after you apply.`
     : !rated ? `Rates appear once ${RATE_MIN_N} applications have a result (now ${c.dec}).`
-    : c.adv ? `${pct0(c.advR)} of applications with a result moved forward.` : 'None has moved forward yet: aim at stronger fits and look for referrals.';
+    : c.adv ? `${pct0(c.advR)} of applications with a result moved forward.` : `None of the ${c.dec} with a result has moved forward yet.`;
   const reply = c.nWaits >= MED_MIN_N && c.med !== null ? ` Replies usually come within ${Math.round(c.med)} days.` : '';
   const summary = `<section class="panel ins-sum" aria-labelledby="insSumH"><h2 id="insSumH">Where you stand <small>${label.toLowerCase()}${p ? ` · ${c.n - p.n === 0 ? 'same as the ' + k + ' days before' : `${Math.abs(c.n - p.n)} ${c.n > p.n ? 'more' : 'fewer'} than the ${k} days before`}` : ''}</small></h2>
     <div class="sm-grid" role="list">
@@ -114,6 +117,41 @@ R.insights = () => {
   const funnel = c.n && st.slice(1).some(([, v]) => v) ? `<section class="panel"><h2>Where applications stop <small>each step as a share of the step before</small></h2>
     <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} do not move on${c.early && worst.a === 'Sent' ? `, with ${c.early} still waiting` : ''}.</p>` : ''}</section>` : '';
 
+  /* 4. Pay: what the sent applications pay, per hour, from the pay you entered or the posting. A range counts at its
+     middle. Pay bands come first; a higher- vs lower-pay comparison appears only once enough of them have a result. */
+  const payH = (a) => { const r = C.parsePay(payOf(a)); return r && r.hourlyLo > 0 ? (r.hourlyLo + r.hourlyHi) / 2 : null; };
+  const paid = cur.map((a) => ({ a, h: payH(a) })).filter((x) => x.h !== null).sort((x, y) => x.h - y.h), noPay = cur.length - paid.length;
+  const hr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).toLocaleString('en-US') + '/hr';
+  const mo = (v) => '≈ $' + (Math.round(v * C.HOURS_YEAR / 12 / 50) * 50).toLocaleString('en-US') + ' a month';
+  let payCard = '';
+  if (c.n) {
+    if (!paid.length) payCard = `<section class="panel ins-pay"><h2>Pay <small>per hour · applications sent</small></h2><p class="empty">None of the applications sent in this period lists pay. Add it in Edit application, or analyze the posting, to see the range you apply to.</p></section>`;
+    else {
+      const hs = paid.map((x) => x.h), lo = hs[0], hi = hs[hs.length - 1], mid = median(hs);
+      let step = [5, 10, 15, 20, 25, 50].find((s2) => Math.ceil(hi / s2) - Math.floor(lo / s2) <= 5) || 50;
+      const b0 = Math.floor(lo / step) * step, nb = Math.max(1, Math.ceil((hi + 0.01 - b0) / step));
+      const bands = Array.from({ length: nb }, (_, i) => { const f = b0 + i * step, t = f + step, inB = paid.filter((x) => x.h >= f && (x.h < t || (i === nb - 1 && x.h <= t)));
+        return { l: `$${f}–${t}`, n: inB.length, adv: inB.filter((x) => outcomeOf(x.a) === 'adv').length }; });
+      const bmax = Math.max(1, ...bands.map((b) => b.n));
+      const brows = bands.map((b) => `<div class="frow${b.n ? '' : ' zero'}"><span>${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${b.n / bmax * 100}%;background:var(--st-applied)"></span>${b.adv ? `<span class="fadv" style="width:${b.adv / bmax * 100}%"></span>` : ''}` : ''}</div><span class="num"><b>${b.n}</b>${b.adv ? ` · ${b.adv} moved forward` : ''}</span></div>`).join('');
+      const decided = paid.filter((x) => outcomeOf(x.a) !== 'early'), PAY_MIN = 6;
+      let cmp;
+      if (decided.length >= PAY_MIN) {
+        const up = decided.filter((x) => x.h >= mid), dn = decided.filter((x) => x.h < mid), f = (L) => `${L.filter((x) => outcomeOf(x.a) === 'adv').length} of ${L.length}`;
+        cmp = `Of those with a result, roles paying ${hr(mid)} or more moved forward ${f(up)} times; roles paying less, ${f(dn)}.`;
+      } else cmp = `A higher- vs lower-pay comparison appears once ${PAY_MIN} applications with pay have a result (now ${decided.length}).`;
+      payCard = `<section class="panel ins-pay" aria-labelledby="insPayH"><h2 id="insPayH">Pay <small>per hour · ${paid.length} of ${c.n} sent list pay</small></h2>
+        <div class="sm-grid pay-grid" role="list">
+          <div role="listitem" class="sm-c"><span class="sm-k">Lowest</span><b class="mono">${hr(lo)}</b><small>${mo(lo)}</small></div>
+          <div role="listitem" class="sm-c"><span class="sm-k">Middle</span><b class="mono">${hr(mid)}</b><small>half pay more, half less</small></div>
+          <div role="listitem" class="sm-c"><span class="sm-k">Highest</span><b class="mono">${hr(hi)}</b><small>${mo(hi)}</small></div>
+        </div>
+        ${paid.length >= 2 ? `<div class="funnel ins-funnel pay-bands" role="img" aria-label="${esc(bands.map((b) => `${b.l} an hour: ${b.n} sent, ${b.adv} moved forward`).join('; '))}">${brows}</div>
+        <div class="legend"><span><i style="background:var(--st-applied)"></i>Sent</span><span><i style="background:var(--good)"></i>Moved forward</span></div>` : ''}
+        <p class="sm-take">${esc(cmp)}${noPay ? ` ${noPay} without listed pay ${noPay === 1 ? 'is' : 'are'} left out.` : ''}</p></section>`;
+    }
+  }
+
   /* 4. Waiting for a reply, by age, cut at your own follow-up and close marks. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
   const ql = quietLimit(), fuD = Math.min(fu, ql - 1);
@@ -131,6 +169,7 @@ R.insights = () => {
     ${summary}
     ${activity}
     ${funnel}
+    ${payCard}
     ${waiting}
     <details class="panel ins-about"><summary><h2>About these numbers <small>definitions, data gaps and the raw data</small></h2></summary>
       <div class="ins-about-b">

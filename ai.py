@@ -1126,7 +1126,7 @@ def tailor(meta, profile, track, lead_with="", instructions="", rules_extra=None
     a = rec.get("analysis") or {}
     c = config()
     kw = ", ".join(f"{k['term']}{'*' * int(k.get('importance') or 1)}" for k in a.get("keywords") or [])
-    job = [f"# TARGET JOB", f"Company: {rec.get('company') or meta.get('company')}", f"Role: {rec.get('role') or meta.get('role')}",
+    job = ["# TARGET JOB", f"Company: {rec.get('company') or meta.get('company')}", f"Role: {rec.get('role') or meta.get('role')}",
            f"Track: {track} ({TRACK_NAMES.get(track, track)})"]
     if lead_with:
         job.append(f"Lead-with order for this track: {lead_with}")

@@ -2,6 +2,16 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.3 · Launch review (Dec 18, 2026)
+
+- Insights has a **Pay** card: the lowest, middle and highest hourly pay of what you sent (with the monthly equivalent), pay bands with how many moved forward, and an above-vs-below-middle comparison once 6 applications with pay have a result. Applications without listed pay are counted and left out.
+- The "Where you stand" line now starts from your own numbers ("3 of 5 applications have not moved past the resume screen yet") before the one thing that helps most at that step.
+- Type is one step calmer: 15 px body, 13 px captions, 18 px card titles, 28 px page titles; tight line heights left over from the old scale are now about 1.4.
+- The server sends a Content-Security-Policy (only its own scripts, no framing), X-Frame-Options, Permissions-Policy and Cross-Origin-Opener-Policy with the page; the last inline script moved to `loadcheck.js`. A bug in one request now answers with a readable 500 instead of a dropped connection.
+- WCAG 2.2 checks beyond axe: every click target is at least 24 × 24 px or well spaced (2.5.8), and the sticky top bar never covers the focused control (2.4.11).
+- Small fixes: the current job step is tinted like the current page; the Profile "To confirm" list no longer leaves a gap on phones; section titles stop wrapping at 320 px; the demo banner fits one line; dark-mode step numbers use the right ink.
+- `docs/social-preview.png` (1280 × 640) for links to the repository, drawn by `scripts/social-preview.js`.
+
 ## 1.2 · Mist Blue (Dec 18, 2026)
 
 - New app icon: a mist-blue folder holding a resume, with an ice-blue clip that forms a check. It is the favicon, the home-screen icon, the 40 px mark beside the name (with 2x and 3x versions) and the Chrome extension icon; the extension popup uses the same colors. The server now serves the PNG, ICO and manifest files and nothing else new.

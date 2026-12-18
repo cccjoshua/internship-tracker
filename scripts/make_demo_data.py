@@ -127,19 +127,19 @@ def apps():
         return a
     return [
         app(1, "Saltmarsh Media", "Data Analyst Intern", "DA", "saved", [("saved", -3)], location="Remote (US)", deadline=iso(5)),
-        app(2, "Granite Peak Bank", "Software Engineer Intern", "SWE", "applied", [("saved", -14), ("applied", -12)], location="Houston, TX",
+        app(2, "Granite Peak Bank", "Software Engineer Intern", "SWE", "applied", [("saved", -14), ("applied", -12)], location="Houston, TX", pay="$38/hr",
             nextText="Follow up with the recruiter", nextDate=iso(1),
             contacts=[{"id": "c1", "name": "Dana Whitfield", "title": "University recruiter", "email": "dana.whitfield@example.com", "link": "", "note": "Met at the career fair",
                        "contacted": iso(-12), "followUp": iso(1), "referred": False}]),
-        app(3, "Copperline Telecom", "Data Engineer Intern", "DE", "oa", [("saved", -20), ("applied", -18), ("oa", -4)], location="Plano, TX",
+        app(3, "Copperline Telecom", "Data Engineer Intern", "DE", "oa", [("saved", -20), ("applied", -18), ("oa", -4)], location="Plano, TX", pay="$40 - $45 per hour",
             nextText="Finish the online assessment", nextDate=iso(2)),
         app(4, "Juniper Atlas", "Data Science Intern", "DS", "interview", [("saved", -30), ("applied", -28), ("interview", -2)], location="Austin, TX", pay="$46/hr",
             rounds=[{"id": "r0", "date": iso(-2), "time": "14:00", "kind": "Recruiter screen", "with": "Priya Natarajan", "notes": ""},
                     {"id": "r1", "date": iso(3), "time": "10:00", "kind": "Technical", "with": "Data science team", "notes": ""}],
             contacts=[{"id": "c2", "name": "Priya Natarajan", "title": "Data scientist, alumna", "email": "", "link": "https://www.linkedin.com/in/example", "note": "Referred me",
                        "contacted": iso(-20), "followUp": "", "referred": True}]),
-        app(5, "Ridgeway Insurance", "Business Intelligence Intern", "BIE", "rejected", [("saved", -40), ("applied", -38), ("rejected", -10)], location="Dallas, TX"),
-        app(6, "Sable Creek Games", "Backend Engineer Intern", "SWE", "applied", [("saved", -9), ("applied", -7)], location="Remote (US)"),
+        app(5, "Ridgeway Insurance", "Business Intelligence Intern", "BIE", "rejected", [("saved", -40), ("applied", -38), ("rejected", -10)], location="Dallas, TX", pay="$28/hr"),
+        app(6, "Sable Creek Games", "Backend Engineer Intern", "SWE", "applied", [("saved", -9), ("applied", -7)], location="Remote (US)", pay="$35 - $42/hr"),
     ]
 
 

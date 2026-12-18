@@ -61,6 +61,16 @@ BACKUP_EVERY = dt.timedelta(minutes=30)
 KEEP_ALL_DAYS = 3
 KEEP_MAX_DAYS = 60
 MAX_BODY = 20 * 1024 * 1024  # 20 MB
+# The page runs only its own scripts and talks only to this server: no inline scripts, no third-party code,
+# and no other site may frame it (clickjacking). Inline styles stay allowed for the views' computed widths.
+PAGE_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
 BACKUP_NAME = re.compile(r"^tracker-\d{4}-\d{2}-\d{2}(-\d{6})?\.json$")
 LOCK = threading.Lock()           # tracker.json
 PROFILE_LOCK = threading.Lock()   # profile.json
@@ -622,13 +632,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
-    def _file(self, path, ctype, cache=False):
+    def _file(self, path, ctype, cache=False, headers=None):
         try:
             with open(path, "rb") as f:
                 body = f.read()
         except OSError:
             return self._json(404, {"error": "Not found."})
-        self._send(200, body, ctype, {"Cache-Control": "max-age=31536000, immutable"} if cache else None)
+        extra = dict(headers or {})
+        if cache:
+            extra["Cache-Control"] = "max-age=31536000, immutable"
+        self._send(200, body, ctype, extra or None)
 
     def _path(self):
         return self.path.split("?", 1)[0].split("#", 1)[0]
@@ -845,7 +858,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (OSError, ValueError) as e:
             return self._json(500, {"error": f"Could not read data: {e}", "hint": "Check that the data folder is readable, then reload."})
         if path in ("/", "", "/" + PAGE):
-            return self._file(os.path.join(WEB, PAGE), "text/html; charset=utf-8")
+            return self._file(os.path.join(WEB, PAGE), "text/html; charset=utf-8", headers=PAGE_HEADERS)
         m = STATIC_PATH.match(path)
         if m and ".." not in m.group(1) and os.path.isfile(os.path.join(WEB, m.group(1))):
             return self._file(os.path.join(WEB, m.group(1)), CTYPES[m.group(2)])
@@ -1101,6 +1114,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):  # keep the terminal quiet
         pass
+
+
+def _guarded(method):
+    """A bug in one request answers with a readable 500 instead of a dropped connection; the traceback goes to the terminal."""
+    def run(self):
+        try:
+            return method(self)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the browser went away
+        except Exception:
+            traceback.print_exc()
+            try:
+                self._json(500, {"error": "Something went wrong on the server.",
+                                 "hint": "Try again. If it keeps happening, the terminal running server.py shows the details."})
+            except Exception:
+                pass
+    run.__name__ = method.__name__
+    return run
+
+
+for _name in ("do_GET", "do_HEAD", "do_POST", "do_PUT", "do_OPTIONS"):
+    setattr(Handler, _name, _guarded(getattr(Handler, _name)))
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):

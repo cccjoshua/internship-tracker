@@ -40,6 +40,7 @@ Rules:
 - Amber and red only for something you must act on; never for decoration.
 - Dark mode is not inverted light mode: surfaces step up from #12202D to #1C2D3B, with lines instead of shadows.
 - Text meets 4.5:1 in all four appearances; `npm run test:a11y` checks it.
+- Every click target is at least 24 × 24 px or has that much clear space around it (WCAG 2.2, 2.5.8); the filled action is 44 px.
 
 ## Type
 
@@ -47,14 +48,15 @@ The system font: `-apple-system, BlinkMacSystemFont, system-ui, "PingFang TC", s
 
 | Size | Weight | Use |
 |---|---|---|
-| 30 px (28 on small screens) | 600 | page title |
-| 24 px | 600 | big numbers in stat tiles |
-| 19 px | 600 | section and card titles |
-| 16 px | 400 / 600 | body text, rows, table cells |
-| 15 px | 400 / 600 | buttons, inputs |
-| 14 px | 400 | captions, secondary lines, counts |
-| 12 px | 500 | chart axes, keyboard hints |
+| 28 px (26 on small screens) | 600 | page title |
+| 24–28 px | 600 | big numbers in stat tiles |
+| 18 px | 600 | section and card titles |
+| 15 px | 400 / 600 | body text, rows, table cells, buttons, inputs |
+| 13 px | 400 | captions, secondary lines, counts |
+| 12–13 px | 500 | chart axes, keyboard hints |
 
+15 px sits between the Mac's 13 pt system text and the 16 px web default: dense enough for a table of
+applications, large enough to read at arm's length. Multi-line text keeps a line height of about 1.4.
 Headings are 600, body 400. Numbers use tabular figures. A card title is followed by a gray qualifier
 (`h2 small`) that says what the numbers cover; it replaces explanatory paragraphs.
 
@@ -97,6 +99,7 @@ extension uses the same artwork.
 - Transitions are 150–200 ms with `--ease`; all motion stops under `prefers-reduced-motion`.
 - Every view works from the keyboard (⌘K search, J / K, Esc), with a visible focus ring.
 - WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast).
+- The sticky top bar never hides the focused control (WCAG 2.2, 2.4.11): the page keeps 72 px of scroll padding under it.
 - Layouts are checked at 1440, 1024, 768, 390 and 320 px in light and dark: no sideways scrolling, no clipped buttons.
 
 The history of how the design got here is in [release-notes-2026.md](release-notes-2026.md).

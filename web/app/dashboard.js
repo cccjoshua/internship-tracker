@@ -114,7 +114,7 @@ function employerChecks(company, item) {
 document.addEventListener('toggle', (e) => { if (e.target && e.target.classList && e.target.classList.contains('emp-ck')) UI.authOpen = e.target.open; }, true);
 const visIcon = (s) => s === 'yes' ? '<span class="vis yes" title="Sponsors visa / CPT-OPT friendly" aria-label="Sponsors visa">✓</span>' : s === 'no' ? '<span class="vis no" title="No sponsorship" aria-label="No sponsorship">✕</span>' : '<span class="na-s" title="The posting does not say" aria-label="Unknown">—</span>';
 
-/* Weekly chart drawn at the box's real pixel width, so labels stay 11px on any screen. */
+/* Weekly chart drawn at the box's real pixel width, so labels stay 14px on any screen. */
 function weekSvg(width) {
   const { wk, goalW } = UI.week || { wk: [], goalW: 0 }; if (!wk.length) return '';
   const N = wk.length, last = N - 1, hasR = wk.some((w) => 'r' in w);

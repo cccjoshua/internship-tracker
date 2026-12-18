@@ -9,7 +9,7 @@ const routes = ['#dashboard', '#inbox', '#board', '#table', '#contacts', '#insig
   const b = await chromium.launch();
   const out = [];
   for (const [scheme, contrast] of [['light', 'no-preference'], ['dark', 'no-preference'], ['light', 'more'], ['dark', 'more']]) {
-    const p = await b.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, contrast });
+    const p = await b.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, contrast, bypassCSP: true }); // axe is injected as a script tag; the page's own policy forbids that
     for (const r of routes) {
       await p.goto(base + '/' + r, { waitUntil: 'networkidle' });
       if (await p.locator('dialog#dlg[open]').count()) await p.keyboard.press('Escape');

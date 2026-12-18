@@ -11,7 +11,7 @@ The README keeps the four ideas that matter most. This page lists everything els
 | **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
 | **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
 | **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard of what needs you next, a Data check, backups and undo. |
-| **Learn** | Insights: your pace and reply rates against the previous period, where applications stop, what is waiting for a reply, and which track works. |
+| **Learn** | Insights: where you stand, your weekly pace, where applications stop, the pay you apply to and what is waiting for a reply. |
 
 
 ## Four scores, kept apart
@@ -59,10 +59,11 @@ Simplify publishes how its resume score and keyword matching work in general ter
 
 ## Insights
 
-Four cards, in the order you ask the questions:
+Five cards, in the order you ask the questions:
 - **Where you stand:** sent, moved forward, did not move on and waiting, which add up to the applications sent, and one line on what to do next.
 - **Weekly pace:** applications per week, colored by what happened to them, against your weekly goal, with the next four weeks at that pace.
 - **Where applications stop:** each step (assessment, interview, offer) as a share of the step before, and the biggest drop.
+- **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay have a result, it compares roles paying above and below your middle value.
 - **Waiting for a reply:** open applications by age, cut at your follow-up and close marks.
 
 Definitions, data gaps and a CSV of the raw data are folded under *About these numbers*. Rates appear once 10 applications have a result. Export to PDF.
