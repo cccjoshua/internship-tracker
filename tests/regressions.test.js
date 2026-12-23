@@ -236,3 +236,9 @@ test('#course-names and header: course codes and a repeated header link are flag
   const t = 'Developed 3 BPM workflow forms for external B2B clients in a 7-person team using C#';
   const s = C.metricSpan(t); assert.equal(t.slice(s[0], s[1]), '3 BPM workflow forms');
 });
+
+test('#writing-standard: signs of work with other people, and finished work in the present tense', () => {
+  for (const t of ['Built 3 forms in a 7-person team', 'Joined code reviews', 'Presented at the university AI exhibition', 'Wrote API documentation for handoff']) assert.match(t, C.WITH_PEOPLE);
+  for (const t of ['Built a dashboard in Python', 'Merged county data in pandas']) assert.doesNotMatch(t, C.WITH_PEOPLE);
+  assert.match('Build a dashboard', C.PRESENT_OPENER); assert.doesNotMatch('Built a dashboard', C.PRESENT_OPENER);
+});

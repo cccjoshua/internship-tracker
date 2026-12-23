@@ -129,5 +129,31 @@ class StaleDraft(unittest.TestCase):
         self.assertIn("rewrite it from its cited facts as they are now, or drop it", sent["user"])
 
 
+class WritingStandard(unittest.TestCase):
+    """docs/WRITING.md: what the career guides ask for, checked without tokens."""
+
+    def test_parked_facts_never_reach_claude_but_still_back_old_drafts(self):
+        p = {"projects": [{"id": "x", "name": "App", "points": [
+            {"id": "x.1", "kind": "bullet", "text": "Built an app"},
+            {"id": "x.2", "kind": "fact", "text": "Found 17 of 17. HOLD: rerun first"},
+            {"id": "x.3", "kind": "fact", "text": "Built 9 pages (Superseded Dec 23, 2026: use x.1.)"}]}]}
+        block = ai.profile_block(p)
+        self.assertIn("(x.1)", block)
+        self.assertNotIn("x.2", block)
+        self.assertNotIn("x.3", block)
+        self.assertEqual(set(ai.profile_points(p)) & {"x.2", "x.3"}, {"x.2", "x.3"})
+
+    def test_letter_that_leans_on_i(self):
+        mono = {"paragraphs": [{"text": "I am a student. I built a tool. I tested it. I wrote the rules. I use it daily. Thank you for your time."}]}
+        mixed = {"paragraphs": [{"text": "I am a student. In class, I built a tool. The rules came next. I tested them. It runs daily. Thank you for your time."}]}
+        self.assertTrue(any("start with" in x for x in ai.letter_style_issues(mono)[1]))
+        self.assertFalse(any("start with" in x for x in ai.letter_style_issues(mixed)[1]))
+
+    def test_rules_say_what_the_guides_say(self):
+        self.assertIn("never an accuracy rate", ai.TAILOR_RULES)
+        self.assertIn("200-300 words", ai.COVER_RULES)
+        self.assertNotIn("250-380", ai.COVER_RULES + json.dumps(ai.COVER_SCHEMA))
+
+
 if __name__ == "__main__":
     unittest.main()

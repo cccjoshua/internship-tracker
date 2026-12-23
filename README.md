@@ -38,7 +38,7 @@ Read these as regression numbers, not as accuracy on new data. The posting label
 
 Before 1.0 I removed three features I could not defend in an interview: an expected-salary formula built on my own rules of thumb, a monthly salary-site check that cost three quarters of my API spend, and significance tests on a few dozen applications. In 1.6 the "resume score" became a *check*, because three nonsense bullets with numbers in them also scored 100.
 
-[The case study](docs/CASE_STUDY.md) has the trade-offs, [the feature list](docs/FEATURES.md) everything else, and [the changelog](CHANGELOG.md) the milestones.
+[The case study](docs/CASE_STUDY.md) has the trade-offs, [the writing standard](docs/WRITING.md) says which career guides the resume and letter rules come from, [the feature list](docs/FEATURES.md) everything else, and [the changelog](CHANGELOG.md) the milestones.
 
 | | |
 |---|---|

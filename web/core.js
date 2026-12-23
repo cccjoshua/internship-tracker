@@ -909,6 +909,8 @@
   const OUTCOME = /\d+(?:\.\d+)?\s?%|\b\d+(?:\.\d+)?\s?[x×]\b|\bfrom\b[^,;]{0,40}\bto\b\s*[~≈]?\d|\b(?:reduc|increas|improv|rais|cut|sav|boost|accelerat|shorten|lower|grew|grow|decreas|eliminat|doubl|halv|sped|speed)\w*\b[^.;]{0,60}\d|\b(?:accuracy|latency|throughput|error rate|recall|precision|f1|runtime|speed-?up|uptime|conversion)\b/i;
   const GERUND = /^[A-Za-z]+ing\b/;
   const PRESENT_OPENER = /^(build|develop|design|create|write|lead|manage|implement|analy[sz]e|train|test|maintain|improve|optimi[sz]e|collaborate|use|work|support|conduct|perform|deploy|automate|integrate|research|evaluate|engineer|architect|coordinate|present)s?\b/i;
+  /* A sign of work with other people: MIT and Microsoft both ask student resumes to show it. */
+  const WITH_PEOPLE = /\b\d+-(?:person|people|member)\b|\bteam(?:mates?)?\b|\bcode reviews?\b|\bpresented\b|\bpartner(?:ed)?\b|\bcollaborat|\bmentor|\btaught\b|\bdocument(?:ed|ation)\b/i;
   const VAGUE = /\b(responsible for|helped( to)?|assisted (with|in)|worked on|various|a variety of|etc\.?|successfully|effectively|utilized|participated in|duties included)\b/i;
   /* The posting's deciding requirements, each with the first bullet on the page that proves it (DESIGN.md §31).
      Required skills first, then preferred, then the posting's most important tools; at most 10. Status:
@@ -1427,6 +1429,6 @@
 
   return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
+    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
 });

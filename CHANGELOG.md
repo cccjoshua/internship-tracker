@@ -19,6 +19,12 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Fit is capped at 50 when fewer than 40% of three or more required skills are yours.
 - Fix: a housing stipend, sign-on bonus or relocation amount was averaged into the hourly pay.
 
+**The writing standard.** Resume and letter rules now follow published guides from Harvard, MIT, CMU, Berkeley, Rice, Google, Microsoft and Amazon, listed with links in [docs/WRITING.md](docs/WRITING.md).
+- Letters: 200–300 words instead of 250–380, a closing thank-you, no more than 60% of sentences starting with "I", and a warning for any `[blank]` left in.
+- Resumes: a result keeps its limits (one model, one data set), and a check looks for work with other people.
+- Fix: finished work inside a current project was flagged for being in the past tense.
+- A Profile fact marked `HOLD:` or `(Superseded …)` is no longer sent to Claude.
+
 **Never lose data.** Two timing bugs the browser tests had been hitting:
 - *Mark reviewed* pressed while an autosave was still on its way looked like a conflict with another tab, and the mark was lost. Saves of one document now go out one at a time.
 - A background redraw took the focus away from the field you were typing or pasting in. The field, its text and the cursor now stay.

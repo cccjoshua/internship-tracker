@@ -123,7 +123,7 @@ function changeBanner(job) {
 }
 const jobTab = () => { const t = location.hash.split('/')[2]; return ['resume', 'letter', 'apply'].includes(t) ? t : 'overview'; };
 
-/* ---------- free checklists from the Rice CCD guides ---------- */
+/* ---------- free checklists: the rules university career centers and employers publish (docs/WRITING.md has the sources) ---------- */
 const WEAK_START = /^(responsible|duties|tasks?|was|were|i|my|the|a|an|worked on|helped with|in charge)\b/i;
 function resumeChecks(m, f) {
   const out = [], bullets = [], entries = [];
@@ -150,8 +150,11 @@ function resumeChecks(m, f) {
   out.push({ ok: !weak.length, k: 'verb', t: weak.length ? `${plural(weak.length, 'bullet')} don’t start with an action verb` : 'Bullets start with action verbs', tip: 'Action verb + core content + result, purpose or impact.' });
   const nums = bullets.filter((x) => /\d/.test(x.b.text)).length;
   out.push({ ok: !bullets.length || nums / bullets.length >= 0.4, k: 'nums', t: `${nums} of ${bullets.length} bullets have a number`, tip: 'Quantify results where your profile has the numbers (never estimate).' });
-  const tense = bullets.filter((x) => x.present && /ed$/.test(x.w));
-  out.push({ ok: !tense.length, k: 'tense', t: tense.length ? `${plural(tense.length, 'bullet')} in current roles use past tense` : 'Tense matches each role’s dates', tip: 'Present tense for current roles, past tense for finished ones.' });
+  const tense = bullets.filter((x) => !x.present && C.PRESENT_OPENER.test(x.b.text.trim())); // a finished piece of a current project is past tense too
+  out.push({ ok: !tense.length, k: 'tense', t: tense.length ? `${plural(tense.length, 'bullet')} on finished work in the present tense` : 'Finished work is in the past tense', tip: 'Past tense for what is done; present tense only for a duty that is still going on.' });
+  const shownE = m.sections.filter((x) => !x.hidden && x.kind === 'entries' && x.key !== 'education').flatMap((x) => (x.entries || []).filter((e) => !e.hidden));
+  const people = C.WITH_PEOPLE.test(shownE.map((e) => `${e.subtitle || ''} ${(e.bullets || []).filter((b) => !b.hidden).map((b) => b.text).join(' ')}`).join(' '));
+  out.push({ ok: people, k: 'people', t: people ? 'Shows work with other people' : 'Nothing shows work with other people', tip: 'Name a team size, a code review, a presentation or documentation you wrote, if your Profile has one.' });
   const long = bullets.filter((x) => x.b.text.length > 220);
   out.push({ ok: !long.length, k: 'long', t: long.length ? `${plural(long.length, 'bullet')} longer than two lines` : 'Bullets are concise', tip: 'Short, concise phrases; at most two lines.' });
   out.push({ ok: /linkedin/i.test(m.header.contact || ''), k: 'li', t: /linkedin/i.test(m.header.contact || '') ? 'LinkedIn in the header' : 'No LinkedIn in the header', tip: 'Name, city/state, phone, email and LinkedIn on one line.' });
@@ -159,7 +162,7 @@ function resumeChecks(m, f) {
 }
 function checksBox(items, title, source) {
   const bad = items.filter((x) => !x.ok).length;
-  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">${source || 'Rice CCD guide · free'}</span></summary>
+  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">${source || 'From Harvard, MIT, CMU, Berkeley and Rice guides · free'}</span></summary>
     <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>') : EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>')}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
 /* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
@@ -168,7 +171,8 @@ function letterChecks(m, f, company) {
   const paras = (m.paragraphs || []).filter((x) => !x.hidden).map((x) => (typeof x === 'string' ? x : x.text) || '').filter((x) => x.trim()), all = paras.join(' ');
   const words = all.split(/\s+/).filter(Boolean).length;
   const sents = all.split(/(?<=[.!?])\s+/).filter((x) => x.trim());
-  const last = paras.slice(-2).join(' ');
+  const last = paras.slice(-2).join(' '), iStart = sents.filter((x) => /^I\b(?!-)/.test(x)).length;
+  const blanks = (all + ' ' + [m.date, ...(m.recipient || []), m.re, m.salutation].join(' ')).match(/\[[^\]]{2,}\]/g) || [];
   return [
     { ok: f ? f.pages === 1 : false, t: f ? (f.pages === 1 ? `One page at ${f.size} pt` : `${f.pages} pages: shorten a paragraph`) : 'Checking page length…', tip: 'No more than one page.' },
     { ok: true, t: 'Same header and font as your resume', tip: '' },
@@ -185,13 +189,16 @@ function letterChecks(m, f, company) {
         { ok: !opener, t: opener ? `${opener} paragraph${opener > 1 ? 's open' : ' opens'} without “I” or your project as the subject` : 'Every paragraph opens with “I” or your project', tip: 'Start each paragraph with what you did, not with “your team” or the role.' },
         { ok: max <= 30 && (!lens.length || long / lens.length <= 0.4), t: max > 30 ? `Longest sentence: ${max} words` : `${lens.length - long} of ${lens.length} sentences at 25 words or fewer`, tip: 'Short, direct sentences you could say in an interview: most under 25 words, none over 30.' },
         { ok: !copied.length, t: copied.length ? copied[0] : c.grams.size ? 'Nothing copied from the posting' : 'Posting text not saved: copy check skipped', tip: 'Describe the team’s work in your own words instead of repeating the job description.' },
+        { ok: !(sents.length >= 6 && iStart / sents.length > 0.6), t: `${iStart} of ${sents.length} sentences start with “I”`, tip: 'Open some sentences with the project, the problem or the time.' },
         { ok: !maxim.length, t: maxim.length ? maxim[0] : 'No maxims: every sentence is specific', tip: 'Replace general statements with something you did or found.' },
         { ok: !names.length, t: names.length ? names[0] : 'Each project keeps one name', tip: 'Set a fixed name in Profile › Projects › Name in cover letters.' },
         { ok: !urlBad.length, t: urlBad.length ? `“${urlBad[0]}” comes from the URL, not the posting` : 'Company named as the posting writes it', tip: 'Use the company name from the job page (e.g. “Forward”), not the one in its web address.' },
       ];
     })(),
     { ok: /interview|discuss|conversation|speak with|talk with|meet/i.test(last), t: /interview|discuss|conversation|speak with|talk with|meet/i.test(last) ? 'Asks for a conversation or interview' : 'Closing doesn’t mention an interview', tip: 'Indicate your desire and availability for an interview.' },
-    { ok: words >= 200 && words <= 420, t: `${words} words`, tip: 'About 250–380 words fits one page comfortably.' },
+    { ok: /\bthank/i.test(last), t: /\bthank/i.test(last) ? 'Thanks the reader' : 'Closing does not thank the reader', tip: 'One plain sentence is enough: “Thank you for your time and consideration.”' },
+    { ok: !blanks.length, t: blanks.length ? `${plural(blanks.length, 'blank')} still to fill: ${blanks[0].slice(0, 40)}` : 'No blanks left to fill', tip: 'Replace every [bracket] before you send it.' },
+    { ok: words >= 170 && words <= 350, t: `${words} words`, tip: '200–300 words is enough: a dense letter gets skimmed.' },
     { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? `Stock or machine-sounding phrase: “${(CLICHE.exec(all) || [''])[0]}”` : 'No stock phrases', tip: 'Replace it with something specific to this team or a fact from your experience.' },
   ];
 }
