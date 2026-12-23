@@ -3673,3 +3673,6 @@ td.co .sub2{max-width:none}
 .kw-block .sub-h:first-child{margin-top:4px}
 .jb-match .fold-b{padding-bottom:4px}
 .c-leads .sub{white-space:normal;overflow-wrap:anywhere}
+/* Safe with a wider font too: a column title wraps, a long file name breaks */
+.board .col h2{overflow:visible;white-space:normal;flex-wrap:wrap}
+.jb-ul li,.why p,.hint,.sub{overflow-wrap:anywhere}

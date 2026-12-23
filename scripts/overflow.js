@@ -33,6 +33,7 @@ const check = () => {
   const run = async (page, where) => { n++; for (const x of await page.evaluate(check)) { const k = `${where.replace(/ @\d+/, '')}  ${x}`; bad.set(k, [...(bad.get(k) || []), where.match(/@(\d+)/)[1]]); } };
   for (const w of WIDTHS) {
     const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
+    await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'body{letter-spacing:.02em!important}'; document.head.appendChild(s); })); // as a wider font would be
     for (const v of VIEWS) {
       await page.goto(`${BASE}/#${v}`); await page.waitForTimeout(350);
       await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; })); await page.waitForTimeout(80);
