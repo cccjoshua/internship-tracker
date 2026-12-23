@@ -41,6 +41,9 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('#jbPaste').waitFor();
   await p.locator('#jbPaste').fill('Backend Software Engineer Intern at Mesa Verde Software. You will build services in Java with SQL databases, ' +
     'ship them with Docker and Kubernetes, and write tests. Pursuing a BS or MS in Computer Science. International students on CPT or OPT are welcome to apply. '.repeat(3));
+  /* A background redraw while the box is in use keeps the text, the focus and the cursor. */
+  const kept = await p.evaluate(() => { const t = document.querySelector('#jbPaste'), n = t.value.length; t.focus(); t.setSelectionRange(5, 5); window.IAT.render(); const u = document.querySelector('#jbPaste'); return [t !== u, document.activeElement === u, u.value.length === n, u.selectionStart]; });
+  assert.deepEqual(kept, [true, true, true, 5], 'typing survives a redraw');
   await p.locator('[data-jb="analyze-paste"]').click();
   await p.locator('.verdict').waitFor();
   assert.ok(await p.locator('.elig .el').count() >= 3, 'eligibility rows are listed');
@@ -135,10 +138,20 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('#toast', { hasText: 'Started from your DE base resume' }).waitFor({ timeout: 5000 });
   step('DE base resume tailored, revised, and used as the starting point');
 
-  // 7. export resume (.docx, .pdf) and mark reviewed
+  // 7a. mark reviewed while an autosave is still on its way (a slow disk or a busy Mac): both must land
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
+  await p.route('**/api/resume', async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue(); });
+  { const f = p.locator('[data-rs$=".text"]').first(); await f.fill((await f.inputValue()) + ' again'); }
+  await p.waitForRequest((r) => r.method() === 'PUT' && /api\/resume$/.test(r.url()));
   await p.locator('[data-jb="review"]').click();
-  await p.waitForTimeout(500);
+  await p.locator('#toast', { hasText: 'Marked reviewed' }).waitFor({ timeout: 8000 });
+  await p.unroute('**/api/resume');
+  const raced = (await api(p, 'api/job?key=' + encodeURIComponent(await keyOf(appId)))).resume;
+  assert.equal(raced.state.reviewed, true, 'reviewed is kept when an autosave was in flight');
+  assert.match(JSON.stringify(raced.current), / again"/, 'and so is the edit');
+  step('marking reviewed during an autosave keeps both');
+
+  // 7. export the reviewed resume (.docx, .pdf)
   for (const fmt of ['docx', 'pdf']) {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator(`[data-jb="${fmt}"]`).click()]);
     assert.ok(dl.suggestedFilename().endsWith('.' + fmt), dl.suggestedFilename());

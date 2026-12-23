@@ -3,6 +3,19 @@
 'use strict';
 /* ---------- render ---------- */
 function route() { const h = location.hash.slice(1).split('/')[0]; return h === 'prefs' ? 'settings' : VIEWS[h] ? h : 'dashboard'; }
+/* A background update (a finished check, a save) redraws the page. The field you are typing or pasting in keeps the
+   focus, the selection and what it holds, so the next keystroke is never lost. Returns the function that restores it. */
+function heldField() {
+  const el = document.activeElement;
+  if (!el || !el.id || !$('#view').contains(el) || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return null;
+  const id = el.id, text = 'selectionStart' in el && el.selectionStart !== null, val = el.value, sel = text ? [el.selectionStart, el.selectionEnd] : null;
+  return () => {
+    const n = document.getElementById(id); if (!n || document.activeElement === n) return;
+    if (text && n.value === '' && val) n.value = val;
+    n.focus({ preventScroll: true });
+    if (sel) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) { /* not a text field */ }
+  };
+}
 let lastView = null;
 let lastHash = null;
 function render() {
@@ -27,7 +40,9 @@ function render() {
   badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
+  const held = v === lastView && h === lastHash ? heldField() : null;
   $('#view').innerHTML = R[v]();
+  if (held) held();
   /* Same page re-rendered: keep the scroll. A new address (another job, step or pane): start at the top,
      before the after-render hooks so a jump to a field (GOTO) can still scroll to it. */
   if (v === lastView && h === lastHash) window.scrollTo(0, y);

@@ -19,6 +19,10 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Fit is capped at 50 when fewer than 40% of three or more required skills are yours.
 - Fix: a housing stipend, sign-on bonus or relocation amount was averaged into the hourly pay.
 
+**Never lose data.** Two timing bugs the browser tests had been hitting:
+- *Mark reviewed* pressed while an autosave was still on its way looked like a conflict with another tab, and the mark was lost. Saves of one document now go out one at a time.
+- A background redraw took the focus away from the field you were typing or pasting in. The field, its text and the cursor now stay.
+
 **Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
 
 **Pages.** Needs attention shows two lines before cutting text; New listings explains its two rings; Insights shows "2 of 5" instead of a percentage until a step has 10 applications, and no longer gives advice its numbers do not support. The accessibility scan now covers Documents (it had been scanning the Dashboard twice).

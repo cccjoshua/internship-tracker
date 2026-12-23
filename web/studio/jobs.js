@@ -329,7 +329,18 @@ function adopt(kind, J, doc) {
   else { LT.model = I.clone(doc.current); LT.notes = doc.notes || null; letterFit(); }
 }
 /* One PUT with the revision check. Returns the saved document. */
-async function putDoc(kind, J, model, extra) {
+/* Saves of one document go out one at a time. Each names the revision it was based on, so two at once from this tab
+   would look like a conflict with another tab, and the second (such as "Mark reviewed") would be lost. */
+const SAVING = new Map();
+function putDoc(kind, J, model, extra) {
+  const id = kind + '|' + J.key, sent = I.clone(model);
+  const run = (SAVING.get(id) || Promise.resolve()).catch(() => {}).then(() => sendDoc(kind, J, sent, extra));
+  SAVING.set(id, run);
+  const done = () => { if (SAVING.get(id) === run) SAVING.delete(id); };
+  run.then(done, done);
+  return run;
+}
+async function sendDoc(kind, J, model, extra) {
   const st = JOBS.get(J.key) || {}, base = st[kind] && st[kind].updatedAt;
   const body = Object.assign(meta(J), { resume: model, baseUpdatedAt: base || undefined }, extra || {});
   try {
