@@ -232,6 +232,20 @@ and fails on a silent one, or on a disabled button that does not say why.
 Motion only shows what changed (a message arriving, a sheet opening, a bar filling), 0.1 to 0.35 s, and none of it plays
 under Reduce Motion.
 
+## Color on a job page
+
+Four meanings, and nothing else gets a color:
+
+| Color | Means |
+|---|---|
+| Blue | yours: points earned, skills shown in your work (lighter: only listed or inferred) |
+| Green | met: a requirement you meet, a keyword you have |
+| Amber | needs an answer from you |
+| Red | rules you out |
+
+Missing is an empty outline or plain gray, never a color. Tags have no outline, solid or dashed. A symbol is used only
+beside a word that says the same thing.
+
 ## Fewer words
 
 - One sentence under a title, at most. A setting gets a hint only when its label cannot say it.

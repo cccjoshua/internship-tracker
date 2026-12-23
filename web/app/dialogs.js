@@ -5,8 +5,8 @@
 let menuPick = null;
 function showMenu(x, y, title, items, onPick) {
   const m = $('#menu');
-  const head = title && typeof title === 'object' ? `<div class="mt"><b>${esc(title.title)}</b>${title.sub ? `<span>${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
-  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
+  const head = title && typeof title === 'object' ? `<div class="mt"><b title="${esc(title.title)}">${esc(title.title)}</b>${title.sub ? `<span title="${esc(title.sub)}">${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
+  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="mw"><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}</span>${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
   menuPick = (i) => { m.close(); onPick(items[i].value); };
   m.style.left = '0px'; m.style.top = '0px';
   m.showModal();

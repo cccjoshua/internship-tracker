@@ -71,3 +71,28 @@ test('a lump sum for the whole internship is never turned into an hourly rate', 
   assert.equal(C.parsePay('$8,500 stipend per month').unit, 'month');
   assert.equal(C.inferTrack('Decision Science Intern'), 'DS');
 });
+
+test('a rate per degree goes to that degree, whichever side of the amount names it', () => {
+  const rate = (t, d) => C.payAdvice({ posting: C.parsePay(t), background: { degree: d } }).askText;
+  for (const t of ["Undergraduate $40 USD/hour; Master's $50 USD/hour; PhD $60 USD/hour (non-negotiable, by education level in progress)", "$40/hr (undergrad), $50/hr (masters), $60/hr (PhD)", "$40 hourly (Bachelor's) / $50 hourly (Master's) / $60 hourly (PhD)", "Bachelor's: $40 per hour | Master's: $50 per hour | PhD: $60 per hour"]) {
+    assert.equal(rate(t, 'Bachelor'), '$40/hr', t); assert.equal(rate(t, 'Master'), '$50/hr', t); assert.equal(rate(t, 'PhD'), '$60/hr', t);
+  }
+});
+
+const F1 = { preferences: { degreePursuing: 'Master', needsSponsorship: true, cptOpt: true, usCitizen: false, regions: ['United States', 'Europe'] }, skills: [{ label: 'x', value: 'Python, SQL' }] };
+const job = (x) => Object.assign({ requiredSkills: ['Python', 'SQL'], sponsorship: { status: 'not_stated' }, location: { places: ['Austin, TX'], workMode: 'onsite' } }, x);
+const statusOf = (a, p) => C.fit(p || F1, a, { role: 'Data Intern' }).eligibility.find((e) => e.key === 'cptopt').status;
+
+test('export-controlled work is a risk to ask about; a notice about some countries is not', () => {
+  for (const x of ['EAR/ITAR: the role requires access to export-controlled information without export licensing, which may exclude some international candidates', 'Must be legally authorized to access export-controlled technology before beginning work']) assert.equal(statusOf(job({ redFlags: [x] })), 'risk', x);
+  for (const x of ['Export license may be required for candidates with citizenship in listed countries, which could delay the start date', 'Export control review may apply for nationals of embargoed countries']) assert.equal(statusOf(job({ redFlags: [x] })), 'meets', x);
+  const citizen = { preferences: { usCitizen: true, needsSponsorship: false }, skills: F1.skills };
+  assert.notEqual(statusOf(job({ redFlags: ['ITAR: requires access to export-controlled data'] }), citizen), 'risk');
+});
+
+test('a U.S. city without its state is inside the United States; an unknown place is not called outside', () => {
+  const loc = (place) => C.fit(F1, job({ location: { places: [place], workMode: 'hybrid' } }), { role: 'Data Intern' }).parts.find((p) => p.k === 'location').v;
+  for (const x of ['San Francisco', 'New York City', 'Pittsburgh', 'California', 'London, UK']) assert.equal(loc(x), 0.7, x);
+  assert.equal(loc('Singapore'), 0.3); assert.equal(loc('Springfield Campus'), null);
+  assert.equal(C.countryOf('Vancouver, WA'), 'United States'); assert.equal(C.countryOf('Paris, TX'), 'United States');
+});

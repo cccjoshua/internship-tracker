@@ -37,6 +37,13 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Fix: a lump sum ("$9,000 for the summer") was read as yearly or monthly pay. It is shown as written.
 - Deadlines: 24 found in 108 real postings, up from 19 ("accepted at least until…", "submit your application by…").
 
+**Fit you can add up.** The job page shows points that add up to the score; a longer track counts more, and the largest loss comes first. Skills are one square per requirement: shown in your work, only listed or inferred, missing. The dashed outlines and symbols are gone.
+- Fix: "San Francisco", "New York City" or "San Jose, California" read as outside the United States. 18 of my 105 analyzed postings lost location points for it.
+- Fix: with one rate per degree ("Undergraduate $40; Master's $50"), a master's student was told $40.
+- Export-controlled work (ITAR/EAR) that depends on access without a license now reads "At risk" under *Can I work it?*, not "Yes".
+
+**Nothing cut off.** Menu hints sit under their label. `npm run test:overflow` checks 175 pages, menus and dialogs at five widths on data with long names.
+
 **Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
 
 **Pages.** Needs attention shows two lines before cutting text; New listings explains its two rings; Insights shows "2 of 5" instead of a percentage until a step has 10 applications, and no longer gives advice its numbers do not support. The accessibility scan now covers Documents (it had been scanning the Dashboard twice).

@@ -28,24 +28,29 @@ function factsPanel(J, a, job) {
       ${row('Experience', typeof au.yearsExperience === 'number' ? esc(au.yearsExperience + '+ years') : '')}
       ${row('Dates', esc([tm.term, [tm.start, tm.end].filter(Boolean).join(' – '), tm.duration].filter(Boolean).join(' · ')), tm.evidence)}
       ${row('Deadline', tm.deadline ? esc(I.fmt(tm.deadline)) : '')}
-      ${row('Location', esc([lc.workMode !== 'unknown' ? lc.workMode : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
-      ${row('Pay', a.pay ? esc(a.pay) + payHourlyNote(a) + ` <a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/apply">Salary guide ›</a>` : '')}
+      ${row('Location', esc([lc.workMode && lc.workMode !== 'unknown' ? lc.workMode[0].toUpperCase() + lc.workMode.slice(1) : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
+      ${row('Pay', a.pay ? payYours(a) + payHourlyNote(a) + ` <a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/apply">Salary guide ›</a>` : '')}
       <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${I.empTagsHtml(J.company)}${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
     </dl>
     ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
-    ${flagsShown.length ? `<div class="notice warn"><span><b>Watch out:</b> ${flagsShown.map(esc).join(' · ')}</span></div>` : ''}
+    ${flagsShown.length ? `<div class="notice warn watch"><b>Watch out</b><ul>${flagsShown.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
-    ${(a.priorities || []).length || a.about ? `<details class="why" open><summary>What they value</summary><p class="sub">${a.about ? esc(a.about) + ' ' : ''}<i>Used by the resume and the cover letter.</i></p><ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${(a.priorities || []).length || a.about ? `<details class="why"><summary>What they value</summary>${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}<ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${(() => {
       /* Most important first; yours marked; the first 12 shown, the rest one click away (a wall of 25 pills hid the point). */
       const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1));
       const chip = (k) => { const have = !!C.claimable(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
       const mine = kw.filter((k) => C.claimable(k.term, Sk)).length;
-      return kw.length ? `<div class="kw-block"><div class="kw-l"><span class="sk-l">Keywords <span class="hint">${mine} of ${kw.length} in your Profile · most important first</span></span>${kw.slice(0, 12).map(chip).join('')}</div>
-        ${kw.length > 12 ? `<details class="kw-more"><summary>${kw.length - 12} more keywords</summary><div class="kw-l">${kw.slice(12).map(chip).join('')}</div></details>` : ''}</div>` : '';
+      return kw.length ? `<div class="kw-block"><h3 class="sub-h">Keywords <small>${mine} of ${kw.length} in your Profile</small></h3><div class="kw-l">${kw.slice(0, 8).map(chip).join('')}</div>
+        ${kw.length > 8 ? `<details class="kw-more"><summary>${kw.length - 8} more</summary><div class="kw-l">${kw.slice(8).map(chip).join('')}</div></details>` : ''}</div>` : '';
     })()}
     <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
       <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
+}
+/* A posting with a rate per degree: yours first, the posting's own words under it. */
+function payYours(a) {
+  const pr = (P.data && P.data.preferences) || {}, A = C.payAdvice({ posting: C.payRangeOf(a), background: { degree: pr.degreePursuing } });
+  return A.tier && A.askText && String(a.pay).length > 24 ? `<b>${esc(A.askText)}</b> for a ${esc(A.tier)}’s student<span class="sub pay-src">${esc(a.pay)}</span>` : esc(a.pay);
 }
 function matchPanel(J, a) {
   if (!a) {
@@ -61,21 +66,36 @@ function matchPanel(J, a) {
       <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
   }
   const f = fitOf(J, a);
-  const bar = (p) => p.known
-    ? `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${Math.round(p.v * 100)}%"><span style="width:${Math.round(p.v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.v * 100)}%</span><span class="fp-note">${esc(p.note)}</span></div>`
-    : `<div class="fp unknown"><span class="fp-l">${esc(p.label)}</span><span class="fbar"></span><span class="num fp-n">n/a</span><span class="fp-note">${esc(p.note)} · not counted</span></div>`;
-  const inferred = new Set((f.skills.inferred || []).map((x) => x.term));
-  const depth = new Map((f.skills.evidence || []).map((x) => [x.term, x.depth]));
-  const DT = { work: 'Shown in a job: full credit', project: 'Shown in a project: 90% credit', listed: 'Only listed in Skills or coursework: 70% credit. Add a confirmed point that shows you using it to raise this.' };
-  const chips = (xs, cls) => xs.map((x) => { const d = depth.get(x); return `<span class="chip ${cls}${inferred.has(x) ? ' inferred' : ''}${d === 'listed' ? ' listed' : ''}" title="${inferred.has(x) ? `Inferred from ${esc((f.skills.inferred.find((y) => y.term === x) || {}).from || '')} · half credit` : esc(DT[d] || '')}">${esc(x)}${inferred.has(x) ? ' ~' : d === 'listed' ? ' ◦' : d === 'project' ? ' ▪' : ''}</span>`; }).join('');
-  return `<section class="panel jb-match"><h2>How you match <small>your Profile and this posting</small></h2>
-    <p class="sub fit-how" title="Assessed ${Math.round(f.coverage * 100)}% of the weight. Not an employer’s ATS score or a chance of an offer.">How the ${f.total === null ? 'fit would be' : f.verdict === 'blocked' ? `background fit (${f.rawTotal === null ? 'n/a' : f.rawTotal}, not counted)` : `fit of ${f.total}`} is made up.</p>
-    <div class="fps">${f.parts.map(bar).join('')}</div>
-    <div class="kw-l"><span class="sk-l">Required</span>${chips(f.skills.reqHit, 'v-yes')}${chips(f.skills.reqMiss, 'miss')}${!f.skills.reqHit.length && !f.skills.reqMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
-    <div class="kw-l"><span class="sk-l">Preferred</span>${chips(f.skills.optHit, 'v-yes')}${chips(f.skills.optMiss, 'miss')}${!f.skills.optHit.length && !f.skills.optMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
-    ${eligFold(f)}
-    <details class="why"><summary>How skill credit works</summary><p class="sub">Credit follows the evidence in your Profile: shown in a job 100% · ▪ shown in a project 90% · ◦ only listed 70%${inferred.size ? ' · ~ inferred from a related skill 50% (confirm before you claim it)' : ''}.</p></details>${[...depth.values()].includes('listed') ? '<p class="sub"><button type="button" class="linkbtn" data-goto="sec:projects">Show a listed skill in a project ›</button></p>' : ''}
-    ${f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}</section>`;
+  const k = f.skills || {}, depth = new Map((k.evidence || []).map((x) => [x.term, x.depth]));
+  /* Skills: one square per requirement, so "5 of 5" and "but two only listed" are the same picture, then the names in words. */
+  const cls = (x) => { const d = depth.get(x); return !d ? 'miss' : d === 'work' || d === 'project' ? 'full' : 'part'; };
+  const order = { full: 0, part: 1, miss: 2 };
+  const cells = (hit, miss) => [...hit, ...miss].map((x) => [x, cls(x)]).sort((a1, b1) => order[a1[1]] - order[b1[1]]);
+  const need = (label, hit, miss) => { const L = cells(hit || [], miss || []); if (!L.length) return ''; const n = L.filter((x) => x[1] !== 'miss').length;
+    return `<div class="sk-row"><span class="fp-l">${label}</span><span class="units" role="img" aria-label="${n} of ${L.length} ${label.toLowerCase()} skills: ${L.filter((x) => x[1] === 'full').length} shown in your work, ${L.filter((x) => x[1] === 'part').length} listed or inferred, ${L.filter((x) => x[1] === 'miss').length} missing">${L.map(([x, c]) => `<i class="u-${c}" title="${esc(x)}"></i>`).join('')}</span><span class="num fp-n">${n} of ${L.length}</span></div>`; };
+  const ev = k.evidence || [], names = (t) => ev.filter(t).map((x) => x.term), miss = [...(k.reqMiss || []), ...(k.optMiss || []).map((x) => x + ' (preferred)')];
+  const line = (c, label, xs, extra) => (xs.length ? `<dt><i class="u-${c}" aria-hidden="true"></i>${label}</dt><dd>${esc(xs.join(', '))}${extra ? ` <span class="sub">${extra}</span>` : ''}</dd>` : '');
+  const listed = names((x) => x.depth === 'listed'), inf = names((x) => x.depth === 'implied');
+  const skillBlock = ev.length || miss.length ? `<h3 class="sub-h">Skills they ask for</h3>${need('Required', k.reqHit, k.reqMiss)}${need('Preferred', k.optHit, k.optMiss)}
+    <dl class="sk-l2">${line('full', 'In your work', names((x) => x.depth === 'work' || x.depth === 'project'))}${line('part', 'Only listed', listed, '<button type="button" class="linkbtn" data-goto="sec:projects">Show one in a project ›</button>')}${line('part', 'Inferred', inf, 'from a related skill; confirm before you claim it')}${line('miss', 'Missing', miss)}</dl>
+    ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
+  /* Points, not percentages: a longer track counts more, and the points add up to the Fit. Largest loss first. */
+  const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
+  const pts = wholePoints(on.map((p) => p.pts)), top = Math.max(1, ...on.map((p) => p.max));
+  const rows = on.map((p, i) => ({ p, n: pts[i], m: Math.round(p.max) })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
+  const sum = pts.reduce((t, x) => t + x, 0), cap = f.total !== null && f.total < sum;
+  const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Shown in your jobs or projects' : listed.length || inf.length ? 'Listed or inferred skills earn part of the points' : 'See what is missing below') : p.note;
+  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, held at ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
+    <div class="fps wt" title="A longer track counts more">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" style="width:${Math.max(14, p.max / top * 100)}%" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(note(p))}</span></div>`).join('')}</div>
+    ${off.length ? `<p class="sub fp-off">Not counted: ${off.map((p) => `${esc(p.label.toLowerCase())} (${esc(String(p.note || 'not stated').split(' · ')[0].replace(/^No minimum experience stated$/, 'no minimum stated').replace(/^Not stated$/, 'not stated'))})`).join(', ')}.</p>` : ''}
+    ${skillBlock}
+    ${eligFold(f)}</section>`;
+}
+/* Whole points that add up to the rounded total (largest remainder), so a person adding them up gets the Fit. */
+function wholePoints(ps) {
+  const fl = ps.map(Math.floor); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
+  ps.map((v, i) => [v - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } });
+  return fl;
 }
 /* Where this draft stands: written by Claude or you, reviewed by you, exported (this exact content), applied. */
 /* Where this resume stands, in one line: Draft → Ready to send → Submitted (the version the employer has). */
@@ -187,7 +207,7 @@ function verdict(J, a, f) {
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
     : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
-    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Fit ${f.total} · outside the U.S.: needs a local work permit` : `Fit ${f.total} · eligible, with a sponsorship risk to weigh`)
+    : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Fit ${f.total} · outside the U.S.: needs a local work permit` : `Fit ${f.total} · ${f.eligibility.some((e) => e.key === 'cptopt' && e.status === 'risk' && /^Export/.test(e.detail)) ? 'ask about export control first' : 'eligible, with a sponsorship risk to weigh'}`)
       : f.skillGap ? 'Skills gap · most of the required skills are missing'
       : f.total >= 75 ? 'Strong fit · worth applying' : f.total >= 55 ? 'Reasonable fit · tailor the resume to close gaps' : 'Weak fit · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));

@@ -486,6 +486,11 @@
   const OPT_EXCLUDED = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b/i;
   /* "CPT and OPT students are welcome", "F-1 students on CPT are eligible": checked sentence by sentence, never a negated one. */
   const OPT_WELCOME = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(welcome|eligible|encouraged|accept(ed)?|consider(ed)?)\b/i;
+  /* Export control (ITAR / EAR). When the job itself depends on access to controlled information without a license, a student
+     visa may not be enough: a risk to ask about, never a verdict. "A license may be needed for some countries" is only a notice. */
+  const EXPORT = /\bITAR\b|\bEAR\b|export[- ]?control|export licen[sc]/i;
+  const EXPORT_HARD = /contingent|without (?:any |additional |an )?export|(?:requires?|must have|needs?) (?:\w+ ){0,3}access|must be (?:legally )?(?:authorized|able|eligible)|may (?:exclude|block)/i;
+  const exportRisk = (a) => ((a || {}).redFlags || []).find((x) => EXPORT.test(String(x)) && EXPORT_HARD.test(String(x))) || '';
   const optWelcome = (t) => String(t || '').split(/(?<=[.!?;])\s+/).some((x) => OPT_WELCOME.test(x) && !OPT_EXCLUDED.test(x) && !/\b(not|no|never|ineligible|unable|cannot)\b/i.test(x));
   /* Wording that really is about sponsorship ("will not sponsor", "now and in the future", H-1B), as opposed to the
      plain "open to candidates legally authorized to work in the United States", which an F-1 student on CPT/OPT meets. */
@@ -520,13 +525,17 @@
     ['Hong Kong', /hong kong/i], ['India', /\bindia\b|bangalore|bengaluru|hyderabad|pune|chennai|mumbai/i], ['Singapore', /singapore/i], ['South Korea', /\bkorea\b|seoul/i], ['Israel', /israel|tel aviv|haifa/i],
     ['Mexico', /\bmexico\b|guadalajara|monterrey/i], ['Brazil', /brazil|s[aã]o paulo/i], ['Australia', /australia|sydney|melbourne/i]];
   const US_STATE = /,\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY])\b/; // case-sensitive: "Paris, TX"
+  /* "San Francisco" with no state is still the United States. Only names that are not also a well-known city abroad. */
+  const US_CITY = /\b(san francisco|bay area|silicon valley|new york( city)?|nyc|brooklyn|seattle|bellevue|redmond|kirkland|austin|dallas|houston|chicago|boston|los angeles|san jose|santa clara|sunnyvale|mountain view|palo alto|menlo park|cupertino|san diego|irvine|denver|boulder|atlanta|pittsburgh|philadelphia|miami|minneapolis|detroit|phoenix|raleigh|charlotte|nashville|salt lake city|washington,? d\.?c\.?|arlington)\b/i;
+  const US_NAME = /\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)\b/i;
+  const EUROPE = ['United Kingdom', 'Ireland', 'Germany', 'France', 'Netherlands', 'Switzerland', 'Spain', 'Poland', 'Sweden', 'Denmark', 'Italy'];
   const US_WORDS = /united states|\bu\.?s\.?a?\b|new mexico|remote\b(?!.*\b(uk|canada|india|europe|emea|apac)\b)/i;
   function countryOf(place) {
     const x = String(place || '');
     if (/,\s*(ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\b/.test(x)) return 'Canada';
     if (US_STATE.test(x) || /new mexico/i.test(x)) return 'United States';
     for (const [c, re] of COUNTRIES) if (re.test(x)) return c;
-    return US_WORDS.test(x) ? 'United States' : null;
+    return US_WORDS.test(x) || US_CITY.test(x) || US_NAME.test(x) ? 'United States' : null;
   }
   /* All of a job's places are outside the U.S. (and each names its country): the countries, else null. */
   function foreignOnly(places) {
@@ -629,10 +638,12 @@
     if (!locs.length && mode === 'unknown') { v.location = null; notes.location = 'Location not stated'; }
     else {
       const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
-      const usLike = locs.some((x) => /,\s*[a-z]{2}\b|united states|\busa?\b/.test(x)) || (mode === 'remote' && !locs.length);
-      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || locs.some((x) => x.indexOf(r) >= 0));
-      v.location = preferred ? 1 : inRegion ? 0.7 : regions.length ? 0.3 : null;
-      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : regions.length ? 'outside your regions' : 'add your regions in Profile');
+      const cs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map(countryOf);
+      const usLike = cs.indexOf('United States') >= 0 || (mode === 'remote' && !locs.length);
+      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || (r === 'europe' && cs.some((c) => EUROPE.indexOf(c) >= 0)) || locs.some((x) => x.indexOf(r) >= 0) || cs.some((c) => c && c.toLowerCase() === r));
+      const unsure = !preferred && !inRegion && cs.some((c) => !c); // the place names no country we know: unknown, not "outside"
+      v.location = preferred ? 1 : inRegion ? 0.7 : unsure || !regions.length ? null : 0.3;
+      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : unsure ? 'country not stated' : regions.length ? 'outside your regions' : 'add your regions in Profile');
     }
     // work authorization: separate questions, answered only from your Profile (never from name, school or nationality)
     const needs = pref.needsSponsorship === true ? true : pref.needsSponsorship === false ? false : null;
@@ -659,6 +670,7 @@
     const cpt = intern ? 'CPT' : 'OPT';
     if (optOut) eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : usesOpt === false ? 'meets' : 'unknown', 'The posting does not accept CPT/OPT candidates', ev));
     else if (usesOpt === false) eligibility.push(elig('cptopt', wl, 'na', 'You do not need CPT/OPT'));
+    else if (usCitizen !== true && needs !== false && exportRisk(a)) eligibility.push(elig('cptopt', wl, 'risk', 'Export-controlled work (ITAR/EAR). Employers often limit it to U.S. citizens and permanent residents. Ask the recruiter before you spend time on it', exportRisk(a)));
     else if (st === 'cpt_opt_ok' || optWelcome(said)) eligibility.push(elig('cptopt', wl, 'meets', 'CPT / OPT welcome', ev));
     else if (st === 'citizens_only' || st === 'clearance_required') eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : 'unknown', 'CPT/OPT does not meet a citizenship or clearance requirement', ev));
     else if (usesOpt !== true) eligibility.push(elig('cptopt', wl, 'unknown', 'Not stated in the posting'));
@@ -678,10 +690,12 @@
     const authFails = eligibility.some((e) => ['citizenship', 'cptopt', 'sponsorship'].includes(e.key) && e.status === 'fails');
     const authRisk = eligibility.some((e) => ['cptopt', 'sponsorship'].includes(e.key) && e.status === 'risk');
     /* Silence ("not stated") stays unscored: no gap and no bonus. Only what the posting says moves the score. */
-    v.auth = authFails ? 0 : needs === false && !optOut ? 1 : st === 'sponsors' ? 1 : st === 'cpt_opt_ok' ? 0.95
+    const exportAsk = usCitizen !== true && needs !== false && !optOut && !!exportRisk(a);
+    v.auth = authFails ? 0 : exportAsk ? 0.35 : needs === false && !optOut ? 1 : st === 'sponsors' ? 1 : st === 'cpt_opt_ok' ? 0.95
       : authRisk ? (intern ? 0.35 : 0.2) : st === 'auth_required' && usesOpt === true ? 0.85 : null;
     notes.auth = ({ sponsors: 'Sponsors visas', cpt_opt_ok: 'CPT / OPT welcome', no_sponsorship: 'No future sponsorship', citizens_only: 'Citizens only', clearance_required: 'Clearance required', auth_required: 'U.S. work authorization (CPT/OPT counts)' })[st] || 'Not stated';
     if (optOut) notes.auth += ' · CPT/OPT not accepted';
+    else if (exportAsk) notes.auth = 'Export-controlled work: ask first';
     else if (st === 'no_sponsorship' && intern && usesOpt === true) notes.auth += ' · internship OK on CPT, return-offer risk';
     if ((st === 'not_stated' || st === 'auth_required') && ctx.h1b) notes.auth += ` · ${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals on record (reference)`;
     /* Outside the U.S.: CPT and OPT authorize U.S. work only, so the U.S. questions above do not apply. What matters is a
@@ -1338,7 +1352,10 @@
       const named = !!unit && fits(unit, hi); // the posting names the period (else it is guessed from the amount)
       if (!named) unit = byMagnitude(hi);
       const label = head.replace(/^[\s;,.)(]+|[\s:;,(-]+$/g, '').split(/[.;]\s/).pop().slice(-40).trim();
-      groups.push({ lo, hi, unit, named, cur: a.cur || last.cur || 'USD', label, tier: tierOf(head + ' ' + about), end: last.end });
+      /* The degree a rate belongs to is in the amount's own clause, before it ("Master's $50") or after it ("$50 (Master's)").
+         "Undergraduate $40; Master's $50" must never give the master's student the $40. */
+      const before = tierOf(head.split(/[;,|•\n)]|\s\/\s/).pop()), after = tierOf(about.split(/[;,|•\n]/)[0]);
+      groups.push({ lo, hi, unit, named, cur: a.cur || last.cur || 'USD', label, tier: before.length ? before : after.length || groups.length ? after : tierOf(head), end: last.end });
     }
     if (!groups.length) return null; // only a bonus or an allowance is stated
     const cur = groups[0].cur, same = groups.filter((g) => g.cur === cur);

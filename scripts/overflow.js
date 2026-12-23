@@ -1,0 +1,55 @@
+/* Nothing is cut, and nothing sticks out: every page, menu and dialog at five window widths, on data with long names.
+     node scripts/overflow.js [baseURL]    exit 1 when text is clipped, leaves its card, or the page scrolls sideways.
+   A line that ends in "…" is allowed only when the whole text is one hover away (title) or opens on click. */
+const { chromium } = require('playwright');
+const BASE = process.argv[2] || 'http://127.0.0.1:8767';
+const VIEWS = ['dashboard', 'insights', 'inbox', 'board', 'table', 'contacts', 'profile', 'docs', ...['search', 'goals', 'calendar', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health'].map((x) => 'settings/' + x),
+  'job/sx-demo1/analyze', 'job/sx-demo1/resume', 'job/sx-demo1/letter', 'job/sx-demo1/apply', 'job/sx-demo6/analyze'];
+const WIDTHS = [390, 820, 1100, 1440, 2200];
+const check = () => {
+  const out = [], seen = new Set(), say = (why, e) => { const s = `${why}: "${(e.innerText || e.textContent).trim().replace(/\s+/g, ' ').slice(0, 60)}" <${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).split(' ').slice(0, 2).join('.')}>`; if (!seen.has(s)) { seen.add(s); out.push(s); } };
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page scrolls sideways');
+  const top = [...document.querySelectorAll('dialog[open]')].pop(), root = top || document.body;
+  for (const e of root.querySelectorAll('*')) {
+    if (!e.getClientRects().length || e.closest('.sr,.vh,svg,.rs-paper,.tb-paper,textarea,#ltPaper,.stub-banner,[aria-hidden="true"]') || !top && e.closest('dialog')) continue;
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    const c = getComputedStyle(e), r = e.getBoundingClientRect(); if (r.width < 2 || c.visibility === 'hidden') continue;
+    /* cut by itself */
+    if (c.overflowX !== 'visible' && c.overflowX !== 'auto' && c.overflowX !== 'scroll' && !/INPUT|TEXTAREA|SELECT/.test(e.tagName)) {
+      const wide = e.scrollWidth > e.clientWidth + 1, tall = e.scrollHeight > e.clientHeight + 3;
+      const full = e.closest('[title]') || e.closest('button,a,[data-open],[data-peek]');
+      if ((wide || tall) && !((c.textOverflow === 'ellipsis' || c.webkitLineClamp !== 'none') && full)) say('clipped', e);
+    }
+    /* sticks out of the card, menu or dialog that holds it (a table that scrolls on its own is fine) */
+    if (c.overflowX === 'hidden' || e.closest('.tscroll,.tablewrap,.board,.rs-canvas,table.calib')) continue;
+    const box = e.closest('dialog,.panel,.nextup,.card,.notice,.toast,.peek,.lsec'); if (!box) continue;
+    const range = document.createRange(); range.selectNodeContents(e); const t = range.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (t.right > b.right + 1 || t.left < b.left - 1) say('sticks out', e);
+  }
+  return out;
+};
+(async () => {
+  const browser = await chromium.launch(); const bad = new Map(); let n = 0;
+  const run = async (page, where) => { n++; for (const x of await page.evaluate(check)) { const k = `${where.replace(/ @\d+/, '')}  ${x}`; bad.set(k, [...(bad.get(k) || []), where.match(/@(\d+)/)[1]]); } };
+  for (const w of WIDTHS) {
+    const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
+    for (const v of VIEWS) {
+      await page.goto(`${BASE}/#${v}`); await page.waitForTimeout(350);
+      await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; })); await page.waitForTimeout(80);
+      await run(page, `${v} @${w}`);
+      /* one of each kind of menu */
+      const kinds = await page.evaluate(() => { const seen = new Set(), L = []; document.querySelectorAll('#view [aria-haspopup="menu"],#view [data-action="view-menu"]').forEach((b, i) => { const k = b.dataset.fu || b.dataset.action || (b.dataset.rowmenu || '')[0] + (b.closest('.lsec,.tsec,.col') ? [...document.querySelectorAll('.lsec,.tsec,.col')].indexOf(b.closest('.lsec,.tsec,.col')) : ''); if (b.getClientRects().length && !seen.has(k)) { seen.add(k); b.dataset.ov = i; L.push([i, k]); } }); return L; });
+      for (const [i, k] of kinds) { const b = page.locator(`[data-ov="${i}"]`); if (!await b.count()) continue; await b.click(); await page.waitForTimeout(140); if (await page.locator('#menu[open]').count()) { await run(page, `${v} menu ${k} @${w}`); await page.keyboard.press('Escape'); } await page.waitForTimeout(60); }
+    }
+    for (const a of ['help', 'glossary', 'cleanup', 'watch-add', 'install-help', 'onboarding', 'add']) {
+      await page.goto(`${BASE}/#dashboard`); await page.reload(); await page.waitForTimeout(400);
+      await page.evaluate((x) => { const b = document.createElement('button'); b.dataset.action = x; document.body.appendChild(b); b.click(); b.remove(); }, a); await page.waitForTimeout(250);
+      await run(page, `dialog ${a} @${w}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+  console.log(`${n} screens checked at ${WIDTHS.join(', ')} px`);
+  for (const [k, ws] of bad) console.log(`${k}  [${[...new Set(ws)].join(', ')}]`);
+  process.exit(bad.size ? 1 : 0);
+})();
