@@ -28,8 +28,9 @@ const step = (m) => console.log('✓ apply: ' + m);
   await p.locator('.ct-msg summary').click(); const msg = await p.locator('.ct-msg p').innerText();
   assert.ok(msg.length <= 200 && /Could I ask/.test(msg) && !/refer/i.test(msg), 'a short message that asks for a talk');
   await p.locator('[data-ct-skip]').click(); await p.locator('.ct-step.skipped').waitFor();
+  await p.evaluate(() => Store.settled()); // leaving sooner makes the browser ask first; a script would skip that question
   await p.reload({ waitUntil: 'networkidle' }); await p.locator('.ct-step.skipped').waitFor({ timeout: 8000 });
-  await p.locator('[data-ct-skip]').click(); await p.locator('.ct-step:not(.skipped)').waitFor();
+  await p.locator('[data-ct-skip]').click(); await p.locator('.ct-step:not(.skipped)').waitFor(); await p.evaluate(() => Store.settled());
   step('Apply starts with one person at the company; skipping is a choice that is saved and can be taken back');
 
   /* A sent resume is read-only until you ask for a copy */
