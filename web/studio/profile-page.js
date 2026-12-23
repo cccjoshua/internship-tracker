@@ -106,7 +106,7 @@ function rProfile() {
 }
 
 function profileMarkdown(p) {
-  const out = [`# Experience Details — ${p.basics.name}`, '', `Updated ${new Date().toISOString().slice(0, 10)} from the Internship Tracker profile. Points marked [CONFIRM] must be verified before use.`, ''];
+  const out = [`# Experience Details — ${p.basics.name}`, '', `Updated ${I.iso(new Date())} from the Internship Tracker profile. Points marked [CONFIRM] must be verified before use.`, ''];
   const pr = p.preferences;
   out.push('## Basics', ...['location', 'email', 'phone', 'linkedin', 'github', 'website'].filter((k) => p.basics[k]).map((k) => `- ${k}: ${p.basics[k]}`),
     `- Looking for: ${pr.jobTypes.join(', ')} · ${pr.terms} · ${I.S.settings.targets.join(', ')} · ${pr.regions.join(', ')} · preferred ${I.S.settings.places.join(', ')}`,

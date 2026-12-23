@@ -277,7 +277,7 @@ document.addEventListener('click', (e) => {
     if (k === 'refresh') return startRefresh();
     if (k === 'degree-hidden') return showDegreeHidden();
     if (k === 'cleanup') return showCleanup();
-    if (k === 'abroad') { S.ui.abroad = !S.ui.abroad; save(); render(); return toast(S.ui.abroad ? `${plural(UI.awayN, 'job')} abroad shown · each needs a local work permit` : 'Jobs that need a foreign work permit are hidden'); }
+    if (k === 'place') { S.ui.place = act.dataset.place; S.ui.country = ''; save(); render(); const b = $(`[data-place="${S.ui.place}"]`); if (b) b.focus(); return; }
     if (k === 'full-backup') return fullBackup();
     if (k === 'pick-full') return $('#fileFull').click();
     if (k === 'export') return doExport();
@@ -412,6 +412,7 @@ document.addEventListener('change', (e) => {
   }
   if (t.id === 'fileFull') { const f = t.files[0]; t.value = ''; if (f) restoreFull(f); return; }
   if (t.id === 'fTrack') { S.ui.track = t.value; save(); return render(); }
+  if (t.id === 'fCountry') { S.ui.country = t.value; save(); render(); const c = $('#fCountry'); if (c) c.focus(); return; }
   if (t.id === 'fSponsor') { S.ui.sponsor = t.value; save(); return render(); }
 });
 let qT; $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.ui.q = e.target.value; save(); render(); }, 150); });

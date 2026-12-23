@@ -151,7 +151,6 @@ function fuMessage(g, c) {
   const apps = g.map((a) => ({ company: a.company, role: a.role, url: a.url, appliedOn: ((a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0]) || a.applied }));
   return C.followUpMessage(apps, HOOKS.me ? HOOKS.me() : null, c, proof);
 }
-const fuSearch = (co, school) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(co + ' university recruiter' + (school ? '' : ''))}`;
 function fuLog(g, how) { checkpoint(); for (const a of g) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); toast(`${g[0].company}: follow-up logged${how ? ' · ' + how : ''}`, true); }
 function fuClose(g) { checkpoint(); for (const a of g) moveToStage(a, 'ghosted'); save(); render(); toast(`${g[0].company}: closed as No response`, true); }
 function fuPreview(G) {
@@ -629,16 +628,17 @@ function scored() {
     l.merged = true;
   }
   for (let i = list.length - 1; i >= 0; i--) if (list[i].merged) list.splice(i, 1);
-  /* Jobs that need a work permit you do not have stay out of the list, the queue and the "top 15%" until you ask for them.
-     With nothing else in the feed (you search in one country abroad), they are the list. */
+  /* Jobs that need a work permit you do not have have their own view in New listings; they stay out of the queue and the
+     "top 15%". With nothing else in the feed (you search in one country abroad), they are the list. */
   for (const l of list) l.away = !!outsideUS(l) && l.permit !== false;
   UI.awayN = list.some((l) => !l.away) ? list.filter((l) => l.away && !l.dup).length : 0;
   UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !(l.away && UI.awayN) && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
-/* Hidden jobs abroad: UI.awayN counts them; the "Show" link in New listings sets ui.abroad. */
-const awayHidden = (l) => l.away && !!UI.awayN && !S.ui.abroad;
+/* Jobs abroad: UI.awayN counts them; New listings › Abroad shows them (ui.place). The Dashboard's queue never does. */
+const awayHidden = (l) => l.away && !!UI.awayN;
+const abroadView = () => S.ui.place === 'abroad' && !!UI.awayN;
 const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no') && !awayHidden(l));
 /* ---------- Freshness (DESIGN.md §19) ----------
    New listings already expire on their own: each refresh keeps only postings from the last windowDays, and drops closed
@@ -749,7 +749,6 @@ const more = (key, title, sub, body) => `<details class="fold" data-keep="${key}
 document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k && e.target.isConnected) UI.open[k] = e.target.open; }, true);
 const stChip = (s) => `<span class="chip st s-${s}">${LABEL[s]}</span>`;
 const spChip = (s) => `<span class="chip v-${s}">${SPONSOR[s] || SPONSOR.unknown}</span>`;
-const prio = (p) => `<span class="prio" role="img" aria-label="Your priority ${p} of 3" title="Your priority: ${['', 'low', 'medium', 'high'][p] || p}">${[1, 2, 3].map((i) => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</span>`;
 const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('');
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
@@ -809,14 +808,7 @@ function nextStep(x) {
   if (needsPerson(x)) return ['Find a contact', 'apply', 'Resume ready. Write to one person at the company, then apply'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
 }
-function kitLine(x, always) {
-  const k = kitOf(x) || {};
-  if (!always && !k.analyzed && !k.resume && !k.letter) return '';
-  const st = [['Analyzed', k.analyzed], [k.resume === 'ai' ? 'Tailored resume' : k.resume ? 'Master resume' : 'Resume', !!k.resume], ['Letter', !!k.letter]];
-  return `<span class="kit" title="Application kit: ${st.map(([l, on]) => `${l} ${on ? 'done' : 'not yet'}`).join(', ')}">${st.map(([l, on]) => `<i class="${on ? 'on' : ''}">${l}</i>`).join('')}</span>`;
-}
 const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 0 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
-const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app="${a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button>`;

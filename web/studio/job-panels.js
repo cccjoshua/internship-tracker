@@ -81,8 +81,8 @@ function matchPanel(J, a) {
     ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
   /* Points, not percentages: a longer track counts more, and the points add up to the Fit. Largest loss first. */
   const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
-  const pts = wholePoints(on.map((p) => p.pts)), top = Math.max(1, ...on.map((p) => p.max));
-  const rows = on.map((p, i) => ({ p, n: pts[i], m: Math.round(p.max) })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
+  const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes), top = Math.max(1, ...on.map((p) => p.max));
+  const rows = on.map((p, i) => ({ p, n: pts[i], m: maxes[i] })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
   const sum = pts.reduce((t, x) => t + x, 0), cap = f.total !== null && f.total < sum;
   const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Shown in your jobs or projects' : listed.length || inf.length ? 'Listed or inferred skills earn part of the points' : 'See what is missing below') : p.note;
   return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, held at ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
@@ -92,9 +92,9 @@ function matchPanel(J, a) {
     ${eligFold(f)}</section>`;
 }
 /* Whole points that add up to the rounded total (largest remainder), so a person adding them up gets the Fit. */
-function wholePoints(ps) {
-  const fl = ps.map(Math.floor); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
-  ps.map((v, i) => [v - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } });
+function wholePoints(ps, maxes) { // maxes: no row may show more points than it can earn ("14/13")
+  const fl = ps.map((v, i) => Math.min(Math.floor(v + 1e-9), maxes ? maxes[i] : Infinity)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
+  ps.map((v, i) => [v - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0 && (!maxes || fl[i] < maxes[i])) { fl[i]++; left--; } });
   return fl;
 }
 /* Where this draft stands: written by Claude or you, reviewed by you, exported (this exact content), applied. */

@@ -286,6 +286,9 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.click('[data-tour="next"]');
   await p.waitForTimeout(300);
   assert.match(await p.evaluate(() => location.hash), /inbox/, 'the tour opened New listings');
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(600); }
+  assert.match(await p.locator('.tour-n').textContent(), /^5 of 6$/); assert.match(await p.evaluate(() => location.hash), /^#job\//, 'the step about one job opens a real one');
+  assert.ok(await p.locator('.tour-ring').isVisible(), 'its four steps are highlighted');
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.tour').count(), 0, 'Esc ends the tour');
   step('guided tour walks across pages and closes with Esc');

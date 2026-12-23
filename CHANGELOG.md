@@ -35,7 +35,16 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Insights compares applications with and without a contact, with counts only until each group has 10.
 
 **Listings, backup and access.**
-- New listings leaves out jobs abroad that need a work permit you do not have. *Show N abroad* brings them back, and a search always looks through them.
+- New listings has two views, *United States* and *Abroad*, with a country filter. The Dashboard's queue stays in the United States; a search looks through both.
+- Dates in a posting's title or link beat the feed's term label: "Jan - June 2027" no longer appears under Summer 2027. Year-round programs are filtered out, and an internship over 4 months shows its length.
+- A title that says only "engineer" and that the feed files outside software earns half the role points until you read the posting, so "Semiconductor Equipment Engineering" no longer ranks with software jobs.
+- The guided tour covers what is new (Abroad, *Allow*, stages from email, one person first, full backup), is shorter, and opens a real job for the four steps.
+- Fix: the Dashboard asked you to fix old drafts for jobs you had closed. Only drafts you may still send count.
+- Fix: the Data check used the UTC date, so a status set this morning in Asia read "in the future".
+- Fix: a row in *How you match* could show more points than its maximum (14/13).
+- Fix: the first clip failed when the data folder did not exist yet; the clip queue is now written like every other file (atomic, private), and an unreadable one is kept aside instead of replaced.
+- A request with a wrong type gets a clear 400. 4,636 malformed requests caused 80+ server errors before, none now.
+- "HOLD until January 11, 2027: …" on a Profile point keeps its whole entry away from Claude until that day.
 - *Settings › Your data* downloads a full backup: applications, Profile, resumes, letters and analyses in one .zip, without the API key. Restoring it sets the current data aside first.
 - A Chrome extension is answered only after you press *Allow* once in the tracker (extension version 1.8). Even then it can only add jobs and suggest a stage, not read your data.
 - The Applications list draws about nine times faster with 1,000 applications: it was building a new date formatter for every cell.

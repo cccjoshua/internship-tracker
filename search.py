@@ -79,6 +79,10 @@ def hidden_reason(it, flt, window, now, visible):
         return None
     if not set(flt["terms"]) & set(it.get("terms") or []):
         return "Not " + " / ".join(flt["terms"])
+    if fetcher.wrong_dates(it, flt["terms"]):
+        return "Dates outside " + " / ".join(flt["terms"])
+    if fetcher.YEAR_ROUND.search(fetcher.title_words(it)):
+        return "Year-round program"
     posted = dt.datetime.fromtimestamp(it.get("date_posted") or 0).astimezone()
     if (now - posted).days > window:
         return None

@@ -3,7 +3,7 @@
 'use strict';
 /* ---------- Data check: wrong or stale data, each with its fix ---------- */
 function dataChecks() {
-  const S = I.S, F = I.F, out = [], today = new Date().toISOString().slice(0, 10), add = (sev, area, text, fix) => out.push({ sev, area, text, fix });
+  const S = I.S, F = I.F, out = [], today = I.iso(new Date()), add = (sev, area, text, fix) => out.push({ sev, area, text, fix });
   const open = (a) => `<button class="btn xs" type="button" data-open="${esc(a.id)}">Edit application</button>`;
   // Applications
   const seen = new Map();
@@ -25,7 +25,7 @@ function dataChecks() {
   // Cleanup: long-quiet applications and open ones that cannot be scored
   if (I.cleanupLists) {
     const c = I.cleanupLists();
-    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} applied with no reply for 30+ days: close them as No response so your rates stay honest`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
+    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} quiet for ${quietLimit()}+ days: close the ones you have given up on so your rates stay honest`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
     if (c.unscored.length) add('info', 'Applications', `${plural(c.unscored.length, 'open application')} with no posting text saved, so no score`, '<button class="btn xs" type="button" data-action="cleanup">Review…</button>');
   }
   // Profile

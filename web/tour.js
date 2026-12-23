@@ -12,17 +12,18 @@
      Contacts, Insights and Settings are named in the last step rather than toured one by one. */
   const STEPS = [
     { view: 'profile', sel: '[data-nav="profile"]', title: 'Start with your Profile',
-      body: 'Six stops, about a minute. Your Profile is the only source of facts for scores, eligibility, resumes and letters: nothing is invented, and points you have not confirmed are never used. It is stored on your computer; Claude reads only what a task needs, when you ask.' },
+      body: 'Six stops, about a minute. Scores, eligibility, resumes and letters use only the facts you confirm here. It stays on your computer; Claude reads what a task needs, when you ask.' },
     { view: 'inbox', sel: '[data-nav="inbox"]', title: 'New listings',
-      body: 'Fresh internships every two hours, ranked for your tracks, skills and visa situation. Select a row to see why; with the preview open, S saves and X skips. Watch a company to hear when it posts.' },
-    { view: 'dashboard', sel: '.a-top', title: 'Today’s queue',
-      body: 'Each morning, the few things worth doing now: deadlines first, then saved jobs, then the best new listings. Beside it, Needs attention lists next steps, interviews and follow-ups.' },
+      body: 'Refreshed every two hours and ranked for your roles, skills and visa situation. Select a row to see why, then Save it or skip it. Jobs that need another country’s work permit are under Abroad.' },
+    { view: 'dashboard', sel: '.nx-wrap', alt: { sel: '.a-top' }, title: 'Today’s queue',
+      body: 'Start here each day. Do this next picks one job and says why. Needs attention lists deadlines, interviews and follow-ups.' },
     { view: 'board', sel: '[data-nav="apps"]', title: 'Applications',
-      body: `Every job you saved or sent. Drag a card to change its stage, or switch to List to sort by date. Add a job you found elsewhere with + (${MOD} N), or clip it with the Chrome extension.` },
-    { view: 'board', sel: null, title: 'One job, four steps',
-      body: 'Open a job to Analyze the posting (fit and eligibility from your Profile), build a tailored Resume, write an optional Cover letter, then Apply with the answers forms ask for.' },
-    { view: 'dashboard', sel: '.rail-search', title: 'Find anything',
-      body: `${MOD} K searches applications, contacts, listings and settings. Contacts and Insights are in the sidebar; press ? for every shortcut. Take this tour again by searching “tour”.`, last: true },
+      body: 'Every job you saved or sent. The Chrome extension adds jobs from any site, and suggests the new stage from a reply you have open in Gmail or Outlook. The first time, press Allow here.' },
+    { view: 'board', job: true, sel: '.jsteps', title: 'One job, four steps',
+      body: 'Analyze checks fit and eligibility. Resume is tailored from your Profile. The cover letter is optional. Apply starts with one person to write to, then gives the answers forms ask for.' },
+    { view: 'dashboard', sel: '.rail-search', title: 'Find anything, keep a copy',
+      body: `${MOD} K searches jobs, contacts and settings; ? lists every shortcut. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.`, last: true,
+      alt: { sel: '.top-acts [data-action="palette"]', title: 'Find anything, keep a copy', body: 'Search finds jobs, contacts and settings. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.' } },
   ];
   let i = 0, root = null, ring = null, card = null, lastFocus = null, raf = 0;
   const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
@@ -71,6 +72,11 @@
       card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px';
     });
   }
+  /* The step about one job opens a real one: a saved job, else the newest open application. With none, the card is centred. */
+  function hashOf(s) {
+    const A = s.job && I.S.apps ? I.S.apps.filter((a) => !I.CLOSED.includes(a.status)) : [], a = A.find((x) => x.status === 'saved') || A[A.length - 1];
+    return a ? 'job/' + encodeURIComponent(a.id) + '/analyze' : s.view;
+  }
   function step(n) {
     if (n < 0) return; if (n >= STEPS.length) return end(true);
     i = n;
@@ -81,7 +87,7 @@
         <div class="tour-acts">${s.last ? '' : '<button class="btn ghost" type="button" data-tour="skip">Skip tour</button>'}<span class="spacer"></span>${i ? '<button class="btn" type="button" data-tour="back">Back</button>' : ''}<button class="btn primary" type="button" data-tour="${s.last ? 'done' : 'next'}">${s.last ? 'Start using it' : i ? 'Next' : 'Show me'}</button></div>`;
       place(); setTimeout(() => { const b = card.querySelector('.btn.primary'); if (b) b.focus({ preventScroll: true }); }, 0);
     };
-    if (I.route() !== STEPS[i].view) { location.hash = STEPS[i].view; setTimeout(show, 160); } else show();
+    const to = hashOf(STEPS[i]); if (location.hash.slice(1) !== to) { location.hash = to; setTimeout(show, to === STEPS[i].view ? 160 : 450); } else show();
   }
   function end(done) {
     if (!root) return;
@@ -89,7 +95,7 @@
     root.remove(); root = null;
     try { I.S.settings.toured = true; I.save(); } catch (_) { /* best effort */ }
     if (location.hash !== '#dashboard') location.hash = 'dashboard';
-    I.toast(done ? 'Tour finished. Start with your Profile.' : 'Tour closed. Take it again any time: search “tour”.');
+    I.toast(done ? 'Tour finished' : 'Tour closed. Take it again any time: search “tour”.');
     if (lastFocus && lastFocus.focus) setTimeout(() => lastFocus.focus(), 200);
   }
   function start() {

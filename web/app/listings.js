@@ -7,7 +7,11 @@ R.inbox = () => {
   let L = scored();
   const hidden = S.settings.hideNoSponsor ? L.filter((l) => l.sponsor === 'no').length : 0;
   if (S.settings.hideNoSponsor) L = L.filter((l) => l.sponsor !== 'no');
-  if (!t) L = L.filter((l) => !awayHidden(l)); // a search looks at everything
+  /* United States and Abroad are two views of one list; a search looks through both. */
+  const away = !t && abroadView(), usN = L.filter((l) => !awayHidden(l) && !l.dup).length, awayL = L.filter(awayHidden), byCountry = new Map();
+  for (const l of awayL) if (!l.dup) for (const c of outsideUS(l) || []) byCountry.set(c, (byCountry.get(c) || 0) + 1);
+  if (away && S.ui.country && !byCountry.has(S.ui.country)) S.ui.country = '';
+  if (!t) L = away ? awayL.filter((l) => !S.ui.country || (outsideUS(l) || []).includes(S.ui.country)) : L.filter((l) => !awayHidden(l));
   if (S.ui.sponsor) L = L.filter((l) => l.sponsor === S.ui.sponsor);
   if (S.ui.track) L = L.filter((l) => l.t === S.ui.track);
   if (t) {
@@ -24,8 +28,9 @@ R.inbox = () => {
   const ex = F.fetch && F.fetch.excluded ? Object.entries(F.fetch.excluded).sort((a, b) => b[1] - a[1]) : [];
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
-  const head = `<div class="inbox-head" role="group" aria-label="Listings">
-    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${UI.awayN && !t ? `<span class="sg"><button type="button" class="linkbtn" data-action="abroad" aria-pressed="${!!S.ui.abroad}" title="Outside the U.S., where you would need a local work permit. Your regions are in Profile › What I am looking for.">${S.ui.abroad ? `Hide ${UI.awayN} abroad` : `Show ${UI.awayN} abroad`}</button></span>` : ''}${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
+  const places = UI.awayN && !t ? `<div class="place-bar"><div class="segctl ins-seg" role="group" aria-label="Where">${[['us', 'United States', usN], ['abroad', 'Abroad', UI.awayN]].map(([k, l, n]) => `<button type="button" data-action="place" data-place="${k}" aria-pressed="${(k === 'abroad') === away}">${l} <span class="cnt">${n}</span></button>`).join('')}</div>${away && byCountry.size > 1 ? `<select id="fCountry" aria-label="Filter by country"><option value="">All countries</option>${[...byCountry].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<option value="${esc(c)}" ${S.ui.country === c ? 'selected' : ''}>${esc(c)} (${n})</option>`).join('')}</select>` : ''}${away ? '<span class="sub">CPT and OPT cover U.S. work only. Each of these needs a local work permit.</span>' : ''}</div>` : '';
+  const head = places + `<div class="inbox-head" role="group" aria-label="Listings">
+    <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
     <span class="ring-key" title="Fit compares the full posting with your Profile. An estimate uses only what the listing says."><i aria-hidden="true"></i>Fit <i class="est" aria-hidden="true"></i>Estimate</span>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : S.ui.lsort === 'deadline' ? 'Deadline' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
@@ -36,7 +41,10 @@ R.inbox = () => {
   const topS = +S.settings.topScore || 75, minS = +S.settings.minScore || 55, open = S.ui.sec || {};
   const rest = L;
   const fOn = filtersOn();
-  const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
+  const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : away ? [
+    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew), true],
+    ['abroad', 'Open now', 'best match first', rest.filter((l) => !gone(l) && !l.isNew), true],
+  ].filter((g) => g[3].length) : [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
     ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
     ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
@@ -134,15 +142,15 @@ function fitCol(l) {
 }
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
-  const ab = outsideUS(l), where = ab ? ab.join(' / ') : '';
+  const ab = outsideUS(l), where = ab ? ab.join(' / ').replace('United Kingdom', 'UK') : '';
   const say = ab ? (l.permit === false ? ['pos', `Can work in ${where}`, 'Profile lists this country as one where you can already work']
-      : ['warn', `Needs a ${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
+      : ['warn', `${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
     : l.sponsor === 'no' && l.optExcluded ? ['neg', 'CPT/OPT not accepted', 'The posting turns away CPT/OPT candidates']
       : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
       : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
-  const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
+  const rec = ab ? null /* U.S. visa records say nothing about a job abroad */ : lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
     : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals${/^FY\d{4}$/.test(h1bLabel()) ? ' · ' + h1bLabel() : ''}`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
@@ -196,7 +204,7 @@ function analyzeBar(items) {
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}

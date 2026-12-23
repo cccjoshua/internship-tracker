@@ -47,14 +47,18 @@ const step = (m) => console.log('✓ apply: ' + m);
   assert.equal(sent, 1, 'the demo data has a submitted resume');
   step('a sent resume is shown as sent; “Edit a copy” opens the editor');
 
-  /* Jobs abroad wait behind one link; a full backup downloads and restores */
+  /* Jobs abroad have their own view; a full backup downloads and restores */
   await p.goto(base + '/#inbox'); await p.waitForFunction(() => location.hash === '#inbox');
   const n0 = await p.evaluate(() => visibleListings().length);
   await p.evaluate(() => { const l = F.listings[0]; for (const [i, city] of ['Toronto, ON, Canada', 'London, UK'].entries()) F.listings.push(Object.assign({}, l, { id: 'ab' + i, company: 'Abroad ' + i, url: 'https://example.com/ab' + i, location: city, locations: [city], isNew: false })); UI.scoredRev++; render(); });
   assert.deepEqual(await p.evaluate(() => [visibleListings().length, UI.awayN]), [n0, 2], 'not in the list, but counted');
-  await p.locator('[data-action=abroad]').click(); assert.equal(await p.evaluate(() => visibleListings().length), n0 + 2); assert.match(await p.locator('[data-action=abroad]').innerText(), /Hide 2 abroad/);
-  await p.locator('[data-action=abroad]').click(); assert.equal(await p.evaluate(() => visibleListings().length), n0);
-  step('jobs that need a foreign work permit are hidden until you ask for them');
+  const rows = () => p.locator('article.lrow').allInnerTexts(), usBtn = p.locator('[data-place=us]'), away = p.locator('[data-place=abroad]');
+  assert.match(await away.innerText(), /Abroad\s*2/); assert.equal(await usBtn.getAttribute('aria-pressed'), 'true'); assert.ok(!(await rows()).join().includes('Abroad 0'));
+  await away.click(); assert.equal((await rows()).length, 2); assert.equal(await p.evaluate(() => visibleListings().length), n0, 'the Dashboard queue stays in the United States');
+  await p.locator('#fCountry').selectOption('Canada'); assert.equal((await rows()).length, 1); assert.match((await rows())[0], /Toronto/);
+  await usBtn.click(); assert.equal(await p.locator('#fCountry').count(), 0); assert.ok(!(await rows()).join().includes('Abroad 0'));
+  await p.locator('#q').fill('Abroad 1'); await p.waitForFunction(() => document.querySelectorAll('article.lrow').length === 1); await p.locator('#q').fill(''); await usBtn.waitFor();
+  step('United States and Abroad are two views of the listings; search looks through both');
   await p.goto(base + '/#settings/data'); await p.locator('[data-action=full-backup]').first().waitFor();
   const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-action=full-backup]').first().click()]); const zip = await dl.path();
   assert.match(dl.suggestedFilename(), /^internship-tracker-backup-\d{4}-\d\d-\d\d\.zip$/);

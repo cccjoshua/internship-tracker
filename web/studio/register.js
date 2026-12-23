@@ -117,7 +117,11 @@ I.HOOKS.todo = () => {
   const out = [], L = TODO.list || [];
   const inPlay = (r) => ['oa', 'interview'].includes((I.appForKey(r.key) || {}).status); // only when you may be asked about it soon
   const sent = L.filter((r) => r.resume && r.resume.submittedAt && inPlay(r) && staleCount(r.resume.submittedModel || r.resume.current));
-  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
+  /* Only a draft you may still send: a saved job, or a listing that is still open. A draft for a job you closed, or one that
+     left the feed without being saved, stays in Documents and asks for nothing. */
+  const open = new Set(I.scored().map((l) => I.listingKey(l)));
+  const toSend = (r) => { const a = I.appForKey(r.key); return a ? a.status === 'saved' : open.has(r.key); };
+  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && toSend(r) && staleCount(r.resume.current));
   const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
   /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
   const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };

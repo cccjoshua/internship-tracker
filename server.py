@@ -688,6 +688,12 @@ def job_meta(body):
 
 
 # ---------------------------------------------------------------- HTTP
+# What a request may send under each name: a wrong type is the sender's mistake (400), not a server error.
+BODY_TYPES = ((("key", "url", "text", "company", "role", "track", "format", "instructions", "label", "location", "description"), str, "text"),
+              (("resume", "letter", "profile", "notes", "models", "providers"), dict, "an object"),
+              (("added", "skipped", "ids"), list, "a list"))
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "InternshipTracker"
     sys_version = ""
@@ -997,6 +1003,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ai.AIError(f"Invalid JSON: {e}")
         if not isinstance(data, dict):
             raise ai.AIError("Expected a JSON object.")
+        for names, kind, word in BODY_TYPES:
+            for k in names:
+                if data.get(k) is not None and not isinstance(data[k], kind):
+                    raise ai.AIError(f"“{k}” must be {word}.")
         return data
 
     def _studio(self, method, path):

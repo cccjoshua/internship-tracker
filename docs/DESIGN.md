@@ -180,7 +180,7 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   always shows). A date cell shows the short form ("Jan 31", "3d ago") and the whole date on hover.
 - **Glossary**: every term a new user may not know, in one sheet (? › Glossary, or search "glossary"). Add a term
   there whenever the app introduces one.
-- **Tour**: six stops in the order of a working day; anything else is named, not toured.
+- **Tour**: six stops in the order of a working day; anything else is named, not toured. The stop about one job opens a real one.
 - **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers.
 - **Charts** follow Swift Charts: bars with exact counts on top, three light gridlines, 11 px axis labels, a legend in
   the same order as the stack, and a "How to read this chart" fold. A goal is a dashed line only when it is within

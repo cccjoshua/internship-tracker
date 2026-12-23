@@ -384,7 +384,6 @@ async function flushDoc(id) {
 const flushJob = (J, kind) => Promise.all([...PEND.keys()].filter((id) => (!J || id.endsWith('|' + J.key)) && (!kind || id.startsWith(kind + '|'))).map(flushDoc));
 window.addEventListener('beforeunload', (e) => { if (PEND.size) { flushJob(); e.preventDefault(); e.returnValue = ''; } });
 function scheduleSave() { queueSave('resume', JOB, ST.model); }
-function setRsState(t, warn) { const el = $('#rsState'); if (el) { el.textContent = t; el.classList.toggle('warn', !!warn); } }
 /* A named version of the resume. Bound to J and the model given (default: the open job and its editor). */
 async function saveVersion(label, by, J, model, notes) {
   J = J || JOB; model = model || ST.model; notes = notes !== undefined ? notes : ST.notes;

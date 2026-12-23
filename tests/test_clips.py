@@ -41,6 +41,11 @@ class ClipTest(unittest.TestCase):
         self.httpd.server_close()
         shutil.rmtree(self.tmp)
 
+    def test_a_wrong_type_is_a_400_not_a_server_error(self):
+        for path, body, h in (("/api/clip/check", {"url": 5}, EXT), ("/api/clip", {"company": ["x"], "role": "y", "url": "https://x.com"}, EXT), ("/api/clips/ack", {"added": True}, None),
+                              ("/api/ai/key", {"key": {"a": 1}}, None), ("/api/resume/fit", {"resume": "x"}, None), ("/api/job/text", {"key": "k", "text": 5}, None)):
+            self.assertEqual(self.j("POST", path, body, h or {"Origin": self.base})[0], 400, path)
+
     def j(self, method, path, body=None, headers=None):
         data = json.dumps(body).encode() if body is not None else None
         r = urllib.request.Request(self.base + path, data=data, method=method, headers={"Content-Type": "application/json", **(headers or {})})
@@ -267,6 +272,30 @@ class ClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClipQueueOnDisk(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.old, clips.PATH = clips.PATH, os.path.join(self.tmp, "new", "clips.json")
+
+    def tearDown(self):
+        clips.PATH = self.old
+        shutil.rmtree(self.tmp)
+
+    def test_the_first_clip_creates_the_folder_and_the_file_is_private(self):
+        clips._write({"pending": [{"id": "a"}]})
+        self.assertEqual(clips.pending(), [{"id": "a"}])
+        self.assertEqual(os.stat(clips.PATH).st_mode & 0o077, 0)
+
+    def test_an_unreadable_queue_is_kept_aside(self):
+        clips._write({"pending": []})
+        with open(clips.PATH, "w") as f:
+            f.write('{"pending": [{"id": "lost')
+        self.assertEqual(clips.pending(), [])
+        clips._write({"pending": [{"id": "b"}]})
+        kept = [n for n in os.listdir(os.path.dirname(clips.PATH)) if "unreadable" in n]
+        self.assertEqual(len(kept), 1)
 
 
 class SponsorOfClip(unittest.TestCase):

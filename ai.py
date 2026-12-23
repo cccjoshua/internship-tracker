@@ -949,7 +949,20 @@ def strip_gpa(result):
 
 # A point marked "HOLD:" or "(Superseded ..." stays in the Profile, so an old draft that cites it still has its fact,
 # but Claude never sees it and cannot put it in a new resume or letter.
-PARKED_RE = re.compile(r"\bHOLD:|\(Superseded\b")
+PARKED_RE = re.compile(r"\bHOLD:|^HOLD until\b|\(Superseded\b")
+# "HOLD until January 11, 2027: ..." parks its whole entry (a role that has not started) until that day.
+HOLD_UNTIL = re.compile(r"^HOLD until ([A-Z][a-z]+ \d{1,2}, 20\d\d)\b")
+
+
+def on_hold(entry, today=None):
+    for p in entry.get("points") or []:
+        m = HOLD_UNTIL.match(str(p.get("text") or ""))
+        if m:
+            try:
+                return (today or dt.date.today()) < dt.datetime.strptime(m.group(1), "%B %d, %Y").date()
+            except ValueError:
+                return True  # a date it cannot read: stay on the safe side
+    return False
 
 
 def profile_block(profile):
@@ -980,7 +993,7 @@ def profile_block(profile):
                 L.append(f"  - ({p['id']}) {'[bullet] ' if p.get('kind') == 'bullet' else ''}{p['text']}")
 
     for sec, title in (("education", "EDUCATION"), ("experience", "PROFESSIONAL EXPERIENCE"), ("projects", "PROJECTS"), ("leadership", "LEADERSHIP & ACTIVITIES")):
-        items = [e for e in profile.get(sec) or [] if not e.get("hidden")]
+        items = [e for e in profile.get(sec) or [] if not e.get("hidden") and not on_hold(e)]
         if items:
             L.append(f"\n## {title}")
             for e in items:

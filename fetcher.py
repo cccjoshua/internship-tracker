@@ -999,6 +999,7 @@ def analyze_text(url):
         **sponsorship_signals(text),
         "skills": sorted(k for k, r in SKILL_RE.items() if r.search(text)),
         "deadline": find_deadline(text),
+        "yearRound": bool(YEAR_ROUND.search(text)),
         "at": now_local().date().isoformat(),
     }
 
@@ -1076,6 +1077,48 @@ def filters_of(settings):
     levels = settings.get("degreeLevels")
     levels = set(levels) if isinstance(levels, list) and levels else {"Bachelor's", "Master's"}
     return {"terms": terms, "regions": settings.get("regions") or [], "degrees": levels, "citizen": settings.get("usCitizen") is True}
+
+
+_MON = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+MONTH_RANGE = re.compile(rf"\b({_MON})\b\W*(?:20\d\d)?\W*(?:to|through|until)?\W*\b(?:{_MON})\b", re.I)
+_SEASON = "spring|summer|fall|autumn|winter"
+SEASON_YEAR = re.compile(rf"\b(?:{_SEASON})\b\W*20\d\d|\b20\d\d\W*(?:{_SEASON})\b", re.I)
+SEASON_WORD = re.compile(rf"\b({_SEASON})\b", re.I)
+SEASON_STARTS = {"spring": (1, 2, 3), "summer": (4, 5, 6, 7), "fall": (8, 9, 10), "winter": (11, 12, 1, 2)}
+MONTHS_LONG = re.compile(r"(?<!\d)(\d{1,2})(?:\W{1,3}(?:to\W)?(\d{1,2}))?\W{0,3}months?\b", re.I)
+YEAR_ROUND = re.compile(r"\byear[- ]round\s+(?:internship|intern\b|co-?op|program)|\bwork\s+year[- ]round\s+until\s+graduation|\bjr\.?\s+developer\s+program|\bjunior\s+developer\s+program", re.I)
+
+
+def title_words(it):
+    """The title and the last part of the link, as words: a career site often puts the dates only in the link."""
+    path = urllib.parse.unquote(urllib.parse.urlsplit(it.get("url") or "").path)
+    return (it.get("title") or it.get("role") or "") + " | " + re.sub(r"[-_/+]+", " ", path)
+
+
+def wrong_dates(it, terms):
+    """True when the title or link names dates that fit none of your terms ("Jan - June 2027" for Summer 2027).
+    The feed tags one job with several terms, so its own label is not enough. Says nothing when no dates are named."""
+    want = {("fall" if w.lower() == "autumn" else w.lower()) for t in terms for w in SEASON_WORD.findall(t)}
+    if not want:
+        return False
+    text = title_words(it)
+    named = {("fall" if w.lower() == "autumn" else w.lower()) for w in SEASON_WORD.findall(text)}
+    if named & want:
+        return False
+    m = MONTH_RANGE.search(text)
+    if m:
+        start = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].index(m.group(1)[:3].lower()) + 1
+        return not any(start in SEASON_STARTS[w] for w in want)
+    return bool(SEASON_YEAR.search(text))  # a season with a year ("Winter 2027"): "Spring Boot" and "Silver Spring" are not dates
+
+
+def months_long(it):
+    """[shortest, longest] months the title or link states ("4-8 Months"), else None."""
+    m = MONTHS_LONG.search(title_words(it))
+    if not m:
+        return None
+    lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+    return [min(lo, hi), max(lo, hi)] if 1 <= lo <= 24 and 1 <= hi <= 24 else None
 
 
 def is_us(locations):
@@ -1208,13 +1251,22 @@ def listing_is_internship(l):
     return l.get("source") == "simplify" or bool(re.search(r"\bintern(ship)?s?\b|\bco-?op\b", str(l.get("role") or ""), re.I))
 
 
+NAMED_SOFTWARE = re.compile(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|\bUI\b|infrastructure|automation|\bdata\b", re.I)
+
+
+def vague_role(l):
+    """Only the word "engineer" points to software. Mirrors core.js vagueRole."""
+    role = l.get("role") or ""
+    return l.get("source") == "simplify" and l.get("category") != "Software" and not NAMED_SOFTWARE.search(role) and infer_track(role, l.get("category") or "") == "SWE"
+
+
 def components(l, settings=None, today=None):
     """Component values in [0, 1]. Same rules as components() in core.js."""
     s = settings_of(settings)
     today = today or now_local().date()
     track = infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"]  # as core.js trackOf
     fit = 0.4 if track == "Quant" else 0.1 if track == "Other" else (1.0 if track in s["targets"] else 0.4)
-    if SENIOR.search(l.get("role") or ""):
+    if SENIOR.search(l.get("role") or "") or vague_role(l):
         fit *= 0.5
     found = l.get("skillsFound") if isinstance(l.get("skillsFound"), list) else []
     mine = set(s["mySkills"])
@@ -1277,7 +1329,7 @@ def score(l, settings=None, today=None):
     return score_parts(l, settings, today)["total"]
 
 
-def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
+def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
     """The listing as stored in listings.json: raw facts only, scored by core.js."""
     locs = list(it.get("locations") or [])
     friendly = bool((ana or {}).get("friendly")) or it.get("sponsorship") == "Offers Sponsorship"
@@ -1288,7 +1340,8 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
         "track": infer_track(it.get("title", ""), it.get("category", "")),
         "locations": locs, "location": "; ".join(locs[:3]) + (f" +{len(locs) - 3} more" if len(locs) > 3 else ""),
         "url": it.get("url", ""), "altUrls": list(it.get("altUrls") or []), "posted": posted.date().isoformat(),
-        "term": next((t for t in (it.get("terms") or []) if t), TERM),
+        "term": next((t for t in (it.get("terms") or []) if t and (not terms or t in terms)), TERM),
+        "months": months_long(it),
         "degrees": list(it.get("degrees") or []),
         "degree": "/".join(d.replace("'s", "") for d in (it.get("degrees") or [])) or "Any",
         "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
@@ -1349,6 +1402,12 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         if not set(flt["terms"]) & set(it.get("terms") or []):
             drop("Not " + " / ".join(flt["terms"]))
+            continue
+        if wrong_dates(it, flt["terms"]):
+            drop("Dates outside " + " / ".join(flt["terms"]))
+            continue
+        if YEAR_ROUND.search(title_words(it)):
+            drop("Year-round program")
             continue
         posted = dt.datetime.fromtimestamp(it.get("date_posted") or 0).astimezone()
         if (now - posted).days > window:
@@ -1429,10 +1488,13 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         if ana and ana.get("read"):
             read += 1
+            if ana.get("yearRound"):
+                drop("Year-round program")
+                continue
             if not flt["citizen"] and (ana.get("citizen") or ana.get("clearance")):
                 drop("Citizenship or clearance required")
                 continue
-        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")))
+        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")), flt["terms"])
         if getattr(h1b, "last_how", None) == "approx":
             rec["h1bApprox"] = True  # matched on a shortened name: shown as approximate
         if rec["lca"] is not None and lca.last_how == "approx":

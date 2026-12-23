@@ -209,6 +209,33 @@ class Refresh(unittest.TestCase):
         with mock.patch.object(fetcher, "load_feed", return_value=feed), mock.patch.object(fetcher, "analyze_text", side_effect=analyze), mock.patch.object(fetcher, "H1B", return_value=h1b):
             return fetcher.refresh(user or {}, listings or {}, log=lambda m: None)
 
+    def test_dates_in_the_title_or_link_beat_the_feeds_term_label(self):
+        T = ["Winter 2027", "Summer 2027"]  # the feed tags one job with several terms
+        feed = [
+            feed_item(1, terms=T, url="https://bank.wd1.myworkdayjobs.com/x/job/Boston/Intern---Full-time-Internship--Jan---June-2027-_R-1"),
+            feed_item(2, terms=T, title="Data Science Intern - Winter 2027"),
+            feed_item(3, title="Junior Software Development Engineer Intern - Jr. Developer Program"),
+            feed_item(4, terms=T, title="Software Engineer Intern - Java Spring Boot"),
+            feed_item(5, terms=T, title="Software Engineer Co-op - Summer/Fall 2027 (8-12 Months)"),
+            feed_item(6, title="Data Analyst Intern"),
+        ]
+        year = {"read": True, "citizen": False, "clearance": False, "noSponsor": False, "friendly": False, "skills": [], "at": "x", "yearRound": True}
+        res = self.run_refresh(feed, texts={feed[5]["url"]: year})
+        ex = res["fetch"]["excluded"]
+        self.assertEqual((ex["Dates outside Summer 2027"], ex["Year-round program"]), (2, 2))
+        got = {l["sid"]: l for l in res["listings"]}
+        self.assertEqual(len(got), 2)
+        self.assertEqual({l["term"] for l in got.values()}, {"Summer 2027"})
+        self.assertEqual(sorted(str(l["months"]) for l in got.values()), ["None", "[8, 12]"])
+
+    def test_dates_that_are_not_a_term(self):
+        same = lambda t, u="https://x.com/a": fetcher.wrong_dates({"title": t, "url": u}, ["Summer 2027"])
+        for t in ("Intern, Silver Spring MD 2026 office", "Intern May - Dec 2027", "Marketing Data Intern", "Analyst Intern March 2027", "Spring Intern", "SWE Intern 2027"):
+            self.assertFalse(same(t), t)
+        self.assertTrue(same("Intern January to June"))
+        self.assertFalse(fetcher.wrong_dates({"title": "Intern Jan - June 2027", "url": ""}, ["Spring 2027"]))
+        self.assertIsNone(fetcher.months_long({"title": "Intern 2027 60 months", "url": ""}))
+
     def test_gates_and_merge(self):
         feed = [
             feed_item(1), feed_item(2, terms=["Summer 2026"]), feed_item(3, locations=["Toronto, Canada"]),

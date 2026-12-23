@@ -82,6 +82,10 @@
   const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|\bsales\b|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer/i);
   const isSWE = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer/i);
 
+  /* "Engineering Intern - Storage Product Analysis": only the word "engineer" points to software, and the feed does not say
+     so either. Half the role points until the posting is read. Mirrors fetcher.vague_role. */
+  const isNamedSoftware = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|\bUI\b|infrastructure|automation|\bdata\b/i);
+  const vagueRole = (l) => l.source === 'simplify' && l.category !== 'Software' && !isNamedSoftware(l.role || '') && inferTrack(l.role, l.category || '') === 'SWE';
   function inferTrack(title, category) {
     const t = title || '';
     if (isBI(t)) return 'BIE';
@@ -169,7 +173,7 @@
     const s = settingsOf(settings);
     const track = trackOf(l);
     let fit = track === 'Quant' ? 0.4 : track === 'Other' ? 0.1 : (s.targets.indexOf(track) >= 0 ? 1.0 : 0.4);
-    if (SENIOR.test(l.role || '')) fit *= 0.5;
+    if (SENIOR.test(l.role || '') || vagueRole(l)) fit *= 0.5;
 
     const found = Array.isArray(l.skillsFound) ? l.skillsFound : [];
     const mine = new Set(s.mySkills);
@@ -230,6 +234,8 @@
     if (c.friendly) flags.push('CPT/OPT friendly');
     if (c.noSponsor) flags.push(c.hard ? (l.optExcluded ? 'CPT/OPT not accepted' : 'No sponsorship') : 'No future sponsorship');
     if (c.permit) flags.push(`Needs a ${c.abroad.join(' / ')} work permit`);
+    if (Array.isArray(l.months) && l.months[0] > 4) flags.push(`${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months long`); // runs into the fall semester
+    if (vagueRole(l)) flags.push('Field not clear from the title');
     if (l.source === 'simplify' && !l.textRead) flags.push('Text not read');
     return {
       total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor || c.permit ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track, abroad: c.abroad, permit: c.permit,

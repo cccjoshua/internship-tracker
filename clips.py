@@ -11,6 +11,7 @@ import re
 import secrets
 import threading
 import datetime as dt
+import time
 import urllib.parse
 
 import fetcher
@@ -123,16 +124,21 @@ def _read():
     try:
         with open(PATH, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) and isinstance(d.get("pending"), list) else {"pending": []}
-    except (OSError, ValueError):
+        if isinstance(d, dict) and isinstance(d.get("pending"), list):
+            return d
+    except OSError:
         return {"pending": []}
+    except ValueError:
+        pass
+    try:  # unreadable: kept under another name, never overwritten by the next clip
+        os.replace(PATH, PATH + time.strftime(".unreadable-%Y%m%d-%H%M%S"))
+    except OSError:
+        pass
+    return {"pending": []}
 
 
 def _write(d):
-    tmp = PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, PATH)
+    safeio.write_json(PATH, d, indent=1, private=True)
 
 
 def pending():
