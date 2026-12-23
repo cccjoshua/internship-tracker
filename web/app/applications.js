@@ -129,7 +129,7 @@ function sortRows(rows, { key, dir }) {
     const c = (a > b ? 1 : a < b ? -1 : 0) * dir; return c || ((typeof y.score === 'number' ? y.score : -1) - (typeof x.score === 'number' ? x.score : -1)) || savedOn(x).localeCompare(savedOn(y));
   });
 }
-const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return `${fmt(d)}<span class="na-s">${n <= 0 ? 'today' : n + 'd ago'}</span>`; };
+const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
@@ -157,7 +157,7 @@ function rowFor(k, a) {
     return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}
       ${scoreCell(a)}
       <td class="dt" title="${esc(fullDate(a.deadline))}">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
-      <td class="dt" title="${esc(fullDate(savedOn(a)))}">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
+      <td class="dt" title="${esc(fullDate(savedOn(a)))}">${`<span class="${old ? 'due soon' : ''}">${d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago'}</span>`}</td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
   }

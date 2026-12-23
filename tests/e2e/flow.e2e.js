@@ -305,28 +305,35 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.peeking').count(), 0, 'closing the preview clears the selection');
   step('selection: the previewed row is filled, follows j, clears on close');
 
-  // Freshness: a saved job never sent, posted 60 days ago, is closed once a day on load, and Undo brings it back
+  // Freshness: a saved job never sent, posted 60 days ago, never leads the queue; it is closed only if you asked for that
   await p.evaluate(() => {
     const d = new Date(); d.setDate(d.getDate() - 60); const old = d.toISOString().slice(0, 10);
     window.IAT.S.apps.push({ id: 'oldsaved1', company: 'Fictional Stale Co', role: 'Data Intern', track: 'DA', status: 'saved', priority: 2, sponsor: 'unknown', location: '', url: '', posted: old, deadline: '', applied: '', resume: '', notes: '', nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [{ s: 'saved', d: old }] });
     window.IAT.S.settings.tidyRan = ''; window.IAT.save();
   });
   await p.waitForTimeout(800);
-  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' });
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1800);
+  assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'off by default: nothing is closed without asking');
+  assert.doesNotMatch(await p.locator('.a-top').innerText(), /Fictional Stale Co/, 'the queue never recommends what the tidy-up offers to close');
+  assert.match(await p.locator('#attn').textContent(), /1 saved job posted over 30 days ago/, 'it waits under To tidy up');
+  await p.evaluate(() => { window.IAT.S.settings.autoCloseOld = true; window.IAT.S.settings.tidyRan = ''; window.IAT.save(); }); await p.waitForTimeout(800);
+  await p.reload({ waitUntil: 'networkidle' });
   await p.waitForFunction(() => (window.IAT.S.apps.find((a) => a.id === 'oldsaved1') || {}).status === 'missed', null, { timeout: 8000 });
   assert.match(await p.locator('#toast').innerText(), /Closed 1 saved job posted over 30 days ago/);
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'Undo reopens it');
-  step('freshness: an old saved job is closed once a day, with Undo');
+  assert.match(await p.locator('.notice').first().innerText(), /Fictional Stale Co/, 'and the Dashboard keeps saying which ones');
+  await p.evaluate(() => { window.IAT.S.settings.autoCloseOld = false; window.IAT.save(); });
+  step('freshness: an old saved job never leads the queue; closing it by itself is a choice, with Undo');
 
   // Insights: results count decided applications; this week's application is "too early", and the cohort chart draws
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const ins = await p.locator('main').innerText();
   assert.match(ins, /Where you stand/); assert.match(ins, /Waiting/); assert.match(ins, /Weekly pace/);
   assert.doesNotMatch(ins, /\breplied\b/, 'progress, not "replied", is the headline');
-  // The four summary numbers add up to the applications sent
+  // The four outcomes add up to the applications sent
   const sum = await p.evaluate(() => [...document.querySelectorAll('.ins-sum .sm-c b')].map((b) => +b.textContent));
-  assert.equal(sum[1] + sum[2] + sum[3], sum[0], 'Moved forward + Did not move on + Waiting = Sent');
+  assert.equal(sum.length, 5); assert.equal(sum[1] + sum[2] + sum[3] + sum[4], sum[0], 'Moved forward + Rejected + No reply + Waiting = Sent');
   assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
   step('insights: the summary adds up; waiting applications are kept out of the rates');
 

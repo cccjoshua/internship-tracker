@@ -1145,6 +1145,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if b.get("withJob"):  # analyzed jobs no longer in the feed: who and what, for the Insights check
                         out[key].update(company=str(rec.get("company") or "")[:120], role=str(rec.get("role") or "")[:200])
             return self._json(200, {"facts": out})
+        if self._path() == "/api/skills":
+            # First-run setup: which catalog skills a pasted resume names. Read here, never stored or sent anywhere.
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            text = str((self._body(256 * 1024) or {}).get("text") or "")
+            return self._json(200, {"skills": sorted(k for k, r in fetcher.SKILL_RE.items() if r.search(text))})
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():

@@ -3475,3 +3475,159 @@ dialog.modal:has(.gloss){width:min(560px,calc(100vw - 32px))}
 /* Needs attention holds sentences, so it gets the width, and two lines before anything is cut. */
 @media (min-width:1101px){.dash.v2{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 .todo .what span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+
+
+/* ============================================================
+   1.7 layer: one thing to do, room to read, an answer to every press
+   ============================================================ */
+/* Wide windows: the page keeps a readable width, centered between equal margins, so a row's button stays near its name. */
+@media (min-width:1101px){
+  main{--gut:max(28px,calc((100vw - var(--rail-w) - 1240px)/2));--mp-r:var(--gut);padding-left:var(--gut);padding-right:var(--gut)}
+  body.rail-hidden main{--gut:max(28px,calc((100vw - 1240px)/2))}
+  body.dock main{--gut:max(24px,calc((100vw - var(--rail-w) - var(--dockw) - 1240px)/2));--mp-r:var(--gut);padding-left:max(28px,var(--gut));padding-right:var(--gut)}
+  header.top,body.dock header.top{margin-left:calc(-1*max(28px,var(--gut)));margin-right:calc(-1*var(--gut));padding-left:max(28px,var(--gut));padding-right:var(--gut)}
+}
+/* Dashboard: the first pick */
+.nextup{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:10px;background:var(--fill-3)}
+.nextup.peeking{background:var(--sel)}
+.nx-top{display:flex;align-items:center;gap:12px;min-width:0}
+.nextup .what{all:unset;cursor:pointer;min-width:0;border-radius:6px}
+.nextup .what:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.nextup .what b{display:block;font-size:var(--t-title);line-height:1.3;font-weight:600;letter-spacing:-.01em}
+.nextup .what span{display:block;color:var(--muted);font-size:var(--t-body)}
+.nextup .what:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.nx-why{margin:0;font-size:var(--t-body);line-height:1.45}
+.nx-acts{display:flex;align-items:center;gap:6px}
+.nx-acts .btn.primary{min-width:132px;min-height:32px}
+.nx-steps{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;font-size:var(--t-callout);color:var(--muted)}
+.nx-steps li{display:flex;align-items:center;gap:6px}
+.nx-steps li::before{content:"";width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.nx-steps li.now{color:var(--ink);font-weight:600}
+.nx-steps li.now::before{box-shadow:inset 0 0 0 1.5px var(--accent),0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.nx-steps li.done::before{background:var(--good);box-shadow:none}
+.att-h.nx-then{margin:16px 0 2px}
+/* One filled button on the page: next to the first pick, Add application steps back. */
+@media (min-width:761px){body:has(#view .nextup .btn.primary) #addBtn,body:has(#view .nextup .btn.primary) #addBtn:hover{background:var(--fill);color:var(--ink);border-color:transparent}
+  body:has(#view .nextup .btn.primary) #addBtn:hover{background:var(--fill-2)}}
+.stackd{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tidy{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+.tidy:first-of-type:not(:nth-child(n+3)){border-top:0}
+.tidy>summary{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;list-style:none;font-size:var(--t-body);font-weight:600;border-radius:6px}
+.tidy>summary::-webkit-details-marker{display:none}
+.tidy>summary::before{content:"›";width:10px;color:var(--muted);transition:transform .15s var(--ease)}
+.tidy[open]>summary::before{transform:rotate(90deg)}
+.tidy>summary .cnt{color:var(--muted);font-weight:400}
+.tidy .todo-l{margin-top:4px}
+/* Get started */
+.panel.start>.meter{display:block;height:4px;border-radius:2px;background:var(--track);overflow:hidden;margin:2px 0 14px;max-width:none;width:100%}
+.panel.start>.meter i{display:block;height:100%;background:var(--good);transition:width .35s var(--ease)}
+.start-l{list-style:none;padding:0;gap:12px}
+.start-l li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;color:var(--muted)}
+.start-l li b{font-weight:400}
+.start-l li.now,.start-l li.now b{color:var(--ink)}
+.start-l li.now b{font-weight:600}
+.start-l li p{margin:2px 0 8px;color:var(--muted)}
+.start-l .st-n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:var(--t-caption);font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.start-l li.now .st-n{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.start-l li.done .st-n{background:var(--good);color:var(--surface);box-shadow:none}
+.start-l a.btn{color:var(--ink)}
+/* Setup */
+.ob-head{display:flex;align-items:center;gap:12px}
+.ob-head .steps{flex:1;margin:0}
+.ob-head .sub{white-space:nowrap}
+.ob .field textarea{min-height:68px;max-height:120px}
+.ob-status{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.ob-status legend{padding:0;margin-bottom:4px;font-size:var(--t-callout);font-weight:600;color:var(--muted)}
+.ob-status label{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:var(--t-body)}
+.ob-status label:hover{background:var(--fill-3)}
+.ob-status label:has(:checked){background:var(--sel)}
+.ob-status input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.ob-skh{display:flex;align-items:center;gap:10px;font-size:var(--t-body)}
+.ob-skh b{font-weight:600}
+.ob-skh input[type=search]{width:170px;min-height:28px}
+.ob-sk{max-height:min(236px,34vh);overflow-y:auto;overscroll-behavior:contain;padding:2px}
+/* Messages: one compact line in the corner, clear of the list being worked on */
+.toast{border-radius:12px;padding:9px 10px 9px 12px;gap:10px;animation:toast-in .2s var(--ease)}
+.toast .tic{flex:none;border-radius:50%;padding:2px;background:#8CE1C6;color:#12202D}
+.toast[data-tone="bad"] .tic{background:#FFCA8A}
+@media (min-width:761px){.toast{left:auto;right:24px;transform:none;max-width:min(460px,calc(100vw - 48px))}
+  body.dock .toast,body.peek-open .toast{right:calc(var(--dockw,440px) + 24px)}}
+@keyframes toast-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+/* Working */
+#netbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:60;overflow:hidden;background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#netbar::before{content:"";position:absolute;inset:0;width:34%;background:var(--accent);animation:net 1.1s ease-in-out infinite}
+@keyframes net{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+.btn.net-busy{pointer-events:none;color:var(--muted)}
+.btn.primary.net-busy{color:var(--accent-ink);opacity:.85}
+.btn.net-busy::before{content:"";width:11px;height:11px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+/* Motion that shows what changed: a page arriving, a sheet opening, a disclosure turning. Nothing moves on its own. */
+#view.enter{animation:view-in .16s ease-out}
+@keyframes view-in{from{opacity:.35}to{opacity:1}}
+dialog.modal[open]{animation:dlg-in .18s cubic-bezier(.2,.8,.2,1)}
+dialog.menu[open]{animation:view-in .1s ease-out}
+@keyframes dlg-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.meter i{transition:width .35s var(--ease)}
+@media (prefers-reduced-motion:reduce){
+  .toast,#view.enter,dialog.modal[open],dialog.menu[open],.btn.net-busy::before{animation:none}
+  #netbar::before{animation:none;width:100%;opacity:.6}
+  .meter i,.panel.start>.meter i,.tidy>summary::before{transition:none}
+}
+/* Data */
+.chartbox text.val{paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+@media (min-width:761px){.ins-sum .sm-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* Reading */
+td.co .sub2{max-width:none}
+.dbase-l .sub,.dgrps .sub{font-size:var(--t-callout)}
+.panel.empty-panel .sub{font-size:var(--t-body)}
+.toast{background:#22384A}
+.ins-age .ag.due{color:inherit}
+.ins-age .ag.old .fbar span{background:var(--ch-none)}
+.ins-about>summary h2::before{content:none!important}
+.btn.tint{color:var(--accent-text)}
+@media (max-width:760px){.toast .tkey{display:none}.toast{width:calc(100% - 32px)}.toast span:not(.tkey){flex:1}}
+/* Settings: a line never touches the text or box above it */
+#s-search>.notice{margin-bottom:12px}
+#s-search>p.empty{margin-bottom:14px}
+.todo .more svg{display:block}
+.panel>.row .btn.primary{min-height:32px}
+
+/* Sidebar in three groups: an overview, the jobs, you */
+.nav .nav-g,.stoc .stoc-g{display:block;padding:14px 12px 4px;font-size:var(--t-caption);font-weight:600;color:var(--muted)}
+.stoc .stoc-g{padding-left:10px}
+.stoc .stoc-g:first-child{padding-top:0}
+@media (max-width:950px){.nav .nav-g,.stoc .stoc-g{display:none}}
+@media (max-width:760px){.nav [data-nav="insights"]{order:3}.nav [data-nav="docs"]{order:4}}
+/* The first pick wears the icon's folder: a tab, and the job on the paper inside */
+.nx-wrap{display:flex;flex-direction:column;align-items:flex-start;margin-top:2px}
+.nx-tab{background:var(--sel);color:var(--accent-text);font-size:var(--t-callout);font-weight:600;padding:6px 16px 5px;border-radius:9px 9px 0 0;position:relative}
+.nx-tab::after{content:"";position:absolute;left:100%;bottom:0;width:10px;height:10px;background:radial-gradient(circle at 100% 0,transparent 9.5px,var(--sel) 10px)}
+.nx-wrap .nextup{width:100%;background:var(--sel);border-radius:0 14px 14px 14px;padding:10px}
+.nx-wrap .nextup::before{content:none}
+.nx-wrap .nextup>*{padding-inline:14px}
+.nx-wrap .nextup{gap:0}
+.nx-wrap .nextup>*{background:var(--surface)}
+.nx-wrap .nextup>:first-child{border-radius:8px 8px 0 0;padding-top:14px}
+.nx-wrap .nextup>:not(:first-child){padding-top:10px}
+.nx-wrap .nextup>:last-child{border-radius:0 0 8px 8px;padding-bottom:14px;padding-top:14px}
+/* Less-used options */
+.fold{border-top:1px solid var(--line)}
+.fold>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:var(--t-body);font-weight:500;border-radius:6px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";margin-left:auto;margin-right:4px;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s var(--ease)}
+.fold[open]>summary::after{transform:rotate(45deg)}
+.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fold-b{display:flex;flex-direction:column;gap:12px;padding:2px 0 16px}
+.fold-b>.field{border-top:0!important;padding-top:0}
+.lt-form .fold{border-bottom:1px solid var(--line)}
+/* Insights: two short cards share a row */
+.ins-two{display:grid;gap:16px}
+@media (min-width:1101px){.ins-two:has(>:nth-child(2)){grid-template-columns:1fr 1fr}}
+.ins-two>.panel{margin:0}
+@media (prefers-reduced-motion:reduce){.fold>summary::after{transition:none}}
+.fold>summary{color:var(--ink)}
+.settings .panel>.sub{margin-bottom:12px;max-width:none}
+.start-l li b{overflow-wrap:anywhere}
+/* Today strip: three numbers, one row, at every width */
+@media (max-width:1100px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))!important}.strip .si:nth-child(3){border-left:.5px solid var(--line)!important}}
+@media (max-width:560px){.strip .meter{display:none}.strip .si{padding:0 14px!important}}
+.fold>summary .hint{color:var(--muted);font-weight:400}

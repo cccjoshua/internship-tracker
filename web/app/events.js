@@ -40,6 +40,9 @@ async function reanalyzeKeys(keys) {
   UI.analyzing = true; render();
   try { await HOOKS.analyzeListings(jobs); } finally { UI.analyzing = false; render(); }
 }
+/* Follow-ups in one go (Dashboard › Do several at once). */
+function followUpAll() { const A = fuGroups().filter((x) => !x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); toast(`Follow-up logged for ${plural(A.length, 'application')}`, true); }
+function closeQuietAll() { const A = fuGroups().filter((x) => x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) moveToStage(a, 'ghosted'); save(); render(); toast(`Closed ${plural(A.length, 'application')} as No response`, true); }
 function dismissListings(ids, reason) {
   const L = scored(); let n = 0, name = '';
   checkpoint();
@@ -226,8 +229,12 @@ document.addEventListener('click', (e) => {
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
-    if (k === 'fu-close-all') { const A = fuGroups().filter((x) => x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) moveToStage(a, 'ghosted'); save(); render(); return toast(`Closed ${plural(A.length, 'application')} as No response`, true); }
-    if (k === 'fu-all') { const A = fuGroups().filter((x) => !x.close).flatMap((x) => x.g); if (!A.length) return; checkpoint(); for (const a of A) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); return toast(`Follow-up logged for ${plural(A.length, 'application')}`, true); }
+    if (k === 'tidied-ok') { UI.tidied = null; return render(); }
+    if (k === 'fu-bulk') {
+      const G = fuGroups(), op = G.filter((x) => !x.close).flatMap((x) => x.g).length, cl = G.filter((x) => x.close).flatMap((x) => x.g).length;
+      return menuAt(act, 'Do several at once', [...(op > 1 ? [{ value: 'fu', label: `Mark ${op} as followed up today`, hint: 'only if you wrote to them' }] : []), ...(cl > 1 ? [{ value: 'close', label: `Close ${cl} as no response`, hint: 'quiet for 30+ days' }] : [])],
+        (v) => (v === 'fu' ? followUpAll() : closeQuietAll()), { align: 'right' });
+    }
     if (k === 'ins-csv') return insCsv();
     if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }

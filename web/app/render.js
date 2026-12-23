@@ -42,6 +42,7 @@ function render() {
   const y = window.scrollY, h = location.hash;
   const held = v === lastView && h === lastHash ? heldField() : null;
   $('#view').innerHTML = R[v]();
+  if (v !== lastView && lastView !== null) { const el = $('#view'); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
   if (held) held();
   /* Same page re-rendered: keep the scroll. A new address (another job, step or pane): start at the top,
      before the after-render hooks so a jump to a field (GOTO) can still scroll to it. */
@@ -112,9 +113,14 @@ function spyToc() {
 }
 function focusCard(id) { const el = $(`.card[data-id="${CSS.escape(id)}"]`); if (el) el.focus(); }
 /* Every change you can take back shows Undo for 10 seconds (the timer pauses while the pointer or focus is on it); ⌘Z / Ctrl+Z works any time. */
+const TOAST_BAD = /could not|can[’']t|cannot|failed|not saved|not readable|did not|needs a|no longer|is not running|error/i;
+const TOAST_IC = { ok: '<path d="M3.5 8.5l3 3 6-7"/>', bad: '<path d="M8 4v5M8 11.6v.2"/>' };
+/* A result in words, with a sign a glance can read: a tick when it worked, a mark when it did not. A problem stays longer. */
 function toast(msg, undoable, link) {
-  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${link ? `<a class="tbtn" href="${esc(link[0])}">${esc(link[1])}</a>` : ''}${undoable ? `<button type="button" class="tbtn" data-action="undo">Undo</button><span class="tkey">${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘Z' : 'Ctrl+Z'}</span>` : ''}`;
-  t.hidden = false; toast.ms = undoable ? 10000 : 3500; toastTimer();
+  const t = $('#toast'), tone = TOAST_BAD.test(msg) ? 'bad' : 'ok'; t.dataset.tone = tone;
+  t.innerHTML = `<svg class="tic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOAST_IC[tone]}</svg><span>${esc(msg)}</span>${link ? `<a class="tbtn" href="${esc(link[0])}">${esc(link[1])}</a>` : ''}${undoable ? `<button type="button" class="tbtn" data-action="undo">Undo</button><span class="tkey">${IS_MAC ? '⌘Z' : 'Ctrl+Z'}</span>` : ''}`;
+  t.hidden = false; t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; // a second message slides in too, so it is not mistaken for the first
+  toast.ms = undoable ? 10000 : tone === 'bad' ? 9000 : Math.max(3500, Math.min(8000, msg.length * 60)); toastTimer();
 }
 function toastTimer() { clearTimeout(toast.t); toast.t = setTimeout(() => { $('#toast').hidden = true; }, toast.ms); }
 $('#toast').addEventListener('pointerenter', () => clearTimeout(toast.t)); $('#toast').addEventListener('pointerleave', toastTimer);

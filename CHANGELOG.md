@@ -23,6 +23,20 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - *Mark reviewed* pressed while an autosave was still on its way looked like a conflict with another tab, and the mark was lost. Saves of one document now go out one at a time.
 - A background redraw took the focus away from the field you were typing or pasting in. The field, its text and the cursor now stay.
 
+**One thing to do.** The Dashboard opens with *Do this next*: one job, why it is first, one button.
+- Fix: the queue recommended saved jobs that the daily tidy-up closed a second later. A job past your age limit now leaves the queue, and nothing is closed without asking unless you turn that on.
+- First-run setup asks for degree, graduation and work status, which the four questions depend on, and finds your skills in a pasted resume (read on your computer, not stored). A checklist shows the next step until your first application.
+
+**An answer to every press.** A spinner in the pressed button, a bar at the top while the server works, and messages in the corner instead of over the list. `npm run test:feedback` presses 180+ kinds of buttons and fails on a silent one.
+
+**Fewer words, clearer groups.** The sidebar and Settings are grouped; rarely changed options sit behind one line. Settings › Claude went from 614 words to 115. Pages stop growing at 1,240 px.
+
+**Numbers that say what they mean.**
+- Rejected and No reply are counted apart in Insights, and advice leaves out applications still waiting.
+- Fix: the four-week forecast counted applications already waiting as if they were new ones.
+- Fix: a lump sum ("$9,000 for the summer") was read as yearly or monthly pay. It is shown as written.
+- Deadlines: 24 found in 108 real postings, up from 19 ("accepted at least until…", "submit your application by…").
+
 **Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
 
 **Pages.** Needs attention shows two lines before cutting text; New listings explains its two rings; Insights shows "2 of 5" instead of a percentage until a step has 10 applications, and no longer gives advice its numbers do not support. The accessibility scan now covers Documents (it had been scanning the Dashboard twice).

@@ -47,7 +47,7 @@
     staleDays: 45,
     savedStaleDays: 7,
     maxPostAge: 30,           // saved jobs not sent close once their posting is older than this (0 = never)
-    autoCloseOld: true,       // ... once a day, with Undo; off: the Dashboard asks first
+    autoCloseOld: false,      // on: close them once a day, with Undo; off: the Dashboard asks first
     savedLimit: 15,
     dailyGoal: 3,
     weeklyGoal: 10,
@@ -77,7 +77,7 @@
   const isFin = T(/financ|accounting|audit|\btax\b|investment|equity research|credit/i);
   const isDataWord = T(/data|analytics/i);
   const isDA = T(/analyst|analytics|insights/i);
-  const isDS = T(/data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
+  const isDS = T(/data scien|decision scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
   const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|\bsales\b|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer/i);
   const isSWE = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer/i);
 
@@ -1293,6 +1293,9 @@
     return /h/.test(w[0] === '/' ? w.slice(1).trim()[0] : w[0]) ? 'hour' : /^w/.test(w) ? 'week' : /^(m|\/\s?mo)/.test(w) ? 'month' : 'year';
   };
   const EXTRA_PAY = /\b(sign(?:ing|-?\s?on)|bonus(?:es)?|relocation|housing|equity|RSUs?|travel|moving|meals?|commut\w+|wellness|tuition|allowance|one-?time)\b/i;
+  /* A lump sum for the whole internship ("$9,000 for the summer", "$3,000 per semester"). The posting does not say how many
+     hours it covers, so it is shown as written and never turned into an hourly rate. */
+  const LUMP = /\b(?:per|for\s+the|for\s+a|a|each|every|entire|total)\s+(?:entire\s+|full\s+|whole\s+)?(?:summer|semester|quarter|term|season|internship|program|co-?op)\b|\bstipend\b/i;
   const CLAUSE = /;|,\s|\.\s|\bplus\b|\band\b|\+\s|\bwith\b/i;
   const byMagnitude = (v) => v < 300 ? 'hour' : v < 1500 ? 'week' : v < 25000 ? 'month' : 'year';
   const fits = (u, v) => u === 'hour' ? v < 400 : u === 'day' ? v >= 40 && v < 3000 : u === 'week' ? v >= 200 && v < 8000 : u === 'biweek' ? v >= 400 && v < 16000 : u === 'semimonth' ? v >= 400 && v < 30000 : u === 'month' ? v >= 800 && v < 60000 : v >= 12000;
@@ -1330,6 +1333,7 @@
       const own = head.split(CLAUSE).pop() + ' ' + s.slice(last.end, next).split(CLAUSE)[0];
       if (EXTRA_PAY.test(own)) { extras++; continue; }
       const lo = Math.min(a.v, b ? b.v : a.v), hi = Math.max(a.v, b ? b.v : a.v);
+      if (hi >= 500 && LUMP.test(own) && !unitWord(own)) continue;
       let unit = unitWord(tail) || unitWord(s.slice(Math.max(prevEnd, a.start - 25), a.start)) || unitWord(s);
       const named = !!unit && fits(unit, hi); // the posting names the period (else it is guessed from the amount)
       if (!named) unit = byMagnitude(hi);

@@ -87,6 +87,23 @@ class Classification(unittest.TestCase):
 class Deadlines(unittest.TestCase):
     TODAY = dt.date(2026, 10, 28)
 
+    def test_deadline_wordings_from_real_postings(self):
+        t = dt.date(2026, 12, 23)
+        for text, want in [
+            ("Applications for this job will be accepted at least until December 26, 2026", "2026-12-26"),
+            ("We are accepting applications for this position until 2/19/2027", "2027-02-19"),
+            ("Please submit your application by January 31, 2027", "2027-01-31"),
+            ("Applications close on 19th February, 2027", "2027-02-19"),
+            ("The application window will close on or about 02/01/2027", "2027-02-01"),
+            ("This job will be open until January 30, 2027", "2027-01-30"),
+            # a firm deadline beats the earliest day it may close
+            ("Applications will be accepted at least until December 26, 2026. Application deadline: 2027-01-10", "2027-01-10"),
+            ("Program applications open on January 4, 2027", None),
+            ("This position is expected to start May 2027 and end August 20, 2027", None),
+            ("Applications are reviewed on January 5, 2027", None),
+        ]:
+            self.assertEqual(fetcher.find_deadline(text, t), want, text)
+
     def test_find_deadline_formats(self):
         f = lambda t: fetcher.find_deadline(t, self.TODAY)
         self.assertEqual(f("Application deadline: November 15th, 2026."), "2026-11-15")

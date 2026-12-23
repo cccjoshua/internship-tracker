@@ -55,7 +55,7 @@ Simplify publishes how its resume score and keyword matching work in general ter
 - Board and list views; an application opens in a preview beside the list, where status, next step, dates and notes are edited in place.
 - Contacts and referrals, follow-up emails grouped by company, interview rounds with a debrief reminder, offers side by side.
 - A company watchlist (at the bottom of New listings): the Dashboard says when the feed has a new internship from one.
-- Saved jobs you never sent close themselves once the posting is a month old (with Undo), and the Dashboard asks for a Profile review each month.
+- A saved job you never sent leaves the queue once its posting is a month old, and the Dashboard asks whether to close it (or closes it for you, if you turn that on in Settings › Goals). It also asks for a Profile review each month.
 - A calendar feed (`/calendar.ics`), a Data check for missing or contradictory records, backups and undo.
 
 ## Insights

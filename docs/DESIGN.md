@@ -204,6 +204,42 @@ A solid ring is a measured Fit and a dashed ring an estimate; New listings says 
 - Charts are HTML positioned by percent, not a scaled SVG, so labels stay at the caption size at any width. Every chart has a sentence that says what it shows.
 - The user's floor (Settings › Goals) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
 
+## One thing to do
+
+The Dashboard answers "what do I do now?" before anything else.
+
+- **Do this next** is the first job of the queue, with the reason it is first in one sentence and the page's one filled
+  button. It wears the icon's folder: a tab, and the job on the paper inside. No other card uses that shape.
+- The reason always restates the real sort rule (deadline, then score, then longest waiting), never a compliment.
+- A job the tidy-up would close is never recommended.
+- Housekeeping is one closed line, *To tidy up*. Bulk actions share one menu, *Do several at once*.
+- Until the first application is sent, *Get started* shows five steps and explains only the next one. A step ticks itself
+  from the data.
+
+## An answer to every press
+
+Within 0.4 seconds, something a person can see changes. `npm run test:feedback` presses every kind of button on 23 pages
+and fails on a silent one, or on a disabled button that does not say why.
+
+| How long it takes | What shows |
+|---|---|
+| At once | the row, switch or page itself changes; a message in the corner says what happened, with Undo when it can be undone |
+| Over 0.2 s | a spinner in the button that was pressed |
+| Over 0.3 s | a thin bar along the top of the window |
+| Claude at work | a card with the current step, the seconds so far and the usual time |
+| It failed | an amber mark, what went wrong and what to do; it stays longer than a success |
+
+Motion only shows what changed (a message arriving, a sheet opening, a bar filling), 0.1 to 0.35 s, and none of it plays
+under Reduce Motion.
+
+## Fewer words
+
+- One sentence under a title, at most. A setting gets a hint only when its label cannot say it.
+- Options most people never change sit behind one closed line (`more()` in `web/app/base.js`), which stays open while
+  you work in it.
+- The page keeps 1,240 px at most, so a row's button stays near its name on a large display.
+- The sidebar has three groups: an overview, the jobs, and you. Settings has three: every day, advanced, data.
+
 ## Settings layout
 
 Grouped by the question the user has: where listings come from (Listings feed), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.

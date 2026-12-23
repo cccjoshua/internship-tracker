@@ -68,12 +68,12 @@ function matchPanel(J, a) {
   const depth = new Map((f.skills.evidence || []).map((x) => [x.term, x.depth]));
   const DT = { work: 'Shown in a job: full credit', project: 'Shown in a project: 90% credit', listed: 'Only listed in Skills or coursework: 70% credit. Add a confirmed point that shows you using it to raise this.' };
   const chips = (xs, cls) => xs.map((x) => { const d = depth.get(x); return `<span class="chip ${cls}${inferred.has(x) ? ' inferred' : ''}${d === 'listed' ? ' listed' : ''}" title="${inferred.has(x) ? `Inferred from ${esc((f.skills.inferred.find((y) => y.term === x) || {}).from || '')} · half credit` : esc(DT[d] || '')}">${esc(x)}${inferred.has(x) ? ' ~' : d === 'listed' ? ' ◦' : d === 'project' ? ' ▪' : ''}</span>`; }).join('');
-  return `<section class="panel jb-match"><h2>Candidate fit <small>your Profile vs. this posting · computed here, no tokens</small></h2>
-    <p class="sub fit-how" title="Assessed ${Math.round(f.coverage * 100)}% of the weight. Not an employer’s ATS score or a chance of an offer.">How the ${f.total === null ? 'fit would be' : f.verdict === 'blocked' ? `background fit (${f.rawTotal === null ? 'n/a' : f.rawTotal}, not counted)` : `fit of ${f.total}`} is made up. Parts marked n/a are left out, not counted as gaps.</p>
-    ${eligibilityList(f)}
+  return `<section class="panel jb-match"><h2>How you match <small>your Profile and this posting</small></h2>
+    <p class="sub fit-how" title="Assessed ${Math.round(f.coverage * 100)}% of the weight. Not an employer’s ATS score or a chance of an offer.">How the ${f.total === null ? 'fit would be' : f.verdict === 'blocked' ? `background fit (${f.rawTotal === null ? 'n/a' : f.rawTotal}, not counted)` : `fit of ${f.total}`} is made up.</p>
     <div class="fps">${f.parts.map(bar).join('')}</div>
     <div class="kw-l"><span class="sk-l">Required</span>${chips(f.skills.reqHit, 'v-yes')}${chips(f.skills.reqMiss, 'miss')}${!f.skills.reqHit.length && !f.skills.reqMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
     <div class="kw-l"><span class="sk-l">Preferred</span>${chips(f.skills.optHit, 'v-yes')}${chips(f.skills.optMiss, 'miss')}${!f.skills.optHit.length && !f.skills.optMiss.length ? '<span class="sub">none listed</span>' : ''}</div>
+    ${eligFold(f)}
     <details class="why"><summary>How skill credit works</summary><p class="sub">Credit follows the evidence in your Profile: shown in a job 100% · ▪ shown in a project 90% · ◦ only listed 70%${inferred.size ? ' · ~ inferred from a related skill 50% (confirm before you claim it)' : ''}.</p></details>${[...depth.values()].includes('listed') ? '<p class="sub"><button type="button" class="linkbtn" data-goto="sec:projects">Show a listed skill in a project ›</button></p>' : ''}
     ${f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}</section>`;
 }
@@ -129,6 +129,12 @@ function fitRing(f) {
 const EG = (d) => `<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ELIG_ICON = { meets: ['ok', EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), 'Meets'], fails: ['bad', EG('<path d="M3 3l6 6M9 3L3 9"/>'), 'Does not meet'],
   unknown: ['warn', EG('<path d="M4.3 4.2a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.6-.8 1.2"/><path d="M6 9.4v.1"/>'), 'To confirm'], risk: ['warn', EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), 'Risk'], na: ['na', EG('<path d="M3.2 6h5.6"/>'), 'Not stated'] };
+/* The four answers at the top of the page say yes or no; the details wait here, open only when something needs you. */
+function eligFold(f) {
+  const bad = f.eligibility.filter((e) => ['fails', 'unknown', 'risk'].includes(e.status)).length;
+  if (bad && UI.open['elig:' + JOB.key] === undefined) UI.open['elig:' + JOB.key] = true;
+  return more('elig:' + esc(JOB.key), 'Requirements in detail', bad ? `${bad} to look at` : 'nothing against you', eligibilityList(f));
+}
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
   /* The posting's words: shown where a check fails or needs you; folded away where it is met, and never repeated. */
@@ -149,7 +155,7 @@ function stepHero(J) {
       ${ST.busy || ST.paste ? '' : '<button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>'}`
     : `<a class="btn primary lg" href="#settings/claude">Connect Claude</a><span class="sub">${esc(notReadyTip('analyze'))}</span>`;
   return `<section class="panel step-hero"><div class="sh-main"><h2>Analyze the posting</h2>
-      <p class="sub">Claude reads the posting once and returns who it is for, sponsorship wording, required skills and keywords, with quotes. Eligibility and your fit score are then computed here, at no cost.</p></div>
+      <p class="sub">See who it is for, what it says about sponsorship, the skills it asks for, and how well you fit.</p></div>
     <div class="sh-act">${act}<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/resume">Skip to the resume ›</a></div></section>`;
 }
 const isTailored = () => !!(ST.notes && ST.notes.model);
@@ -206,8 +212,8 @@ function verdict(J, a, f) {
   }
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
     ${fitRing(f)}
-    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Skills and background alone would score ${f.rawTotal}, but a requirement is not met. Change your Profile only if it is wrong.</p>` : ''}
-      <ul class="vd-checks">${items.map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} ›</button>` : ''}</li>`).join('')}</ul></div>
+    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Your skills would score ${f.rawTotal}, but ${items.filter((x) => x[0] === 'bad').length > 1 ? 'these requirements rule' : 'this requirement rules'} you out:</p>` : ''}
+      <ul class="vd-checks">${(blocked ? items.filter((x) => x[0] === 'bad') : items).map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} ›</button>` : ''}</li>`).join('')}</ul></div>
     <div class="vd-next">${afterApply(J, id) || (blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway ›</a>`
       : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway ›</a>`

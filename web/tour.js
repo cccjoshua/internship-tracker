@@ -12,7 +12,7 @@
      Contacts, Insights and Settings are named in the last step rather than toured one by one. */
   const STEPS = [
     { view: 'profile', sel: '[data-nav="profile"]', title: 'Start with your Profile',
-      body: 'Six stops, about a minute. Your Profile is the only source of facts for scores, eligibility, resumes and letters: nothing is invented, and points you have not confirmed are never used. Everything stays on your Mac.' },
+      body: 'Six stops, about a minute. Your Profile is the only source of facts for scores, eligibility, resumes and letters: nothing is invented, and points you have not confirmed are never used. It is stored on your computer; Claude reads only what a task needs, when you ask.' },
     { view: 'inbox', sel: '[data-nav="inbox"]', title: 'New listings',
       body: 'Fresh internships every two hours, ranked for your tracks, skills and visa situation. Select a row to see why; with the preview open, S saves and X skips. Watch a company to hear when it posts.' },
     { view: 'dashboard', sel: '.a-top', title: 'Today’s queue',

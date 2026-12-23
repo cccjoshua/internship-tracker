@@ -57,6 +57,22 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
+/* ---------- working… ----------
+   Every request to the local server that takes longer than a moment shows it: a thin bar at the top of the window, and a
+   spinner in the button that started it. Autosave and status checks are left out (the sidebar already says Saving…). */
+const Net = (() => {
+  const real = window.fetch.bind(window), QUIET = /api\/(state|listings|fetch\/status|kit|clips|backups$)/; let n = 0, btn = null, at = 0, bar = null, t = null;
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button,a.btn'); btn = b; at = b ? performance.now() : 0; }, true);
+  const show = () => { if (!n) return; if (!bar) { bar = document.createElement('div'); bar.id = 'netbar'; bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Working'); document.body.appendChild(bar); } bar.hidden = false; };
+  window.fetch = (url, opt) => {
+    const u = String((url && url.url) || url); if (QUIET.test(u) || !/^(\.?\/)?api\//.test(u.replace(location.origin, ''))) return real(url, opt);
+    const b = btn && performance.now() - at < 120 ? btn : null; if (!n++) t = setTimeout(show, 300);
+    const bt = b && setTimeout(() => { if (b.isConnected && !b.disabled && !b.querySelector('.an-spin')) { b.classList.add('net-busy'); b.setAttribute('aria-busy', 'true'); } }, 200);
+    return real(url, opt).finally(() => { if (!--n) { clearTimeout(t); if (bar) bar.hidden = true; } if (b) { clearTimeout(bt); b.classList.remove('net-busy'); b.removeAttribute('aria-busy'); } });
+  };
+  return { get busy() { return n; } };
+})();
+
 /* ---------- dates ---------- */
 let TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -614,17 +630,19 @@ function staleSaved() {
     const d = a.posted || ((a.history || []).find((h) => h.s === 'saved') || {}).d || ''; return { a, n: d ? -daysFrom(d) : null };
   }).filter((x) => x.n !== null && x.n > m && !(x.a.deadline && daysFrom(x.a.deadline) >= 0)).sort((x, y) => y.n - x.n);
 }
-/* Once a day (on by default; Settings › Job search): close those as “Missed deadline”, with Undo. Nothing is deleted:
+/* Once a day (off by default: the Dashboard asks first; Settings › Listings feed): close those as “Missed deadline”, with Undo. Nothing is deleted:
    they stay in Closed and in your statistics, and reopen from their ⋯ menu. A future deadline keeps a job open. */
 function autoTidy() {
-  if (S.settings.autoCloseOld === false || !maxPostAge()) return;
+  if (S.settings.autoCloseOld !== true || !maxPostAge()) return;
   const today = iso(TODAY); if (S.settings.tidyRan === today) return;
   const L = staleSaved(); S.settings.tidyRan = today;
   if (!L.length) { save(); return; }
   checkpoint(true);
   for (const { a, n } of L) { setStatus(a, 'missed'); a.notes = ((a.notes || '').trim() + `\nClosed automatically on ${today}: saved but not sent, posted ${n} days ago.`).trim(); }
+  /* Closed without a click, so it is also written on the Dashboard until you dismiss it, not only in a message that fades. */
+  UI.tidied = L.map((x) => x.a.company);
   save(); render();
-  toast(`Closed ${plural(L.length, 'saved job')} posted over ${maxPostAge()} days ago and never sent: ${L.slice(0, 3).map((x) => x.a.company).join(', ')}${L.length > 3 ? '…' : ''}`, true);
+  toast(`Closed ${plural(L.length, 'saved job')} posted over ${maxPostAge()} days ago`, true);
 }
 /* Listing priority label (Apply now / Tailor first / Low priority). An analyzed posting that fails an eligibility check
    (studio.js computes it from your Profile) is "Not eligible", whatever its priority score. */
@@ -665,8 +683,11 @@ const savedApps = () => S.apps.filter((a) => a.status === 'saved');
 /* Anything with a deadline within 7 days goes first. */
 function soonDl(x) { const n = daysFrom(x.deadline); return n !== null && n >= 0 && n <= 7 ? 0 : 1; }
 /* Saved applications not applied to yet, most urgent first: deadline, then score, then the longest waiting. */
+/* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under To tidy up, so
+   the queue never recommends what the tidy-up is about to close. */
 function savedQueue() {
-  return savedApps().filter((a) => !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
+  const old = new Set(staleSaved().map((x) => x.a.id));
+  return savedApps().filter((a) => !old.has(a.id) && !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
     .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || (y.score ?? -1) - (x.score ?? -1) || savedOn(x).localeCompare(savedOn(y)));
 }
 /* Priority order: a measured Fit (posting read against your Profile) before an estimate from the listing alone, then the
@@ -691,6 +712,10 @@ const filtersOn = () => !!(S.ui.q || S.ui.track || S.ui.sponsor);
 const upcomingRounds = (a) => (a.rounds || []).filter((r) => parse(r.date) && daysFrom(r.date) >= 0).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 
 /* ---------- small renderers ---------- */
+/* Less-used options behind one line. Open or closed is remembered while the page re-renders (a changed setting redraws it). */
+UI.open = {};
+const more = (key, title, sub, body) => `<details class="fold" data-keep="${key}"${UI.open[key] ? ' open' : ''}><summary><span>${title}</span>${sub ? ` <span class="hint">${sub}</span>` : ''}</summary><div class="fold-b">${body}</div></details>`;
+document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k && e.target.isConnected) UI.open[k] = e.target.open; }, true);
 const stChip = (s) => `<span class="chip st s-${s}">${LABEL[s]}</span>`;
 const spChip = (s) => `<span class="chip v-${s}">${SPONSOR[s] || SPONSOR.unknown}</span>`;
 const prio = (p) => `<span class="prio" role="img" aria-label="Your priority ${p} of 3" title="Your priority: ${['', 'low', 'medium', 'high'][p] || p}">${[1, 2, 3].map((i) => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -712,11 +737,11 @@ const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { 
 const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag a card to change its stage'],
-  table: ['Applications', () => 'Select a row to see it, or a column to sort'],
-  insights: ['Insights', () => 'Results and pace, from your own applications'],
-  inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
-  contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
-  settings: ['Settings', () => 'How the app works for you: the feed, scoring, reminders, Claude and your data. Saved right away; undo with ' + MOD + 'Z.', () => backCrumb()],
+  table: ['Applications', () => 'Everything you saved or sent'],
+  insights: ['Insights', () => 'What is working so far'],
+  inbox: ['New listings', () => 'Best matches first'],
+  contacts: ['Contacts', () => 'People who can help you get in'],
+  settings: ['Settings', () => 'Changes save right away. Undo with ' + (IS_MAC ? '⌘Z' : 'Ctrl+Z') + '.', () => backCrumb()],
 };
 /* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
 function backCrumb() {

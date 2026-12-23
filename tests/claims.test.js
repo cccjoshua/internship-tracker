@@ -64,3 +64,10 @@ test('every status the analysis can return has its own words on the listing prev
   for (const x of all) assert.ok(C.AUTH_TEXT[x], x);
   assert.equal(C.AUTH_TEXT[C.authStatus({ status: 'citizens_only' })], 'U.S. citizens only');
 });
+
+test('a lump sum for the whole internship is never turned into an hourly rate', () => {
+  for (const x of ['$45,000 for the summer', '$3,000 per semester', '$5,000 stipend']) assert.equal(C.parsePay(x), null, x);
+  assert.equal(C.parsePay('$45/hr for the summer').hourlyLo, 45);
+  assert.equal(C.parsePay('$8,500 stipend per month').unit, 'month');
+  assert.equal(C.inferTrack('Decision Science Intern'), 'DS');
+});

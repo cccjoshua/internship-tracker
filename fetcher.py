@@ -772,6 +772,11 @@ DATE_PAT = (r"(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)[a-z]*,
             r"|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d{2}-\d{2})")
 DEADLINE = re.compile(
     r"(?:application\s+deadline|deadline\s+(?:to|for)\s+(?:apply|applications?|submission)|apply\s+(?:no\s+later\s+than|by|before)"
+    # "Applications for this job will be accepted at least until December 6": the first day it may close, so the day to beat.
+    r"|applications?\s+(?:for\s+(?:this|the)\s+[\w ]{2,30}?\s+)?(?:will\s+be\s+|are\s+|must\s+be\s+)?(?!(?:open|accepted|received|submitted)\s+on)(?:accepted|received|open|submitted|due|close[sd]?|closing)(?:\s+(?:at\s+least|on\s+a\s+rolling\s+basis))?\s+(?:until|through|thru|till|by|before|on|no\s+later\s+than)"
+    r"|accept(?:ing)?\s+applications?\b[^.;\n]{0,45}?\s(?:until|through|by)"
+    r"|(?:submit|complete|send)\s+(?:your|an|the|a)\s+(?:[\w ]{0,20}\s)?application\s+(?:by|before|no\s+later\s+than)"
+    r"|(?:posting|position|job|requisition|role|application\s+window|applications?)\s+(?:will|is\s+expected\s+to)\s+(?:close(?:\s+on)?(?:\s+or\s+about)?|(?:be|remain|stay)\s+open\s+(?:until|through))"
     r"|applications?\s+(?:will\s+be\s+|are\s+)?(?:accepted|received|open)\s+(?:until|through|thru|till)|accepting\s+applications\s+(?:until|through)"
     r"|(?:closing|posting\s+(?:close|end)|expiration)\s+date|(?:posting|position|job|requisition|role|application\s+window)\s+(?:will\s+)?(?:close|closes|end|ends|expire|expires)(?:\s+on)?"
     r"|(?:must|should)\s+(?:be\s+)?(?:submit\w*|apply|received)\s+(?:by|before|no\s+later\s+than)|deadline)"
@@ -806,11 +811,14 @@ def parse_date(s, today):
 def find_deadline(text, today=None):
     """Application deadline stated in a posting, as ISO date, or None. Only dates within a sane range count."""
     today = today or now_local().date()
+    earliest = None
     for m in DEADLINE.finditer(text or ""):
         d = parse_date(m.group("date"), today)
         if d and today - dt.timedelta(days=120) <= d <= today + dt.timedelta(days=400):
-            return d.isoformat()
-    return None
+            if not re.search(r"\bat\s+least\b", m.group(0), re.I):
+                return d.isoformat()
+            earliest = earliest or d.isoformat()  # "at least until": only when no firm deadline is stated
+    return earliest
 
 
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
@@ -1019,7 +1027,7 @@ def infer_track(title, category=""):
         return "Other"
     if re.search(r"analyst|analytics|insights", t, re.I):
         return "DA"
-    if re.search(r"data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
+    if re.search(r"data scien|decision scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
         return "DS"
     if re.search(r"software (?:engineer|develop)|application develop", t, re.I) and not re.search(HANDS_ON_HW, t, re.I):
         return "SWE"  # "Software Engineer, Manufacturing Systems": software, whatever the industry

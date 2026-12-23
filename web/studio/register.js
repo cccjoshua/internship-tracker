@@ -2,8 +2,8 @@
    Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
 'use strict';
 /* ---------- register ---------- */
-I.VIEWS.profile = ['Profile', () => 'Facts about you and what you want: the single source for resumes, fit and eligibility', () => I.backCrumb()];
-I.VIEWS.docs = ['Documents', () => 'Every resume and cover letter you have made, by job', () => I.backCrumb()];
+I.VIEWS.profile = ['Profile', () => 'The facts behind every resume and letter', () => I.backCrumb()];
+I.VIEWS.docs = ['Documents', () => 'Your resumes and cover letters', () => I.backCrumb()];
 I.R.docs = rDocs;
 I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 'Job'; }, 1: () => { const J = resolveJob(curId()); return J ? J.role : ''; },
   2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Back to Applications'] : ['#inbox', 'Back to New listings']; } };
@@ -22,6 +22,11 @@ I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
 I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
+/* First-run checklist and setup (app/dialogs.js): what the Profile already answers, and saving the answers there. */
+I.HOOKS.setup = () => { const p = P.data; if (!p) return {}; const pr = p.preferences || {};
+  return { degree: pr.degreePursuing || '', graduation: pr.graduation || '', needs: pr.needsSponsorship, cptOpt: pr.cptOpt, citizen: pr.usCitizen,
+    who: !!(pr.degreePursuing && pr.graduation && pr.needsSponsorship !== null && pr.needsSponsorship !== undefined), facts: ['experience', 'projects'].some((k) => (p[k] || []).some((e) => (e.points || []).some((x) => (x.text || '').trim()))) }; };
+I.HOOKS.saveSetup = (patch) => { if (!P.data) return; Object.assign(P.data.preferences, patch); saveProfile(true); };
 I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
