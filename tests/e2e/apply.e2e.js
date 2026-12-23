@@ -25,6 +25,7 @@ const step = (m) => console.log('✓ apply: ' + m);
   /* Demo job 1 is saved and has a posting on file */
   await p.goto(base + '/#job/demo-app-1/apply'); await p.locator('.ct-step').waitFor({ timeout: 8000 });
   assert.equal(await p.locator('#view .btn.primary:visible').count(), 1, 'one filled button on Apply');
+  assert.ok(await p.evaluate(() => document.querySelector('.apply-main').firstElementChild.classList.contains('ct-step')), 'the person comes first on the page too');
   await p.locator('.ct-msg summary').click(); const msg = await p.locator('.ct-msg p').innerText();
   assert.ok(msg.length <= 200 && /Could I ask/.test(msg) && !/refer/i.test(msg), 'a short message that asks for a talk');
   await p.locator('[data-ct-skip]').click(); await p.locator('.ct-step.skipped').waitFor();
@@ -45,6 +46,22 @@ const step = (m) => console.log('✓ apply: ' + m);
   }
   assert.equal(sent, 1, 'the demo data has a submitted resume');
   step('a sent resume is shown as sent; “Edit a copy” opens the editor');
+
+  /* Jobs abroad wait behind one link; a full backup downloads and restores */
+  await p.goto(base + '/#inbox'); await p.waitForFunction(() => location.hash === '#inbox');
+  const n0 = await p.evaluate(() => visibleListings().length);
+  await p.evaluate(() => { const l = F.listings[0]; for (const [i, city] of ['Toronto, ON, Canada', 'London, UK'].entries()) F.listings.push(Object.assign({}, l, { id: 'ab' + i, company: 'Abroad ' + i, url: 'https://example.com/ab' + i, location: city, locations: [city], isNew: false })); UI.scoredRev++; render(); });
+  assert.deepEqual(await p.evaluate(() => [visibleListings().length, UI.awayN]), [n0, 2], 'not in the list, but counted');
+  await p.locator('[data-action=abroad]').click(); assert.equal(await p.evaluate(() => visibleListings().length), n0 + 2); assert.match(await p.locator('[data-action=abroad]').innerText(), /Hide 2 abroad/);
+  await p.locator('[data-action=abroad]').click(); assert.equal(await p.evaluate(() => visibleListings().length), n0);
+  step('jobs that need a foreign work permit are hidden until you ask for them');
+  await p.goto(base + '/#settings/data'); await p.locator('[data-action=full-backup]').first().waitFor();
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-action=full-backup]').first().click()]); const zip = await dl.path();
+  assert.match(dl.suggestedFilename(), /^internship-tracker-backup-\d{4}-\d\d-\d\d\.zip$/);
+  const apps0 = await p.evaluate(async () => { await Store.settled(); const n = S.apps.length; S.apps = S.apps.slice(1); save(); await Store.settled(); return n; });
+  await p.locator('#fileFull').setInputFiles(zip); await p.locator('#rfGo').click(); await p.waitForEvent('load'); await p.waitForFunction(() => typeof S !== 'undefined' && S && S.apps);
+  assert.equal(await p.evaluate(() => S.apps.length), apps0, 'the deleted application is back');
+  step('a full backup downloads as one file and restores everything');
 
   /* The choice of list or board on a phone is its own */
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(base + '/#dashboard'); await p.reload({ waitUntil: 'networkidle' });

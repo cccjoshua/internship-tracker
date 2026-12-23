@@ -38,15 +38,16 @@ API = "https://api.anthropic.com/v1"
 VERSION = "2023-06-01"
 
 # USD per million tokens (input, output, 5-minute cache write, cache read). From
-# https://platform.claude.com/docs/en/about-claude/pricing (Oct 2026). Haiku 5.5 prices are for prompts up to 100K tokens.
+# https://platform.claude.com/docs/en/about-claude/pricing (Oct 2026; Sonnet 5.6 from its model page, Dec 24, 2026). Haiku 5.5 prices are for prompts up to 100K tokens.
 PRICES = {
     "claude-haiku-5-5": (0.10, 0.50, 0.125, 0.01),
+    "claude-sonnet-5-6": (2.0, 10.0, 2.5, 0.10),
     "claude-sonnet-5-5": (2.0, 10.0, 2.5, 0.10),
     "claude-opus-5-5": (4.0, 20.0, 5.0, 0.20),
 }
-MODEL_LABEL = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5"}
+MODEL_LABEL = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-6": "Sonnet 5.6", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5"}
 DEFAULT_CONFIG = {
-    "models": {"analyze": "claude-haiku-5-5", "tailor": "claude-sonnet-5-5", "rewrite": "claude-haiku-5-5", "cover": "claude-sonnet-5-5"},
+    "models": {"analyze": "claude-haiku-5-5", "tailor": "claude-sonnet-5-6", "rewrite": "claude-haiku-5-5", "cover": "claude-sonnet-5-6"},
     "monthlyBudget": 5.0,
     "includePosting": True,  # send a trimmed posting excerpt when tailoring (better wording, ~2-3K more input tokens)
     # Who runs each task: "api" (Claude API, billed per token) or "pro" (your Claude Pro plan through Claude Code; no API cost)
@@ -56,6 +57,13 @@ DEFAULT_CONFIG = {
 }
 MAX_TOKENS = {"analyze": 4000, "tailor": 7000, "rewrite": 1200, "cover": 3500}  # analyze was 2500: long postings (many locations and requirements) were cut off
 MAX_TOKENS_CAP = 16000  # one automatic retry with twice the limit, never above this
+# Sonnet 5.6 always thinks before it answers, and thinking counts toward the output limit: its migration guide says to
+# leave room for about twice the expected output. The same text is also about 30% more tokens.
+THINKS = {"claude-sonnet-5-6"}
+THINK_CAP = 20000
+# When a model is not available to this key, or this Claude Code is too old to know it, the one before it answers.
+OLDER = {"claude-sonnet-5-6": "claude-sonnet-5-5"}
+NO_MODEL = re.compile(r"\bmodel\b.{0,80}\b(?:not (?:found|available|exist|supported|allowed)|does(?: not|n't) exist|unknown|invalid|may not exist|no access|not have access)|\b(?:unknown|invalid|unsupported) model\b|issue with the selected model|not allowed to use that model", re.I | re.S)
 POSTING_CHARS = 14000   # analysis input cap (~3.5K tokens)
 EXCERPT_CHARS = 6000    # tailoring excerpt cap
 TASK_LABEL = {"market": "Market pay check", "extract": "Clipper page reading", "analyze": "Job analysis", "tailor": "Resume tailoring", "rewrite": "Rewrite", "cover": "Cover letter"}
@@ -183,6 +191,13 @@ def config():
     c = _read(_p("ai", "config.json"), {}) or {}
     out = json.loads(json.dumps(DEFAULT_CONFIG))
     out["models"].update({k: v for k, v in (c.get("models") or {}).items() if k in out["models"] and isinstance(v, str) and v.strip()})
+    # Settings saved before Sonnet 5.6 name 5.5, the default then: moved to its replacement once (same price). Choosing 5.5
+    # in Settings afterwards is kept.
+    if c and c.get("modelsRev") != 2:
+        for k in ("tailor", "cover"):
+            if out["models"][k] == "claude-sonnet-5-5":
+                out["models"][k] = "claude-sonnet-5-6"
+    out["modelsRev"] = 2
     if isinstance(c.get("monthlyBudget"), (int, float)) and c["monthlyBudget"] >= 0:
         out["monthlyBudget"] = float(c["monthlyBudget"])
     if isinstance(c.get("includePosting"), bool):
@@ -229,7 +244,7 @@ _RESERVED = {"usd": 0.0}
 def worst_case_cost(model, chars, max_tokens):
     """Upper estimate for one call: every input token uncached (about 3 characters per token) and the full output limit."""
     p = PRICES.get(model) or max(PRICES.values(), key=lambda x: x[1])
-    return round((chars / 3.0 * p[0] + max_tokens * p[1]) / 1e6, 6)
+    return round((chars / (2.3 if model in THINKS else 3.0) * p[0] + max_tokens * p[1]) / 1e6, 6)
 
 
 def reserve(usd, budget):
@@ -481,9 +496,20 @@ def run(task, system, user, schema, target, model=None, max_tokens=None, cache_s
         row = {"at": now(), "task": task, "model": "stub", "in": 0, "out": 0, "cacheRead": 0, "cacheWrite": 0, "cost": 0.0, "target": target, "provider": "stub"}
         return _stub_answer(task, system, user), row
     c = config()
+    want = model or c["models"][task]
+    try:
+        return _run(c, task, system, user, schema, target, want, max_tokens, cache_system, cache_at)
+    except AIError as e:
+        if want not in OLDER or not NO_MODEL.search(str(e)):
+            raise
+        result, row = _run(c, task, system, user, schema, target, OLDER[want], max_tokens, cache_system, cache_at)
+        return result, dict(row, olderModel=MODEL_LABEL[OLDER[want]])
+
+
+def _run(c, task, system, user, schema, target, model, max_tokens, cache_system, cache_at):
     if c["providers"].get(task) == "pro":
         try:
-            return run_pro(task, system, user, schema, target, model or c["models"][task])
+            return run_pro(task, system, user, schema, target, model)
         except AIError as e:
             if not (c.get("fallback") and api_key()[0] and e.code in (429, 503, 504)):
                 raise
@@ -501,6 +527,9 @@ def run_api(task, system, user, schema, target, model=None, max_tokens=None, cac
     c = config()
     model = model or c["models"][task]
     mt = max_tokens or MAX_TOKENS[task]
+    cap = MAX_TOKENS_CAP
+    if model in THINKS:
+        mt, cap = mt * 2, THINK_CAP
     sys_blocks = [{"type": "text", "text": s} for s in system]
     if cache_system and sys_blocks:
         sys_blocks[cache_at]["cache_control"] = {"type": "ephemeral"}  # stable prefix: reused within 5 minutes at 0.1x price
@@ -517,10 +546,14 @@ def run_api(task, system, user, schema, target, model=None, max_tokens=None, cac
             release(worst)
         u = res.get("usage") or {}
         row = record_usage(task, model, u, target)
+        if res.get("stop_reason") == "schema_enforcement_failed":  # the answer broke its own format: one more try
+            if attempt == 0:
+                continue
+            raise AIError("Claude's answer did not fit the format twice. Nothing was saved. Try again.", 502)
         if res.get("stop_reason") != "max_tokens":
             break
-        if attempt == 0 and mt < MAX_TOKENS_CAP:
-            mt = min(mt * 2, MAX_TOKENS_CAP)
+        if attempt == 0 and mt < cap:
+            mt = min(mt * 2, cap)
             continue
         raise AIError(f"The answer was still cut off at {mt} tokens, so nothing was saved. Try again, or paste a shorter job description.", 502)
     if res.get("stop_reason") == "refusal":

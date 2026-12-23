@@ -79,9 +79,11 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const rel = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return iso(d); };
 const parse = (s) => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const daysFrom = (s) => { const p = parse(s); return p ? Math.round((p - TODAY) / 864e5) : null; };
-const fmt = (s) => { const p = parse(s); if (!p) return '—'; const o = { month: 'short', day: 'numeric' }; if (p.getFullYear() !== TODAY.getFullYear()) o.year = 'numeric'; return p.toLocaleDateString('en-US', o); };
+/* Building a formatter is the slow part of printing a date (0.4 s of a 1,000-row list), so each shape is built once. */
+const DF = { md: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }), mdy: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), full: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) };
+const fmt = (s) => { const p = parse(s); return p ? (p.getFullYear() === TODAY.getFullYear() ? DF.md : DF.mdy).format(p) : '—'; };
 /* The whole date for a tooltip ("Friday, January 31, 2027"), where a cell shows the short form or "3d ago". */
-const fullDate = (s) => { const p = parse(s); return p ? p.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : ''; };
+const fullDate = (s) => { const p = parse(s); return p ? DF.full.format(p) : ''; };
 const maxDate = (x, y) => (!y || (x && x > y)) ? x : y;
 const ago = (s) => { const n = -daysFrom(s); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
 /* Disclosure glyphs (DESIGN.md §12): a pull-down ends in a chevron, never a ▾ character. */
@@ -459,7 +461,8 @@ async function ingestClips() {
   clipping = true;
   try {
     const r = await fetch('api/clips', { cache: 'no-store' }); if (!r.ok) return;
-    const list = (await r.json()).pending || []; if (!list.length) return;
+    const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
+    if (!list.length) return;
     const added = [], skipped = [], marked = [], mailed = new Set();
     for (const c of list) {
       /* "You submitted this one": the extension saw a submit button, then a confirmation page. A saved application
@@ -626,11 +629,17 @@ function scored() {
     l.merged = true;
   }
   for (let i = list.length - 1; i >= 0; i--) if (list[i].merged) list.splice(i, 1);
-  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
+  /* Jobs that need a work permit you do not have stay out of the list, the queue and the "top 15%" until you ask for them.
+     With nothing else in the feed (you search in one country abroad), they are the list. */
+  for (const l of list) l.away = !!outsideUS(l) && l.permit !== false;
+  UI.awayN = list.some((l) => !l.away) ? list.filter((l) => l.away && !l.dup).length : 0;
+  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !(l.away && UI.awayN) && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
-const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no'));
+/* Hidden jobs abroad: UI.awayN counts them; the "Show" link in New listings sets ui.abroad. */
+const awayHidden = (l) => l.away && !!UI.awayN && !S.ui.abroad;
+const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no') && !awayHidden(l));
 /* ---------- Freshness (DESIGN.md §19) ----------
    New listings already expire on their own: each refresh keeps only postings from the last windowDays, and drops closed
    postings and passed deadlines. What piles up is jobs you saved and never sent. The chance of an interview falls as a

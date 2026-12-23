@@ -6,7 +6,7 @@
 
 ![One job: a fit score, then Right degree, Right year, Can I work it and Could I stay, each with an answer](docs/screenshots/job-fit.png)
 
-I am an international MS student at Rice. I built it for my own Summer 2027 search and use it every day: 99 applications tracked, 66 sent (Dec 17, 2026). It runs on your own computer, with the Python standard library, plain JavaScript and a Chrome extension. The Claude API is optional.
+I am an international MS student at Rice. I built it for my own Summer 2027 search and use it every day. It runs on your own computer, with the Python standard library, plain JavaScript and a Chrome extension. The Claude API is optional.
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git && cd internship-tracker
@@ -111,11 +111,12 @@ Without Claude, everything except the four Claude buttons still works: listings,
 | Button | Default model | Sent to Claude | Typical cost |
 |---|---|---|---|
 | Analyze posting | Haiku 5.5 | posting text with EEO/benefits boilerplate removed (≤ 14K characters) | ≈ $0.001 |
-| Tailor resume | Sonnet 5.5 | confirmed Profile facts (no name or contact details), resume rules, the job analysis, optional 6K-character excerpt | ≈ $0.04 |
-| Cover letter | Sonnet 5.5 | the same Profile block, letter rules and your past letters (style only, with name, email, phone, links and address removed), the job analysis | ≈ $0.03 |
+| Tailor resume | Sonnet 5.6 | confirmed Profile facts (no name or contact details), resume rules, the job analysis, optional 6K-character excerpt | ≈ $0.04 |
+| Cover letter | Sonnet 5.6 | the same Profile block, letter rules and your past letters (style only, with name, email, phone, links and address removed), the job analysis | ≈ $0.03 |
 | Rewrite one bullet or paragraph | Haiku 5.5 | that text, its source facts, the job keywords | < $0.001 |
 
-- **Prices.** Per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to 100K tokens), Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20. Source: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-23. Costs shown in the app are **estimates** from token counts and this table, not invoices.
+- **Prices.** Per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to 100K tokens), Sonnet 5.6 and 5.5 $2 / $10, Opus 5.5 $4 / $20. Source: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-23. Costs shown in the app are **estimates** from token counts and this table, not invoices.
+- **Model.** Sonnet 5.6 thinks before it answers, and that counts as output, so a draft can cost more than the typical figure above. If your key or plan cannot use it, the app asks Sonnet 5.5 instead and says so. The model is a choice in *Settings › Claude*.
 - **Budget.** The monthly budget is this app's own limit, not an Anthropic billing cap. Before every API call, recorded spend plus calls in progress plus the new call's worst case (the full output limit) must fit, so parallel calls can't overshoot. `0` means no limit.
 - **Claude Pro via Claude Code** can run tailoring and letters on your plan instead of the API. It runs `claude -p --safe-mode --tools "" --no-session-persistence` in an empty temporary folder, without `ANTHROPIC_API_KEY`. **Falling back to the API is off by default**, because it bills per token. Turn it on in Settings if you want it.
 - **Outputs are checked on the server.** Answers are reshaped to the expected structure, cited fact IDs must exist, and sentences are fact-checked. Posting text is treated as data, never as instructions.
@@ -165,6 +166,7 @@ ai.py              Claude calls (API, Claude Code or stub), prompts, output vali
 resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
 clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
 mailread.py        what an email you open says about an application (rules only, nothing stored)
+fullbackup.py      the full backup .zip and its restore (never the API key)
 search.py, safeio.py  hidden-listings search; atomic file writes
 
 web/               the page: plain scripts in load order, no framework, no build step

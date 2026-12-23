@@ -74,13 +74,16 @@ R.settings = () => {
 
   <section class="panel" id="s-data"><h2>Your data <small>${plural(S.apps.length, 'application')} · ${plural(F.listings.length + S.manualListings.length, 'listing')}</small></h2>
     <p class="empty">${where}</p>
-    <div class="row"><button class="btn" type="button" data-action="export">Download backup</button><button class="btn" type="button" data-action="pick-import">Import file…</button><button class="btn" type="button" data-action="pick-restore">Restore from file…</button><button class="btn ghost" type="button" data-action="export-csv">Export CSV</button></div>
+    ${Store.mode === 'file' ? `<div class="field"><span>Full backup</span><div class="row"><button class="btn" type="button" data-action="full-backup">Download full backup</button><button class="btn ghost" type="button" data-action="pick-full">Restore…</button></div>
+      <span class="hint">Applications, Profile, resumes, letters and analyses in one .zip, without your API key. Keep it off this computer. ${S.settings.fullBackupAt ? `Last one: ${esc(fmt(S.settings.fullBackupAt))}.` : 'None made yet.'}</span><input type="file" id="fileFull" accept=".zip,application/zip" hidden></div>` : ''}
+    <div class="row"><button class="btn" type="button" data-action="export">Applications as .json</button><button class="btn" type="button" data-action="pick-import">Import file…</button><button class="btn" type="button" data-action="pick-restore">Restore applications…</button><button class="btn ghost" type="button" data-action="export-csv">Export CSV</button></div>
     <p class="empty"><b>Import</b> adds rows from a .csv or .json file and skips duplicates. <b>Restore</b> replaces everything; you can undo it.</p>
     <input type="file" id="fileImport" accept=".json,.csv,application/json,text/csv" hidden><input type="file" id="fileRestore" accept=".json,application/json" hidden>
     <details class="why"><summary>Paste text instead</summary><div class="field" style="margin-top:8px"><textarea id="io" rows="5" aria-label="Paste JSON or CSV" placeholder="Paste a JSON backup, or CSV with a header row"></textarea>
       <div class="row"><button class="btn sm" type="button" data-action="import">Import pasted</button><button class="btn sm" type="button" data-action="restore">Restore pasted</button><button class="btn sm ghost" type="button" data-action="copy-data">Copy current data</button></div></div></details>
     <div class="row" style="border-top:1px solid var(--line);padding-top:12px">${S.apps.some((a) => !a.sample) ? '' : '<button class="btn ghost" type="button" data-action="load-samples">Load example data</button>'}<span style="margin-left:auto"></span><button class="btn ghost danger" type="button" data-action="clear-all">Clear all data</button></div>
     ${S.dismissed.length ? `<div class="row"><span class="empty">${plural(S.dismissed.length, 'dismissed listing')} stay hidden.</span><button class="btn sm ghost" type="button" data-action="undismiss">Show them again</button></div>` : ''}
+    ${Store.mode === 'file' ? `<div class="field"><span>Chrome extension</span><ul class="snaps" id="extList"><li class="empty">Loading…</li></ul></div>` : ''}
     ${Store.mode === 'file' ? `<div class="field"><span>Backups on your computer</span><ul class="snaps" id="bkList"><li class="empty">Loading…</li></ul></div>`
       : snapshots().length ? `<div class="field"><span>Daily snapshots in this browser</span><ul class="snaps">${snapshots().map((k) => `<li><span class="mono">${k.slice(-10)}</span><button class="btn sm ghost" type="button" data-snap="${esc(k)}">Restore</button></li>`).join('')}</ul></div>` : ''}
   </section>
@@ -118,6 +121,7 @@ function calibration() {
     <span class="hint">Many high-scoring dismissals for one reason suggest a weight to lower or a preference to change (for example locations).</span></div>` : '<p class="empty">Dismiss reasons will appear here once you dismiss listings.</p>'}`;
 }
 async function loadBackups() {
+  loadExtensions();
   const el = $('#bkList'); if (!el) return;
   try {
     const r = await fetch('api/backups', { cache: 'no-store' }); const list = await r.json();

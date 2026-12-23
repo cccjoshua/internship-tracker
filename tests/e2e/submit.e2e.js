@@ -88,6 +88,18 @@ const PAGES = {
     const statusOf = (co) => t.evaluate((c) => { const a = window.IAT.S.apps.find((x) => x.company === c); return a ? a.status : null; }, co);
     const ingest = () => t.evaluate(async () => { await ingestClips(); await Store.settled(); });
     const queue = () => t.evaluate(async () => (await (await fetch('api/clips', { cache: 'no-store' })).json()).pending);
+
+    /* 0. A new extension is answered only after you allow it once; your data stays closed to it either way */
+    const extId0 = new URL(sw.url()).host, ask = await ctx.newPage(); await ask.goto(`chrome-extension://${extId0}/popup.html`);
+    await ask.locator('#askOk').waitFor({ timeout: 6000 }); assert.equal(await ask.locator('#extId').innerText(), extId0.slice(-6));
+    const reach = () => sw.evaluate(async (b) => Promise.all(['/api/state', '/api/profile', '/api/backup/full'].map(async (p) => (await fetch(b + p)).status)), base);
+    assert.deepEqual(await reach(), [403, 403, 403], 'an extension cannot read your data');
+    await t.bringToFront(); await t.evaluate(() => ingestClips()); await t.locator('#exOk').waitFor({ timeout: 5000 });
+    assert.ok((await t.locator('#dlg').innerText()).includes(extId0.slice(-6)), 'the dialog names the same ID ending');
+    await t.click('#exOk'); await t.waitForFunction(() => !document.querySelector('#dlg').open);
+    await ask.reload(); await ask.locator('#conn.on').waitFor({ timeout: 6000 }); assert.ok(await ask.locator('#askOk').isHidden());
+    assert.deepEqual(await reach(), [403, 403, 403], 'allowed to add jobs, still not to read everything'); await ask.close();
+    step('a new extension waits for one Allow in the tracker, and can never read your data');
     const toastOf = async (p) => { const el = p.locator('#iat-toast'); await el.waitFor({ timeout: 6000 }); return el.innerText(); };
 
     /* 1. Greenhouse: submit -> confirmation page. The saved job (named differently) moves to Applied. */

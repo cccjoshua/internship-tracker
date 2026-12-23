@@ -16,7 +16,8 @@ import ai  # noqa: E402
 import clips  # noqa: E402
 import server  # noqa: E402
 
-EXT = {"Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop", "X-IAT-Client": "extension"}
+EXT_ID = "abcdefghijklmnopabcdefghijklmnop"
+EXT = {"Origin": "chrome-extension://" + EXT_ID, "X-IAT-Client": "extension"}
 DESC = ("We are hiring a Software Engineer Intern to build IVR call flows in Java. "
         "Legally authorized to work in the United States now and in the future. " + "Responsibilities include testing and code review. " * 6)
 
@@ -28,6 +29,8 @@ class ClipTest(unittest.TestCase):
         self.httpd = server.Server(("127.0.0.1", 0), server.Handler)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        clips.ASKING[EXT_ID] = dt.datetime.now()
+        clips.decide(EXT_ID, True)  # allowed once, as in the tracker's dialog
         self._an = ai.analyze
         self.analyzed = []
         ai.analyze = lambda meta, *a, **k: self.analyzed.append(meta)
@@ -162,6 +165,29 @@ class ClipTest(unittest.TestCase):
         self.assertEqual([c for c in clips.pending() if c.get("appId") in ("b", "c")], [])  # nothing changes until you pick
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/hooli/1", "company": "Acme Robotics", "role": "Hardware Intern"}, EXT)
         self.assertEqual(r["clip"]["status"], "applied")  # a different role at a known company is a new application
+
+    def test_only_an_extension_you_allowed_is_answered(self):
+        other = {"Origin": "chrome-extension://" + "b" * 32, "X-IAT-Client": "extension"}
+        server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Intern", "status": "applied", "history": []}]})
+        for p, b in (("/api/clip/hello", {"hello": 1}), ("/api/clip", {"company": "A", "role": "B"}), ("/api/clip/stage", {"appId": "x1", "stage": "rejected"}), ("/api/clip/email", {"subject": "x"})):
+            code, r, _ = self.j("POST", p, b, other)
+            self.assertEqual((code, r.get("needsApproval")), (403, True), p)
+        self.assertEqual(clips.pending(), [])
+        self.assertEqual(self.j("GET", "/api/clips")[1]["asking"], ["b" * 32])
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": True}, other)[0], 403)  # it cannot allow itself
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "c" * 32, "allow": True})[0], 400)  # nobody asked
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": True})[0], 200)
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, other)[0], 200)
+        self.assertEqual(self.j("GET", "/api/clips")[1]["asking"], [])
+        self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": False})
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, other)[0], 403)
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, EXT)[0], 200)
+
+    def test_your_data_is_read_by_the_tracker_page_only(self):
+        for p in ("/api/state", "/api/profile", "/api/backup/full", "/api/studio/docs"):
+            for site in ("cross-site", "none", "same-site"):
+                self.assertEqual(self.j("GET", p, headers={"Sec-Fetch-Site": site})[0], 403, p + " " + site)
+        self.assertEqual(self.j("GET", "/api/state", headers={"Sec-Fetch-Site": "same-origin"})[0], 200)
 
     MAILS = [  # fictional wording modelled on common applicant-tracking emails: (subject, text, stage)
         ("Application Update: Data Intern", "Thank you for applying. Unfortunately, you haven\u2019t met the requirements for this position.", "rejected"),

@@ -60,6 +60,8 @@ Simplify publishes how its resume score and keyword matching work in general ter
 - A company watchlist (at the bottom of New listings): the Dashboard says when the feed has a new internship from one.
 - A saved job you never sent leaves the queue once its posting is a month old, and the Dashboard asks whether to close it (or closes it for you, if you turn that on in Settings › Goals). It also asks for a Profile review each month.
 - A calendar feed (`/calendar.ics`), a Data check for missing or contradictory records, backups and undo.
+- A full backup in one .zip (applications, Profile, resumes, letters, analyses; never the API key), and a restore that first sets the current data aside. The Dashboard reminds you when the last one is over 30 days old.
+- Jobs that need a work permit you do not have are left out of New listings, with the count and one link to show them.
 
 ## Insights
 

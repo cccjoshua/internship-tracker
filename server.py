@@ -47,6 +47,7 @@ import ai
 import clips
 import mailread
 import fetcher
+import fullbackup
 import resume_export
 import safeio
 import search
@@ -749,6 +750,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _same_origin(self):
         return self.headers.get("Origin") in (None, f"http://{self.headers.get('Host')}")
 
+    def _own_read(self):
+        """Your data is read by the tracker's own page only. Browsers say who asks: another site or an extension that can
+        reach 127.0.0.1 sends a different Sec-Fetch-Site. Programs and old browsers send none and are answered."""
+        return self.headers.get("Sec-Fetch-Site") in (None, "same-origin")
+
     # ---- Chrome extension ("clips"): the tracker page or an installed extension may call these; other websites may not.
     def _ext_origin(self):
         o = self.headers.get("Origin")
@@ -774,20 +780,33 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _clip(self, method, path):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
-               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage")}
-        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
+               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/hello")}
+        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
         if not (self._ext_origin() if (method, path) in ext else self._same_origin()):
             self._json(403, {"error": "Not allowed from this origin."})
             return True
+        m = clips.EXT_ORIGIN.match(self.headers.get("Origin") or "")
+        if method == "POST" and m and (method, path) in ext and not clips.ext_ok(m[1]):
+            self._json(403, {"error": "Open the tracker page and press Allow to connect this extension, then try again.", "needsApproval": True})
+            return True
         try:
+            if path == "/api/clip/extensions" and method == "GET":
+                return self._json(200, {"allowed": clips.allowed()}) or True
             if path == "/api/clip/ping":
                 st = ai.status()
                 return self._json(200, {"ok": True, "app": "Internship Tracker", "claude": bool(st.get("configured")), "tracks": ["SWE", "DE", "DA", "DS", "BIE"]}) or True
             if path == "/api/clips":
-                return self._json(200, {"pending": clips.pending()}) or True
+                return self._json(200, {"pending": clips.pending(), "asking": clips.asking()}) or True
             b = self._body(200 * 1024)
+            if path == "/api/clip/hello":
+                return self._json(200, {"ok": True, "allowed": True}) or True
+            if path == "/api/clip/extensions":
+                try:
+                    return self._json(200, {"allowed": clips.decide(b.get("id"), bool(b.get("allow")))}) or True
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)}) or True
             if path == "/api/clips/ack":
                 # "added": clips the page turned into applications; removed only once tracker.json has them.
                 # "skipped": duplicates the page chose not to add.
@@ -881,7 +900,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self._path()
         if self._clip("GET", path):
             return
+        if path.startswith("/api/") and not self._own_read():
+            return self._json(403, {"error": "Open the tracker page to see your data."})
         try:
+            if path == "/api/backup/full":
+                with LOCK, PROFILE_LOCK:
+                    body = fullbackup.make(DATA_DIR)
+                name = f"internship-tracker-backup-{dt.date.today().isoformat()}.zip"
+                return self._send(200, body, "application/zip", {"Content-Disposition": f'attachment; filename="{name}"'})
             if path == "/api/state":
                 try:
                     return self._json(200, read_checked(STATE))
@@ -1142,6 +1168,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self._clip("POST", self._path()) or self._studio("POST", self._path()):
             return
+        if self._path() == "/api/backup/full":
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            length = self._length()
+            if length <= 0 or length > fullbackup.MAX_ZIP:
+                return self._json(413, {"error": "The file is empty or larger than 200 MB."})
+            try:
+                content = fullbackup.read(self.rfile.read(length))
+                bad = validate_state(content["tracker.json"])
+                if bad or not isinstance(content.get("profile.json", {}), dict):
+                    raise fullbackup.BadBackup("The applications in this backup have the wrong shape. Nothing was changed.")
+            except fullbackup.BadBackup as e:
+                return self._json(400, {"error": str(e)})
+            with LOCK, PROFILE_LOCK:
+                aside = fullbackup.restore(DATA_DIR, content)
+            return self._json(200, {"ok": True, "aside": aside, "apps": len(content["tracker.json"].get("apps") or []), "files": len(content)})
         if self._path() == "/api/facts":
             # Jobs added from Chrome or by hand: the same raw facts a feed listing carries (skills found in the saved
             # posting text, degree levels, H-1B record, sponsorship wording), so the page can give them a priority.
@@ -1246,7 +1288,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-CODE = ("server.py", "ai.py", "clips.py", "mailread.py", "fetcher.py", "resume_export.py", "fontmetrics.py", "search.py", "safeio.py")
+CODE = ("server.py", "ai.py", "clips.py", "mailread.py", "fullbackup.py", "fetcher.py", "resume_export.py", "fontmetrics.py", "search.py", "safeio.py")
 
 
 def code_watcher():

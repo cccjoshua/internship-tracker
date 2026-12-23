@@ -373,6 +373,62 @@ function restoreFrom(d, label) {
 function download(name, text, type) {
   const b = new Blob([text], { type }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
 }
+/* ---------- Full backup: one .zip to keep somewhere else ----------
+   data/backups/ is on the same disk as the data. This file holds everything you typed or approved (applications,
+   Profile, resumes, letters, analyses), without keys. */
+async function fullBackup() {
+  toast('Packing your backup…');
+  try {
+    await Store.settled();
+    const r = await fetch('api/backup/full', { cache: 'no-store' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+    const blob = await r.blob(), u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = `internship-tracker-backup-${iso(TODAY)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    S.settings.fullBackupAt = iso(TODAY); save(); render();
+    toast(`Backup saved to Downloads (${Math.max(0.1, blob.size / 1048576).toFixed(1)} MB). Move it to iCloud Drive or an external disk.`);
+  } catch (e) { toast('The backup was not made: ' + e.message); }
+}
+/* Offered under To tidy up: never made, or older than 30 days, once there is something to lose. */
+function backupDue() {
+  if (Store.mode !== 'file' || S.apps.filter((a) => !a.sample).length < 10) return null;
+  const d = S.settings.fullBackupAt, n = d ? -daysFrom(d) : null;
+  return n !== null && n <= 30 ? null : { tone: 'info', text: n === null ? 'Your data is on this computer only. Download a full backup and keep it somewhere else.' : `Your last full backup is ${n} days old.`, action: 'full-backup', label: 'Back up' };
+}
+function restoreFull(file) {
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Restore this backup?</h2><p>Everything here is replaced by <b>${esc(file.name)}</b>: applications, Profile, resumes and letters.</p>
+    <p class="sub">What you have now is set aside first in data/backups. Your API key stays as it is.</p><p class="err" id="rfErr" role="alert" hidden></p>
+    <div class="mfoot"><span class="spacer"></span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="rfGo">Restore</button></div></div>`);
+  $('#rfGo').addEventListener('click', async () => {
+    const b = $('#rfGo'); b.disabled = true; b.textContent = 'Restoring…';
+    try {
+      await Store.settled();
+      const r = await fetch('api/backup/full', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      b.textContent = `Restored ${plural(d.apps, 'application')}`; setTimeout(() => location.reload(), 900);
+    } catch (e) { const x = $('#rfErr'); x.textContent = e.message; x.hidden = false; b.disabled = false; b.textContent = 'Restore'; }
+  });
+}
+/* ---------- Which Chrome extension may talk to the tracker: asked once ---------- */
+let extAsked = '';
+function askExtension(id) {
+  if (extAsked === id || dlg.open) return;
+  extAsked = id;
+  const answer = async (allow) => {
+    const r = await fetch('api/clip/extensions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, allow }) }).catch(() => null);
+    dlg.close(); toast(!r || !r.ok ? 'That did not work. Press the extension’s button again.' : allow ? 'Extension allowed. Press its button again.' : 'Not allowed. It cannot read or change anything here.');
+  };
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Allow this Chrome extension?</h2>
+    <p>An extension with an ID ending in <b class="mono">${esc(id.slice(-6))}</b> wants to add jobs and update applications.</p>
+    <p class="sub">Allow it only if you just pressed the Tracker Clipper’s button and it shows the same ending. Other extensions are never answered.</p>
+    <div class="mfoot"><span class="spacer"></span><button class="btn ghost" type="button" id="exNo">Don’t allow</button><button class="btn primary" type="button" id="exOk">Allow</button></div></div>`);
+  $('#exOk').addEventListener('click', () => answer(true)); $('#exNo').addEventListener('click', () => answer(false));
+}
+async function loadExtensions() {
+  const el = $('#extList'); if (!el) return;
+  try {
+    const L = (await (await fetch('api/clip/extensions', { cache: 'no-store' })).json()).allowed || [];
+    el.innerHTML = L.length ? L.map((x) => `<li><span>ID ending in <span class="mono">${esc(x.id.slice(-6))}</span> <span class="sub">allowed ${esc(fmt((x.at || '').slice(0, 10)))}</span></span><button class="btn sm ghost" type="button" data-ext-off="${esc(x.id)}">Remove</button></li>`).join('')
+      : '<li class="empty">None yet. Press the extension’s button on a job page, and the tracker asks you here.</li>';
+  } catch (_) { el.innerHTML = '<li class="empty">Could not read the list.</li>'; }
+}
 function doExport() {
   const j = JSON.stringify(Object.assign(userData(), { exportedAt: new Date().toISOString() }), null, 2);
   download(`internship-tracker-${iso(TODAY)}.json`, j, 'application/json');

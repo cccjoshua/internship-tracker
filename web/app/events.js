@@ -277,6 +277,9 @@ document.addEventListener('click', (e) => {
     if (k === 'refresh') return startRefresh();
     if (k === 'degree-hidden') return showDegreeHidden();
     if (k === 'cleanup') return showCleanup();
+    if (k === 'abroad') { S.ui.abroad = !S.ui.abroad; save(); render(); return toast(S.ui.abroad ? `${plural(UI.awayN, 'job')} abroad shown · each needs a local work permit` : 'Jobs that need a foreign work permit are hidden'); }
+    if (k === 'full-backup') return fullBackup();
+    if (k === 'pick-full') return $('#fileFull').click();
     if (k === 'export') return doExport();
     if (k === 'export-csv') return csvExport();
     if (k === 'copy-cal') { const i = $('#calUrl'); i.select(); try { copyText(i.value).then(() => toast('Address copied'), () => toast('Select the address and copy it')); } catch (_) { toast('Select the address and copy it'); } return; }
@@ -321,6 +324,7 @@ document.addEventListener('click', (e) => {
   const ms = t.closest('[data-missed]');
   if (ms) { const a = S.apps.find((x) => x.id === ms.dataset.missed); if (!a) return; checkpoint(); setStatus(a, 'missed'); save(); render(); return toast(`${a.company} moved to Closed (missed deadline)`, true); }
   const bk = t.closest('[data-bk]');
+  const xo = t.closest('[data-ext-off]'); if (xo) { fetch('api/clip/extensions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: xo.dataset.extOff, allow: false }) }).then(() => { loadExtensions(); toast('Removed. It has to ask again.'); }); return; }
   if (bk) {
     fetch('api/backups/' + encodeURIComponent(bk.dataset.bk), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then((d) => restoreFrom(d, 'Restored backup ' + bk.closest('li').querySelector('.mono').textContent)).catch(() => toast('That backup could not be read.')); return;
@@ -406,6 +410,7 @@ document.addEventListener('change', (e) => {
     Notification.requestPermission().then((p) => { S.settings.notify = p === 'granted'; settingChanged(p === 'granted' ? 'Notifications on' : 'The browser did not allow notifications'); notifyCheck(); });
     return;
   }
+  if (t.id === 'fileFull') { const f = t.files[0]; t.value = ''; if (f) restoreFull(f); return; }
   if (t.id === 'fTrack') { S.ui.track = t.value; save(); return render(); }
   if (t.id === 'fSponsor') { S.ui.sponsor = t.value; save(); return render(); }
 });

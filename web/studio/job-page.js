@@ -92,7 +92,7 @@ function applyPanel(J, st, appliedOn) {
     ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Apply on the company’s site, then mark it here.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
-  return `<div class="apply"><div class="apply-main">${kit}${contactStep(J, appliedOn)}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
+  return `<div class="apply"><div class="apply-main">${appliedOn ? kit + contactStep(J, appliedOn) : contactStep(J, appliedOn) + kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
 /* The latest resume's Professional Experience, ready for application forms: structured fields from the Profile
    entry it was written from, and the bullets exactly as they are on the current page. */

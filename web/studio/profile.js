@@ -43,8 +43,9 @@ const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed 
 function usedText(u) {
   if (!u) return '';
   if (u.provider === 'stub') return 'stub answer · no Claude call';
-  if (u.provider === 'pro') return `via Claude Pro · no API cost (≈ ${money(u.apiEquivalent)} on the API)`;
-  return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}`;
+  const old = u.olderModel ? ` · ${u.olderModel} answered, the newer model was not available` : '';
+  if (u.provider === 'pro') return `via Claude Pro · no API cost (≈ ${money(u.apiEquivalent)} on the API)${old}`;
+  return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}${old}`;
 }
 function est(task, inTok, outTok) {
   const st = AI.status; if (!st) return null;

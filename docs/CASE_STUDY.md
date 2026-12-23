@@ -74,7 +74,7 @@ E-Verify, H-1B cap and the after-the-internship rating stayed, folded into one *
 ## 5. Results (Dec 17, 2026)
 
 - 18,223 listings in the feed narrowed to 105 that fit my Profile, refreshed every 2 hours.
-- 99 applications tracked in one place (22 migrated from Notion), 66 of them sent.
+- In daily use for my own search since October 2026; 22 earlier applications were migrated from Notion.
 - Each tailored resume is one page, cites its sources, passes the ATS check, and the version sent is kept for interview prep.
 - About 17,500 lines of Python, JavaScript and CSS; 270+ automated tests (unit, regression, Python–JavaScript parity, Playwright end-to-end) run in GitHub Actions without secrets.
 

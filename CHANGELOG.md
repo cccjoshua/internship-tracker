@@ -34,6 +34,14 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - The message and the follow-up note fit the 200 characters LinkedIn gives a free account (they were written for 300, which needs Premium).
 - Insights compares applications with and without a contact, with counts only until each group has 10.
 
+**Listings, backup and access.**
+- New listings leaves out jobs abroad that need a work permit you do not have. *Show N abroad* brings them back, and a search always looks through them.
+- *Settings › Your data* downloads a full backup: applications, Profile, resumes, letters and analyses in one .zip, without the API key. Restoring it sets the current data aside first.
+- A Chrome extension is answered only after you press *Allow* once in the tracker (extension version 1.8). Even then it can only add jobs and suggest a stage, not read your data.
+- The Applications list draws about nine times faster with 1,000 applications: it was building a new date formatter for every cell.
+- On the Apply page the person to write to comes first, above the documents.
+- Resumes and letters use Sonnet 5.6 (same price per token), with Sonnet 5.5 as the fallback. Settings that named 5.5 move over once; choosing 5.5 again is kept. Tested with a stubbed Claude, not yet with real calls.
+
 **Update from an email.** Open a message in Gmail or Outlook on the web and press the extension's button (version 1.7).
 - It suggests a stage (received, assessment, interview, offer, rejected) and shows the sentence it went by, plus the due date of an assessment.
 - An application is ticked only when it clearly fits. If the email names another role at the same company, it says so and leaves the choice to you: a rejection for one opening must not close another.

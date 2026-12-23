@@ -71,9 +71,12 @@ async function connect() {
   try {
     const r = await api('/api/clip/ping');
     S.online = !!r.ok; S.claude = !!r.claude;
-    setConn('on', 'Connected'); $('#offline').hidden = true;
+    /* The tracker answers only extensions you allowed once. An older tracker has no such question (404). */
+    const h = await fetch(S.base + '/api/clip/hello', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' }, body: '{"hello":1}' });
+    S.ask = h.status === 403; if (S.ask) S.online = false;
+    setConn(S.ask ? 'off' : 'on', S.ask ? 'Needs your OK' : 'Connected'); $('#offline').hidden = true; $('#askOk').hidden = !S.ask;
   } catch (_) {
-    S.online = false; setConn('off', 'Not running'); $('#offline').hidden = false;
+    S.online = false; S.ask = false; setConn('off', 'Not running'); $('#offline').hidden = false; $('#askOk').hidden = true;
   }
   $('#save').disabled = !S.online;
   descSummary();
@@ -335,7 +338,8 @@ $('#autoRead').addEventListener('change', () => { S.autoRead = $('#autoRead').ch
 for (const id of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'jobId', 'description']) $('#' + id).addEventListener('input', () => S.edited.add(id));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('#f').requestSubmit(); } });
 const openTracker = (e) => { e.preventDefault(); chrome.tabs.create({ url: S.base + '/#inbox' }); window.close(); };
-$('#openTracker').addEventListener('click', openTracker); $('#openTracker2').addEventListener('click', openTracker);
+$('#openTracker').addEventListener('click', openTracker); $('#openTracker2').addEventListener('click', openTracker); $('#openTracker3').addEventListener('click', openTracker);
+$('#extId').textContent = chrome.runtime.id.slice(-6);
 $('#close').addEventListener('click', () => window.close());
 $('#saveBase').addEventListener('click', async () => { S.base = (val('base') || 'http://127.0.0.1:8765').replace(/\/+$/, ''); store.set('base', S.base); await connect(); await checkDup(); });
 $('#mail').addEventListener('submit', saveMail);

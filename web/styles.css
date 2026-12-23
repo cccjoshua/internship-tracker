@@ -1354,6 +1354,7 @@ td.rs{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbody .weights{gap:6px 16px;padding:4px 0 6px}
 .sbody .weights input{min-height:26px;padding:3px 8px;width:84px;justify-self:end}
 .sbody .weights input[type=text]{width:100%}
+.settings:not(.pf) #s-data>.empty+.field,.settings:not(.pf) #s-data>.row+.field{margin-top:12px}
 .settings:not(.pf) .sbody>.panel>.field{padding:10px 0;border-top:.5px solid var(--line)}
 .sbody>.panel>.field>span:first-child{font-size:var(--t-body);font-weight:600;color:var(--ink)}
 .sbody .eff{font-size:var(--t-caption);font-weight:400;background:none!important;color:var(--muted)!important;padding:0}

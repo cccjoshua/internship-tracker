@@ -11,6 +11,8 @@ A Chrome extension that adds the job posting you are looking at to your local In
 3. Open a job posting and click the extension, or press **Alt+Shift+J**.
 4. On a list of jobs (LinkedIn or Indeed search, Handshake, Simplify, a company's job list, an email), **right-click a job link → Add this job to Internship Tracker**. It is saved without opening it, and a note in the corner confirms it (or says it is already tracked).
 
+**The first time**, the tracker page asks whether to allow the extension and shows the last six characters of its ID; the popup shows the same six. Press **Allow** once. Take it back any time in *Settings › Your data*.
+
 If the tracker runs on another port, set it under **Tracker address** at the bottom of the popup.
 
 ## What it does
@@ -47,7 +49,7 @@ The tracker queues each clip and removes it from the queue only after it is safe
 | optional `https://*/*` | Never granted up front. Asked only when you press **Read the embedded posting**, and only for that one job board’s site. Remove it any time under the extension’s Details. |
 | `http://127.0.0.1/*`, `http://localhost/*` | Send the clip to your own tracker. The extension talks to nothing else; the tracker sends page text to the Claude API only for **Read with Claude** and **Analyze**. |
 
-The server accepts clips only from the extension and its own page, and only on 127.0.0.1.
+The server accepts clips only from its own page and from an extension you allowed, and only on 127.0.0.1. An allowed extension can add jobs and suggest a stage; it cannot read your applications, Profile or backups.
 
 ## Files
 
