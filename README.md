@@ -164,6 +164,7 @@ fetcher.py         feed download, Profile-driven filters, sponsorship wording an
 ai.py              Claude calls (API, Claude Code or stub), prompts, output validation, budget, documents and export records
 resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
 clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
+mailread.py        what an email you open says about an application (rules only, nothing stored)
 search.py, safeio.py  hidden-listings search; atomic file writes
 
 web/               the page: plain scripts in load order, no framework, no build step

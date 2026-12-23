@@ -13,6 +13,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
   'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
+/* Pressing the button on an open email grants that tab only (activeTab), which a script cannot do either. */
+const MAIL = 'https://mail.google.com/*';
 
 /* ---- fictional pages ---- */
 const page = (title, body, extraHead = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${extraHead}</head><body>${body}</body></html>`;
@@ -26,6 +28,13 @@ const PAGES = {
   'https://boards.greenhouse.io/acmerobotics/jobs/4001/confirmation': page('Thank you', '<main><h1>Thank you for applying.</h1><p>Your application has been received.</p></main>'),
   // Lever: a description only, and an Apply button that leads nowhere yet (no confirmation): must record nothing
   'https://jobs.lever.co/globex/77': page('Globex - Data Analyst Intern', `<div class="posting-headline"><h2>Data Analyst Intern</h2></div>${JD}<button id="apply">Apply</button>`),
+  // Gmail: a thread with an older message, and the one on screen; and a list with no message open
+  'https://mail.google.com/mail/u/0/1': page('Inbox', `<h2 class="hP">Application Update: Data Analyst Intern</h2>
+    <div class="adn"><span class="gD" email="me@example.com" name="Me">Me</span><span class="g3" title="Dec 1, 2026, 9:00 AM">Dec 1</span><div class="a3s">Hello, I applied last week.</div></div>
+    <div class="adn"><span class="gD" email="no-reply@globex.com" name="Globex Careers">Globex Careers</span><span class="g3" title="2026年12月10日 下午10:15">12月10日</span>
+      <div class="a3s"><p>Hi, thank you for applying for the Data Analyst Intern position at Globex.</p><p>Unfortunately, we have decided to move forward with other candidates.</p></div></div>`),
+  'https://mail.google.com/mail/u/0/2': page('Inbox', '<h2 class="hP">An update on Research Intern</h2><div class="adn"><span class="gD" email="jobs@globex.com" name="Globex">Globex</span><div class="a3s">Thank you for applying for the Hardware Research Intern position. Please complete this HackerRank test within 5 days.</div></div>'),
+  'https://mail.google.com/mail/u/0/3': page('Inbox', '<table><tr><td>Globex Careers: Application Update</td></tr></table>'),
   // LinkedIn Easy Apply: a single-page modal; the confirmation appears in a dialog without a page load
   'https://www.linkedin.com/jobs/view/4123456789/': page('Zeta Labs hiring Machine Learning Intern', `
     <h1 class="job-details-jobs-unified-top-card__job-title">Machine Learning Intern</h1>
@@ -47,14 +56,14 @@ const PAGES = {
   const src = path.join(__dirname, '..', '..', 'extension'), ext = fs.mkdtempSync(path.join(os.tmpdir(), 'iat-ext-'));
   fs.cpSync(src, ext, { recursive: true });
   const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
-  man.host_permissions = [...man.host_permissions, ...SITES];
+  man.host_permissions = [...man.host_permissions, ...SITES, MAIL];
   fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man, null, 2));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'iat-prof-'));
   const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true,
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
   const errors = [];
   try {
-    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|initech\.wd5\.myworkdayjobs\.com)\//, (r) => {
+    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|initech\.wd5\.myworkdayjobs\.com|mail\.google\.com)\//, (r) => {
       const u = r.request().url().split('?')[0].split('#')[0];
       return PAGES[u] ? r.fulfill({ status: 200, contentType: 'text/html', body: PAGES[u] }) : r.fulfill({ status: 404, body: 'not in fixture: ' + u });
     });
@@ -133,6 +142,32 @@ const PAGES = {
     const i = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => /initech/i.test(x.company)); return a && { status: a.status, role: a.role }; });
     assert.deepEqual(i, { status: 'applied', role: 'Business Intelligence Engineer Intern' });
     step('Workday: a form step ("My Information") never replaces the job title');
+
+    /* 4b. Update from this email: the open message, a suggestion with its sentence, one press, Undo */
+    const extId = new URL(sw.url()).host, mail = async (n) => {
+      const m = await ctx.newPage(); await m.goto(`https://mail.google.com/mail/u/0/${n}`);
+      const id = await sw.evaluate(async (u) => (await chrome.tabs.query({})).find((x) => x.url === u).id, m.url());
+      const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push('popup: ' + e.message)); await p.goto(`chrome-extension://${extId}/popup.html?tab=${id}`); return p;
+    };
+    await t.evaluate(async () => { setStatus(S.apps.find((x) => x.company === 'Globex'), 'applied', '2026-12-01'); save(); await Store.settled(); });
+    const m1 = await mail(1); await m1.locator('#mail').waitFor({ timeout: 6000 });
+    assert.match(await m1.locator('#mBecause').innerText(), /move forward with other candidates/, 'shows the sentence it went by');
+    assert.equal(await m1.locator('#mSave').innerText(), 'Mark as Rejected'); assert.equal(await m1.locator('#mDate').inputValue(), '2026-12-10', 'the date of the message on screen, in a Chinese Gmail too');
+    assert.equal((await queue()).length, 0, 'reading an email changes nothing');
+    if (process.env.SHOTS) await m1.screenshot({ path: process.env.SHOTS + '/mail1.png' });
+    await m1.click('#mSave'); await m1.locator('#done').waitFor(); await ingest();
+    assert.deepEqual(await t.evaluate(() => S.apps.find((x) => x.company === 'Globex').history.at(-1)), { s: 'rejected', d: '2026-12-10' });
+    await t.evaluate(() => undo()); assert.equal(await statusOf('Globex'), 'applied');
+    await t.evaluate(() => Store.settled());
+    step('Update from this email: a rejection is suggested with its sentence, confirmed in one press, and undone');
+    const m2 = await mail(2); await m2.locator('#mail').waitFor({ timeout: 6000 });
+    assert.ok(await m2.locator('#mSave').isDisabled(), 'a different role at the same company is never ticked for you');
+    assert.match(await m2.locator('#mWhy').innerText(), /Hardware Research Intern/); assert.ok(await m2.locator('#mDue').inputValue(), 'an assessment gets its due date');
+    if (process.env.SHOTS) await m2.screenshot({ path: process.env.SHOTS + '/mail2.png' });
+    await m2.click('#mNew'); assert.equal(await m2.locator('#role').inputValue(), 'Hardware Research Intern');
+    const m3 = await mail(3); await m3.locator('#pageNote').waitFor({ timeout: 6000 });
+    assert.match(await m3.locator('#pageNote').innerText(), /Open one email first/); assert.ok(await m3.locator('#mail').isHidden());
+    step('an email about another role asks instead of guessing; an inbox list says to open an email first');
 
     /* 5. tracker not running -> a clear note, nothing lost silently */
     await sw.evaluate(() => new Promise((r) => chrome.storage.sync.set({ base: 'http://127.0.0.1:9' }, r)));

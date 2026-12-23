@@ -1,4 +1,5 @@
 import { extractJob } from './extract.js';
+import { MAIL_HOST, readEmail } from './email.js';
 
 const $ = (s) => document.querySelector(s);
 const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
@@ -105,6 +106,11 @@ async function readPage() {
     S.job = { from: {} }; fill(S.job); return;
   }
   if (/chromewebstore\.google\.com|chrome\.google\.com\/webstore/.test(tab.url)) { $('#pageNote').textContent = 'Chrome does not let extensions read the Web Store. Open a job posting.'; $('#pageNote').hidden = false; S.job = { from: {} }; fill(S.job); return; }
+  if (MAIL_HOST.test(new URL(tab.url).hostname)) {
+    S.mail = true;
+    try { const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readEmail }); S.email = res.result; } catch (_) { S.email = null; }
+    S.job = { from: {} }; fill(S.job); $('#url').value = S.url = ''; return;
+  }
   try {
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractJob });
     S.job = res.result || { from: {} };
@@ -206,6 +212,55 @@ async function readEmbed() {
     if (S.autoRead && needsClaude()) readWithClaude(true);
   } catch (err) { showErr('Chrome blocked reading the embedded posting: ' + err.message); }
 }
+/* ---------- Update from this email ----------
+   The tracker reads the open message with fixed rules and answers with a suggestion and the sentence it came from.
+   An application is ticked for you only when it clearly fits; you confirm, and the tracker page can undo it. */
+const MSTAGE = [['applied', 'Received'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer'], ['rejected', 'Rejected']];
+const NAMES = { saved: 'Saved', applied: 'Applied', oa: 'Assessment', interview: 'Interviewing', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', missed: 'Missed deadline', ghosted: 'No response', expired: 'Expired' };
+const M = { r: null, apps: new Map() };
+function formView() { $('#mail').hidden = true; $('#f').hidden = false; document.querySelector('.top h1').textContent = 'Add to Internship Tracker'; ($('#company').value ? $('#role') : $('#company')).focus(); }
+async function showMail() {
+  document.querySelector('.top h1').textContent = 'Update from this email';
+  $('#f').hidden = true;
+  const m = S.email, stop = (t) => { $('#pageNote').textContent = t; $('#pageNote').hidden = false; };
+  if (!m || !m.open) { stop('Open one email first, then press the button again. It reads only the message on screen.'); return; }
+  if (!S.online) return;
+  try { M.r = await api('/api/clip/email', { subject: m.subject, from: m.from, fromName: m.fromName, date: m.date, text: m.text }); }
+  catch (e) { stop(/404|Not found/i.test(e.message) ? 'The tracker on this Mac is older than the extension. Update it, then restart it.' : 'The email could not be read: ' + e.message); return; }
+  const r = M.r;
+  $('#mSubj').textContent = m.subject || 'No subject'; $('#mFrom').textContent = [m.fromName, m.from].filter(Boolean).join(' · ');
+  $('#mStage').innerHTML = MSTAGE.map(([k, t]) => `<label><input type="radio" name="mstage" value="${k}" ${r.stage === k ? 'checked' : ''}><span>${t}</span></label>`).join('');
+  $('#mBecause').textContent = r.because ? `“${r.because}”` : 'The rules could not tell. Choose what it says.';
+  $('#mDate').value = r.date; $('#mDue').value = r.due || '';
+  for (const o of [...r.options, ...r.others]) M.apps.set(o.id, o);
+  const line = (o) => `<label class="app"><input type="radio" name="mapp" value="${esc(o.id)}" ${r.pick === o.id ? 'checked' : ''}><span><b>${esc(o.company)}</b><span>${esc(o.role)}</span><span class="hint">${esc(NAMES[o.status] || o.status)}${o.applied ? (o.status === 'applied' ? ' ' : ' · applied ') + esc(fmt(o.applied)) : ''}</span></span></label>`;
+  $('#mApps').innerHTML = r.options.map(line).join('');
+  const why = { 'other-role': `The email is about “${r.role}”. You track a different role at this company, so check before you update it, or add this one.`, several: 'More than one of your applications fits this title.', 'no-role': 'The email does not name the role, and you track more than one at this company.',
+    passing: 'The company is only mentioned in the text, not the sender.', 'not-tracked': 'No application in your tracker matches this sender.' }[r.why];
+  $('#mWhy').textContent = why || ''; $('#mWhy').hidden = !why;
+  $('#mOther').insertAdjacentHTML('beforeend', r.others.map((o) => `<option value="${esc(o.id)}">${esc(o.company)} · ${esc(o.role)}</option>`).join(''));
+  $('#mOtherF').hidden = !r.others.length || !!r.pick;
+  $('#mail').hidden = false; syncMail();
+  ($('#mSave').disabled ? document.querySelector(r.stage ? 'input[name="mapp"], #mOther' : 'input[name="mstage"]') || $('#mNew') : $('#mSave')).focus();
+}
+const picked = (n) => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
+const RANK = ['saved', 'applied', 'oa', 'interview', 'offer'];
+function moves(o, st) { return !!o && !!st && o.status !== st && !(RANK.includes(st) && RANK.includes(o.status) && RANK.indexOf(st) < RANK.indexOf(o.status)) && !(st === 'applied' && !RANK.includes(o.status)); }
+function syncMail() {
+  const st = picked('mstage'), id = $('#mOther').value || picked('mapp'), o = M.apps.get(id), b = $('#mSave');
+  $('#mDueF').hidden = st !== 'oa';
+  b.disabled = !moves(o, st);
+  b.textContent = o && st && !moves(o, st) ? `Already ${NAMES[o.status]}` : o && st ? `Mark as ${NAMES[st]}` : 'Update tracker';
+}
+async function saveMail(e) {
+  e.preventDefault(); const b = $('#mSave'), err = $('#mErr'); if (b.disabled) return;
+  err.hidden = true; b.disabled = true; b.textContent = 'Updating…';
+  try {
+    const st = picked('mstage'), r = await api('/api/clip/stage', { appId: $('#mOther').value || picked('mapp'), stage: st, date: $('#mDate').value, due: $('#mDue').value });
+    $('#main').hidden = true; $('#done').hidden = false; $('#doneTitle').textContent = `Marked as ${NAMES[st]}`;
+    $('#doneSub').textContent = `${r.clip.company} · ${r.clip.role}. The tracker page shows it with Undo.`; $('#openJob').href = r.open; $('#openJob').focus();
+  } catch (x) { err.textContent = /fetch|network|Failed/i.test(x.message) ? 'Could not reach the tracker. Is it running?' : x.message; err.hidden = false; syncMail(); }
+}
 async function submit(e) {
   e.preventDefault(); showErr('');
   for (const id of ['company', 'role']) $('#' + id).classList.add('touched');
@@ -244,6 +299,7 @@ async function submit(e) {
   const pref = await store.get('analyze', true); S.anPref = pref;
   S.autoRead = await store.get('autoRead', false); $('#autoRead').checked = S.autoRead;
   await Promise.all([connect(), readPage()]);
+  if (S.mail) { await showMail(); return; }
   $('#analyze').checked = pref && !$('#analyze').disabled;
   $('#readAi').hidden = !S.claude || !(S.job && S.job.pageText);
   await checkDup();
@@ -282,3 +338,11 @@ const openTracker = (e) => { e.preventDefault(); chrome.tabs.create({ url: S.bas
 $('#openTracker').addEventListener('click', openTracker); $('#openTracker2').addEventListener('click', openTracker);
 $('#close').addEventListener('click', () => window.close());
 $('#saveBase').addEventListener('click', async () => { S.base = (val('base') || 'http://127.0.0.1:8765').replace(/\/+$/, ''); store.set('base', S.base); await connect(); await checkDup(); });
+$('#mail').addEventListener('submit', saveMail);
+$('#mail').addEventListener('change', (e) => { if (e.target.name === 'mapp') $('#mOther').value = ''; if (e.target.id === 'mOther' && e.target.value) document.querySelectorAll('input[name="mapp"]').forEach((x) => { x.checked = false; }); syncMail(); });
+$('#mNew').addEventListener('click', () => {
+  const r = M.r || {}; formView();
+  $('#company').value = (r.options && r.options[0] && r.options[0].company) || ''; $('#role').value = r.role || '';
+  if (r.stage === 'applied') document.querySelector('input[name="status"][value="applied"]').checked = true;
+  S.edited.add('company').add('role'); relabel(); descSummary(); checkDup();
+});

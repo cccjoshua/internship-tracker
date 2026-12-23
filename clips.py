@@ -287,3 +287,25 @@ def submitted(body, state):
             _write(d)
     return "marked", m
 
+
+
+# ---- "Update from this email": you confirmed a stage in the popup
+STAGES = ("applied", "oa", "interview", "offer", "rejected")
+
+
+def stage(body, state):
+    """Queue a confirmed stage change for the open tracker page (with Undo there). The email itself is not kept."""
+    st, d, due = str(body.get("stage") or ""), _date(body.get("date")), _date(body.get("due"))
+    if st not in STAGES:
+        raise ValueError("Choose what the email says.")
+    a = next((x for x in (state or {}).get("apps") or [] if x.get("id") == body.get("appId")), None)
+    if not a:
+        raise ValueError("Choose the application this email is about.")
+    c = {"id": secrets.token_hex(6), "kind": "stage", "appId": a["id"], "company": a.get("company"), "role": a.get("role"), "stage": st,
+         "date": min(d or dt.date.today().isoformat(), dt.date.today().isoformat()), "due": due if st == "oa" else "",
+         "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+    with LOCK:
+        d = _read()
+        d["pending"] = [x for x in d["pending"] if not (x.get("kind") == "stage" and x.get("appId") == a["id"])] + [c]
+        _write(d)
+    return c

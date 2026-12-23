@@ -45,6 +45,7 @@ import webbrowser
 
 import ai
 import clips
+import mailread
 import fetcher
 import resume_export
 import safeio
@@ -772,7 +773,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _clip(self, method, path):
         """Returns True when handled."""
-        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted")}
+        ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
+               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack")}
         if (method, path) not in ext | page:
             return False
@@ -808,6 +810,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 tr = fetcher.infer_track(str(b.get("role") or ""))
                 return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url,
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
+            if path == "/api/clip/email":
+                # The email you have open, read by rules on this computer. Not stored, never sent to Claude.
+                return self._json(200, mailread.read(state, b)) or True
+            if path == "/api/clip/stage":
+                try:
+                    c = clips.stage(b, state)
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)}) or True
+                host = self.headers.get("Host") or "127.0.0.1:8765"
+                return self._json(200, {"ok": True, "clip": c, "open": f"http://{host}/#job/{c['appId']}"}) or True
             if path == "/api/clip/submitted":
                 # The extension saw an application go out (a submit button, then a confirmation page). A saved job
                 # becomes Applied today; a job not in the tracker is added as Applied and its posting read in the background.
@@ -1234,7 +1246,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-CODE = ("server.py", "ai.py", "clips.py", "fetcher.py", "resume_export.py", "fontmetrics.py", "search.py", "safeio.py")
+CODE = ("server.py", "ai.py", "clips.py", "mailread.py", "fetcher.py", "resume_export.py", "fontmetrics.py", "search.py", "safeio.py")
 
 
 def code_watcher():

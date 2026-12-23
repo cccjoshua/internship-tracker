@@ -23,6 +23,29 @@
   <div class="signals" id="signals" hidden></div>
   <div class="ai-row"><p class="ai-state" id="aiState" role="status" hidden></p><button class="btn sm ghost" type="button" id="readAi" hidden title="Claude reads this page and fills in what is missing or only guessed (about $0.002)">Read with Claude</button></div>
 
+  <form id="mail" novalidate hidden>
+    <div class="m-head"><b id="mSubj"></b><span class="hint" id="mFrom"></span></div>
+    <fieldset class="picks"><legend>What it says</legend>
+      <div class="stages" id="mStage"></div>
+      <p class="hint" id="mBecause"></p>
+    </fieldset>
+    <fieldset class="picks"><legend>Which application</legend>
+      <p class="notice warn" id="mWhy" hidden></p>
+      <div id="mApps"></div>
+      <label class="field" id="mOtherF" hidden><span>Another application</span><select id="mOther"><option value="">Choose…</option></select></label>
+    </fieldset>
+    <div class="row2">
+      <label class="field"><span>Date of the email</span><input id="mDate" type="date"></label>
+      <label class="field" id="mDueF" hidden><span>Assessment due</span><input id="mDue" type="date"></label>
+    </div>
+    <p class="err" id="mErr" role="alert" hidden></p>
+    <div class="acts">
+      <button type="submit" class="btn primary" id="mSave" disabled>Update tracker</button>
+      <button type="button" class="btn ghost" id="mNew">Add as a new job</button>
+    </div>
+    <p class="hint">Read on your Mac by fixed rules. The email is not stored and not sent to Claude.</p>
+  </form>
+
   <form id="f" novalidate>
     <div class="row2">
       <label class="field"><span>Company <i class="from" data-from="company"></i></span><input id="company" required autocomplete="off"></label>

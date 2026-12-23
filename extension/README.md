@@ -30,6 +30,8 @@ If the tracker runs on another port, set it under **Tracker address** at the bot
 
 **Record applications when you submit them** (off until you turn it on under Tracker address): Chrome asks once for Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Handshake and LinkedIn, and `submitted.js` runs there. It remembers which posting you are on, and records an application only when you press a submit button **and** a confirmation follows in the same tab within 15 minutes ("Thank you for applying", "Your application was sent", or the site's own confirmation address). A saved job moves to Applied, a job not in the tracker is added as Applied, a job already Applied is left alone, and a note in the corner says which. When the page does not show which job it was, the note asks you to click the extension icon, which opens the form set to "I applied today".
 
+**Update from this email:** with a message open in Gmail or Outlook on the web, press the extension's button. It reads that one message (or the text you selected), and the tracker answers with a suggestion: received, assessment (with its due date), interview, offer or rejected, the sentence it went by, and the application it means. An application is ticked for you only when the job number matches, or it is the only one at that company whose title agrees with the email. Nothing changes until you press the button, and the tracker page can undo it. The rules cover English emails; the message is neither stored nor sent to Claude.
+
 **Right-click a job link:** the extension reads the job card around the link (title, company, location, posted date; LinkedIn and Indeed links are turned into their stable job address) and saves it. The tracker then reads the posting from the link in the background, and Claude analyzes it if "Analyze with Claude after saving" is on. When the card does not show the company or the role, the extension's own popup opens under its toolbar icon with what was found (no new window), instead of saving a half-filled job. **Right-click the page → Add this page to Internship Tracker** opens the same popup for the page.
 
 The tracker queues each clip and removes it from the queue only after it is safely in `tracker.json`, so a clip is never lost if the page is closed.
@@ -38,7 +40,7 @@ The tracker queues each clip and removes it from the queue only after it is safe
 
 | Permission | Why |
 |---|---|
-| `activeTab`, `scripting` | Read the posting in the tab you clicked on, only when you open the popup. No background access to other tabs or sites. |
+| `activeTab`, `scripting` | Read the posting or email in the tab you clicked on, only when you open the popup. No background access to other tabs or sites. |
 | `contextMenus` | The right-click items “Add this job to Internship Tracker” (on links) and “Add this page…”. Clicking one grants access to that tab only, like opening the popup. |
 | optional application sites | Only after you turn on **Record applications when I submit them**: the ten sites listed there, so `submitted.js` can notice a submit and its confirmation. Turning it off gives them back. |
 | `storage` | Remember the tracker address and the "analyze after saving" choice. |
@@ -54,6 +56,7 @@ The server accepts clips only from the extension and its own page, and only on 1
 | `manifest.json` | Manifest V3, permissions, shortcut |
 | `background.js` | Right-click menu: reads the job card around a link, saves it, shows a note in the page |
 | `extract.js` | Runs in the page: JSON-LD, site readers, fallbacks |
+| `email.js` | Runs in an open email (Gmail, Outlook on the web) when you press the button: subject, sender, date, text |
 | `submitted.js` | Optional: notices a submitted application (submit press, then confirmation) and tells the tracker |
 | `popup.html`, `popup.css`, `popup.js` | The form, duplicate check, save and status |
 | `icons/` | The Waypoint mark at 16–128 px |

@@ -34,6 +34,11 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - The message and the follow-up note fit the 200 characters LinkedIn gives a free account (they were written for 300, which needs Premium).
 - Insights compares applications with and without a contact, with counts only until each group has 10.
 
+**Update from an email.** Open a message in Gmail or Outlook on the web and press the extension's button (version 1.7).
+- It suggests a stage (received, assessment, interview, offer, rejected) and shows the sentence it went by, plus the due date of an assessment.
+- An application is ticked only when it clearly fits. If the email names another role at the same company, it says so and leaves the choice to you: a rejection for one opening must not close another.
+- Fixed rules on your computer, no Claude call, nothing from the email stored, no new permission. The change is one press, with Undo in the tracker.
+
 **Prepare several.** *Prepare several…* on the Dashboard reads up to ten postings and writes a tailored draft for each, one at a time. The cost shows before you start, a job you are not eligible for is skipped before its resume is written, and every draft waits for you to read it. The weekly goal can be a range (25–30).
 
 **What you sent stays as sent.** A submitted resume or letter opens read-only, without warnings about a page nobody can change; *Edit a copy* starts a new draft.

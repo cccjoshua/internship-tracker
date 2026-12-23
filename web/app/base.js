@@ -460,13 +460,24 @@ async function ingestClips() {
   try {
     const r = await fetch('api/clips', { cache: 'no-store' }); if (!r.ok) return;
     const list = (await r.json()).pending || []; if (!list.length) return;
-    const added = [], skipped = [], marked = [];
+    const added = [], skipped = [], marked = [], mailed = new Set();
     for (const c of list) {
       /* "You submitted this one": the extension saw a submit button, then a confirmation page. A saved application
          becomes Applied on that day (with the usual history entry, so ⌘Z undoes it); anything further along is left alone. */
       if (c.kind === 'applied') {
         const a = S.apps.find((x) => x.id === c.appId);
         if (a && a.status === 'saved') { if (!added.length && !marked.length) checkpoint(); setStatus(a, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); a.submitSeen = c.at || ''; marked.push(a); }
+        skipped.push(c.id); continue;
+      }
+      /* A stage you confirmed from an email in the popup. */
+      if (c.kind === 'stage') {
+        const a = S.apps.find((x) => x.id === c.appId);
+        if (a && a.status !== c.stage) {
+          if (!added.length && !marked.length) checkpoint();
+          setStatus(a, c.stage, c.date || iso(TODAY)); a.snoozeUntil = '';
+          if (c.stage === 'oa') { a.nextText = 'Complete the assessment'; a.nextDate = c.due || ''; }
+          mailed.add(a.id); marked.push(a);
+        }
         skipped.push(c.id); continue;
       }
       if (S.apps.some((a) => a.id === c.id)) continue;            // already added: the ack below confirms it once saved
@@ -483,7 +494,7 @@ async function ingestClips() {
     if (added.length || marked.length) {
       UI.scoredRev++; save(); render();
       const all = added.length + marked.length;
-      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? `${marked[0].company} moved to Applied · you submitted it in Chrome` : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
+      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? (mailed.has(marked[0].id) ? `${marked[0].company}: ${(STAGES.find(([k]) => k === marked[0].status) || ['', ''])[1]} · from the email you confirmed` : `${marked[0].company} moved to Applied · you submitted it in Chrome`) : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
       await Store.settled();
     }
     /* The server removes an added clip from its queue only after tracker.json contains it, so a failed save never loses it. */
