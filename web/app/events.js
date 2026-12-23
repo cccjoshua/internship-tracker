@@ -163,7 +163,6 @@ document.addEventListener('click', (e) => {
     return pickToggle(id, !UI.selected.has(id), e.shiftKey && UI.lastPick != null);
   }
   const pk = t.closest('[data-peek]'); if (pk) return UI.peek === pk.dataset.peek ? closePeek(false) : openPeek(pk.dataset.peek);
-  const ssrc = t.closest('[data-skillsrc]'); if (ssrc) { checkpoint(true); S.settings.skillsSource = ssrc.dataset.skillsrc === 'manual' ? 'manual' : 'profile'; UI.scoredRev++; save(); render(); return toast(S.settings.skillsSource === 'manual' ? 'Listing scores use the skills you tick' : 'Listing scores read your Profile skills', true); }
   const rm2 = t.closest('[data-rowmenu]'); if (rm2) return openRowMenu(rm2);
   const pkm = t.closest('[data-pkm]'); if (pkm && UI.peek) return runMenu(UI.peek, pkm.dataset.pkm, pkm);
   const ptg = t.closest('[data-picktoggle]'); if (ptg) { pickToggle(ptg.dataset.picktoggle, !UI.selected.has(ptg.dataset.picktoggle), e.shiftKey); return; }
@@ -174,7 +173,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault(); if (UI.peek) closePeek(false);
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('#view').focus({ preventScroll: true }); return;
   }
-  const lay = t.closest('[data-layout]'); if (lay) { S.ui.layout = lay.dataset.layout; save(); }
+  const lay = t.closest('[data-layout]'); if (lay) { S.ui[onPhone() ? 'layoutPhone' : 'layout'] = lay.dataset.layout; save(); }
   const stoc = t.closest('[data-stoc]'); if (stoc && route() === 'settings') { e.preventDefault(); history.replaceState(null, '', '#settings/' + stoc.dataset.stoc); applySettingsPane(stoc.dataset.stoc); window.scrollTo(0, 0); return; }
   const add = t.closest('[data-add]');
   if (add) { const ul = add.dataset.add === 'round' ? $('#rounds') : $('#contacts'); ul.insertAdjacentHTML('beforeend', add.dataset.add === 'round' ? roundRow({ id: uid(), date: '', time: '', kind: 'Technical', with: '', notes: '' }) : contactRow({ id: uid(), name: '', title: '', email: '', link: '', note: '' })); ul.lastElementChild.querySelector('input').focus(); return; }
@@ -236,7 +235,7 @@ document.addEventListener('click', (e) => {
         (v) => (v === 'fu' ? followUpAll() : closeQuietAll()), { align: 'right' });
     }
     if (k === 'ins-csv') return insCsv();
-    if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
+    if (k === 'sync-goals') { S.settings.weeklyGoal = Math.min(60, (+S.settings.dailyGoal || 3) * 5); if ((+S.settings.weeklyMax || 0) <= S.settings.weeklyGoal) S.settings.weeklyMax = 0; save(); render(); return toast(`Weekly goal: ${S.settings.weeklyGoal} applications`); }
     if (k === 'closed-toggle') { S.ui.closedOpen = !S.ui.closedOpen; save(); return render(); }
     if (k === 'table-more') { UI.tableLimit += 25; return render(); }
     if (k === 'undo') return undo();
@@ -270,7 +269,6 @@ document.addEventListener('click', (e) => {
     if (k === 'clear-samples') { checkpoint(); S.apps = S.apps.filter((a) => !a.sample); S.manualListings = S.manualListings.filter((l) => !l.sample); UI.scoredRev++; save(true); render(); return toast('Examples removed', true); }
     if (k === 'load-samples') { checkpoint(); const n = addSamples(); save(); render(); return toast(n ? `Added ${n} example items` : 'Example data is already loaded', !!n); }
     if (k === 'undismiss') { checkpoint(); S.dismissed = []; UI.scoredRev++; save(); render(); return toast('Dismissed listings are shown again', true); }
-    if (k === 'skills-reset') { checkpoint(true); S.settings.mySkills = DEFAULTS.mySkills.slice(); save(); render(); return toast('Skills reset to the starting list', true); }
     if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
     if (k === 'clear-all') {
       if (act.dataset.armed) { checkpoint(true); S.apps = []; S.manualListings = []; S.dismissed = []; S.dismissLog = []; UI.scoredRev++; save(true); render(); return toast('All applications cleared. A backup was saved first.', true); }
@@ -348,7 +346,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'appForm') return submitForm(e);
   const gf = e.target.closest('[data-goalform]');
-  if (gf) { e.preventDefault(); const k = gf.dataset.goalform, v = $('#g-' + k).value; if (k === 'daily') S.settings.dailyGoal = clampInt(v, 1, 20, 3); else S.settings.weeklyGoal = clampInt(v, 1, 60, 10); UI.editGoal = null; save(); render(); toast(`${k === 'daily' ? 'Daily' : 'Weekly'} goal: ${k === 'daily' ? S.settings.dailyGoal : S.settings.weeklyGoal} applications`); }
+  if (gf) { e.preventDefault(); const k = gf.dataset.goalform, v = $('#g-' + k).value; if (k === 'daily') S.settings.dailyGoal = clampInt(v, 1, 20, 3); else { S.settings.weeklyGoal = clampInt(v, 1, 60, 10); const m = clampInt(($('#g-weeklyMax') || {}).value, 0, 80, 0); S.settings.weeklyMax = m > S.settings.weeklyGoal ? m : 0; } UI.editGoal = null; save(); render(); toast(`${k === 'daily' ? 'Daily' : 'Weekly'} goal: ${k === 'daily' ? S.settings.dailyGoal : goalText()} applications`); }
 });
 function settingChanged(msg, rerender) { save(); if (rerender !== false && route() === 'settings') render(); if (msg) toast(msg); }
 document.addEventListener('change', (e) => {
@@ -399,7 +397,6 @@ document.addEventListener('change', (e) => {
   }
   if (t.dataset.resume) { S.settings.resumes = Object.assign({}, DEFAULTS.resumes, S.settings.resumes, { [t.dataset.resume]: t.value.trim() || DEFAULTS.resumes[t.dataset.resume] }); return settingChanged('Resume version saved', false); }
   if (t.dataset.target) { const s = new Set(S.settings.targets); t.checked ? s.add(t.dataset.target) : s.delete(t.dataset.target); S.settings.targets = TRACKS.filter((x) => s.has(x)); return settingChanged('Target tracks saved · listings re-ranked'); }
-  if (t.dataset.skill) { const s = new Set(S.settings.mySkills); t.checked ? s.add(t.dataset.skill) : s.delete(t.dataset.skill); S.settings.mySkills = C.SKILL_NAMES.filter((x) => s.has(x)); return settingChanged('Skills saved · listings re-ranked'); }
   if (t.dataset.weight) { S.settings.weights = Object.assign({}, S.settings.weights, { [t.dataset.weight]: Math.max(0, Math.min(100, +t.value || 0)) }); return settingChanged('Weights saved · listings re-ranked'); }
   if (t.id === 'p-places') { S.settings.places = t.value.split(',').map((x) => x.trim()).filter(Boolean); return settingChanged('Locations saved · listings re-ranked'); }
   if (t.id === 'p-theme') return setTheme(t.value);

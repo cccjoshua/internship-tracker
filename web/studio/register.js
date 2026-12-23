@@ -27,6 +27,13 @@ I.HOOKS.setup = () => { const p = P.data; if (!p) return {}; const pr = p.prefer
   return { degree: pr.degreePursuing || '', graduation: pr.graduation || '', needs: pr.needsSponsorship, cptOpt: pr.cptOpt, citizen: pr.usCitizen,
     who: !!(pr.degreePursuing && pr.graduation && pr.needsSponsorship !== null && pr.needsSponsorship !== undefined), facts: ['experience', 'projects'].some((k) => (p[k] || []).some((e) => (e.points || []).some((x) => (x.text || '').trim()))) }; };
 I.HOOKS.saveSetup = (patch) => { if (!P.data) return; Object.assign(P.data.preferences, patch); saveProfile(true); };
+/* Skills ticked at setup become the Profile's first skill line; a Profile that has its own lines is left alone. */
+I.HOOKS.saveSkills = (list) => {
+  const p = P.data; if (!p || !list.length) return;
+  const L = (p.skills = p.skills || []), own = L.filter((x) => (x.value || '').trim());
+  if (own.length > 1 || (own.length === 1 && own[0].label !== 'Skills')) return;
+  p.skills = [{ id: (own[0] || {}).id || sid(), label: 'Skills', value: list.join(', ') }]; saveProfile(true);
+};
 I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
@@ -108,7 +115,8 @@ I.HOOKS.todo = () => {
       .finally(() => { TODO.loading = false; TODO.at = Date.now(); if (I.route() === 'dashboard') I.render(); });
   }
   const out = [], L = TODO.list || [];
-  const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
+  const inPlay = (r) => ['oa', 'interview'].includes((I.appForKey(r.key) || {}).status); // only when you may be asked about it soon
+  const sent = L.filter((r) => r.resume && r.resume.submittedAt && inPlay(r) && staleCount(r.resume.submittedModel || r.resume.current));
   const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
   const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
   /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */

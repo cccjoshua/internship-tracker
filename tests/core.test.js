@@ -495,7 +495,7 @@ test('follow-up message: one proof from a confirmed bullet, job ID, short Linked
   assert.match(m.body, /^Hi Priya,/);
   assert.match(m.body, /Data Intern and AI Intern roles at GEICO on November 2\. At Digiwin/);
   assert.ok(m.words < 90);
-  assert.ok(m.note.length <= 300);
+  assert.ok(m.note.length <= C.NOTE_MAX && /Joshua$/.test(m.note), 'fits a free LinkedIn note and ends with a whole sentence');
   assert.equal(C.followUpMessage([{ company: 'A', role: 'R' }], null, null, '').body.split('\n')[0], 'Hi there,');
 });
 
@@ -562,4 +562,21 @@ test('payAdvice: only the posting\'s own pay; no estimate when the posting state
   assert.equal(none.basis, 'none'); assert.equal(none.askText, '');
   assert.match(none.answers[0].v, /Flexible/);
   assert.equal(C.minHourlyOf('Flexible, no minimum'), 0);
+});
+
+test('one skill list: the Profile decides, an older ticked list counts only while the Profile has none', () => {
+  const S = C.skillSet({ skills: [{ value: 'Python, SQL' }] }, { mySkills: ['Python', 'MATLAB'] });
+  assert.ok(C.hasSkill('Python', S)); assert.ok(!C.hasSkill('MATLAB', S), 'ticked long ago, not on the Profile');
+  assert.ok(C.hasSkill('MATLAB', C.skillSet({ skills: [] }, { mySkills: ['MATLAB'] })), 'before the Profile has skills');
+});
+
+test('the first message to a contact is short, asks for a talk and never for a job', () => {
+  const me = { name: 'Joshua Chang', school: 'Rice University', degree: 'Master’s' };
+  const m = C.introMessage({ company: 'Applied Materials', role: 'AI/Machine Learning Engineering Intern' }, me, { name: 'Priya Shah' });
+  assert.match(m, /^Hi Priya, I'm Joshua, a (Master's )?student at Rice University\. I'm applying for the AI\/Machine Learning Engineering Intern role at Applied Materials\./);
+  assert.ok(!/referr|hire me|refer me/i.test(m)); assert.ok(m.length <= C.NOTE_MAX);
+  const long = C.introMessage({ company: 'The Port Authority of New York and New Jersey', role: 'Summer Intern - Data Analytics, Business Intelligence and Applied Machine Learning for Transportation Systems' }, me, null);
+  assert.ok(long.length <= C.NOTE_MAX && /Thank you!$/.test(long), 'a long title is left out, never cut in the middle');
+  assert.match(C.introMessage({ company: 'Acme', role: 'Data Analyst' }, null, null), /a student\. I'm applying for the Data Analyst internship at Acme/);
+  assert.match(C.introMessage({ company: 'Acme', role: '' }, me, null), /applying for an internship at Acme/);
 });

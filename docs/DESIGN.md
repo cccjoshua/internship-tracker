@@ -39,8 +39,15 @@ Applied by its symbol (a stopwatch where other stages show a dot), not by a seco
 color-blindness; there are no free hues left that stay apart from blue, green, amber and slate for every viewer.
 A deadline is marked on its own (amber date), so it never hides the stage.
 
-**Outcomes** have one name each everywhere: Moved forward (green), Rejected (dark slate), No reply (light slate),
-Waiting (hatched). Charts are mostly blue and slate; green appears only for progress.
+**Outcomes** have one name each everywhere: Moved forward (green), Rejected (mid slate, #647C8F), No reply (light slate,
+#A9BAC8), Waiting (hatched). A rejection is information, not an alarm, so it is never the darkest thing on the page.
+Charts are mostly blue and slate; green appears only for progress. A silence is never called a result.
+
+**A goal** in a chart is a dashed line, or a band when it is a range. It is drawn only when it is at most twice the
+tallest week; otherwise it would flatten every bar.
+
+**Sent is read-only.** What an employer has is shown as a page, centered, with no fields and no warnings. The one action is
+*Edit a copy*.
 
 Rules:
 - One filled (default) button per area, in the action color with surface-colored text. Other actions are quiet fills or text links; the rest go into the ⋯ menu and the right-click menu.

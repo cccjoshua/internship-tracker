@@ -13,6 +13,7 @@ for _ in $(seq 50); do curl -sf "http://127.0.0.1:$PORT/" >/dev/null && break; s
 if [ -z "${SUBMIT_ONLY:-}" ]; then
   node tests/e2e/flow.e2e.js "http://127.0.0.1:$PORT" "${1:-}"
   node tests/e2e/palette.e2e.js "http://127.0.0.1:$PORT"
+  node tests/e2e/apply.e2e.js "http://127.0.0.1:$PORT"
   # First run, on an empty data folder of its own
   mkdir "$DATA/first"; IAT_AI_STUB=1 IAT_KEYCHAIN=0 python3 server.py --data "$DATA/first" --no-fetch --no-browser --port "$((PORT + 1))" >"$DATA/first.log" 2>&1 & PID2=$!
   trap 'kill $PID $PID2 2>/dev/null; rm -rf "$DATA"' EXIT

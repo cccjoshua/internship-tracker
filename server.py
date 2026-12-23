@@ -574,7 +574,7 @@ def calendar(state, now=None):
 
 # ---------------------------------------------------------------- profile
 STATUSES = {"saved", "applied", "oa", "interview", "offer", "rejected", "withdrawn", "missed", "ghosted", "expired"}
-_STR_FIELDS = ("company", "role", "track", "location", "url", "posted", "deadline", "applied", "resume", "notes", "pay", "expectedPay", "nextText", "nextDate", "followedUp", "snoozeUntil")
+_STR_FIELDS = ("company", "role", "track", "location", "url", "posted", "deadline", "applied", "resume", "notes", "pay", "expectedPay", "nextText", "nextDate", "followedUp", "snoozeUntil", "contactSkip")
 _LIST_FIELDS = ("history", "rounds", "contacts", "followLog")
 
 

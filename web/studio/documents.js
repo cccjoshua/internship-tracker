@@ -19,10 +19,10 @@ function rDocs() {
     const d = r[kind]; if (!d) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><span class="na-s">—</span></td>`;
     /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
     const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
-    const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
-    const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
-    const scs = sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">check ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
+    const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span>new draft since</span>' : ''}` : '';
+    const sc = kind === 'resume' && !d.submittedAt && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
+    const scs = sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">resume check ${sc.total}</span>` : '';
+    if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
     return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
       <div class="dc-dl">${dlMenu(kind, r, false)}</div></td>`;
   };
@@ -43,7 +43,7 @@ function rDocs() {
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;
-    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Tailored</b> · ${esc(when(d.updatedAt))}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
+    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Updated ${esc(when(d.updatedAt))}</b></span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
         : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${t}</button>`;
@@ -56,7 +56,7 @@ function rDocs() {
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
   return `${base}${DOCS.list.length ? '' : `<div style="height:${base ? 16 : 0}px"></div>`}${!DOCS.list.length ? '' : `<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
       <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${DOCS.kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
-      <span class="hint">File names follow Profile › Basics</span></div>`}
+      <a class="btn sm plain" href="#profile/basics">Change file names ›</a></div>`}
     ${DOCS.list.length ? (rows.length ? `<div class="dgrps">${tables}</div>` : '<div class="panel"><p class="empty">Nothing matches.</p></div>')
       : `<div class="panel" style="align-items:flex-start"><h2>No job documents yet</h2><p class="empty">Open a job from New listings or Applications, then build its resume (step 2) or cover letter (step 3). Every draft shows up here, grouped by track, with one-click downloads.</p><div class="row"><a class="btn tint" href="#inbox">Go to New listings</a></div></div>`}`;
 }
@@ -156,7 +156,7 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'tbIns' && e.k
 const dlMenu = (kind, r, sent) => {
   const what = kind === 'letter' ? 'cover letter' : 'resume', k = esc(r.key);
   const item = (ref, label, hint) => `<button class="btn sm ghost" type="button" data-dl="${ref}" title="${esc(hint)}">${label}</button>`;
-  return `<details class="rs-more dl-menu"><summary class="btn sm ghost" aria-label="Download the ${what} for ${esc(r.company)}">${IC.dl} Download</summary><div class="rs-menu" role="group" aria-label="Download ${what}">
+  return `<details class="rs-more dl-menu"><summary class="btn sm ghost" aria-label="Download the ${what} for ${esc(r.company)}">${IC.dl}<span class="dl-w">Download</span></summary><div class="rs-menu" role="group" aria-label="Download ${what}">
     ${sent ? `<span class="dl-h">The version you sent</span>${item(`${kind}sent:docx:${k}`, 'Word (.docx)', 'The exact file you submitted')}${item(`${kind}sent:pdf:${k}`, 'PDF', 'The exact file you submitted')}<span class="dl-h">Current version</span>` : ''}
     ${item(`${kind}:docx:${k}`, 'Word (.docx)', 'For most application forms')}${item(`${kind}:pdf:${k}`, 'PDF', 'For email and portals that prefer it')}</div></details>`;
 };

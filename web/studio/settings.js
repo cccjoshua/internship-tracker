@@ -31,12 +31,8 @@ function dataChecks() {
   // Profile
   if (P.data) {
     const n = toConfirm(P.data).length; if (n) add('warn', 'Profile', `${plural(n, 'point')} not confirmed: Claude can’t use them`, '<button class="btn xs" type="button" data-goto="sec:basics">Review them</button>');
-    const Sk = C.skillSet(P.data, {}), no = new Set((P.data.notYet || []).flatMap(C.splitTerms).map(C.nk));
-    const manual = S.settings.skillsSource === 'manual'; // with Profile skills, the scorer and the Profile cannot disagree
-    const bad = manual ? (S.settings.mySkills || []).filter((x) => no.has(C.nk(x))) : [];
-    if (bad.length) add('err', 'Profile', `Ticked for listing scores but on your Do not claim list: ${bad.join(', ')}`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
-    const unshown = manual ? (S.settings.mySkills || []).filter((x) => !C.claimable(x, Sk)) : [];
-    if (unshown.length) add('info', 'Profile', `Ticked for listing scores but not in any Profile skill line or job: ${unshown.join(', ')}. Add them to a skill line if true, or untick them`, '<a class="btn xs" href="#profile/skills">Open Skills</a>');
+        const left = unfiledSkills();
+    if (left.length) add('info', 'Profile', `Ticked in an older skill list but not in your Profile, so not counted: ${left.join(', ')}`, '<a class="btn xs" href="#profile/skills">Add or drop</a>');
   }
   // Listings feed
   const f = F.fetch;

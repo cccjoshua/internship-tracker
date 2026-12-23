@@ -21,11 +21,12 @@ const check = () => {
       if ((wide || tall) && !((c.textOverflow === 'ellipsis' || c.webkitLineClamp !== 'none') && full)) say('clipped', e);
     }
     /* sticks out of the card, menu or dialog that holds it (a table that scrolls on its own is fine) */
-    if (c.overflowX === 'hidden' || e.closest('.tscroll,.tablewrap,.board,.rs-canvas,table.calib')) continue;
+    if (c.overflowX === 'hidden' || e.closest('.tscroll,.tablewrap,.rs-canvas,table.calib')) continue;
     const box = e.closest('dialog,.panel,.nextup,.card,.notice,.toast,.peek,.lsec'); if (!box) continue;
     const range = document.createRange(); range.selectNodeContents(e); const t = range.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (t.right > b.right + 1 || t.left < b.left - 1) say('sticks out', e);
   }
+  for (const e of root.querySelectorAll('.rs-canvas,.nx-acts>*,.ct-cmp')) { const b = e.closest('.panel,.nextup'), r = e.getBoundingClientRect(); if (b && r.width && r.right > b.getBoundingClientRect().right + 1) say('sticks out', e); }
   return out;
 };
 (async () => {
@@ -42,6 +43,7 @@ const check = () => {
       const kinds = await page.evaluate(() => { const seen = new Set(), L = []; document.querySelectorAll('#view [aria-haspopup="menu"],#view [data-action="view-menu"]').forEach((b, i) => { const k = b.dataset.fu || b.dataset.action || (b.dataset.rowmenu || '')[0] + (b.closest('.lsec,.tsec,.col') ? [...document.querySelectorAll('.lsec,.tsec,.col')].indexOf(b.closest('.lsec,.tsec,.col')) : ''); if (b.getClientRects().length && !seen.has(k)) { seen.add(k); b.dataset.ov = i; L.push([i, k]); } }); return L; });
       for (const [i, k] of kinds) { const b = page.locator(`[data-ov="${i}"]`); if (!await b.count()) continue; await b.click(); await page.waitForTimeout(140); if (await page.locator('#menu[open]').count()) { await run(page, `${v} menu ${k} @${w}`); await page.keyboard.press('Escape'); } await page.waitForTimeout(60); }
     }
+    await page.goto(`${BASE}/#table`); await page.waitForTimeout(200); await page.locator('[data-layout=board]').first().click().catch(() => {}); await page.waitForTimeout(250); await run(page, `board chosen @${w}`);
     for (const a of ['help', 'glossary', 'cleanup', 'watch-add', 'install-help', 'onboarding', 'add']) {
       await page.goto(`${BASE}/#dashboard`); await page.reload(); await page.waitForTimeout(400);
       await page.evaluate((x) => { const b = document.createElement('button'); b.dataset.action = x; document.body.appendChild(b); b.click(); b.remove(); }, a); await page.waitForTimeout(250);

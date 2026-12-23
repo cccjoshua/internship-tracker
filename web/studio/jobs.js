@@ -305,7 +305,7 @@ function scheduleFit() {
   const seq = (ST.fitSeq = (ST.fitSeq || 0) + 1), key = ST.key;
   ST.fitT = setTimeout(async () => {
     if (!ST.model) return;
-    if (JOB && JOB.key === key && applyBold(ST.model, JOB)) scheduleSave();
+    if (JOB && JOB.key === key && !lockedSent((JOBS.get(key) || {}).resume, ST.model, 'resume') && applyBold(ST.model, JOB)) scheduleSave(); // a sent page is never touched
     let fit = null;
     try { fit = await api('POST', 'api/resume/fit', { resume: ST.model }); } catch (_) { fit = null; }
     if (ST.fitSeq !== seq || ST.key !== key) return; // a newer edit or another job: this layout is stale

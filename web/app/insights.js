@@ -2,9 +2,10 @@
    Plain scripts loaded in order (see internship-tracker.html) that share one scope; no build step. */
 'use strict';
 /* ---------- Insights ----------
-   Every sent application has one current outcome: moved forward (an assessment, interview or offer), rejected, no reply
-   (after 30 days, or closed without one), or waiting (sent under 30 days ago, no reply yet). Rates use only applications
-   with a result, so a burst of recent applications does not pull them down. Reply timing leaves out estimated dates. */
+   Every sent application is in one group: moved forward (an assessment, interview or offer), rejected, no reply (after 30
+   days, or closed without one), or waiting (sent under 30 days ago, no reply yet). Only the first two are answers: silence
+   is never called a result. Rates are out of the applications no longer waiting (the first three groups), so a burst of
+   recent ones does not pull them down and silence still counts against them. Reply timing leaves out estimated dates. */
 const REPLY_S = ['oa', 'interview', 'offer', 'rejected'], ADV_S = ['oa', 'interview', 'offer'];
 const stageDate = (a, st) => { const h = (a.history || []).filter((x) => x.s === st).map((x) => x.d).sort()[0]; return h || (st === 'applied' ? a.applied || '' : ''); };
 const sentOn = (a) => stageDate(a, 'applied');
@@ -44,14 +45,14 @@ function insRange(k) {
 }
 const inRange = (a, f, t) => { const d = sentOn(a); return d && (!f || d >= f) && d <= t; };
 const pct0 = (x) => x === null ? '—' : Math.round(x * 100) + '%';
-/* A rate is shown only once this many applications have a result; below it one reply would swing it. */
+/* A rate is shown only once this many applications are no longer waiting; below it one reply would swing it. */
 const RATE_MIN_N = 10;
 /* A typical reply time needs at least this many replies; with fewer, one fast or slow reply is the whole answer. */
 const MED_MIN_N = 5;
 /* ---------- Insights page ----------
    Five cards, in the order a person asks: where do I stand, am I keeping pace, where do applications stop, what do
    they pay, what is waiting. Every outcome has one name and one color everywhere: Moved forward (green), Rejected (dark slate),
-   No reply (gray), Waiting (hatched: not a result yet). Rates appear only from RATE_MIN_N applications with a result. */
+   No reply (light gray), Waiting (hatched). Rates appear only from RATE_MIN_N applications no longer waiting. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
   if (!applied) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg><h2>No results yet</h2><p class="sub">Your pace, where applications stop and who has not replied appear here after your first application. Mark one as applied from Applications or a job page.</p><a class="btn primary" href="#table">Open Applications</a></div>`;
@@ -65,23 +66,23 @@ R.insights = () => {
   /* Where applications stop: each stage from the one before; the biggest drop (from a stage with 3+) is named once. */
   const st = [['Sent', c.n, 'var(--st-applied)'], ['Assessment', c.adv, 'var(--st-oa)'], ['Interview', c.iv, 'var(--st-interview)'], ['Offer', c.off, 'var(--st-offer)']];
   let worst = null;
-  st.forEach(([l, v], i) => { if (!i) return; const pr = i === 1 ? c.dec : st[i - 1][1]; if (pr >= 3) { const r = v / pr; // the first step counts only applications with a result: one still waiting has not failed
+  st.forEach(([l, v], i) => { if (!i) return; const pr = i === 1 ? c.dec : st[i - 1][1]; if (pr >= 3) { const r = v / pr; // the first step leaves out the ones still waiting: they have not failed
       if (!worst || r < worst.r) worst = { r, a: st[i - 1][0], b: l, from: pr, on: v }; } });
   /* One sentence from the user's own numbers, then the one thing that helps most at that step. */
   const advice = (w) => { if (!w) return ''; const k = `${w.from - w.on} of ${w.from}`;
-    return w.a === 'Sent' ? `${k} applications with a result stopped before an assessment${c.early ? `; ${c.early} more are still waiting` : ''}. Open one from a week below and compare its required skills with the resume you sent.`
+    return w.a === 'Sent' ? `${c.rej ? `${c.rej} rejected` : ''}${c.rej && c.none ? ', ' : ''}${c.none ? `${c.none} never answered` : ''}${c.adv ? `, ${c.adv} moved forward` : ', none moved forward yet'}. Before you send the next one, find a person at the company and check that the resume shows the required skills.`
       : w.a === 'Assessment' ? `${k} assessments did not lead to an interview. Note what was asked while you remember it.`
       : `${k} interviews did not lead to an offer. Add a debrief to each one while it is fresh.`; };
 
   /* 1. Summary: five numbers; the last four add up to the applications sent, and one line on what to do. */
   const cell = (o, n, l, sub) => `<div role="listitem" class="sm-c"><span class="sm-k"><i style="background:${col[o] || 'var(--st-applied)'}" aria-hidden="true"></i>${l}</span><b class="mono">${n}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  const ofResult = (n) => rated ? `${pct0(n / c.dec)} of those with a result` : '';
+  const ofResult = (n) => rated ? `${pct0(n / c.dec)} of the ${c.dec} no longer waiting` : '';
   const takeaway = !c.n ? 'No applications sent in this period.'
     : worst && worst.r < 1 && c.dec >= 3 ? advice(worst)
-    : !c.dec ? `Results start to arrive about ${MATURE} days after you apply.`
-    : !rated ? `Rates appear once ${RATE_MIN_N} applications have a result (now ${c.dec}).`
-    : c.adv ? `${pct0(c.advR)} of applications with a result moved forward.` : `None of the ${c.dec} with a result has moved forward yet.`;
-  const reply = c.nWaits >= MED_MIN_N && c.med !== null ? ` Replies usually come within ${Math.round(c.med)} days.` : '';
+    : !c.dec ? `Most answers arrive within ${MATURE} days of applying.`
+    : !rated ? `Rates appear once ${RATE_MIN_N} applications are no longer waiting (now ${c.dec}).`
+    : c.adv ? `${pct0(c.advR)} of the ${c.dec} no longer waiting moved forward.` : `None of the ${c.dec} no longer waiting has moved forward yet.`;
+  const reply = c.nWaits >= MED_MIN_N && c.med !== null ? ` Half of the replies came within ${Math.round(c.med)} days.` : '';
   const summary = `<section class="panel ins-sum" aria-labelledby="insSumH"><h2 id="insSumH">Where you stand <small>${label.toLowerCase()}${p ? ` · ${c.n - p.n === 0 ? 'same as the ' + k + ' days before' : `${Math.abs(c.n - p.n)} ${c.n > p.n ? 'more' : 'fewer'} than the ${k} days before`}` : ''}</small></h2>
     <div class="sm-grid" role="list">
       ${cell('sent', c.n, 'Sent', '')}
@@ -101,13 +102,13 @@ R.insights = () => {
   const marks = []; for (const ev of (HOOKS.changeEvents ? HOOKS.changeEvents() : [])) { const i = wi(ev.d); if (i < 0) continue; const m = marks.find((x) => x.i === i); if (m) { if (!m.what.includes(ev.what)) m.what.push(ev.what); } else marks.push({ i, d: ev.d, what: [ev.what] }); }
   const selKey = UI.insWeek && wk.some((w) => iso(w.d) === UI.insWeek && w.c) ? UI.insWeek : '';
   const goalW = Math.max(0, +S.settings.weeklyGoal || 0);
-  UI.week = { wk, goalW, stacked: true, marks, sel: selKey };
+  UI.week = { wk, goalW, goalMax: goalTop(), stacked: true, marks, sel: selKey };
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), pace = Math.round(last4 / 4 * 10) / 10, next = Math.round(pace * 4);
   const ahead = season.dec >= RATE_MIN_N && season.adv ? ` At that pace and your ${pct0(season.advR)} success rate so far, the next ${next} applications would bring about <b>${Math.round(next * season.advR)}</b> assessments or interviews.` : '';
-  const paceLine = `<b>${pace}</b> a week over the last 4 weeks${goalW ? `, goal ${goalW}` : ''}.${ahead}`;
+  const paceLine = `<b>${pace}</b> a week over the last 4 weeks${goalW ? `, goal ${goalText()}` : ''}.${ahead}`;
   const activity = `<section class="panel chart"><h2>Weekly pace <small>applications sent per week · last 12 weeks</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>
-    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, bg]) => `<span><i style="background:${bg}"></i>${esc(l)}</span>`).join('')}${goalW && goalW <= Math.max(2, 1.25 * Math.max(...wk.map((w) => Math.max(w.c, w.r || 0)))) ? `<span><i class="dash"></i>Goal ${goalW} a week</span>` : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
+    <div class="legend">${OUTCOMES.filter(([o]) => wk.some((w) => w.seg[o])).map(([, l, bg]) => `<span><i style="background:${bg}"></i>${esc(l)}</span>`).join('')}${goalShown(Math.max(...wk.map((w) => w.c)), goalW) ? `<span><i class="dash"></i>Goal ${goalText()} a week</span>` : ''}${marks.length ? '<span><i class="mk" aria-hidden="true"></i>Base resume changed</span>' : ''}</div>
     <p class="pace">${paceLine}</p>
     ${selKey ? weekDetail(wk.find((w) => iso(w.d) === selKey)) : `<details class="why chart-why"><summary>How to read this chart</summary><p>Each bar is one week’s applications; select a bar to see them. Colors show what happened since: ${OUTCOMES.map(([o, l]) => `${l.toLowerCase()} = ${OUTCOME_HINT[o]}`).join('; ')}. Recent weeks are mostly “waiting”, so read results from the older weeks${marks.length ? '. A ▼ marks a base resume change; treat a difference before and after it as a hint, not proof' : ''}.</p></details>`}</section>`;
 
@@ -117,10 +118,10 @@ R.insights = () => {
     return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${bg}"></span>` : ''}</div><span class="num"><b>${v}</b>${i ? (r === null ? ' · —' : pr < RATE_MIN_N ? ` of ${pr}` : ` · ${pct0(r)}`) : ''}</span></div>`;
   }).join('');
   const funnel = c.n && st.slice(1).some(([, v]) => v) ? `<section class="panel"><h2>Where applications stop <small>% of the step before</small></h2>
-    <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${worst.from < RATE_MIN_N ? `${worst.from - worst.on} of ${worst.from}` : pct0(1 - worst.r)} ${worst.a === 'Sent' ? `of those with a result did not move on${c.early ? `; ${c.early} are still waiting` : ''}` : 'did not move on'}.</p>` : ''}</section>` : '';
+    <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${worst.from < RATE_MIN_N ? `${worst.from - worst.on} of ${worst.from}` : pct0(1 - worst.r)} ${worst.a === 'Sent' ? `of those no longer waiting did not move on${c.early ? `; ${c.early} are still waiting` : ''}` : 'did not move on'}.</p>` : ''}</section>` : '';
 
   /* 4. Pay: what the sent applications pay, per hour, from the pay you entered or the posting. A range counts at its
-     middle. Pay bands come first; a higher- vs lower-pay comparison appears only once enough of them have a result. */
+     middle. Pay bands come first; a higher- vs lower-pay comparison appears only once enough are no longer waiting and one has moved forward. */
   /* Per hour from any period (C.payLabel). Pay in another currency, and yearly job-code ranges above $100 an hour, are
      left out of the figures and named in the last line, so one full-time salary range cannot become "Highest". */
   const labelled = cur.map((a) => ({ a, L: C.payLabel(payOf(a)) }));
@@ -144,16 +145,16 @@ R.insights = () => {
       let cmp;
       if (decided.length >= PAY_MIN) {
         const up = decided.filter((x) => x.h >= mid), dn = decided.filter((x) => x.h < mid), f = (L) => `${L.filter((x) => outcomeOf(x.a) === 'adv').length} of ${L.length}`;
-        cmp = `Of those with a result, roles paying ${hr(mid)} or more moved forward ${f(up)} times; roles paying less, ${f(dn)}.`;
-      } else cmp = `A higher- vs lower-pay comparison appears once ${PAY_MIN} applications with pay have a result (now ${decided.length}).`;
+        cmp = c.adv ? `Roles paying ${hr(mid)} or more moved forward ${f(up)} times; roles paying less, ${f(dn)}.` : 'Nothing has moved forward yet, so pay cannot be compared with results.';
+      } else cmp = `A higher- vs lower-pay comparison appears once ${PAY_MIN} applications with pay are no longer waiting (now ${decided.length}).`;
       payCard = `<section class="panel ins-pay" aria-labelledby="insPayH"><h2 id="insPayH">Pay <small>per hour, before tax</small></h2>
         <div class="sm-grid pay-grid" role="list">
           <div role="listitem" class="sm-c"><span class="sm-k">Lowest</span><b class="mono">${hr(lo)}</b><small>${mo(lo)}</small></div>
           <div role="listitem" class="sm-c"><span class="sm-k">Middle</span><b class="mono">${hr(mid)}</b><small>half pay more, half less</small></div>
           <div role="listitem" class="sm-c"><span class="sm-k">Highest</span><b class="mono">${hr(hi)}</b><small>${mo(hi)}</small></div>
         </div>
-        ${paid.length >= 2 ? `<div class="funnel ins-funnel pay-bands" role="img" aria-label="${esc(bands.map((b) => `${b.l} an hour: ${b.n} sent, ${b.adv} moved forward`).join('; '))}">${brows}</div>
-        <div class="legend"><span><i style="background:var(--st-applied)"></i>Sent</span><span><i style="background:var(--good)"></i>Moved forward</span></div>` : ''}
+        ${paid.length >= 2 ? `<div class="funnel ins-funnel pay-bands${bands.some((b) => b.adv) ? ' has-adv' : ''}" role="img" aria-label="${esc(bands.map((b) => `${b.l} an hour: ${b.n} sent, ${b.adv} moved forward`).join('; '))}">${brows}</div>
+        ${bands.some((b) => b.adv) ? '<div class="legend"><span><i style="background:var(--st-applied)"></i>Sent</span><span><i style="background:var(--good)"></i>Moved forward</span></div>' : ''}` : ''}
         <p class="sm-take">${esc(cmp)}${[noPay ? `${noPay} without listed pay` : '', jobCode ? `${jobCode} with a yearly job-code range above $100/hr` : '', otherCur ? `${otherCur} paid in another currency` : ''].filter(Boolean).map((t, i, arr) => (i ? (i === arr.length - 1 ? ' and ' : ', ') : ' Left out: ') + t).join('')}${noPay || jobCode || otherCur ? '.' : ''}</p></section>`;
     }
   }
@@ -161,12 +162,21 @@ R.insights = () => {
   /* 4. Waiting for a reply, by age, cut at your own follow-up and close marks. */
   const fu = +S.settings.followUpDays || 14, waitA = appliedA.filter((a) => a.status === 'applied');
   const ql = quietLimit(), fuD = Math.min(fu, ql - 1);
-  const buckets = [['0–7 days', 0, 7], [`8–${fuD} days`, 8, fuD], [`${fuD + 1}–${ql - 1} days`, fuD + 1, ql - 1], [`${ql}+ days`, ql, 1e9]].filter(([, lo, hi]) => hi >= lo).map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => sentAge(a) >= lo && sentAge(a) <= hi).length }));
-  const wmax = Math.max(1, ...buckets.map((b) => b.n)), dueFu = waitA.filter((a) => sentAge(a) >= fu && !(a.followLog || []).length).length, old = waitA.filter((a) => sentAge(a) >= ql).length;
-  const waiting = `<section class="panel"><h2>Waiting for a reply <small>days since you applied</small></h2>
-    ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo >= ql ? ' old' : b.lo > fuD ? ' due' : ''}" title="${b.lo >= ql ? 'Past your close-as-No-response mark' : b.lo > fuD ? 'Past your follow-up mark' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
-    <div class="row ins-acts">${dueFu ? `<span class="sub">${plural(dueFu, 'application')} past your ${fu}-day follow-up mark.</span><a class="btn sm" href="#dashboard">Follow up</a>` : '<span class="sub">Nothing past your follow-up mark.</span>'}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
+  const buckets = [[`0–${Math.min(7, fuD - 1)} days`, 0, Math.min(7, fuD - 1)], [`8–${fuD - 1} days`, 8, fuD - 1], [`${fuD}–${ql - 1} days`, fuD, ql - 1], [`${ql}+ days`, ql, 1e9]].filter(([, lo, hi]) => hi >= lo).map(([l, lo, hi]) => ({ l, lo, hi, n: waitA.filter((a) => sentAge(a) >= lo && sentAge(a) <= hi).length }));
+  const wmax = Math.max(1, ...buckets.map((b) => b.n)), pastFu = waitA.filter((a) => sentAge(a) >= fuD), done = pastFu.filter((a) => (a.followLog || []).length || a.followedUp).length, dueFu = pastFu.length - done, silent = waitA.filter((a) => outcomeOf(a) === 'none').length, old = waitA.filter((a) => sentAge(a) >= ql).length;
+  const waiting = `<section class="panel"><h2>Still open <small>${waitA.length ? `${waitA.length} without a reply, by days since you applied${silent ? ` · the ${silent} past ${MATURE} days count as “No reply”${k === 'all' ? ' above' : ''}` : ''}` : 'days since you applied'}</small></h2>
+    ${waitA.length ? `<div class="ins-age">${buckets.map((b) => `<div class="ag${b.lo >= ql ? ' old' : b.lo >= fuD ? ' due' : ''}" title="${b.lo >= ql ? 'Past your close-as-No-response mark' : b.lo >= fuD ? 'Past your follow-up mark' : ''}"><span class="ag-l">${b.l}</span><div class="fbar" aria-hidden="true">${b.n ? `<span style="width:${Math.max(4, b.n / wmax * 100)}%"></span>` : ''}</div><b class="mono">${b.n}</b></div>`).join('')}</div>
+    <div class="row ins-acts">${dueFu ? `<span class="sub">${pastFu.length} past your ${fuD}-day follow-up mark: ${done ? `${done} followed up, ` : ''}${dueFu} to do.</span><a class="btn sm" href="#dashboard">Follow up</a>` : `<span class="sub">${done ? `All ${done} past your ${fuD}-day mark are followed up.` : 'Nothing past your follow-up mark.'}</span>`}${old ? `<button type="button" class="btn sm ghost" data-action="cleanup">Close ${old} quiet ${old === 1 ? 'one' : 'ones'}…</button>` : ''}</div>`
     : '<p class="empty">Nothing waiting: every application has a reply or is closed.</p>'}</section>`;
+
+  /* 5. With and without a contact: counts from the first application; rates only when both groups are large enough. The
+     groups are not a trial (you may write to people about the jobs you want most), so the page never says "because". */
+  const grp = (L) => { const x = insStats(L); return { n: L.length, dec: x.dec, adv: x.adv }; };
+  const wi1 = grp(cur.filter(reachedOut)), wo = grp(cur.filter((a) => !reachedOut(a))), both = wi1.dec >= RATE_MIN_N && wo.dec >= RATE_MIN_N;
+  const crow = (l, g) => `<tr><th scope="row">${l}</th><td class="mono">${g.n}</td><td class="mono">${g.dec}</td><td class="mono"><b>${g.adv}</b>${both ? ` · ${pct0(g.adv / g.dec)}` : ''}</td></tr>`;
+  const contactCard = c.n ? `<section class="panel ins-contact"><h2>With and without a contact <small>someone you wrote to, or who referred you</small></h2>
+    <table class="calib ct-cmp"><thead><tr><th scope="col"><span class="sr">Group</span></th><th scope="col">Sent</th><th scope="col">No longer waiting</th><th scope="col">Moved forward</th></tr></thead><tbody>${crow('With a contact', wi1)}${crow('Without', wo)}</tbody></table>
+    <p class="sm-take">${both ? 'Read it as a hint: you may write to people about the jobs that fit you best.' : !wi1.n ? `None of these ${c.n} applications had a contact. The Apply step now starts with finding one; the comparison appears at ${RATE_MIN_N} in each group.` : `Rates appear once each group has ${RATE_MIN_N} no longer waiting.`}</p></section>` : '';
 
   return `<div class="ins-page">
     <div class="ins-head">${seg}<span class="sub">${k === 'all' ? 'All applications this season' : `Sent ${fmt(R0.from)} – ${fmt(R0.to)}`}</span><span class="grow"></span><button type="button" class="btn sm" data-action="ins-print" title="Print or save as PDF, for a career advisor or mentor">Export PDF</button></div>
@@ -175,11 +185,12 @@ R.insights = () => {
     ${summary}
     ${activity}
     <div class="ins-two">${funnel}${waiting}</div>
+    ${contactCard}
     ${payCard}
     <details class="panel ins-about"><summary><h2>About these numbers</h2></summary>
       <div class="ins-about-b">
       <section class="panel ins-def"><h2>Definitions</h2><dl class="def-l">${OUTCOMES.map(([o, l, bg]) => `<dt><i style="background:${bg}" aria-hidden="true"></i>${l}</dt><dd>${OUTCOME_HINT[o]}</dd>`).join('')}
-        <dt>Rates</dt><dd>shown once ${RATE_MIN_N} applications have a result, so one reply does not swing them; waiting applications are left out</dd>
+        <dt>Rates</dt><dd>out of the applications no longer waiting, and shown once there are ${RATE_MIN_N}; silence counts, so the rate is not flattered</dd>
         <dt>Reply time</dt><dd>the middle value of days from applying to the first reply, once there are ${MED_MIN_N} replies; estimated dates from imports are left out${season.est ? ` (${season.est} now)` : ''}</dd></dl></section>
       ${dataQualityPanel(appliedA)}
       <section class="panel ins-raw"><h2>Raw data <small>one row per sent application</small></h2>

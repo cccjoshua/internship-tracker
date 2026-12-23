@@ -104,13 +104,41 @@ function readiness(doc, J) {
   const st = (doc && doc.state) || {}, sv = submittedOf(doc);
   if (sv) {
     const changed = ST.model && JSON.stringify(sv.resume) !== JSON.stringify(ST.model);
-    return `<div class="ready${changed ? ' warn' : ''}"><span class="chip v-yes">Submitted ${esc(when(sv.at))}</span><span class="sub">${changed ? '<b class="warn-t">Edited since.</b> The employer has the submitted version; use it to prepare for interviews.' : 'This is exactly the page the employer has.'}</span>
+    return `<div class="ready"><span class="chip v-yes">Submitted ${esc(when(sv.at))}</span><span class="sub">${changed ? '<b>This is a new draft.</b> The employer has the submitted version.' : 'A copy of the page the employer has. Changes here do not reach them.'}</span>
       <span class="ready-a">${changed ? '<button class="btn xs ghost" type="button" data-subcmp>Compare</button>' : ''}<span class="dlpair sm" role="group" aria-label="Download the submitted version"><span class="dlp-l" aria-hidden="true">${IC.dl} sent</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></span></div>`;
   }
   const r = rsScore(ST.model, J), flagged = r ? r.parts.find((x) => x.k === 'truth') : null, bad = flagged && flagged.v !== null && flagged.v < 1;
   const ok = st.reviewed && r && r.total !== null && r.total >= 80 && !bad;
   const why = !st.reviewed ? 'Read every line, then mark it reviewed' : bad ? 'Some bullets are not backed by your Profile' : r && r.total < 80 ? `Resume check ${r.total}: work through the biggest gains` : '';
   return `<div class="ready"><span class="chip ${ok ? 'v-yes' : 'tag'}">${ok ? 'Ready to send' : 'Draft'}</span><span class="sub">${ok ? 'Reviewed, backed by your Profile, score ' + r.total + '. Marking the job applied freezes this version.' : esc(why)}</span>${st.reviewed ? '' : '<button class="btn xs" type="button" data-jb="review">Mark reviewed</button>'}</div>`;
+}
+/* What a page says, without ids, header or layout: two pages with the same signature read the same. */
+const pageSig = (m) => JSON.stringify(m && m.sections ? m.sections.filter((s) => !s.hidden).map((s) => [s.text || '', (s.items || []), (s.lines || []).filter((l) => !l.hidden).map((l) => [l.label, l.value]),
+  (s.entries || []).filter((e) => !e.hidden).map((e) => [e.title, e.subtitle, e.lines || [], (e.bullets || []).filter((b) => !b.hidden && b.text).map((b) => b.text)])])
+  : m ? [m.re, m.salutation, (m.paragraphs || []).filter((p) => !p.hidden).map((p) => p.text), m.closing] : null);
+/* A document you sent opens read-only: it is the record of what the employer has. "Edit a copy" starts a new draft, and
+   the sent version stays frozen either way. */
+function lockedSent(doc, model, kind) {
+  const v = submittedOf(doc); if (!v || !model || (ST.unlock || {})[kind] === JOB.key) return null;
+  return pageSig(v.resume) === pageSig(model) ? v : null;
+}
+function sentHead(v, kind, more) {
+  return `<header class="rs-head"><div class="rs-status"><div class="ready"><span class="chip v-yes">Submitted ${esc(when(v.at))}</span><span class="sub">This is the ${kind === 'letter' ? 'letter' : 'page'} the employer has. It is kept as it was.</span></div></div>
+    <div class="rs-actions"><button class="btn sm" type="button" data-unlock="${kind}" title="Starts a new draft from this one. The version you sent stays as it is">Edit a copy</button>${more || ''}</div></header>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-unlock]'); if (!b || !JOB) return;
+  ST.unlock = Object.assign({}, ST.unlock, { [b.dataset.unlock]: JOB.key }); I.render();
+  I.toast('You are editing a copy. The version you sent stays as it is.');
+});
+/* The sent resume, read-only: the page, its files, and what changed in your Profile since (for interview prep). */
+function sentPanel(J, v, doc) {
+  const old = v.resume.sections.flatMap((s) => (s.entries || []).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).map((b) => ({ e, b }))));
+  const menu = `<details class="rs-more"><summary class="btn sm ghost">More</summary><div class="rs-menu" role="group" aria-label="More resume actions">${versionsSel(doc)}</div></details>`;
+  return `<section class="panel rs v3 sent" id="studio">${sentHead(v, 'resume', menu)}
+    <div class="sent-b"><div class="rs-ptool"><span id="rsFit">${fitText()}</span><span class="grow"></span><span class="dlpair" role="group" aria-label="Download the submitted version"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span><button class="btn sm ghost" type="button" data-jb="copy">Copy text</button></div>
+      <div class="rs-canvas full"><div id="rsPaper" class="rs-paper">${paper(ST.model, ST.fit && ST.fit.size)}</div></div>
+      ${old.length ? `<details class="why"><summary>Before an interview: ${plural(old.length, 'line')} your Profile now says differently</summary><ul class="jb-ul">${old.map(({ e, b }) => `<li><b>${esc((e.title || '').split(',')[0])}</b> ${esc(b.text)} <span class="sub">${esc(factIssues(b)[0])}</span></li>`).join('')}</ul></details>` : ''}</div></section>${stepNav(J, 'overview', [['letter', false], ['apply', false]])}`;
 }
 async function subDownload(fmt) {
   const st = JOBS.get(JOB.key) || {}, v = submittedOf(st.resume); if (!v) return;
@@ -270,7 +298,7 @@ function rsEditor(m) {
     const issues = factIssues(b).filter((x) => ok || x !== 'No Profile fact is cited');
     const open = ST.rw && ST.rw.id === b.id;
     return `<li class="rb${b.hidden ? ' off' : ''}" data-bid="${b.id}"><textarea class="auto" rows="1" data-rs="${p}.text" aria-label="Bullet">${esc(b.text)}</textarea>
-      <div class="rb-acts">${ok ? `<button type="button" class="src ok" data-goto="pt:${esc(srcs[0])}" title="${esc(srcs.map((x) => x + ': ' + pointText(x)).join('\n'))}&#10;Click to open it in your Profile">✓ ${srcs.length > 1 ? srcs.length + ' source facts' : 'Source fact'}</button>` : `<span class="src no" title="No profile source: check this bullet is true">⚠ no source</span>`}${issues.length ? `<span class="src no fc" title="${esc(issues.join('\n'))}">⚠ ${esc(issues[0])}${issues.length > 1 ? ` +${issues.length - 1}` : ''}</span>` : ''}<span class="grow"></span>
+      <div class="rb-acts">${ok ? `<button type="button" class="src ${issues.length ? 'mut' : 'ok'}" data-goto="pt:${esc(srcs[0])}" title="${esc(srcs.map((x) => x + ': ' + pointText(x)).join('\n'))}&#10;Click to open it in your Profile">${issues.length ? '' : '✓ '}${srcs.length > 1 ? srcs.length + ' source facts' : 'Source fact'}</button>` : `<span class="src no" title="No profile source: check this bullet is true">⚠ no source</span>`}${issues.length ? `<span class="src no fc" title="${esc(issues.join('\n'))}">⚠ ${esc(issues[0])}${issues.length > 1 ? ` +${issues.length - 1}` : ''}</span>` : ''}<span class="grow"></span>
         <button class="btn sm ghost${open ? ' on' : ''}" type="button" data-rsa="rw:${b.id}" title="Rewrite this bullet with Claude">Rewrite</button>
         <button class="btn icon sm ghost" type="button" data-rsa="mvb:${si}:${ei}:${bi}:-1" aria-label="Move up" ${bi ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost" type="button" data-rsa="mvb:${si}:${ei}:${bi}:1" aria-label="Move down" ${bi < n - 1 ? '' : 'disabled'}>${IC.down}</button>
         <button class="btn icon sm ghost" type="button" data-rsa="hideb:${si}:${ei}:${bi}" aria-label="${b.hidden ? 'Show' : 'Hide'}" title="${b.hidden ? 'Show' : 'Hide'} on the resume">${b.hidden ? IC.eyeOff : IC.eye}</button>
@@ -417,7 +445,7 @@ function skillIssues(model) {
 /* Claims on a page that the Profile does not back as it is now (a fact edited or removed after the page was written). */
 const staleIds = (m) => (m && m.sections ? m.sections.flatMap((s) => (s.entries || []).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).map((b) => b.id))) : []);
 const staleCount = (m) => (m && m.sections ? m.sections.reduce((c, s) => c + (s.entries || []).reduce((n, e) => n + (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).length, 0), 0) + skillIssues(m).length : 0);
-const staleTag = (m, sent) => { const n = P.data ? staleCount(m) : 0; return n ? `<span class="warn-t" title="${sent ? 'The version you sent states' : 'This page states'} ${n === 1 ? 'something' : n + ' things'} your Profile does not back now (a fact was edited or removed). ${sent ? 'Be ready to explain it in an interview, and fix the current version before reusing it.' : 'Open it to see what to fix.'}">${plural(n, 'claim')} not in your Profile now</span>` : ''; };
+const staleTag = (m) => { const n = P.data ? staleCount(m) : 0; return n ? `<span class="warn-t" title="This page states ${n === 1 ? 'something' : n + ' things'} your Profile does not back now (a fact was edited or removed). Open it to see what to fix.">${plural(n, 'claim')} not in your Profile now</span>` : ''; };
 /* Everything to check before sending: bullets whose facts do not back them, and unbacked skills. */
 const checkCount = (model) => (model ? model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0) + skillIssues(model).length : 0);
 /* Bullets to check, each with what is wrong and buttons to the bullet and to the Profile fact behind it. */
@@ -465,6 +493,7 @@ function studioPanel(J, st) {
           <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
       </div>${busy ? busyCard('tailor:' + J.key, ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 6) : ''}</section>${stepNav(J, 'overview', [])}`;
   }
+  const locked = lockedSent(doc, ST.model, 'resume'); if (locked && !busy && ST.busy !== 'revise') return sentPanel(J, locked, doc);
   const n = ST.notes, unv = checkCount(ST.model);
   const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : `<span class="chip tag">Master resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
   /* Edit on the left, the page on the right (always in view). The left side does one thing at a time:

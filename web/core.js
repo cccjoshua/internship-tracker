@@ -51,6 +51,7 @@
     savedLimit: 15,
     dailyGoal: 3,
     weeklyGoal: 10,
+    weeklyMax: 0, // top of a weekly range (25–30); 0 = one number
     hideNoSponsor: false,
     autoAnalyze: false,       // spends API money: only when you turn it on
     autoAnalyzePerDay: 5,
@@ -404,13 +405,16 @@
   /* set: direct claims; implied: skill -> the direct claim that suggests it; no: do-not-claim. */
   function skillSet(profile, settings) {
     profile = profile || {};
-    const raw = [...((settings || {}).mySkills || [])];
+    /* One list of skills: your Profile. The skills ticked at setup count only until the Profile has any of its own, so a
+       tick you forgot about can never show as "in your Profile" (a MATLAB tick once did). */
+    const raw = [];
     for (const s of profile.skills || []) raw.push(...splitTerms(s.value));
     for (const sec of ['experience', 'projects', 'leadership', 'education']) for (const e of profile[sec] || []) if (!e.hidden) raw.push(...splitTerms(e.tech));
     /* Courses you took ("Probabilistic Algorithms and Data Structures", "Machine Learning") are knowledge you can claim,
        shown as "from coursework": weaker evidence than a job or project, stronger than a bare skills line. */
     const course = new Set();
     for (const e of profile.education || []) if (!e.hidden) for (const c of splitTerms(e.coursework)) { const k = nk(c.replace(/^(intro(duction)? to|fundamentals of|advanced|applied|graduate)\s+/i, '')); if (k) { raw.push(k); course.add(k); } }
+    if (!raw.length) raw.push(...((settings || {}).mySkills || []));
     const no = new Set((profile.notYet || []).flatMap(splitTerms).map(nk));
     const set = new Set(), implied = new Map();
     const add = (k) => { if (!k || no.has(k) || set.has(k)) return; set.add(k); for (const x of EXPANDS[k] || []) add(x); };
@@ -1236,6 +1240,9 @@
   }
   /* Follow-up messages (Dashboard › Needs attention). Pure: the page passes who you are, the application(s), the contact
      and one proof point picked from your Profile. Short on purpose: a recruiter reads it in ten seconds. */
+  /* LinkedIn's own limits: 200 characters for the note on a connection request from a free account (300 with Premium), and
+     about five requests with a note a month. Written for the free account. (LinkedIn Help, read Dec 23, 2026) */
+  const NOTE_MAX = 200;
   const jobId = (url) => { const m = String(url || '').match(/[_/-](JR?\d{4,}|R-?\d{5,}|REQ-?\d{4,})\b/i); return m ? m[1].toUpperCase() : ''; };
   function followUpMessage(apps, me, contact, proof, todayIso) {
     const A = (apps || []).filter(Boolean), a = A[0] || {}, first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '';
@@ -1248,9 +1255,20 @@
     const body = [`Hi ${first || 'there'},`, '', `I applied for the ${rl} role${roles.length > 1 ? 's' : ''} at ${a.company}${when}.${proof ? ' ' + proof : ''}`, '', ask, '', 'Thank you,', nm,
       [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].join('\n').replace(/\n+$/, '');
     const short = proof.length <= 120 ? proof : proof.slice(0, proof.slice(0, 117).lastIndexOf(' ')).replace(/[,;:]$/, '') + '…';
-    let note = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}. ${short} Could you point me to the right recruiter, or tell me where my application stands? Thank you, ${nm.split(/\s+/)[0]}`;
-    if (note.length > 300) note = note.replace(' ' + short, '');
-    return { subject, body, note: note.slice(0, 300), words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+    /* The longest version that fits a free account's note; a sentence is dropped whole, never cut. */
+    const n1 = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}.`, n2 = `Hi ${first || 'there'}, I applied for an internship at ${a.company}${when}.`, by = `Thank you, ${nm.split(/\s+/)[0]}`;
+    const q = 'Could you point me to the right recruiter?', note = [[n1, short, q, by], [n1, q, by], [n2, q, by]].map((x) => x.filter(Boolean).join(' ')).find((x) => x.length <= NOTE_MAX) || `${n2} ${q}`.slice(0, NOTE_MAX);
+    return { subject, body, note, words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+  }
+  /* The first message to someone at a company, before you apply: who you are, the role, one question. It asks for a
+     conversation, never for a job or a referral, and fits the free LinkedIn note. */
+  function introMessage(job, me, contact) {
+    const first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '', nm = ((me && me.name) || '[your name]').split(/\s+/)[0];
+    const long = me && me.school ? `a ${me.degree ? me.degree + ' ' : ''}student at ${me.school}` : 'a student', short = me && me.school ? `a student at ${me.school}` : 'a student';
+    const role = job.role ? `the ${job.role}${/\bintern/i.test(job.role) ? '' : ' internship'}${/\b(?:intern|co-?op)$/i.test(job.role) ? ' role' : ''}` : 'an internship';
+    const make = (who, what) => `Hi ${first || 'there'}, I'm ${nm}, ${who}. I'm applying for ${what} at ${job.company}. Could I ask you a question about the team? Thank you!`.replace(/’/g, "'");
+    const L = [make(long, role), make(short, role), make(long, 'an internship'), make(short, 'an internship')];
+    return L.find((x) => x.length <= NOTE_MAX) || L[3].slice(0, NOTE_MAX);
   }
   /* One proof sentence from your Profile for a follow-up: the first required skill of the posting that a confirmed
      bullet of yours shows, written as "At <org>, I <bullet>". Unconfirmed points are never used. */
@@ -1427,7 +1445,7 @@
   /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
   function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

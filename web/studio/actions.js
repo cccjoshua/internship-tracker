@@ -69,8 +69,9 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const here = JOB && JOB.key === J.key;
     let ats = ''; try { ats = ' · ' + atsSummary(atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J)); } catch (_) { ats = ''; }
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${ats}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
-  } catch (e) { I.toast(e.message); }
+    if (!PREP.run) I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${ats}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
+    return true;
+  } catch (e) { if (!PREP.run) I.toast(e.message); return e.message; }
   finally { ST.busy = ''; ST.busyKey = null; busyDone('tailor:'); busyDone('revise:'); I.render(); }
 }
 /* Ask Claude for a change in your own words, applied to the current draft. Sits under the resume header once there is a draft. */

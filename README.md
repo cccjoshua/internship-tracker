@@ -172,7 +172,7 @@ web/               the page: plain scripts in load order, no framework, no build
   app/              base (state, storage, helpers), dashboard, contacts, insights, applications, listings, settings,
                     render, dialogs, events, boot
   studio/           profile, profile-page, jobs, job-panels, job-page (analyze, resume, cover letter, apply),
-                    actions, settings, events, documents, register
+                    actions, prepare (several drafts in one go), settings, events, documents, register
   search.js, palette.js, tour.js   ⌘K search and the guided tour
 
 extension/         Tracker Clipper (Chrome, Manifest V3)

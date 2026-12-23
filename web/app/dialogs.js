@@ -114,7 +114,7 @@ function showOnboarding(step) {
     <div class="grid2"><label class="field"><span>Degree in progress</span><select id="ob-degree"><option value="">Choose…</option>${['Bachelor', 'Master', 'PhD', 'MBA'].map((x) => `<option ${pf.degree === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label class="field"><span>Graduation</span><input id="ob-grad" type="month" value="${esc(pf.graduation || '')}"></label></div>
     <fieldset class="field ob-status"><legend>Work status in the U.S.</legend>${OB_STATUS.map(([k, l]) => `<label><input type="radio" name="ob-status" value="${k}" ${now === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>`; }
-  if (step === 3) { const mine = new Set(st.mySkills), L = [...C.SKILL_NAMES.filter((k) => mine.has(k)), ...C.SKILL_NAMES.filter((k) => !mine.has(k))];
+  if (step === 3) { const mine = new Set(profileSkills() || st.mySkills), L = [...C.SKILL_NAMES.filter((k) => mine.has(k)), ...C.SKILL_NAMES.filter((k) => !mine.has(k))];
     body = `<h2 id="dlgTitle">What can you do?</h2><p class="sub">Listings that ask for these rank higher. Keep only what you could explain in an interview.</p>
     <label class="field"><span>Paste your resume to find your skills</span><textarea id="ob-resume" rows="3" placeholder="Paste the text here"></textarea><span class="hint">Read on this computer, then discarded. Nothing is sent to Claude.</span></label>
     <div class="ob-skh"><b id="ob-count" role="status"></b><span class="grow"></span><input id="ob-find" type="search" placeholder="Find a skill" aria-label="Find a skill"></div>
@@ -135,7 +135,11 @@ function showOnboarding(step) {
       if (hit && !hit[2].cptOpt) S.settings.workAuth = Object.assign(waOf(), { status: 'Other' }); // no F-1 timeline to track
       UI.scoredRev++;
     }
-    if (step === 3) S.settings.mySkills = C.SKILL_NAMES.filter((k) => $$('[data-ob-skill]', dlg).some((x) => x.checked && x.dataset.obSkill === k));
+    if (step === 3) {
+      S.settings.mySkills = C.SKILL_NAMES.filter((k) => $$('[data-ob-skill]', dlg).some((x) => x.checked && x.dataset.obSkill === k));
+      if (HOOKS.saveSkills) HOOKS.saveSkills(S.settings.mySkills); // the Profile is the one list that counts
+      UI.scoredRev++;
+    }
     if (step === 4) { S.settings.dailyGoal = clampInt($('#ob-d').value, 1, 20, 3); S.settings.weeklyGoal = clampInt($('#ob-w').value, 1, 60, 10); }
   };
   if (step === 3) obSkills();

@@ -53,6 +53,8 @@ Simplify publishes how its resume score and keyword matching work in general ter
 ## Tracking
 
 - Board and list views; an application opens in a preview beside the list, where status, next step, dates and notes are edited in place.
+- Apply starts with one person at the company: alumni and recruiter searches and a short message to copy, or *Apply without one*.
+- Prepare several: up to ten tailored drafts from one dialog, with the cost first and every draft left for you to review.
 - Contacts and referrals, follow-up emails grouped by company, interview rounds with a debrief reminder, offers side by side.
 - A company watchlist (at the bottom of New listings): the Dashboard says when the feed has a new internship from one.
 - A saved job you never sent leaves the queue once its posting is a month old, and the Dashboard asks whether to close it (or closes it for you, if you turn that on in Settings › Goals). It also asks for a Profile review each month.
@@ -60,14 +62,15 @@ Simplify publishes how its resume score and keyword matching work in general ter
 
 ## Insights
 
-Five cards, in the order you ask the questions:
-- **Where you stand:** sent, moved forward, did not move on and waiting, which add up to the applications sent, and one line on what to do next.
+Six cards, in the order you ask the questions:
+- **Where you stand:** sent, moved forward, rejected, no reply (30+ days) and waiting, which add up to the applications sent, and one line on what to do next.
 - **Weekly pace:** applications per week, colored by what happened to them, against your weekly goal, with the next four weeks at that pace.
 - **Where applications stop:** each step (assessment, interview, offer) out of the step before, as a percentage once that step has 10 applications, and the biggest drop.
-- **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay have a result, it compares roles paying above and below your middle value.
-- **Waiting for a reply:** open applications by age, cut at your follow-up and close marks.
+- **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay are no longer waiting and one moved forward, it compares roles paying above and below your middle value.
+- **Still open:** applications without a reply by age, cut at your follow-up and close marks.
+- **With and without a contact:** sent, no longer waiting and moved forward for each group; a comparison only from 10 in each.
 
-Definitions, data gaps and a CSV of the raw data are folded under *About these numbers*. Rates appear once 10 applications have a result. Export to PDF.
+Definitions, data gaps and a CSV of the raw data are folded under *About these numbers*. Rates appear once 10 applications are no longer waiting. Export to PDF.
 
 ## Other
 

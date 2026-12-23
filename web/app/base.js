@@ -158,14 +158,14 @@ function fuPreview(G) {
     <p class="sub">${c ? `To ${esc(c.name || c.email)}${c.title ? ' · ' + esc(c.title) : ''}${c.email ? ' · ' + esc(c.email) : ''}` : 'No contact yet: find a recruiter or an alum on LinkedIn and send the short note there.'}</p>
     <label class="field"><span>Subject</span><input id="fuS" type="text" value="${esc(m.subject)}"></label>
     <label class="field"><span>Email <span class="hint" id="fuW">${m.words} words</span></span><textarea id="fuB" rows="9">${esc(m.body)}</textarea></label>
-    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} / 300 characters</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
+    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} characters · a free account sends ${C.NOTE_MAX}</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
     <p class="hint">The middle sentence comes from your confirmed Profile bullets${m.jobId ? `; ${esc(m.jobId)} is the posting's job ID` : ''}. Edit anything before you send it.</p>
     <div class="mfoot"><button class="btn ghost" type="button" data-close-dlg>Close</button><span class="spacer"></span>
       <button class="btn" type="button" id="fuCopyL">Copy LinkedIn note</button><button class="btn" type="button" id="fuCopyE">Copy email</button>${c && c.email ? '<button class="btn primary" type="button" id="fuMail">Open in Mail</button>' : ''}</div>
     <div class="fu-after" id="fuAfter" hidden><span>Sent it?</span><button class="btn sm primary" type="button" id="fuDone">Mark followed up</button></div></div>`);
   const after = () => { $('#fuAfter').hidden = false; };
   $('#fuB').addEventListener('input', (e) => { $('#fuW').textContent = `${e.target.value.trim().split(/\s+/).filter(Boolean).length} words`; });
-  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} / 300 characters`; });
+  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} characters · a free account sends ${C.NOTE_MAX}${e.target.value.length > C.NOTE_MAX ? ', Premium 300' : ''}`; });
   $('#fuCopyE').addEventListener('click', () => copyText(`Subject: ${$('#fuS').value}\n\n${$('#fuB').value}`).then(() => { toast('Email copied'); after(); }));
   $('#fuCopyL').addEventListener('click', () => copyText($('#fuL').value).then(() => { toast('LinkedIn note copied'); after(); }));
   const mb = $('#fuMail'); if (mb) mb.addEventListener('click', () => { location.href = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent($('#fuS').value)}&body=${encodeURIComponent($('#fuB').value)}`; after(); });
@@ -175,7 +175,7 @@ function copyFollowUp(a) { const G = fuGroups().find((x) => x.g.some((y) => y.id
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
   return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', expectedPay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
-    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
+    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', contactSkip: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
 }
 /* Follow-ups are logged separately from stage history so they never change the application's stage. */
 function logFollowUp(a, d) { a.followLog = [...new Set([...(a.followLog || []), d])].filter((x) => parse(x)).sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
@@ -559,9 +559,12 @@ function findDup(company, role, url, exceptId) {
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
 const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
-/* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
-   to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
-function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
+/* The weekly goal, as one number or a range ("25–30"). The low end is the goal; the top end is only shown. */
+const goalTop = () => { const w = +S.settings.weeklyGoal || 0, m = +S.settings.weeklyMax || 0; return m > w ? m : w; };
+const goalText = () => { const w = +S.settings.weeklyGoal || 10, m = goalTop(); return m > w ? `${w}–${m}` : String(w); };
+/* The skills the listing priority reads: your Profile's, the same ones the per-job fit uses. The skills ticked at setup
+   stand in until the Profile has some. */
+function profileSkills() { return HOOKS.profileSkills ? HOOKS.profileSkills() : null; }
 /* Listing scores read the Profile: skills you can claim, and countries outside the U.S. where you can already work. */
 function scoringSettings() {
   const ps = profileSkills(), wc = HOOKS.workCountries ? HOOKS.workCountries() : '';
@@ -686,9 +689,10 @@ function soonDl(x) { const n = daysFrom(x.deadline); return n !== null && n >= 0
 /* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under To tidy up, so
    the queue never recommends what the tidy-up is about to close. */
 function savedQueue() {
+  const n = new Map(), shown = (a) => { if (!n.has(a.id)) { const s = appScore(a); n.set(a.id, s ? s.n : -1); } return n.get(a.id); }; // the number in the ring: Fit when measured, else the listing's estimate
   const old = new Set(staleSaved().map((x) => x.a.id));
   return savedApps().filter((a) => !old.has(a.id) && !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
-    .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || (y.score ?? -1) - (x.score ?? -1) || savedOn(x).localeCompare(savedOn(y)));
+    .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || shown(y) - shown(x) || savedOn(x).localeCompare(savedOn(y)));
 }
 /* Priority order: a measured Fit (posting read against your Profile) before an estimate from the listing alone, then the
    higher score. The two scales are not the same ruler (a listing naming one skill you have scores its skills in full), so a
@@ -698,10 +702,17 @@ const byPriority = (a, b) => ((b.kind === 'fit') - (a.kind === 'fit')) || b.tota
 const dlKey = (l) => { const n = daysFrom(l.deadline); return n !== null && n >= 0 ? n : Infinity; };
 const dlCmp = (a, b) => { const x = dlKey(a), y = dlKey(b); return x === y ? 0 : x - y; };
 function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))).sort((a, b) => soonDl(a) - soonDl(b) || byPriority(a, b)); }
+/* An employer that lists the same internship for three cities is one line in the queue, with the others counted. */
+function onePerEmployer(L) {
+  const at = new Map();
+  for (const l of L) { const k = companyKey(l.company) || l.id, x = at.get(k); if (x) x.alsoAt = (x.alsoAt || 0) + 1; else { l.alsoAt = 0; at.set(k, l); } }
+  return [...at.values()];
+}
 /* Today's queue: saved applications before new picks; anything due within 7 days first of all. */
 function queueList() {
   const lim = Math.max(5, (+S.settings.dailyGoal || 3) + 2);
-  const sv = savedQueue().map((a) => ({ kind: 'app', id: a.id, a, soon: soonDl(a) })), ls = listingPicks().map((l) => ({ kind: 'listing', id: l.id, l, soon: soonDl(l) }));
+  const sv = savedQueue().map((a) => ({ kind: 'app', id: a.id, a, soon: soonDl(a) })), at = new Set(sv.map((x) => companyKey(x.a.company))), // a saved job at an employer comes before its other openings
+    ls = onePerEmployer(listingPicks()).filter((l) => !at.has(companyKey(l.company))).map((l) => ({ kind: 'listing', id: l.id, l, soon: soonDl(l) }));
   return [...sv.filter((x) => !x.soon), ...ls.filter((x) => !x.soon), ...sv.filter((x) => x.soon), ...ls.filter((x) => x.soon)].sort((x, y) => x.soon - y.soon).slice(0, lim);
 }
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
@@ -752,17 +763,30 @@ function backCrumb() {
 }
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
 async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } } catch (_) { /* offline: rows just show no progress */ } }
 const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.role })] || null;
+/* People you know at an employer: on this application, on another one there, or on the Contacts page. */
+function peopleAt(company) {
+  const k = companyKey(company); if (!k) return [];
+  const out = [];
+  for (const a of S.apps) if (companyKey(a.company) === k) for (const c of a.contacts || []) if (c.name || c.email || c.link) out.push({ c, a });
+  for (const c of S.people || []) if (companyKey(c.company) === k && (c.name || c.email || c.link)) out.push({ c, a: null });
+  return out;
+}
+/* A saved job with nobody on your list there, unless you chose to go without. */
+const needsPerson = (a) => !!a && !a.contactSkip && !peopleAt(a.company).length;
+/* You wrote to someone about it, or someone referred you: what Insights compares. */
+const reachedOut = (a) => !!a.referral || (a.contacts || []).some((c) => c.referred || c.contacted);
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
   const k = kitOf(x);
   if (!k || !k.analyzed) return ['Analyze', 'overview', 'Analyze the posting, then build the resume'];
   if (!k.resume) return ['Write resume', 'resume', 'Build the resume for this job'];
+  if (needsPerson(x)) return ['Find a contact', 'apply', 'Resume ready. Write to one person at the company, then apply'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
 }
 function kitLine(x, always) {

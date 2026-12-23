@@ -63,7 +63,9 @@ function colSort(s) {
   const nxt = (a) => [a.nextDate, ...upcomingRounds(a).map((r) => r.date)].filter(Boolean).sort()[0] || '9';
   return (x, y) => nxt(x).localeCompare(nxt(y)) || (lastDate(y) || '').localeCompare(lastDate(x) || '') || y.priority - x.priority;
 }
-const appsView = () => (S.ui.layout === 'board' ? 'board' : 'table');
+/* A phone opens the list: a board of six columns cuts every name there. Choosing Board on the phone is remembered apart. */
+const onPhone = () => matchMedia('(max-width:720px)').matches;
+const appsView = () => ((onPhone() ? S.ui.layoutPhone : S.ui.layout) === 'board' ? 'board' : 'table');
 const layoutCtl = (v) => `<div class="segctl" role="group" aria-label="Layout"><a href="#board" data-layout="board" ${v === 'board' ? 'aria-current="true"' : ''}>Board</a><a href="#table" data-layout="table" ${v === 'table' ? 'aria-current="true"' : ''}>List</a></div>`;
 R.board = () => {
   const A = filtered(); const cols = ['saved', 'applied', 'oa', 'interview', 'offer', 'closed'];

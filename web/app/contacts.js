@@ -74,10 +74,34 @@ function referralLeads(max) {
   for (const a of savedApps()) add(a.company, a.role, 'Saved');
   return out.slice(0, max);
 }
+const mySchool = () => { const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null; return (me && me.school) || ''; };
+const liSearch = (...words) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(words.filter(Boolean).join(' '))}`;
+/* ---------- the step before you apply: one person at the company ----------
+   Lives on the job page's Apply step. It never blocks: "Apply without one" is one click, and is remembered. */
+function contactStep(J, appliedOn) {
+  const co = J.company, P0 = peopleAt(co), a = J.app, school = mySchool(), me = Object.assign({}, HOOKS.me ? HOOKS.me() : null, HOOKS.profileIntro ? HOOKS.profileIntro() : null);
+  if (appliedOn && !P0.length) return '';
+  const msg = (c) => C.introMessage({ company: co, role: J.role }, me, c);
+  const note = (c, id) => `<details class="why ct-msg"><summary>${c ? `Message to ${esc((c.name || '').split(/\s+/)[0] || 'them')}` : 'A first message to copy'}</summary><p id="${id}">${esc(msg(c))}</p><div class="row"><button class="btn sm" type="button" data-jcopy="${esc(msg(c))}" aria-label="Copy the message">Copy</button><span class="sub">${msg(c).length} characters: fits the note on a free LinkedIn account, which sends about five a month. Save those for alumni; use email or a school event for the rest.</span></div></details>`;
+  const add = `<button class="btn sm" type="button" data-person-new="${esc(co)}">Add contact</button>`;
+  if (P0.length) return `<section class="panel ct-step"><h2>Your contact at ${esc(co)}</h2><ul class="ct-l">${P0.slice(0, 4).map(({ c, a: on }, i) => `<li><span class="ct-w"><b>${esc(c.name || c.email || 'Unnamed')}</b><span class="sub">${[c.title, c.referred ? 'referred you' : c.contacted ? `last contacted ${fmt(c.contacted)}` : 'not contacted yet'].filter(Boolean).map(esc).join(' · ')}</span></span>
+      ${c.contacted || c.referred ? '' : `<button class="btn sm" type="button" data-ct-log="${esc(on ? on.id : 'p')}|${esc(c.id)}" title="Set Last contacted to today">I wrote to them</button>`}${safeUrl(c.link) ? `<a class="btn sm plain" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener">Profile ↗</a>` : ''}
+      ${c.contacted || c.referred || appliedOn ? '' : note(c, 'ctm' + i)}</li>`).join('')}</ul><div class="row">${add}</div></section>`;
+  if (a && a.contactSkip) return `<section class="panel ct-step skipped"><div class="row"><span class="sub">Applying to ${esc(co)} without a contact.</span><span class="grow"></span><button class="btn sm ghost" type="button" data-ct-skip="${esc(a.id)}">Look for one</button></div></section>`;
+  return `<section class="panel ct-step"><h2>First, one person at ${esc(co)} <small>5 minutes, before you submit</small></h2>
+    <p class="sub">Write to someone who studied where you did, or to the recruiter for this team.</p>
+    <div class="row">${school ? `<a class="btn sm" href="${esc(liSearch(co, school))}" target="_blank" rel="noopener noreferrer" title="LinkedIn people search: ${esc(co)} and ${esc(school)}">Find alumni ↗</a>` : ''}<a class="btn sm" href="${esc(liSearch(co, 'university recruiter'))}" target="_blank" rel="noopener noreferrer" title="LinkedIn people search: university recruiters at ${esc(co)}">Find a recruiter ↗</a>${add}<span class="grow"></span>${a ? `<button class="btn sm ghost" type="button" data-ct-skip="${esc(a.id)}">Apply without one</button>` : ''}</div>
+    ${note(null, 'ctm')}</section>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ct-skip]'); if (!b) return;
+  const a = S.apps.find((x) => x.id === b.dataset.ctSkip); if (!a) return;
+  checkpoint(); a.contactSkip = a.contactSkip ? '' : iso(TODAY); save(); render();
+  toast(a.contactSkip ? `${a.company}: applying without a contact` : `${a.company}: find a contact first`, true);
+});
 function leadsPanel(empty) {
   const L = referralLeads(5); if (!L.length) return '';
-  const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, school = (me && me.school) || '';
-  const li = (co) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(co + (school ? ' ' + school : ''))}`;
+  const school = mySchool(), li = (co) => liSearch(co, school);
   return `<section class="panel c-leads"><h2>Who could refer you <small>jobs you saved, with nobody on your list at that company yet</small></h2>
     <ul class="c-leads-l">${L.map((x) => `<li><span class="cl-co"><b>${esc(x.co)}</b><span class="sub">${esc(x.why)} · ${esc(x.role)}</span></span><a class="btn sm plain" href="${esc(li(x.co))}" target="_blank" rel="noopener noreferrer" title="LinkedIn people search: ${esc(x.co)}${school ? ' and ' + esc(school) : ''}">${school ? 'Find alumni' : 'Find people'} ↗</a><button class="btn sm" type="button" data-person-new="${esc(x.co)}">Add contact</button></li>`).join('')}</ul>
     </section>`;

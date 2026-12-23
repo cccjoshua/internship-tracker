@@ -14,7 +14,6 @@ const numField = (id, label, key, min, max, hint, step) => `<label class="field"
 R.settings = () => {
   const st = S.settings;
   let tot = 0; for (const k of C.WEIGHT_KEYS) tot += Math.max(0, +st.weights[k] || 0);
-  const mine = new Set(st.mySkills);
   const where = Store.mode === 'file' ? 'Kept on your computer in <b>data/tracker.json</b>, with automatic backups.' : 'Saved in <b>this browser only</b>. Clearing site data erases it, so export a backup regularly, or run the local server to save to a file.';
   const calUrl = location.origin + '/calendar.ics';
   const notifState = !('Notification' in window) ? 'This browser does not support notifications.' : Notification.permission === 'denied' ? 'Blocked in the browser’s site settings. Allow notifications for this page there, then switch this on.' : st.notify && Notification.permission === 'granted' ? 'On. Reminders appear while a tracker tab is open (it can be in the background).' : 'Off.';
@@ -23,7 +22,7 @@ R.settings = () => {
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l, gap]) => `${gap ? `<span class="stoc-g" aria-hidden="true">${gap}</span>` : ''}<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
   <section class="panel" id="s-search"><h2>Listings feed</h2>
-    <div class="notice"><span><b>Looking for:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return ps ? `${plural(ps.length, 'skill')} from your Profile for scoring` : `${plural(mine.size, 'skill')} ticked for scoring`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
+    <div class="notice"><span><b>Looking for:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return `${plural((ps || st.mySkills).length, 'skill')} ${ps ? 'from your Profile' : 'ticked at setup'}`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
@@ -48,8 +47,8 @@ R.settings = () => {
     <div class="field"><span>Your ranking now <span class="hint">arrows show what your changes moved</span></span>${previewList()}</div></section>
 
   <section class="panel" id="s-goals"><h2>Goals</h2>
-    <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}
-      ${(() => { const d = +S.settings.dailyGoal || 3, w = +S.settings.weeklyGoal || 10; return d * 5 !== w ? `<p class="sub goal-sync" style="grid-column:1/-1">${d} a day on weekdays is ${d * 5} a week, not ${w}. <button type="button" class="linkbtn" data-action="sync-goals">Set the weekly goal to ${d * 5}</button></p>` : ''; })()}
+    <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}${numField('p-wmax', 'Weekly goal, up to', 'weeklyMax', 0, 80, 'For a range such as 25–30. 0 means one number.')}
+      ${(() => { const d = +S.settings.dailyGoal || 3, w = +S.settings.weeklyGoal || 10; return !(d * 5 >= w && d * 5 <= Math.max(w, +S.settings.weeklyMax || 0)) ? `<p class="sub goal-sync" style="grid-column:1/-1">${d} a day on weekdays is ${d * 5} a week, not ${goalText()}. <button type="button" class="linkbtn" data-action="sync-goals">Set the weekly goal to ${d * 5}</button></p>` : ''; })()}
       ${numField('p-minpay', 'Lowest pay you’d take ($ per hour, 0 = none)', 'minHourly', 0, 300, 'Lower pay is marked, never hidden.', 0.5)}${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
       ${numField('p-maxage', 'Close saved jobs not sent once the posting is older than (days)', 'maxPostAge', 7, 120, 'Moved to Closed, never deleted.')}
       <label class="switch"><input type="checkbox" id="p-autoclose" ${st.autoCloseOld === true ? 'checked' : ''}> Close them without asking me</label>

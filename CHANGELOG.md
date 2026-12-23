@@ -29,6 +29,18 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - *Mark reviewed* pressed while an autosave was still on its way looked like a conflict with another tab, and the mark was lost. Saves of one document now go out one at a time.
 - A background redraw took the focus away from the field you were typing or pasting in. The field, its text and the cursor now stay.
 
+**One person before you apply.**
+- The Apply page starts with *First, one person at [company]*: LinkedIn searches for alumni and recruiters, and a first message to copy that asks for a talk, not a job. *Apply without one* is always there, and is remembered.
+- The message and the follow-up note fit the 200 characters LinkedIn gives a free account (they were written for 300, which needs Premium).
+- Insights compares applications with and without a contact, with counts only until each group has 10.
+
+**Prepare several.** *Prepare several…* on the Dashboard reads up to ten postings and writes a tailored draft for each, one at a time. The cost shows before you start, a job you are not eligible for is skipped before its resume is written, and every draft waits for you to read it. The weekly goal can be a range (25–30).
+
+**What you sent stays as sent.** A submitted resume or letter opens read-only, without warnings about a page nobody can change; *Edit a copy* starts a new draft.
+- Fix: opening a sent resume could adjust its bold words and save it as a new edit.
+- Fix: a skill ticked in Settings long ago counted as "in your Profile". There is one list now, the Profile's; leftovers are shown there to add or drop.
+- Fix: Insights called 30 days of silence a "result". Rates are now "of the N no longer waiting".
+
 **One thing to do.** The Dashboard opens with *Do this next*: one job, why it is first, one button.
 - Fix: the queue recommended saved jobs that the daily tidy-up closed a second later. A job past your age limit now leaves the queue, and nothing is closed without asking unless you turn that on.
 - First-run setup asks for degree, graduation and work status, which the four questions depend on, and finds your skills in a pasted resume (read on your computer, not stored). A checklist shows the next step until your first application.
@@ -48,7 +60,7 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - Fix: with one rate per degree ("Undergraduate $40; Master's $50"), a master's student was told $40.
 - Export-controlled work (ITAR/EAR) that depends on access without a license now reads "At risk" under *Can I work it?*, not "Yes".
 
-**Nothing cut off.** Menu hints sit under their label. `npm run test:overflow` checks 175 pages, menus and dialogs at five widths on data with long names.
+**Nothing cut off.** Menu hints sit under their label. `npm run test:overflow` checks 180 pages, menus and dialogs at five widths on data with long names.
 
 **Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
 

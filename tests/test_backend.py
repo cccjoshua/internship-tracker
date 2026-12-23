@@ -73,6 +73,7 @@ class Validation(unittest.TestCase):
         self.assertIn('apps[0].status: "done" is not a known stage', p)
         self.assertIn("apps[0].notes: must be text", p)
         self.assertIn("apps[0].history: must be a list", p)
+        self.assertEqual(server.validate_state({"apps": [{"id": "a", "status": "saved", "contactSkip": 1}]}), ["apps[0].contactSkip: must be text"])
         self.assertIn("apps[1]: must be an object", p)
         self.assertIn("settings: must be an object", p)
         self.assertIn("dismissed: must be a list", p)
