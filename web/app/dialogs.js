@@ -56,7 +56,7 @@ const GLOSSARY = [
   ['Listing priority', 'A 0–100 rank for a listing from what the listing alone says, using your Scoring weights: role fit, skills, sponsorship evidence, recency and location. Shown as a plain number in a dashed ring.'],
   ['Fit', 'A 0–100 score after you Analyze a job: your Profile against Claude’s reading of the full posting. Shown in a solid ring. It replaces the listing priority for that job.'],
   ['Top priority', 'The top 15% of today’s eligible listings, or a job whose Fit is at or above your Top score (Settings › Scoring).'],
-  ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not required, or what is missing.'],
+  ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not stated, or what is missing.'],
   ['Track', 'The kind of role: SWE (software engineering), DE (data engineering), DA (data analyst), DS (data science), BIE (business intelligence). Each track has its own base resume.'],
   ['Sponsorship', 'What the posting text says: yes (it sponsors or welcomes CPT/OPT), not stated, or no. An employer’s H-1B history alone never counts as yes.'],
   ['CPT / OPT', 'Work permission for F-1 students: CPT during your studies, OPT after (or during). Most internships for international students use one of them.'],

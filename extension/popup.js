@@ -3,7 +3,7 @@ import { extractJob } from './extract.js';
 const $ = (s) => document.querySelector(s);
 const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
   'posting text': 'from posting text', 'job card': 'from the job card', 'claude': 'read by Claude', 'page label': 'from page', 'weak heading': 'best guess', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
-const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false, edited: new Set(), autoRead: true };
+const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false, edited: new Set(), autoRead: false };
 
 const store = {
   get: (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } }),
@@ -242,7 +242,7 @@ async function submit(e) {
   $('#base').value = S.base;
   try { chrome.commands.getAll((cs) => { const c = (cs || []).find((x) => x.name === '_execute_action'); if (c && c.shortcut) $('#kbd').textContent = c.shortcut; }); } catch (_) { /* ignore */ }
   const pref = await store.get('analyze', true); S.anPref = pref;
-  S.autoRead = await store.get('autoRead', true); $('#autoRead').checked = S.autoRead;
+  S.autoRead = await store.get('autoRead', false); $('#autoRead').checked = S.autoRead;
   await Promise.all([connect(), readPage()]);
   $('#analyze').checked = pref && !$('#analyze').disabled;
   $('#readAi').hidden = !S.claude || !(S.job && S.job.pageText);

@@ -14,8 +14,8 @@ import fetcher  # noqa: E402
 
 NODE = shutil.which("node")
 
-TITLES = [
-    "Software Engineer Intern", "Data Engineer Intern", "Business Intelligence Engineer Intern", "Data Analyst Intern",
+TITLES = ["Marketing Technology Software Engineer Intern", "Salesforce Software Engineer Intern", "Embedded Software Engineer Intern", "Data Governance Intern", "Data Entry Clerk", "Product Marketing Data Analyst Intern", "Machine Learning Software Engineer Intern", "Application Development Intern",
+          "Software Engineer Intern", "Data Engineer Intern", "Business Intelligence Engineer Intern", "Data Analyst Intern",
     "Machine Learning Intern (PhD)", "Quantitative Research Intern", "Product Manager Intern", "Hardware Engineer Intern",
     "Financial Analyst Intern", "Data Science Intern, MS", "Senior Software Engineer", "AI Research Scientist Intern",
     "Analytics Engineer Intern", "Mechanical Engineering Intern", "iOS Developer Intern", "Site Reliability Engineer Intern",

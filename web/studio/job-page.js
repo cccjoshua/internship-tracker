@@ -27,7 +27,7 @@ function rJob() {
   const lState = !LT.model ? '' : (LT.notes && LT.notes.model) || exported(st.letter) ? 'done' : 'part';
   const steps = [
     ['overview', 'Analyze', a ? (st.job.analysisState === 'stale' ? 'part' : 'done') : '', a ? (st.job.analysisState === 'stale' ? 'Posting changed · re-analyze' : f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Fit: not enough info' : `Fit ${f.total}`) : J.l ? `Priority ${J.l.total}` : 'Not analyzed'],
-    ['resume', 'Resume', rState, ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Master · exported' : 'Master draft · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · score ${r.total}` : ks !== null ? ` · ${ks}% keywords` : ''; })()}` : 'Not started'],
+    ['resume', 'Resume', rState, ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Master · exported' : 'Master draft · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · check ${r.total}` : ks !== null ? ` · ${ks}% keywords` : ''; })()}` : 'Not started'],
     ['letter', 'Cover letter', lState, LT.model ? (LT.notes && LT.notes.model ? 'Written with Claude' : 'Draft') : 'Optional'],
     ['apply', 'Apply', appliedOn ? 'done' : '', appliedOn ? `Applied ${I.fmt(appliedOn)}` : ST.model ? 'Ready when you are' : 'After the resume']];
   const SR = { done: ', done', part: ', in progress', '': '' };
@@ -50,7 +50,7 @@ function applyPanel(J, st, appliedOn) {
     <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
-    rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
+    rIssues ? `Resume check ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} suggested <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   /* The questions application forms actually ask, in their order: four short work-authorization answers, the longer
      explanations for free-text boxes, then school and contact details. Each copies exactly what goes in the box. */
@@ -73,7 +73,7 @@ function applyPanel(J, st, appliedOn) {
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume check ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   /* One line per answer: question, answer (with a quiet note that is not copied), copy. Long answers wrap under the question. */
@@ -177,7 +177,7 @@ function letterChecks(m, f, company) {
     { ok: !!company && new RegExp(company.split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all), t: `Mentions ${company}${new RegExp((company || '-').split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all) ? '' : ': not yet'}`, tip: 'Say specifically why this organization and role, not just that it is “excellent”.' },
     { ok: /\d/.test(all), t: /\d/.test(all) ? 'Gives specific, quantified examples' : 'No numbers in the examples', tip: 'Give specific examples of past accomplishments.' },
     ...(() => {
-      const per = paras.map((x) => letterStyle(x)), flat = per.flat(), c = letterCtx(), has = (re) => flat.filter((x) => re.test(x));
+      const per = paras.map((x, i) => letterStyle(x, i === 0)), flat = per.flat(), c = letterCtx(), has = (re) => flat.filter((x) => re.test(x));
       const lens = sents.map((x) => x.split(/\s+/).filter(Boolean).length), long = lens.filter((n) => n > 25).length, max = Math.max(0, ...lens);
       const opener = per.filter((x) => x.some((y) => /^First sentence/.test(y))).length, copied = has(/^Copied/), maxim = has(/^Maxim/), names = has(/^Call it/);
       const head = [...(m.recipient || []), m.re || '', m.salutation || ''].join(' '), urlBad = c.urlBad.filter((t) => new RegExp('\\b' + t + '\\b', 'i').test(all + ' ' + head));

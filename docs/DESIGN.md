@@ -183,6 +183,19 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 spirit of SF Symbols. SF Symbols themselves are licensed only for apps on Apple platforms, so the web app never
 uses or traces them. One meaning has one symbol everywhere, always beside a word.
 
+## The four questions
+
+An international student decides on a posting in this order, so the job page answers in this order, across the foot of
+the verdict: **Right degree? · Right year? · Can I work it? · Could I stay?** It is the one element that belongs only to
+this app; everything around it stays plain.
+
+- Each answer is the worst of the checks behind it (`gates()` in `job-panels.js`): Yes, No, At risk, Check, Not stated.
+- An answer is a word with a symbol, never color alone. Amber and red appear only for At risk, Check and No.
+- "Not stated" is set in regular weight and muted. Silence is never drawn as good news.
+- Divided by 1 px lines, two by two on a phone. No boxes, no percentages, no fifth question.
+
+A solid ring is a measured Fit and a dashed ring an estimate; New listings says so once, beside the View menu.
+
 ## Numbers: pay
 
 - One unit everywhere: **per hour**, converted at 2,080 hours a year (40 h × 52 w). Monthly ×12, bi-weekly ×26, semi-monthly ×24, weekly ×52, daily ÷8. The posting's own words stay one hover away (title), and the Expected salary card prints them as "As written".

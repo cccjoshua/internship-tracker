@@ -89,7 +89,7 @@ function readiness(doc, J) {
   }
   const r = rsScore(ST.model, J), flagged = r ? r.parts.find((x) => x.k === 'truth') : null, bad = flagged && flagged.v !== null && flagged.v < 1;
   const ok = st.reviewed && r && r.total !== null && r.total >= 80 && !bad;
-  const why = !st.reviewed ? 'Read every line, then mark it reviewed' : bad ? 'Some bullets are not backed by your Profile' : r && r.total < 80 ? `Resume score ${r.total}: work through the biggest gains` : '';
+  const why = !st.reviewed ? 'Read every line, then mark it reviewed' : bad ? 'Some bullets are not backed by your Profile' : r && r.total < 80 ? `Resume check ${r.total}: work through the biggest gains` : '';
   return `<div class="ready"><span class="chip ${ok ? 'v-yes' : 'tag'}">${ok ? 'Ready to send' : 'Draft'}</span><span class="sub">${ok ? 'Reviewed, backed by your Profile, score ' + r.total + '. Marking the job applied freezes this version.' : esc(why)}</span>${st.reviewed ? '' : '<button class="btn xs" type="button" data-jb="review">Mark reviewed</button>'}</div>`;
 }
 async function subDownload(fmt) {
@@ -128,13 +128,13 @@ function fitRing(f) {
    status icon has the same weight; the word beside it carries the meaning (DESIGN.md §28). */
 const EG = (d) => `<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ELIG_ICON = { meets: ['ok', EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), 'Meets'], fails: ['bad', EG('<path d="M3 3l6 6M9 3L3 9"/>'), 'Does not meet'],
-  unknown: ['warn', EG('<path d="M4.3 4.2a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.6-.8 1.2"/><path d="M6 9.4v.1"/>'), 'To confirm'], risk: ['warn', EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), 'Risk'], na: ['na', EG('<path d="M3.2 6h5.6"/>'), 'Not required'] };
+  unknown: ['warn', EG('<path d="M4.3 4.2a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.6-.8 1.2"/><path d="M6 9.4v.1"/>'), 'To confirm'], risk: ['warn', EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), 'Risk'], na: ['na', EG('<path d="M3.2 6h5.6"/>'), 'Not stated'] };
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
   /* The posting's words: shown where a check fails or needs you; folded away where it is met, and never repeated. */
   const seenEv = new Set();
   const ev = (e) => { if (!e.evidence || seenEv.has(e.evidence)) return ''; seenEv.add(e.evidence); return e.status === 'meets' ? `<details class="el-q"><summary>Posting says</summary><q>${esc(e.evidence)}</q></details>` : `<q>${esc(e.evidence)}</q>`; };
-  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t] = ELIG_ICON[e.status]; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${ev(e)}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
+  return `<div class="elig" role="list" aria-label="Eligibility">${rows.map((e) => { const [c, i, t0] = ELIG_ICON[e.status], t = e.word || t0; return `<div class="el ${c}" role="listitem"><span class="el-i" aria-hidden="true">${i}</span><span class="el-l"><b>${esc(e.label)}</b><span class="sr"> · ${t}</span><span class="sub">${esc(e.detail)}</span>${ev(e)}</span><span class="el-s">${t}</span></div>`; }).join('')}</div>`;
 }
 function staleBanner(job) {
   if (!job || job.analysisState !== 'stale') return '';
@@ -154,6 +154,19 @@ function stepHero(J) {
 }
 const isTailored = () => !!(ST.notes && ST.notes.model);
 /* After analysis: the decision in one place, and the next step. */
+/* The four questions an international student asks of every posting, in the order they decide it (DESIGN.md, "The four
+   questions"). Each answer is the worst of the checks behind it; the quotes are in the list below. */
+const GATE_RANK = { fails: 4, risk: 3, unknown: 2, meets: 1, na: 0 };
+function gates(f) {
+  const Q = [['Right degree?', ['degree', 'enrollment']], ['Right year?', ['graduation']], ['Can I work it?', ['workpermit', 'citizenship', 'cptopt']], ['Could I stay?', ['sponsorship']]];
+  const say = { fails: 'No', risk: 'At risk', unknown: 'Check', meets: 'Yes', na: 'Not stated' };
+  const cells = Q.map(([q, keys]) => {
+    const es = f.eligibility.filter((e) => keys.includes(e.key)); if (!es.length) return '';
+    const e = es.reduce((x, y) => (GATE_RANK[y.status] > GATE_RANK[x.status] ? y : x)), [c, icon] = ELIG_ICON[e.status];
+    return `<li class="gate ${c}"><span class="g-q">${q}</span><span class="g-a"><i aria-hidden="true">${icon}</i>${e.status === 'na' && e.word ? e.word : say[e.status]}</span></li>`;
+  });
+  return `<ul class="gates" aria-label="Can you take this job">${cells.join('')}</ul>`;
+}
 function verdict(J, a, f) {
   const dl = (a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '') && a.timing.deadline) || J.deadline;
   const days = dl ? I.daysFrom(dl) : null;
@@ -169,6 +182,7 @@ function verdict(J, a, f) {
   const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the fit'
     : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Fit ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
     : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Fit ${f.total} · outside the U.S.: needs a local work permit` : `Fit ${f.total} · eligible, with a sponsorship risk to weigh`)
+      : f.skillGap ? 'Skills gap · most of the required skills are missing'
       : f.total >= 75 ? 'Strong fit · worth applying' : f.total >= 55 ? 'Reasonable fit · tailor the resume to close gaps' : 'Weak fit · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
   const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your master resume']
@@ -198,7 +212,7 @@ function verdict(J, a, f) {
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway ›</a>`
       : insufficient ? `<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway ›</a>`
         : f.total < (+I.S.settings.minScore || 55) ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">${next[1]} anyway ›</a>`
-        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]}</a><span class="sub">${next[2]}</span>`)}</div></section>`;
+        : `<a class="btn primary" href="#job/${id}/${next[0]}">${next[1]}</a><span class="sub">${next[2]}</span>`)}</div>${gates(f)}</section>`;
 }
 /* Once you have applied, the next step is about the application (follow up, a referral, the interview), not about
    writing more documents for it. Closed applications get no call to action. */
@@ -301,7 +315,7 @@ function rsScore(m, J) {
   const flagged = []; for (const s of m.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) flagged.push(b.id);
   return C.resumeScore(m, { analysis: a || null, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, layout: m === ST.model && ST.fit ? ST.fit : null, flagged, unbackedSkills: skillIssues(m).length });
 }
-const RS_BAND = (t) => t === null ? '' : t >= 85 ? 'Strong' : t >= 70 ? 'Good, a few fixes' : t >= 55 ? 'Needs work' : 'Weak';
+const RS_BAND = (t) => t === null ? '' : t >= 85 ? 'Clean' : t >= 70 ? 'A few fixes' : t >= 55 ? 'Needs work' : 'Start with the fixes';
 function fixRef(f) {
   const r = f.ref || {};
   if (r.bullet) return `<button type="button" class="linkbtn" data-goto="bul:${esc(r.bullet)}">Go to the bullet ›</button>`;
@@ -356,8 +370,8 @@ const atsSummary = (items) => { const bad = items.filter((x) => !x.ok).length; r
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
-  return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
-      <div><b>Resume score ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">How ready this page is for this posting: wording and evidence only. Your fit for the job is on the Analyze step.</div></div></div>
+  return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume check yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume check')}
+      <div><b>Resume check ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">${r.required && r.required.total ? `<b class="rq-n">${r.required.shown} of ${r.required.total}</b> required skills are on the page. ` : ''}This checks wording, sources and format. It cannot tell whether a line is persuasive: read it aloud once.</div></div></div>
     ${reqPanel()}
     ${ST.fit && ST.fit.ats ? `<div id="rsAts">${checksBox(atsItems(ST.fit, ST.model, JOB), 'ATS check', 'read from the PDF this exports · free')}</div>` : ''}
     <details class="rs-break" ${r.total !== null && r.total >= 70 ? '' : 'open'}><summary><b>Breakdown</b> <span class="sub">${r.parts.filter((x) => x.v !== null).map((x) => `${esc(x.label)} ${Math.round(x.v * 100)}`).join(' · ')}</span></summary>

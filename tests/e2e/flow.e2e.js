@@ -357,7 +357,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // J moves to the next row, Escape closes; Edit details still opens the full form; the board opens the same preview
   await p.evaluate(() => { window.IAT.S.ui.stage = 'open'; window.IAT.render(); });
   const row = p.locator('.tsec.s-active tbody tr').first(), rid = await row.getAttribute('data-open');
-  await row.locator('td').nth(2).click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
+  await row.locator('td').nth(3).click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
   assert.equal(await p.locator('#drawer:not([hidden])').count(), 0, 'no modal form');
   assert.match(await row.getAttribute('class'), /peeking/, 'the row shows it is selected');
   await p.fill('#pkf-nextText', 'Email the recruiter'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);

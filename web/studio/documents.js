@@ -21,7 +21,7 @@ function rDocs() {
     const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
     const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span class="warn-t">edited since</span>' : ''}` : '';
     const sc = kind === 'resume' && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
-    const scs = sc && sc.total !== null ? `<span title="Resume score for this posting (wording and evidence)">score ${sc.total}</span>` : '';
+    const scs = sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">check ${sc.total}</span>` : '';
     if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}${scs}${kind === 'resume' ? staleTag(d.submittedModel || d.current, true) : ''}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
     return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
       <div class="dc-dl">${dlMenu(kind, r, false)}</div></td>`;

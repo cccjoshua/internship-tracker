@@ -23,14 +23,15 @@ Different questions get different numbers, and none of them claims to be an empl
 | **A. Listing priority** | Which posting should I look at first? | Freshness, your target tracks and places, skills the posting names, sponsorship signals (`core.js` `score()`; the terminal mirrors it exactly, checked by `tests/test_parity.py`) |
 | **B. Candidate fit** | How well does my real background match? | Your Profile against Claude's reading of the posting: skills, education, experience level, role, location, work authorization (`core.js` `fit()`) |
 | **C. Keyword coverage** | Does the resume *text* use the posting's words? | Weighted literal coverage that ignores negated mentions ("no Python experience"). Rewording can raise it, but it never changes B. |
-| **D. Resume quality** | Is the document well built? | Checklists from the Rice Center for Career Development resume and cover letter guides: one page, ≥ 10 pt, action verbs, quantified bullets and so on |
+| **D. Resume check** | Is the page clean, sourced and well built? It cannot judge whether a line persuades. | Checklists from the Rice Center for Career Development resume and cover letter guides: one page, ≥ 10 pt, action verbs, quantified bullets and so on |
 
 How fit and eligibility stay honest:
 
 - **Unknown isn't scored.** A component that the posting or your Profile doesn't state is left out of the total. It gets no free points and isn't counted as a gap. The page shows how much of the weight it could assess. Below 60%, it shows "not enough information" instead of a number.
+- **Missing most required skills caps the fit at 50.** Degree, place and visa fit cannot lift a job whose required skills you mostly lack (fewer than 40% of three or more).
 - **Eligibility is separate.** Degree level, graduation window, citizenship or clearance, CPT/OPT for the internship, and future sponsorship are each judged on their own, only from what your Profile says. Nothing is guessed from a name, school or nationality. H-1B counts are a dated, employer-wide reference only.
 - **Inference is labelled.** Spelling variants match fully ("MS SQL Server" = "SQL Server"). A related skill gets half credit, is marked "inferred", and is never chained (PyTorch suggests deep learning, but not machine learning through it). `.NET` does not imply C#.
-- **Fact checks are hints, not proof.** Bullets and letter sentences are flagged when they contain a number, year or tool that the cited Profile facts don't contain, a "Led…" claim the facts don't support, or "independently" where the facts describe team work. A sentence with no flag is unflagged, not verified.
+- **Fact checks are hints, not proof.** Bullets and letter sentences are flagged when they contain a number, year, tool or product name that the cited Profile facts don't contain, use one of their numbers for something else, turn a result around, claim a scale or outcome they don't mention, open with a verb bigger than they support ("Led", "Pioneered"), or "independently" where the facts describe team work. A sentence with no flag is unflagged, not verified.
 
 Simplify publishes how its resume score and keyword matching work in general terms ([help article](https://help.simplify.jobs/help/articles/2175778-understand-resume-score-and-keyword-matching)), but not its formula. This project doesn't copy or claim to reproduce it.
 
@@ -62,7 +63,7 @@ Simplify publishes how its resume score and keyword matching work in general ter
 Five cards, in the order you ask the questions:
 - **Where you stand:** sent, moved forward, did not move on and waiting, which add up to the applications sent, and one line on what to do next.
 - **Weekly pace:** applications per week, colored by what happened to them, against your weekly goal, with the next four weeks at that pace.
-- **Where applications stop:** each step (assessment, interview, offer) as a share of the step before, and the biggest drop.
+- **Where applications stop:** each step (assessment, interview, offer) out of the step before, as a percentage once that step has 10 applications, and the biggest drop.
 - **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay have a result, it compares roles paying above and below your middle value.
 - **Waiting for a reply:** open applications by age, cut at your follow-up and close marks.
 

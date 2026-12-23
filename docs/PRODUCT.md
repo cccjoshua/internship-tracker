@@ -11,7 +11,7 @@ A student applying for internships in the U.S., often an international student o
 ## Constraints
 - Runs on your own computer: Python standard library, plain JavaScript, no build step, no account. Data stays in `data/`.
 - Ranking is a formula you can read and change in Settings. Claude reads postings and drafts text only when you press a button, with the cost shown first.
-- Profile data is personal: it is never logged and never sent anywhere except to Claude for a call you start, without contact details.
+- Profile data is personal: it is never logged and never sent anywhere except to Claude for a call you start, without your name or contact details (past letters are stripped of them first).
 - Example data in the repository uses fictional people and companies only.
 
 ## Principles

@@ -68,7 +68,7 @@ function watchSection() {
 function watchTidy() {
   const out = [];
   for (const r of watchRows()) {
-    if (r.open.length) out.push({ tone: 'ok', html: `<b>${esc(r.w.name)}</b> is open: ${plural(r.open.length, 'new listing')} in the feed. Apply in the first week.`, btn: `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` });
+    if (r.open.length) out.push({ tone: 'ok', html: `<b>${esc(r.w.name)}</b> is open: ${plural(r.open.length, 'new listing')} in the feed.`, btn: `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` });
     else if (r.n !== null && r.n <= 7 && r.n >= -21) out.push({ tone: 'info', html: `<b>${esc(r.w.name)}</b> ${r.n >= 0 ? `usually opens ${r.n === 0 ? 'today' : 'in ' + plural(r.n, 'day')}` : `was expected to open ${fmt(r.w.opens)}`}; nothing in the feed yet.`, btn: safeUrl(r.w.url) ? `<a class="btn sm" href="${esc(safeUrl(r.w.url))}" target="_blank" rel="noopener">Careers page ↗</a>` : `<button class="btn sm" type="button" data-watch-edit="${esc(r.w.name)}">Add careers page</button>` });
   }
   return out;

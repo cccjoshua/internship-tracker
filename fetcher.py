@@ -8,7 +8,7 @@ Pipeline
   1. Download the SimplifyJobs listings feed (ETag-cached, so unchanged data is
      not downloaded again).
   2. Gates (a listing is dropped and counted under a reason):
-     not Summer 2027, older than the window, outside the US, PhD/MBA-only,
+     not your term, older than the window, outside the US, PhD/MBA-only,
      not a target field, U.S. citizenship or security clearance required,
      posting closed (rechecked daily), deadline passed, already tracked, dismissed.
   3. Read each new posting's text once (Workday, Greenhouse and Lever APIs,
@@ -48,14 +48,24 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ROOT, "data", "cache")  # server.py points this at its data folder
-FEEDS = [
-    "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json",
-    "https://raw.githubusercontent.com/SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json",
-]
+
+
+def season_year(today=None):
+    """The summer people apply for: next year's from August on (when postings for it open), else this year's."""
+    today = today or dt.date.today()
+    return today.year + (today.month >= 8)
+
+
+def feeds_for(year):
+    """This season's feed, then last season's while the new repository does not exist yet."""
+    return [f"https://raw.githubusercontent.com/SimplifyJobs/Summer{y}-Internships/dev/.github/scripts/listings.json" for y in (year, year - 1)]
+
+
+FEEDS = feeds_for(season_year())
 H1B_URL = "https://www.uscis.gov/sites/default/files/document/data/h1b_datahubexport-2023.csv"
 H1B_LABEL = "FY2023"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) internship-tracker/1.0 (personal use)"
-TERM = "Summer 2027"
+TERM = f"Summer {season_year()}"  # until Profile names one
 # Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
 DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
@@ -100,9 +110,28 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
 CASE_SENSITIVE = {"R", "Go"}
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
 
-CITIZEN = re.compile(r"(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship|\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b", re.I)
-CLEARANCE = re.compile(r"(active|current|obtain|maintain|eligib\w*\s+(for|to obtain))\W+(\w+\W+){0,3}(security|secret|top secret|ts/sci)\s+clearance|(secret|top secret|ts/sci|security)\s+clearance\s+(is\s+)?required", re.I)
-NO_SPONSOR = re.compile(r"(not|unable to|cannot|can't|won't|will not|does not|do not|is not able to)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|not\s+eligible\s+for\s+(\w+\s+){0,2}sponsorship|\bdo(es)?\s+not\s+(currently\s+)?sponsor\b|\bno\s+(visa\s+)?sponsorship|authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship", re.I)
+US = r"(u\.?s\.?a?\.?|united states|american)"
+CITIZEN = re.compile(r"(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+(citizen|national)|(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+persons?\b.{0,90}\b(export|ITAR|EAR|government|classified)"
+                     r"|" + US + r"\s+citizenship\s+(or\s+(lawful\s+)?permanent\s+residen\w+\s+)?(is\s+|are\s+)?(required|needed|mandatory)|only\s+" + US + r"\s+citizens|requires?\s+" + US + r"\s+citizenship"
+                     r"|\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b", re.I)
+CLEARANCE = re.compile(r"(active|current|obtain|maintain|eligib\w*\s+(for|to obtain))\W+(\w+\W+){0,4}(security|secret|top secret|ts/sci|dod|doe|government)\s+clearance|(secret|top secret|ts/sci|security|dod)\s+clearance\s+(is\s+)?required"
+                       r"|\b(obtain|maintain|hold)\b[^.]{0,30}\bclearance\b[^.]{0,40}\b(government|federal|defense)", re.I)
+# "Will not sponsor", in the wordings employers use. extension/extract.js and web/core.js carry the same pattern
+# (tests/test_sponsorship.py compares the three).
+NO_SPONSOR = re.compile(
+    r"(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|sponsor|consider)\w*[^.;]{0,60}\b(visa|immigration)\b"
+    r"|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|consider)\w*[^.;]{0,30}\b(work|employment|h-?1b)\s+(\w+\s+)?sponsorship"
+    r"|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(sponsor|offer sponsorship|provide sponsorship)\b"
+    r"|(not|never)\s+be\s+sponsored\b"
+    r"|without\s+(\w+\s+){0,6}sponsorship"
+    r"|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)"
+    r"|not\s+(be\s+)?eligible\s+for\s+(\w+\s+){0,4}sponsorship"
+    r"|\bno\s+(visa\s+|immigration\s+)?sponsorship"
+    r"|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\b[^.;]{0,40}\b(visa|immigration|employer|employment|future)\b[^.;]{0,20}sponsorship"
+    r"|(not|never)\s+require,?\s+(now\s+or\s+in\s+the\s+future,?\s+)?sponsorship"
+    r"|(requir\w+|need\w*)\s+(\w+\s+){0,3}sponsorship[^.;]{0,50}\b(not|cannot|unable|ineligible)\b"
+    r"|\b(permanent|unrestricted)\s+(u\.?s\.?\s+)?(work\s+)?authori[sz]ation"
+    r"|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future", re.I)
 FRIENDLY = re.compile(r"\b(CPT|OPT)\b|\bF-1\b|(?i:international students\s+(are\s+)?(welcome|eligible|encouraged))|(?i:(will|can|able to)\s+sponsor\b)|(?i:sponsorship\s+(is\s+)?available)")
 # "Candidates on CPT or OPT are not eligible", "This role does not accept OPT candidates". Mirrors OPT_EXCLUDED in core.js.
 OPT_EXCLUDED = re.compile(r"\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b", re.I)
@@ -967,6 +996,9 @@ def analyze_text(url):
 
 
 # ---------------------------------------------------------------- classification
+HANDS_ON_HW = r"hardware|firmware|embedded|fpga|asic|silicon|electronic|high[- ]voltage"
+
+
 def infer_track(title, category=""):
     t = title or ""
     if re.search(r"business intelligence|\bBI\b", t, re.I):
@@ -975,7 +1007,11 @@ def infer_track(title, category=""):
         return "DE"
     if re.search(r"\bquant(itative)?\b", t, re.I) or category == "Quant":
         return "Quant"
-    if re.search(r"product manag|program manag|project manag|product owner|\bdesign(er)?\b|marketing", t, re.I):
+    if re.search(r"\bdata (?:science )?analy(?:st|tics)", t, re.I):
+        return "DA"  # "Product Marketing Data Analyst": the job named last decides, not the department
+    if re.search(r"product manag|program manag|project manag|product owner|\bdesign(er)?\b|\bUX\b", t, re.I):
+        return "Other"
+    if re.search(r"marketing", t, re.I) and not re.search(r"software (?:engineer|develop)", t, re.I):
         return "Other"
     if re.search(r"hardware|electrical|electronic|mechanical|manufactur|sensor|firmware|asic|fpga|silicon|analog|\bRF\b", t, re.I) and not re.search(r"software|data|machine learning|\bML\b", t, re.I):
         return "Other"
@@ -985,10 +1021,14 @@ def infer_track(title, category=""):
         return "DA"
     if re.search(r"data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
         return "DS"
-    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
+    if re.search(r"software (?:engineer|develop)|application develop", t, re.I) and not re.search(HANDS_ON_HW, t, re.I):
+        return "SWE"  # "Software Engineer, Manufacturing Systems": software, whatever the industry
+    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|\bsales\b|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
         return "Other"
     if re.search(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer", t, re.I):
         return "SWE"
+    if re.search(r"\bdata\b", t, re.I) and not re.search(r"data cent|data entry", t, re.I):
+        return "DA"  # "Data Intern", "Data Governance Intern"
     return "Other"
 
 
@@ -1027,7 +1067,7 @@ def filters_of(settings):
     terms = [t for t in (terms if isinstance(terms, list) else [terms] if isinstance(terms, str) else []) if t] or [TERM]
     levels = settings.get("degreeLevels")
     levels = set(levels) if isinstance(levels, list) and levels else {"Bachelor's", "Master's"}
-    return {"terms": terms, "regions": settings.get("regions") or [], "degrees": levels}
+    return {"terms": terms, "regions": settings.get("regions") or [], "degrees": levels, "citizen": settings.get("usCitizen") is True}
 
 
 def is_us(locations):
@@ -1317,7 +1357,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
                                   "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})
             drop("Bachelor's only" if set(degrees) <= {"Bachelor's", "Associate"} else "PhD/MBA only" if set(degrees) <= {"PhD", "MBA"} else "Degree level not yours")
             continue
-        if it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I):
+        if not flt["citizen"] and (it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I)):
             drop("Citizenship or clearance required")
             continue
         if infer_track(it.get("title", ""), it.get("category", "")) == "Other":
@@ -1381,7 +1421,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         if ana and ana.get("read"):
             read += 1
-            if ana.get("citizen") or ana.get("clearance"):
+            if not flt["citizen"] and (ana.get("citizen") or ana.get("clearance")):
                 drop("Citizenship or clearance required")
                 continue
         rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")))

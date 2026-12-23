@@ -3452,3 +3452,26 @@ dialog.modal:has(.gloss){width:min(560px,calc(100vw - 32px))}
 .cscore.blocked{color:var(--bad)}
 .cscore .cs-x{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;font-size:12px}
 .cscore.blocked small{color:var(--bad)}
+
+/* ---------- 1.6 ---------- */
+/* The four questions, across the foot of the verdict. Lines, not boxes; color only where an answer needs you. */
+.gates{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.gate{display:flex;flex-direction:column;gap:2px;padding:0 16px;border-left:1px solid var(--line)}
+.gate:first-child{border-left:0;padding-left:0}
+.g-q{font-size:var(--t-callout);color:var(--muted)}
+.g-a{display:flex;align-items:center;gap:6px;font-size:var(--t-headline);font-weight:600;color:var(--ink)}
+.g-a i{display:inline-flex;color:var(--muted)}
+.gate.ok .g-a i{color:var(--good)}
+.gate.warn .g-a,.gate.warn .g-a i{color:var(--warn)}
+.gate.bad .g-a,.gate.bad .g-a i{color:var(--bad)}
+.gate.na .g-a{font-weight:400;color:var(--muted)}
+@media (max-width:760px){.gates{grid-template-columns:1fr 1fr;row-gap:12px}.gate:nth-child(3){border-left:0;padding-left:0}}
+.rq-n{color:var(--ink);font-weight:600}
+/* What the two rings mean, once, where they are first compared. */
+.ring-key{flex:none;height:24px;display:inline-flex;align-items:center;gap:6px;margin-right:4px;font-size:var(--t-callout);color:var(--muted);white-space:nowrap}
+.ring-key i{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--accent);box-sizing:border-box}
+.ring-key i.est{border:1.5px dashed var(--muted);margin-left:8px}
+@container (max-width:760px){.ring-key{display:none}}
+/* Needs attention holds sentences, so it gets the width, and two lines before anything is cut. */
+@media (min-width:1101px){.dash.v2{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+.todo .what span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}

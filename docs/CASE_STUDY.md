@@ -28,7 +28,7 @@ v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a d
 ## 3. Key decisions and trade-offs
 
 ### Rules rank, the model reads
-- **Decision.** The listing priority is a fixed, weighted formula that I chose and can explain: first role fit 30, skill overlap 25, sponsorship evidence 20, recency 15, degree 5, location 5; since Dec 2026 skill overlap 35, recency 25, role fit 20, location 10, sponsorship 10, because the feed's own filters made role fit and degree nearly constant (degree level became a filter). Claude is used only to turn one posting into structured data (requirements, keywords, eligibility rules with quotes) and to draft text.
+- **Decision.** The listing priority is a fixed, weighted formula that I chose and can explain: first role fit 30, skill overlap 25, sponsorship evidence 20, recency 15, degree 5, location 5; since Dec 2026 skill overlap 35, recency 25, role fit 20, location 10, sponsorship 10, because the feed's own filters made role fit and degree nearly constant (degree level became a filter). Claude is used only to turn one posting into structured data, without being told who is applying, (requirements, keywords, eligibility rules with quotes) and to draft text.
 - **Why.** A ranking must be repeatable and free to recompute for 100+ postings every two hours. Reading messy job descriptions is where a model is genuinely better than regular expressions.
 - **Trade-off.** The formula cannot "understand" a posting; it relies on detected skills and wording. That is why the per-job page re-reads the posting with Claude on demand.
 
@@ -41,6 +41,11 @@ v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a d
 - **Decision.** The resume writer only receives facts I have confirmed in my Profile. Every bullet cites the fact IDs it came from, and the app flags numbers, tools or "led" claims that the cited facts do not contain. Unconfirmed points are never sent.
 - **Why.** The most expensive resume mistake is a claim you cannot defend in an interview.
 - **Trade-off.** Tailored resumes are more conservative than what an unconstrained model would write. Missing facts come back as questions ("Do you have row counts for that SQL work?") instead of invented numbers.
+
+### Checking the rules against my own data
+- **What I found (Dec 23, 2026).** I compared the free wording rules with Claude's reading of the 105 postings I had analyzed. The rules had found 8 of the 15 that will not sponsor and none of the 2 limited to U.S. persons or cleared candidates. Two of the misses were worse than misses: "without requiring immigration sponsorship ... includes holders of OPT, CPT" was tagged *CPT/OPT friendly*, because the rule saw the letters and not the exclusion.
+- **Decision.** Rewrite the pattern from the wordings employers really use, keep one copy shared by the server, the page and the extension (a test compares them), and store each wording as a labelled test. The new rules agree on all 17 and block none of the other 88.
+- **Limit.** I wrote the rules after seeing these misses, so this is a regression set. New postings will bring new wordings.
 
 ### Sponsorship evidence from public data
 - **Decision.** Two employer-level signals: USCIS H-1B approvals (FY2023, the last year USCIS published an employer file) and Department of Labor LCA filings in computer and math occupations over the last 12 months. The listing uses the stronger of the two; the posting's own "no sponsorship" wording overrides both.
@@ -71,7 +76,7 @@ E-Verify, H-1B cap and the after-the-internship rating stayed, folded into one *
 - 18,223 listings in the feed narrowed to 105 that fit my Profile, refreshed every 2 hours.
 - 99 applications tracked in one place (22 migrated from Notion), 66 of them sent.
 - Each tailored resume is one page, cites its sources, passes the ATS check, and the version sent is kept for interview prep.
-- About 17,500 lines of Python, JavaScript and CSS; 240+ automated tests (unit, regression, Python–JavaScript parity, Playwright end-to-end) run in GitHub Actions without secrets.
+- About 17,500 lines of Python, JavaScript and CSS; 270+ automated tests (unit, regression, Python–JavaScript parity, Playwright end-to-end) run in GitHub Actions without secrets.
 
 ## 6. How it was built
 

@@ -219,6 +219,8 @@ def with_profile_filters(user):
     if pref.get("regions") and not settings.get("regions"):
         settings["regions"] = list(pref["regions"])
     deg = {"Bachelor": "Bachelor's", "Master": "Master's", "PhD": "PhD", "MBA": "MBA"}
+    if pref.get("usCitizen") is True:
+        settings["usCitizen"] = True  # citizenship-only roles are open to you, so they stay in the list
     if pref.get("degreePursuing") and not settings.get("degreeLevels"):
         # Only the degree you are pursuing: an internship for Bachelor's students only is not open to a Master's
         # student, even one who holds a Bachelor's. Listings that name no degree stay.

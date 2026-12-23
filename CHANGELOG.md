@@ -2,6 +2,29 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.6 · Four questions, and checks that hold up (Dec 23, 2026)
+
+**The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
+
+**Privacy.**
+- Fix: past cover letters were sent to Claude as style samples with the name, email, phone and links in their header. All of that is removed first, and a test checks every prompt.
+- The Chrome extension no longer sends an unclear page to Claude on its own. *Read with Claude* is a button; automatic reading is a setting, off by default. **If you use the extension, reload it.**
+- The posting analysis no longer describes the candidate. It was written for an F-1 master's student, so its pay and red flags could be wrong for anyone else.
+
+**Checks.**
+- Work-authorization wording: the free rules missed 9 of 17 postings closed to an F-1 student in my own data, and tagged two of them *CPT/OPT friendly*. All 17 are found now. One pattern is shared by the server, the page and the extension.
+- Fix: the listing preview showed "Sponsorship: Not stated" for every analyzed posting, including citizens-only ones. It now shows what the analysis found.
+- Resume bullets: numbers used for something else, reversed results, unknown tools, inflated verbs and invented scale are flagged.
+- "Resume score" is now "Resume check", and says how many required skills are on the page.
+- Fit is capped at 50 when fewer than 40% of three or more required skills are yours.
+- Fix: a housing stipend, sign-on bonus or relocation amount was averaged into the hourly pay.
+
+**Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
+
+**Pages.** Needs attention shows two lines before cutting text; New listings explains its two rings; Insights shows "2 of 5" instead of a percentage until a step has 10 applications, and no longer gives advice its numbers do not support. The accessibility scan now covers Documents (it had been scanning the Dashboard twice).
+
+**Cover letters.** The rules ask for 2–3 requirements answered in detail instead of 4–5 touched, and the first paragraph may open with the company.
+
 ## 1.5 · Pay you can compare, Settings you can find (Dec 18, 2026)
 
 **Pay, per hour everywhere.** Every posting's pay is converted to one hourly figure (2,080 work hours a year), wherever it shows: Listings, Applications (table and cards), the Dashboard's offers, Job facts and Insights. Hover a figure for the posting's own words.

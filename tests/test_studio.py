@@ -377,7 +377,9 @@ class StudioTest(unittest.TestCase):
                                  {"text": "The Bloom Filter Memory work was negative. " + "I ran it again " * 8 + "."},
                                  {"text": "I can start in May 2027. Thank you for your time."}]}
         per, whole = ai.letter_style_issues(letter, posting, prof, "https://jobs.forwardnetworks.com/role/1")
-        self.assertTrue(any(x.startswith("First sentence") for x in per[0]))
+        self.assertFalse(any(x.startswith("First sentence") for x in per[0]))  # the opening paragraph may start with the company
+        moved, _ = ai.letter_style_issues(dict(letter, paragraphs=[{"text": "I am a student."}, letter["paragraphs"][0]]), posting, prof, "")
+        self.assertTrue(any(x.startswith("First sentence") for x in moved[1]))
         self.assertTrue(any(x.startswith("Copied from the posting") for x in per[0]))
         self.assertTrue(any(x.startswith("Maxim") for x in per[1]))
         self.assertTrue(any("not “Bloom Filter Memory”" in x for x in per[2]))

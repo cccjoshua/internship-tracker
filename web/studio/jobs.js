@@ -239,12 +239,12 @@ function letterCtx() {
   if (url && posting) { try { const u = new URL(url); urlBad = [...new Set((u.hostname + ' ' + u.pathname).toLowerCase().match(/[a-z0-9]{5,}/g) || [])].filter((t) => !pw.has(t) && !/^\d+$/.test(t) && !L_URL_SKIP.has(t)); } catch (e) { /* not a URL */ } }
   return (L_CTX = { sig, grams: posting ? lGrams(lWords(posting), L_COPY) : new Set(), names, urlBad, co: company.split(/\s+/)[0] || '' });
 }
-function letterStyle(p) {
+function letterStyle(p, first) {
   const txt = typeof p === 'string' ? p : (p && p.text) || ''; if (!txt.trim()) return [];
   const c = letterCtx(), sents = SENT(txt), out = [];
   const s0 = sents[0] || '';
   const startsCo = c.co.length > 1 && new RegExp('^' + reEsc(c.co) + '\\b', 'i').test(s0);
-  if (s0 && (startsCo || L_OPEN_BAD.test(s0) || !L_OPEN_OK.test(s0)) && !c.names.some(([ln]) => s0.startsWith(ln))) out.push('First sentence: make “I” or your project the subject');
+  if (s0 && !(first && startsCo) && (startsCo || L_OPEN_BAD.test(s0) || !L_OPEN_OK.test(s0)) && !c.names.some(([ln]) => s0.startsWith(ln))) out.push('First sentence: make “I” or your project the subject');
   for (const x of sents) {
     const w = x.split(/\s+/).filter(Boolean).length;
     if (w > 30) out.push(`${w}-word sentence: split it (“${x.split(/\s+/).slice(0, 6).join(' ')}…”)`);

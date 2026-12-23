@@ -68,9 +68,9 @@ R.insights = () => {
   st.forEach(([l, v], i) => { if (!i) return; const pr = st[i - 1][1]; if (pr >= 3) { const r = v / pr; if (!worst || r < worst.r) worst = { r, a: st[i - 1][0], b: l, from: pr, on: v }; } });
   /* One sentence from the user's own numbers, then the one thing that helps most at that step. */
   const advice = (w) => { if (!w) return ''; const k = `${w.from - w.on} of ${w.from}`;
-    return w.a === 'Sent' ? `${k} applications have not moved past the resume screen yet. Matching the posting’s required skills and applying in the first week help most here.`
-      : w.a === 'Assessment' ? `${k} assessments did not lead to an interview. Timed practice for your tracks helps most here.`
-      : `${k} interviews did not lead to an offer. A mock interview for your track helps most here.`; };
+    return w.a === 'Sent' ? `${k} applications have not moved past the resume screen yet. Open one below and compare its required skills with the resume you sent.`
+      : w.a === 'Assessment' ? `${k} assessments did not lead to an interview. Note what was asked while you remember it.`
+      : `${k} interviews did not lead to an offer. Add a debrief to each one while it is fresh.`; };
 
   /* 1. Summary: four numbers that add up to the applications sent, and one line on what to do. */
   const cell = (o, n, l, sub) => `<div role="listitem" class="sm-c"><span class="sm-k"><i style="background:${col[o] || 'var(--st-applied)'}" aria-hidden="true"></i>${l}</span><b class="mono">${n}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -112,10 +112,10 @@ R.insights = () => {
   /* 3. Where applications stop: count and the share of the stage before, one number each. */
   const frows = st.map(([l, v, bg], i) => {
     const pr = i ? st[i - 1][1] : null, r = i && pr ? v / pr : null;
-    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${bg}"></span>` : ''}</div><span class="num"><b>${v}</b>${i ? ` · ${r === null ? '—' : pct0(r)}` : ''}</span></div>`;
+    return `<div class="frow${v ? '' : ' zero'}"><span>${l}</span><div class="fbar" aria-hidden="true">${v ? `<span style="width:${Math.max(3, c.n ? v / c.n * 100 : 0)}%;background:${bg}"></span>` : ''}</div><span class="num"><b>${v}</b>${i ? (r === null ? ' · —' : pr < RATE_MIN_N ? ` of ${pr}` : ` · ${pct0(r)}`) : ''}</span></div>`;
   }).join('');
   const funnel = c.n && st.slice(1).some(([, v]) => v) ? `<section class="panel"><h2>Where applications stop <small>each step as a share of the step before</small></h2>
-    <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${pct0(1 - worst.r)} do not move on${c.early && worst.a === 'Sent' ? `, with ${c.early} still waiting` : ''}.</p>` : ''}</section>` : '';
+    <div class="funnel ins-funnel">${frows}</div>${worst && worst.r < 1 ? `<p class="ins-call"><b>Biggest drop: ${esc(worst.a)} → ${esc(worst.b)}</b> · ${worst.from < RATE_MIN_N ? `${worst.from - worst.on} of ${worst.from}` : pct0(1 - worst.r)} did not move on${c.early && worst.a === 'Sent' ? `, with ${c.early} still waiting` : ''}.</p>` : ''}</section>` : '';
 
   /* 4. Pay: what the sent applications pay, per hour, from the pay you entered or the posting. A range counts at its
      middle. Pay bands come first; a higher- vs lower-pay comparison appears only once enough of them have a result. */
