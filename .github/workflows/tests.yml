@@ -55,8 +55,11 @@ jobs:
       - name: Browser end-to-end flow
         run: SKIP_EXTENSION=1 tests/e2e/run.sh
       - name: Accessibility (axe-core, WCAG 2.2 AA)
+        if: success() || failure()
         run: npm run test:a11y
       - name: Nothing cut off
+        if: success() || failure()
         run: npm run test:overflow
       - name: Links, console errors and addresses
+        if: success() || failure()
         run: npm run test:links

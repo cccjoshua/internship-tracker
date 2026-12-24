@@ -14,7 +14,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   global.__page = p;
-  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const errors = []; p.on('pageerror', (e) => errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
   p.on('response', async (r) => { if (r.status() >= 500) console.log('HTTP', r.status(), r.url(), (await r.text().catch(() => '')).slice(0, 200)); });
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   assert.ok(await p.locator('#stubBanner').isVisible(), 'stub banner is shown');
@@ -485,7 +485,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.setViewportSize({ width: 1280, height: 800 });
   step('applications: with the preview open the list fits beside it (1280, 1440, 1600px), no sideways scroll');
 
-  assert.deepEqual(errors, [], 'no page errors');
+  errors.forEach((x) => console.log('PAGE ERROR ' + x)); assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');
 })().catch(async (e) => {

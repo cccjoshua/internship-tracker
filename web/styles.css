@@ -3909,3 +3909,4 @@ ul.ag-l button,ul.ag-l a{appearance:none;border:0;background:none;font:inherit;c
   :root:not([data-theme="light"]) :is(.ins-seg,.ans-t,.rs-seg,.segctl,.stagef) :is([aria-pressed="true"],[aria-selected="true"],[aria-current]){background:#3D566A;box-shadow:none}
 }
 body:has(#stubBanner){height:auto;min-height:100%} /* else the banner stops sticking after one screen */
+@media (max-width:480px){.cl-co .sub{white-space:normal;overflow:visible}}
