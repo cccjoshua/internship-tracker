@@ -37,6 +37,7 @@ const W = 1280, H = 800;
   if (await tailor.count()) {
     await tailor.click(); await hold(800);
     await p.locator('#tlForm button[type="submit"]').click();
+    { const o = p.locator('[data-rsopen="all"]'); await o.waitFor({ timeout: 15000 }); await o.click(); }
     await p.locator('[data-rs$=".text"]').first().waitFor({ timeout: 15000 });
     await hold(3500);                                                         // the editor and the exact export
   }
