@@ -68,7 +68,7 @@ function applyPanel(J, st, appliedOn) {
     ['Explain your work authorization', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`],
     ['Sponsorship for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
     ['Authorized to work until', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : '']] : [['Explain your work authorization', pr.authStatement]]).filter((r) => r[1]);
-  const school = [['Graduation', ymLong(pr.graduation)], ['Available from', (p.coverLetter || {}).availability || pr.availability]].filter((r) => r[1]);
+  const school = [['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability]].filter((r) => r[1]);
   const contact = [['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter((r) => r[1]);
   const answers = [...authShort, ...authLong, ...school, ...contact];
   const sv = submittedOf(st.resume);
@@ -76,32 +76,36 @@ function applyPanel(J, st, appliedOn) {
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
     ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume check ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
     ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one if the posting asks.', [], 'lt', 'letter', 'Write one')}</section>`;
-  const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
-  /* One line per answer: question, answer (with a quiet note that is not copied), copy. Long answers wrap under the question. */
-  const qaRow = ([k, v, note]) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}${note ? ` <small>${esc(note)}</small>` : ''}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
+  /* Three short lists instead of one long one: a form asks for these at different steps. Pressing an answer copies it. */
   const exp = experienceAnswers(J);
-  const qa = `<section class="panel"><h2>Answers for the application form <small>from your Profile · copy and paste</small></h2>
-    ${answers.length ? [['Work authorization', authShort, true], ['Longer answers for text boxes', authLong, false], ['Graduation and availability', school, false], ['Contact and links', contact, false]]
-      .filter((g) => g[1].length).map(([t, rows, op]) => `<details class="qa-g"${op ? ' open' : ''}><summary>${t} <span class="cnt">${rows.length}</span></summary><div class="qa2">${rows.map(qaRow).join('')}</div></details>`).join('')
-      : '<p class="empty">Add your contact details and work authorization answer in your Profile.</p>'}
-    ${pr.authStatement ? '' : '<p class="sub">Tip: write how you answer work-authorization questions in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button> so it is here every time.</p>'}
-    <h3 class="qa-h">Professional experience <small>${esc(exp.from)}</small></h3>
-    ${exp.items.length ? exp.items.map((x) => `<div class="qa-exp"><div class="qa-exp-h"><b>${esc(x.head)}</b><button class="btn sm" type="button" data-jcopy="${esc(x.all)}" aria-label="Copy the whole entry">Copy all</button></div>
-      <dl class="qa">${[['Company', x.company], ['Job title', x.title], ['Location', x.location], ['Start', x.start], ['End', x.end]].filter(([, v]) => v).map(([k, v]) => copyRow(k, v)).join('')}${x.desc ? copyRow('Description', x.desc, true) : ''}</dl></div>`).join('')
-      : `<p class="empty">${ST.model ? 'This resume has no Professional Experience entries.' : 'Build the resume first: this section copies its latest Professional Experience.'}</p>`}</section>`;
+  const about = [...contact, ...school];
+  const tabs = [['auth', 'Visa'], ['exp', 'Experience'], ['about', 'About you']], on = tabs.some(([k]) => k === ST.ansTab) ? ST.ansTab : 'auth';
+  const body = on === 'auth' ? (answers.length ? `<div class="ans-l">${authShort.map((r) => ansRow(...r)).join('')}</div>${authLong.length ? `<h3>For a text box</h3><div class="ans-l">${authLong.map((r) => ansRow(...r)).join('')}</div>` : ''}
+      ${pr.authStatement ? '' : '<p class="sub">Write your own wording once in <button type="button" class="linkbtn" data-goto="fld:preferences.authStatement">Profile › What I am looking for</button>.</p>'}` : '<p class="empty">Add your work authorization in your Profile.</p>')
+    : on === 'about' ? (about.length ? `<div class="ans-l">${about.map((r) => ansRow(...r)).join('')}</div>` : '<p class="empty">Add your contact details in your Profile.</p>')
+      : exp.items.length ? exp.items.map((x) => `<div class="ans-h"><h3>${esc(x.head)}</h3><button class="btn sm" type="button" data-jcopy="${esc(x.all)}" aria-label="Copy all of ${esc(x.head)}">Copy all</button></div>
+        <div class="ans-l">${[['Company', x.company], ['Job title', x.title], ['Location', x.location], ['Start', x.start], ['End', x.end], ['Description', x.desc]].filter(([, v]) => v).map((r) => ansRow(...r)).join('')}</div>`).join('') + `<p class="sub">${esc(exp.from)}</p>`
+        : `<p class="empty">${ST.model ? 'This resume has no Professional Experience entries.' : 'Build the resume first: its Professional Experience appears here.'}</p>`;
+  const qa = `<section class="panel ans"><h2>Form answers <small>press one to copy it</small></h2>
+    <div class="rs-seg ans-t" role="tablist" aria-label="Form answers">${tabs.map(([k, t]) => `<button type="button" role="tab" id="ans-${k}" aria-selected="${k === on}" aria-controls="ansBody" tabindex="${k === on ? 0 : -1}" data-anstab="${k}">${t}</button>`).join('')}</div>
+    <div id="ansBody" role="tabpanel" aria-labelledby="ans-${on}">${body}</div></section>`;
   const submit = appliedOn
     ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Apply on the company’s site, then mark it here.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
   return `<div class="apply"><div class="apply-main">${appliedOn ? kit + contactStep(J, appliedOn) : contactStep(J, appliedOn) + kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
+/* One answer: question, answer (with a quiet note that is not copied). The whole row copies; the button is there for the
+   keyboard and says what happened. Long answers go under their question. */
+const COPY_IC = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.8"/><path d="M10.5 3.2A1.7 1.7 0 009 2.5H4.2A1.7 1.7 0 002.5 4.2V9a1.7 1.7 0 00.7 1.5"/></svg>';
+const ansRow = (k, v, note) => `<div class="ans-r${k.length + v.length > 52 || /\n/.test(v) ? ' long' : ''}" data-ans><span class="ans-k">${esc(k)}</span><span class="ans-v">${esc(v)}${note ? ` <small>${esc(note)}</small>` : ''}</span><button class="ans-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}" title="Copy">${COPY_IC}</button></div>`;
 /* The latest resume's Professional Experience, ready for application forms: structured fields from the Profile
    entry it was written from, and the bullets exactly as they are on the current page. */
 function experienceAnswers(J) {
   const m = ST.model, out = { items: [], from: '' };
   if (!m) return out;
   const doc = (JOBS.get(J.key) || {}).resume;
-  out.from = `from the latest resume${doc && doc.updatedAt ? ' (' + new Date(doc.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ')' : ''} · copy each field, or the whole entry`;
+  out.from = `From your latest resume${doc && doc.updatedAt ? ', ' + new Date(doc.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}`;
   const sec = m.sections.find((s) => s.key === 'experience' && !s.hidden);
   for (const e of (sec && sec.entries) || []) {
     if (e.hidden) continue;
@@ -364,12 +368,12 @@ const perHrPlain = (v) => { const c = v >= 100 ? Math.round(v) : Math.round(v * 
 function payPanel(J) {
   const g = payFor(J); if (!g) return '';
   const A = g.adv, id = esc(encodeURIComponent(J.id));
-  const qaRow = ({ k, v }) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
+  const qaRow = ({ k, v }) => ansRow(k, v);
   const srcLine = g.asWritten ? `<p class="pay-line pay-asis"><span>As written: “${esc(g.asWritten)}” <span class="sub">${g.analyzedAt ? 'read ' + esc(I.fmt(String(g.analyzedAt).slice(0, 10))) : ''}${g.fromApp ? 'typed in the application' : ''}</span></span></p>` : '';
   const head = `<div class="pay-h"><h2 id="payH">Expected salary <small>for the form’s pay question</small></h2></div>`;
   /* No pay in the posting: one row to copy, not a card of its own. */
   if (A.basis === 'none') return `<section class="panel pay-panel pay-none" aria-labelledby="payH"><div class="pay-h"><h2 id="payH">Expected salary <small>the posting states no pay${g.analyzed ? '' : ` · <a class="linkbtn" href="#job/${id}">Analyze it ›</a>`}</small></h2></div>
-    <div class="qa2">${A.answers.map(qaRow).join('')}</div></section>`;
+    <div class="ans-l">${A.answers.map(qaRow).join('')}</div></section>`;
   const mine = J.app && J.app.expectedPay;
   return `<section class="panel pay-panel" aria-labelledby="payH">${head}
     <div class="pay-head">
@@ -378,7 +382,7 @@ function payPanel(J) {
     </div>
     ${payCompare(J, A)}
     <div class="pay-lines">${srcLine}</div>
-    <div class="qa2">${A.answers.map(qaRow).join('')}</div>
+    <div class="ans-l">${A.answers.map(qaRow).join('')}</div>
     ${A.notes.length ? `<ul class="pay-why">${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>` : ''}
     ${J.app ? `<div class="pay-rec">${mine ? `<span class="sub">You gave <b>${esc(mine)}</b></span><span class="grow"></span>${mine === A.askText ? '' : `<button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)} instead</button>`}`
       : `<span class="sub">Record what you write in the form.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}

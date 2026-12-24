@@ -21,6 +21,7 @@ LOCK = threading.Lock()
 PATH = ""
 ALLOW = ""  # data/extensions.json: the Chrome extensions you allowed, by ID
 ASKING = {}  # extension ID -> when it last asked; memory only
+LOOK = {"v": "system"}  # the tracker page's appearance (light, dark, system), so the extension matches it; memory only
 FIELDS = ("company", "role", "location", "url", "posted", "deadline", "source", "track", "status", "notes", "pay", "workMode")
 TRACKING = re.compile(r"^(utm_|trk|tracking|ref|refid|src|source|gh_src|lever-|ccuid|cmp|campaign|fbclid|gclid|mc_|_hs|si$|position$|pagenum$|from$)", re.I)
 
@@ -349,7 +350,8 @@ STAGES = ("applied", "oa", "interview", "offer", "rejected")
 
 
 def stage(body, state):
-    """Queue a confirmed stage change for the open tracker page (with Undo there). The email itself is not kept."""
+    """Queue a stage change for the open tracker page (with Undo there). auto: applied from an email that left no doubt
+    (mailread's "sure"), otherwise you pressed the button. The email itself is not kept."""
     st, d, due = str(body.get("stage") or ""), _date(body.get("date")), _date(body.get("due"))
     if st not in STAGES:
         raise ValueError("Choose what the email says.")
@@ -357,10 +359,28 @@ def stage(body, state):
     if not a:
         raise ValueError("Choose the application this email is about.")
     c = {"id": secrets.token_hex(6), "kind": "stage", "appId": a["id"], "company": a.get("company"), "role": a.get("role"), "stage": st,
-         "date": min(d or dt.date.today().isoformat(), dt.date.today().isoformat()), "due": due if st == "oa" else "",
+         "date": min(d or dt.date.today().isoformat(), dt.date.today().isoformat()), "due": due if st == "oa" else "", "auto": bool(body.get("auto")),
          "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
     with LOCK:
         d = _read()
         d["pending"] = [x for x in d["pending"] if not (x.get("kind") == "stage" and x.get("appId") == a["id"])] + [c]
         _write(d)
     return c
+
+
+def unstage(body, state):
+    """Undo from the extension. A change the page has not picked up yet is dropped; otherwise the page takes it back,
+    and only while it is still that application's latest step."""
+    st, d, i = str(body.get("stage") or ""), _date(body.get("date")), str(body.get("id") or "")
+    a = next((x for x in (state or {}).get("apps") or [] if x.get("id") == body.get("appId")), None)
+    if st not in STAGES or not a or not i:
+        raise ValueError("Nothing to undo.")
+    with LOCK:
+        q = _read()
+        left = [x for x in q["pending"] if x.get("id") != i]
+        if len(left) == len(q["pending"]):
+            left.append({"id": secrets.token_hex(6), "kind": "unstage", "appId": a["id"], "company": a.get("company"), "role": a.get("role"),
+                         "stage": st, "date": d, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        q["pending"] = left
+        _write(q)
+    return {"appId": a["id"]}

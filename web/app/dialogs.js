@@ -421,7 +421,7 @@ function askExtension(id) {
   };
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Allow this Chrome extension?</h2>
     <p>An extension with an ID ending in <b class="mono">${esc(id.slice(-6))}</b> wants to add jobs and update applications.</p>
-    <p class="sub">Allow it only if you just pressed the Tracker Clipper’s button and it shows the same ending. Other extensions are never answered.</p>
+    <p class="sub">Allow it only if you just pressed the Internship Tracker button in Chrome and it shows the same ending. Other extensions are never answered.</p>
     <div class="mfoot"><span class="spacer"></span><button class="btn ghost" type="button" id="exNo">Don’t allow</button><button class="btn primary" type="button" id="exOk">Allow</button></div></div>`);
   $('#exOk').addEventListener('click', () => answer(true)); $('#exNo').addEventListener('click', () => answer(false));
 }

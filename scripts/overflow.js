@@ -1,11 +1,11 @@
 /* Nothing is cut, and nothing sticks out: every page, menu and dialog at five window widths, on data with long names.
      node scripts/overflow.js [baseURL]    exit 1 when text is clipped, leaves its card, or the page scrolls sideways.
    A line that ends in "…" is allowed only when the whole text is one hover away (title) or opens on click. */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const BASE = process.argv[2] || 'http://127.0.0.1:8767';
 const VIEWS = ['dashboard', 'insights', 'inbox', 'board', 'table', 'contacts', 'profile', 'docs', ...['search', 'goals', 'calendar', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health'].map((x) => 'settings/' + x),
-  'job/sx-demo1/analyze', 'job/sx-demo1/resume', 'job/sx-demo1/letter', 'job/sx-demo1/apply', 'job/sx-demo6/analyze'];
-const WIDTHS = [390, 820, 1100, 1440, 2200];
+  ...(process.env.JOBS ? process.env.JOBS.split(',').flatMap((x) => ['analyze', 'resume', 'letter', 'apply'].map((y) => `job/${x}/${y}`)) : ['job/sx-demo1/analyze', 'job/sx-demo1/resume', 'job/sx-demo1/letter', 'job/sx-demo1/apply', 'job/sx-demo6/analyze'])];
+const WIDTHS = [320, 390, 820, 1100, 1440, 2200]; // 320: what WCAG 1.4.10 asks for, and a laptop at 400% zoom
 const check = () => {
   const out = [], seen = new Set(), say = (why, e) => { const s = `${why}: "${(e.innerText || e.textContent).trim().replace(/\s+/g, ' ').slice(0, 60)}" <${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).split(' ').slice(0, 2).join('.')}>`; if (!seen.has(s)) { seen.add(s); out.push(s); } };
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page scrolls sideways');
@@ -30,7 +30,7 @@ const check = () => {
   return out;
 };
 (async () => {
-  const browser = await chromium.launch(); const bad = new Map(); let n = 0;
+  const browser = await engine.launch(); const bad = new Map(); let n = 0;
   const run = async (page, where) => { n++; for (const x of await page.evaluate(check)) { const k = `${where.replace(/ @\d+/, '')}  ${x}`; bad.set(k, [...(bad.get(k) || []), where.match(/@(\d+)/)[1]]); } };
   for (const w of WIDTHS) {
     const page = await browser.newPage({ viewport: { width: w, height: 1000 } });

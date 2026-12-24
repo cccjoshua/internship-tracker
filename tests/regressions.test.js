@@ -276,3 +276,14 @@ test('key requirements: a course on the page is on the page', () => {
   const R = C.requirementMap(m, { analysis: { requiredSkills: ['Data structures', 'APIs', 'Rust'], preferredSkills: [], keywords: [] }, skills: null });
   assert.deepEqual(R.rows.map((r) => r.status), ['course', 'listed', 'gap']);
 });
+
+test('outcome colors: each at least 3:1 on its surface, and closed outcomes told apart, light and dark', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../web/styles.css'), 'utf8');
+  const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const all = (v) => [...css.matchAll(new RegExp(`${v}:(#[0-9A-Fa-f]{6})`, 'g'))].map((m) => m[1]), rej = all('--ch-rej'), none = all('--ch-none');
+  assert.ok(rej.length >= 2 && rej.length === none.length);
+  rej.forEach((r, i) => { const surface = lum(r) < 0.2 ? '#FFFFFF' : '#1C2D3B';
+    for (const c of [r, none[i]]) assert.ok(ratio(c, surface) >= 3, `${c} on ${surface}: ${ratio(c, surface).toFixed(2)}`);
+    assert.ok(ratio(r, none[i]) >= 3, `${r} and ${none[i]}: ${ratio(r, none[i]).toFixed(2)}`); });
+});

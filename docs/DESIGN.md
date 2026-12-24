@@ -278,6 +278,28 @@ beside a word that says the same thing.
 
 Grouped by the question the user has: where listings come from (Listings feed), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
 
+## Form answers
+
+- Three short lists (Visa, Experience, About you) instead of one long one, because a form asks for them at different steps.
+- A row is question, answer, copy. The whole row copies, and the row says *Copied*; the word is not repeated on each line.
+- A long answer goes under its question. No fold inside a fold.
+
+## The extension
+
+- It shows one thing: the job here, what this email means, or that there is nothing to do. One filled button. Details and
+  settings are one press away, and the details open by themselves only when something needed is missing.
+- Same blue as the app, one step lighter, on the pale sky of the icon. It follows the tracker's appearance, not the
+  Mac's, so the two match side by side.
+- Facts are a grouped list, label left and value right, as in System Settings. Only facts it found are listed, plus work
+  authorization, which is worth a line even when it is "Not stated".
+- The card in a page sits top right, away from chat boxes and compose windows. A note leaves by itself; a question stays.
+- It acts alone only when nothing is left to judge, and then with Undo. Otherwise it asks.
+
+## Segmented controls and outcome colors
+
+- One look everywhere: 8 px track, 6 px selected part, and the selected part lighter than the track, in dark too.
+- Rejected and No reply are at least 3:1 on the panel and about 3:1 from each other (`tests/regressions.test.js`).
+
 ## Writing
 
 - Say what a number is and what it covers, in the caption, once.
@@ -297,7 +319,7 @@ Grouped by the question the user has: where listings come from (Listings feed), 
 - WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast), plus 2.5.8
   (targets) and 2.4.11 (the sticky toolbar and top bar never cover the focused control: the page keeps scroll padding
   under them).
-- Layouts are checked at 1440, 1280, 1024, 768, 390 and 320 px in light and dark: no sideways scrolling, no clipped
+- Layouts are checked at 2200, 1440, 1100, 820, 390 and 320 px in light and dark: no sideways scrolling, no clipped
   text or buttons.
 
 The history of how the design got here is in [release-notes-2026.md](release-notes-2026.md).

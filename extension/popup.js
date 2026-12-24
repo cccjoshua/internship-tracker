@@ -1,352 +1,309 @@
+/* The popup shows one thing: the job on this page, what the open email means, or that there is nothing to do here.
+   Details and settings stay one press away. */
 import { extractJob } from './extract.js';
 import { MAIL_HOST, readEmail } from './email.js';
+import { DEF_BASE, JOB_SITES, MAIL_SITES, MAIL_STAGES, STAGE, authShort, call, clipBody, day, isList, isOffline, visaShort } from './clip.js';
 
 const $ = (s) => document.querySelector(s);
-const FROM = { 'page data': 'from page data', page: 'from page', title: 'from title', heading: 'from heading', 'site name': 'from site name', address: 'from address',
-  'posting text': 'from posting text', 'job card': 'from the job card', 'claude': 'read by Claude', 'page label': 'from page', 'weak heading': 'best guess', 'embedded board': 'from the embedded board', 'page address': 'from address', 'listing expiry': 'listing expiry · check it', 'largest text block': 'best guess', 'your selection': 'your selection' };
-const S = { base: 'http://127.0.0.1:8765', job: null, online: false, claude: false, match: null, url: '', trackTouched: false, edited: new Set(), autoRead: false };
-
+const val = (id) => $('#' + id).value.trim();
+const text = (id, t) => { $('#' + id).textContent = t; };
+const show = (id, on = true) => { $('#' + id).hidden = !on; };
+const el = (tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t) e.textContent = t; return e; };
+const S = { base: DEF_BASE, job: { from: {} }, online: false, claude: false, match: null, check: {}, url: '', edited: new Set(), status: 'saved', analyze: true, autoRead: false, view: '' };
 const store = {
   get: (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } }),
   set: (k, v) => { try { chrome.storage.sync.set({ [k]: v }); } catch (_) { /* ignore */ } },
 };
-async function api(path, body) {
-  const r = await fetch(S.base + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' }, body: JSON.stringify(body) } : { cache: 'no-store' });
-  let j = null; try { j = await r.json(); } catch (_) { /* not JSON */ }
-  if (!r.ok && r.status !== 409) throw new Error((j && j.error) || `Tracker answered ${r.status}`);
-  return Object.assign({ status: r.status }, j);
-}
-function setConn(state, text) { const c = $('#conn'); c.className = 'conn ' + state; c.querySelector('span').textContent = text; }
-function showErr(t) { const e = $('#err'); e.textContent = t || ''; e.hidden = !t; }
-const val = (id) => $('#' + id).value.trim();
-const fmt = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
+const api = (path, body) => call(S.base, path, body);
+const NET = 'The tracker did not answer. Is it running?';
+const FIELDS = ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'jobId', 'description'];
 
-function fill(job) {
-  for (const k of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'description', 'jobId']) $('#' + k).value = job[k] || '';
-  $('#url').value = S.url || job.url || '';
-  signals(job);
-  if (['Remote', 'Hybrid', 'On-site'].includes(job.workMode)) $('#workMode').value = job.workMode;
-  job.from = job.from || {};
-  relabel();
-  $('#descBox').open = !job.description; // nothing found: show the box so it can be pasted
-  descSummary();
-}
-/* Chips for what decides "apply or skip" before saving. Mirrors the tracker: CPT/OPT counts as U.S. work authorization. */
-function signals(job) {
-  const g = (job && job.signals) || {}, box = $('#signals'), chips = [];
-  if (g.auth) chips.push(g.auth[1] === 'Not stated' ? ['', 'Work authorization not stated'] : [g.auth[0], g.auth[1]]);
-  if (g.term) chips.push(['', g.term]);
-  if (g.degree) chips.push(['', g.degree]);
-  if (g.notIntern) chips.push(['warn', 'Looks full-time, not an internship']);
-  box.innerHTML = chips.map(([c, t]) => `<span class="sig ${c}">${esc(t)}</span>`).join('');
-  box.hidden = !chips.length;
-}
-function descSummary() {
-  const n = val('description').length;
-  $('#descSum').textContent = n ? `Job description · ${n.toLocaleString('en-US')} characters${S.job && S.job.from.description ? ' · ' + (FROM[S.job.from.description] || S.job.from.description) : ''}` : 'Job description · not found (paste or select it on the page)';
-  const an = $('#analyze'), was = an.disabled; an.disabled = !S.claude || n < 200;
-  if (was && !an.disabled && !S.anTouched) an.checked = S.anPref; // enabled once a description is there: use your last choice
-  $('#anHint').textContent = !S.claude ? '(add your Claude API key in the tracker’s Settings first)' : n < 200 ? '(needs the job description)' : '(≈ $0.001, about 10 seconds)';
-}
+function view(v) { S.view = v; for (const x of ['none', 'mail', 'f']) show(x, x === v); }
+function nothing(title, why, byHand = true) { text('noneT', title); text('pageNote', why); show('byHand', byHand); view('none'); }
 
-async function checkDup() {
-  if (!S.online) return;
-  const company = val('company'), role = val('role');
-  if (!company && !S.url) return;
-  try {
-    const r = await api('/api/clip/check', { url: S.url, company, role });
-    S.match = r.match;
-    if (r.track && !S.trackTouched) $('#track').value = r.track;
-    const box = $('#dup');
-    if (r.match) {
-      const m = r.match, st = m.pending ? 'waiting for the tracker page to add it' : m.status === 'applied' ? `Applied${m.applied ? ' ' + fmt(m.applied) : ''}` : m.status ? m.status[0].toUpperCase() + m.status.slice(1) : 'Saved';
-      box.innerHTML = `<b>Already in your tracker</b><span>${esc(m.company)} · ${esc(m.role)} — ${esc(st)}</span><a href="${esc(S.base)}/#job/${encodeURIComponent(m.id)}" target="_blank">Open it in the tracker →</a>`;
-      box.hidden = false; $('#save').disabled = true; $('#save').textContent = 'Already saved';
-    } else { box.hidden = true; $('#save').disabled = false; $('#save').textContent = 'Save to tracker'; }
-  } catch (_) { /* ignore: saving reports problems */ }
-}
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+/* ---------- connection ---------- */
 async function connect() {
+  const c = $('#conn');
+  const conn = (cls, t) => { c.className = 'conn ' + cls; c.firstElementChild.textContent = t; };
   try {
     const r = await api('/api/clip/ping');
     S.online = !!r.ok; S.claude = !!r.claude;
-    /* The tracker answers only extensions you allowed once. An older tracker has no such question (404). */
-    const h = await fetch(S.base + '/api/clip/hello', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' }, body: '{"hello":1}' });
-    S.ask = h.status === 403; if (S.ask) S.online = false;
-    setConn(S.ask ? 'off' : 'on', S.ask ? 'Needs your OK' : 'Connected'); $('#offline').hidden = true; $('#askOk').hidden = !S.ask;
-  } catch (_) {
-    S.online = false; S.ask = false; setConn('off', 'Not running'); $('#offline').hidden = false; $('#askOk').hidden = true;
-  }
-  $('#save').disabled = !S.online;
-  descSummary();
+    if (r.look) { document.documentElement.dataset.look = r.look; try { localStorage.setItem('look', r.look); } catch (_) { /* private */ } }
+    /* The tracker answers only extensions you allowed once. */
+    let ask = false; try { await api('/api/clip/hello', { hello: 1 }); } catch (e) { ask = e.status === 403; }
+    if (ask) S.online = false;
+    conn(ask ? 'off' : 'on', ask ? 'Not allowed yet' : 'Connected'); show('offline', false); show('askOk', ask);
+  } catch (_) { S.online = false; conn('off', 'Not running'); show('offline'); show('askOk', false); }
+  $('#analyze').disabled = $('#autoRead').disabled = S.online && !S.claude;
+  if (S.online && !S.claude) text('anHint', 'Add your Claude API key in the tracker’s Settings first');
+  buttons();
 }
 
-async function readPage() {
-  /* Opened from the right-click menu with what the job card showed: fill that in instead of reading a tab. */
-  let pre = null;
-  try { pre = (await chrome.storage.session.get('prefill')).prefill || null; if (pre) await chrome.storage.session.remove('prefill'); } catch (_) { /* no session storage */ }
-  if (pre && Date.now() - (pre.at || 0) < 10 * 60e3) {
-    const from = {}; for (const k of ['company', 'role', 'location', 'posted']) if (pre[k]) from[k] = 'job card';
-    S.job = Object.assign({ signals: {} }, pre, { from, pageText: pre.cardText || '' }); S.url = pre.url || ''; S.fromLink = true;
-    fill(S.job);
-    if (pre.status === 'applied') { const r = document.querySelector('input[name="status"][value="applied"]'); if (r) r.checked = true;
-      $('#pageNote').textContent = 'You just submitted an application. Fill in the company and role, then save it as Applied.'; $('#pageNote').hidden = false; return; }
-    $('#pageNote').textContent = `From a job link${pre.from ? ' on ' + pre.from : ''}. The tracker reads the full posting from the link after you save.`;
-    $('#pageNote').hidden = false; return;
-  }
-  let tab = null;
-  try {
-    const pick = +new URLSearchParams(location.search).get('tab'); // opened as a page (tests, or "pop out"): read that tab
-    [tab] = pick ? [await chrome.tabs.get(pick)] : await chrome.tabs.query({ active: true, currentWindow: true });
-  } catch (_) { /* no tabs API */ }
-  S.tab = tab;
-  if (!tab || !/^https?:/.test(tab.url || '')) {
-    const u = (tab && tab.url) || '';
-    const why = /^chrome(-extension)?:|^edge:|^about:/.test(u) ? (/\.pdf/i.test(u) ? 'This is a PDF in Chrome’s viewer, which extensions cannot read.' : 'Chrome does not let extensions read its own pages (new tab, settings, other extensions).')
-      : /^file:/.test(u) ? 'Files on your Mac cannot be read unless “Allow access to file URLs” is on for this extension.' : 'This page cannot be read.';
-    $('#pageNote').textContent = `${why} Paste the posting’s link below and the tracker reads it when Claude analyzes the job, or fill in the fields yourself.`; $('#pageNote').hidden = false;
-    S.job = { from: {} }; fill(S.job); return;
-  }
-  if (/chromewebstore\.google\.com|chrome\.google\.com\/webstore/.test(tab.url)) { $('#pageNote').textContent = 'Chrome does not let extensions read the Web Store. Open a job posting.'; $('#pageNote').hidden = false; S.job = { from: {} }; fill(S.job); return; }
-  if (MAIL_HOST.test(new URL(tab.url).hostname)) {
-    S.mail = true;
-    try { const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readEmail }); S.email = res.result; } catch (_) { S.email = null; }
-    S.job = { from: {} }; fill(S.job); $('#url').value = S.url = ''; return;
-  }
-  try {
-    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractJob });
-    S.job = res.result || { from: {} };
-  } catch (e) {
-    S.job = { url: tab.url, role: tab.title || '', from: { role: 'title' } };
-    $('#pageNote').textContent = 'Could not read this page (the browser blocks it). Check the fields below.'; $('#pageNote').hidden = false;
-  }
-  S.url = S.job.url || tab.url;
-  fill(S.job);
-  showEmbed();
-  if (!S.job.company || !S.job.role) { $('#pageNote').textContent = `Some details were not found on this ${S.job.source || 'page'}. Fill in the highlighted fields.`; $('#pageNote').hidden = false; }
+/* ---------- a job ---------- */
+function fill(job) {
+  for (const k of FIELDS) $('#' + k).value = job[k] || '';
+  $('#url').value = S.url || job.url || '';
+  if (['Remote', 'Hybrid', 'On-site'].includes(job.workMode)) $('#workMode').value = job.workMode;
+  job.from = job.from || {};
 }
+/* Everything above "Edit details" is drawn from the form, so what you see is what is sent. */
+function draw() {
+  const g = S.job.signals || {}, need = !val('company') || !val('role');
+  text('sRole', val('role') || 'What is the role?');
+  text('sMeta', [val('company') || 'Company not found', val('location').split(';')[0], $('#workMode').value === 'Remote' && /remote/i.test(val('location')) ? '' : $('#workMode').value].filter(Boolean).join(' · '));
+  for (const k of ['company', 'role']) $('#' + k).closest('.row').classList.toggle('miss', !val(k));
+  const n = val('description').length, v = visaShort(S.check.h1b, S.check.lca), a = authShort(g.auth);
+  const rows = [n || g.auth ? ['Work authorization', ...a, g.auth && g.auth[0] ? g.auth[1] : ''] : null, v && ['Visa history', ...v, 'H-1B approvals and Labor Department filings on record for this employer'],
+    g.term && ['Term', '', g.term], val('deadline') && ['Deadline', LOW.has(S.job.from.deadline) && !S.edited.has('deadline') ? 'warn' : '', day(val('deadline')) + (LOW.has(S.job.from.deadline) && !S.edited.has('deadline') ? ' (listing expires)' : '')],
+    val('pay') && ['Pay', '', val('pay')], g.notIntern && ['Type', 'warn', 'Looks full-time'], !n && !S.fromLink && ['Description', 'warn', 'Not found']].filter(Boolean);
+  $('#facts').replaceChildren(...rows.map(([k, tone, t, tip]) => { const d = el('div'), dd = el('dd', tone === 'warn' ? 'warn-t' : tone, t); if (tip) dd.title = tip; d.append(el('dt', '', k), dd); return d; }));
+  show('facts', rows.length > 0 && !need);
+  text('descSum', n ? `Job description (${n.toLocaleString('en-US')} characters)` : 'Job description: paste it, or select it on the page and open this again');
+  buttons();
+}
+function buttons() {
+  const m = S.match, open = !!m, saved = m && m.status === 'saved' && !m.pending;
+  $('#save').disabled = !S.online || S.busy;
+  text('save', open ? 'Open in tracker' : S.status === 'applied' ? 'Add as Applied' : 'Add to tracker');
+  text('applied', saved ? 'Mark as Applied' : 'Already applied');
+  show('applied', !open ? S.status !== 'applied' : !!saved); $('#applied').disabled = !S.online || S.busy;
+  show('edit', !open); show('aiRow', !open && S.claude && (needsClaude() || S.aiSaid));
+}
+async function check() {
+  if (!S.online) return;
+  const company = val('company'), role = val('role'); if (!company && !S.url) return;
+  try {
+    const r = S.check = await api('/api/clip/check', { url: S.url, company, role }), m = S.match = r.match;
+    if (r.track && !S.trackTouched) $('#track').value = r.track;
+    text('dup', m ? (m.pending ? 'Waiting for the tracker page to add it.' : `In your tracker: ${STAGE[m.status] || 'To apply'}${m.applied ? `, ${day(m.applied)}` : ''}`) : ''); show('dup', !!m);
+    draw();
+  } catch (_) { /* saving reports problems */ }
+}
+async function submit(status) {
+  show('err', false);
+  if (S.match) {
+    if (status !== 'applied') { chrome.tabs.create({ url: `${S.base}/#job/${encodeURIComponent(S.match.id)}` }); window.close(); return; }
+    return send(async () => { await api('/api/clip/submitted', { company: S.match.company, role: S.match.role, url: S.url }); return ['Marked as Applied', S.match, `${S.base}/#job/${encodeURIComponent(S.match.id)}`]; });
+  }
+  if (!val('company') || !val('role')) { $('#edit').open = true; fail('Add the company and the role first.'); (val('company') ? $('#role') : $('#company')).focus(); return undefined; }
+  return send(async () => {
+    S.url = val('url') || S.url;
+    const v = { url: S.url, workMode: $('#workMode').value, track: $('#track').value, notes: val('notes'), status }; for (const k of FIELDS) v[k] = val(k);
+    const r = await api('/api/clip', clipBody(S.job, v, { analyze: S.analyze && S.claude && v.description.length >= 200, embedUrl: S.embedUrl, deadlineEdited: S.edited.has('deadline') }));
+    if (r.status === 409) { await check(); return null; }
+    return [status === 'applied' ? 'Added as Applied' : 'Added to your tracker', v, r.open];
+  }, status);
+}
+async function send(run, status) {
+  const b = status === 'applied' && !$('#applied').hidden ? $('#applied') : $('#save'); S.busy = true; buttons(); b.textContent = 'Adding…'; b.classList.add('busy');
+  try { const r = await run(); if (r) done(r[0], `${r[1].company} · ${r[1].role}`, r[2]); }
+  catch (e) { fail(isOffline(e) ? NET : e.message); }
+  finally { S.busy = false; b.classList.remove('busy'); buttons(); }
+}
+const fail = (t) => { text('err', t); show('err'); };
+function done(title, sub, open) {
+  for (const x of ['main', 'set', 'toSet']) show(x, false);
+  show('done'); text('doneTitle', title); text('doneSub', sub); $('#openJob').href = open; $('#openJob').focus();
+}
+
+/* ---------- read this page ---------- */
+async function currentTab() {
+  try {
+    const pick = +new URLSearchParams(location.search).get('tab'); // opened as a page by the tests
+    return pick ? await chrome.tabs.get(pick) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  } catch (_) { return null; }
+}
+async function readPage() {
+  /* From the right-click menu, or an application whose page did not say which job it was. */
+  let pre = null;
+  try { pre = (await chrome.storage.session.get('prefill')).prefill || null; if (pre) await chrome.storage.session.remove('prefill'); } catch (_) { /* none */ }
+  if (pre && Date.now() - (pre.at || 0) < 10 * 60e3) {
+    S.job = Object.assign({ signals: {} }, pre, { from: {}, pageText: pre.cardText || '' }); S.url = pre.url || ''; S.fromLink = true; if (pre.status === 'applied') S.status = 'applied';
+    fill(S.job); view('f'); return;
+  }
+  const tab = S.tab = await currentTab(), u = (tab && tab.url) || '';
+  if (!/^https?:/.test(u)) { nothing('Open a job posting or an email', /\.pdf/i.test(u) ? 'Chrome does not let extensions read a PDF.' : /^file:/.test(u) ? 'Chrome does not let this extension read files on your Mac.' : 'Then press this button again.'); return; }
+  if (/chromewebstore\.google\.com|chrome\.google\.com\/webstore/.test(u)) { nothing('Open a job posting or an email', 'Chrome does not let extensions read the Web Store.'); return; }
+  if (u.startsWith(S.base)) { nothing('This is your tracker', 'Open a job posting or an email, then press this button.', false); return; }
+  if (MAIL_HOST.test(new URL(u).hostname)) {
+    S.mail = true;
+    try { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readEmail }); S.email = r.result; } catch (_) { S.email = null; }
+    return;
+  }
+  try { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractJob }); S.job = r.result || S.job; }
+  catch (_) { nothing('This page cannot be read', 'Chrome blocks it. Paste its link and the tracker reads the posting.'); return; }
+  S.url = S.job.url || u; fill(S.job); embed();
+  /* Shown as a job when the title was read from the page itself, or when a guessed title comes with a real description. */
+  const { role, company, from, description = '' } = S.job, read = role && !LOW.has(from.role), job = read ? (company || description.length >= 200) && (['page', 'page data', 'page label'].includes(from.role) || description.length >= 200) : role && from.role === 'title' && description.length >= 200;
+  if ((!job || isList(u)) && !S.embedOffer) nothing('No job posting found here', 'Open the posting itself, or add it by hand.');
+  else view('f');
+}
+function byHand() { view('f'); $('#edit').open = true; draw(); (S.url ? $('#company') : $('#url')).focus(); }
 
 /* ---------- Claude reads the page when the rules are unsure ----------
-   Fields from structured page data stay; Claude fills what is missing or was only guessed (a site name as company,
-   a banner heading as role, the largest text block as description). Nothing you typed is replaced. */
-const LOW = new Set(['title', 'weak heading', 'site name', 'address', 'largest text block', 'listing expiry', 'job card']);
-const shaky = (k) => !val(k) || LOW.has((S.job.from || {})[k]);
-function needsClaude() {
-  const j = S.job || {};
-  if (!S.claude || !j.pageText || j.pageText.length < 200) return false;
-  return ['company', 'role'].some((k) => shaky(k) && !S.edited.has(k)) || !val('description') || (j.from || {}).description === 'largest text block';
-}
-async function readWithClaude(auto) {
-  const j = S.job || {}, st = $('#aiState');
-  if (!j.pageText) { st.textContent = 'Nothing on this page for Claude to read.'; st.hidden = false; return; }
-  st.className = 'ai-state busy'; st.textContent = 'Claude is reading the page…'; st.hidden = false; $('#readAi').disabled = true;
+   Structured page data and anything you typed stay; Claude fills what is missing or was only a guess. */
+const LOW = new Set(['title', 'weak heading', 'site name', 'address', 'largest text block', 'listing expiry']);
+const shaky = (k) => !S.edited.has(k) && (!val(k) || LOW.has(S.job.from[k]));
+const needsClaude = () => (S.job.pageText || '').length >= 200 && (['company', 'role', 'description'].some(shaky));
+async function readWithClaude() {
+  const j = S.job, st = $('#aiState'), b = $('#readAi');
+  S.aiSaid = true; st.className = 'busy'; st.textContent = 'Claude is reading the page…'; b.hidden = true; buttons();
   try {
-    const r = await api('/api/clip/extract', { url: S.url || j.url || '', text: j.pageText });
-    const f = r.fields || {};
-    if (f.isJobPosting === false && auto) { st.className = 'ai-state'; st.textContent = 'Claude: this page does not look like a single job posting. Open the posting itself.'; return; }
-    const changed = [];
-    const put = (k, v) => { v = (v || '').trim(); if (!v || S.edited.has(k) || !shaky(k)) return; if (val(k) !== v) { $('#' + k).value = v; changed.push(k); } S.job.from[k] = 'claude'; };
+    const r = await api('/api/clip/extract', { url: S.url || j.url || '', text: j.pageText }), f = r.fields || {};
+    st.className = '';
+    if (f.isJobPosting === false) { st.textContent = 'Claude does not see a single job posting on this page.'; return; }
+    let n = 0; const put = (k, v) => { v = (v || '').trim(); if (!v || !shaky(k)) return; if (val(k) !== v) { $('#' + k).value = v; n++; } j.from[k] = 'claude'; };
     for (const k of ['company', 'role', 'location', 'pay', 'jobId']) put(k, f[k]);
     for (const k of ['posted', 'deadline']) if (/^\d{4}-\d{2}-\d{2}$/.test(f[k] || '')) put(k, f[k]);
     const wm = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' }[f.workMode]; if (wm && !$('#workMode').value) $('#workMode').value = wm;
-    // the description: cut from the page text between the first and last words Claude copied
-    const desc = cutDescription(j.pageText, f.descriptionStart, f.descriptionEnd);
-    /* Never trade a description that has the qualifications for one that lost them. */
-    const QUAL = /qualifications?|requirements?|what you.ll need|who you are|minimum|preferred/i;
-    const keepsQual = desc && (!QUAL.test(val('description')) || QUAL.test(desc));
-    if (desc && keepsQual && !S.edited.has('description') && (!val('description') || (j.from || {}).description === 'largest text block')) { $('#description').value = desc; S.job.from.description = 'claude'; changed.push('description'); }
-    S.job.signals = S.job.signals || {};
-    if (f.term && !S.job.signals.term) S.job.signals.term = f.term;
-    /* The rules found no work-authorization sentence: use what Claude read on the page. */
+    /* The description is cut from the page between the first and last words Claude copied, and never trades one that has the qualifications for one that lost them. */
+    const desc = cutDescription(j.pageText, f.descriptionStart, f.descriptionEnd), QUAL = /qualifications?|requirements?|what you.ll need|who you are|minimum|preferred/i;
+    if (desc && shaky('description') && (!QUAL.test(val('description')) || QUAL.test(desc))) { $('#description').value = desc; j.from.description = 'claude'; n++; }
+    const g = j.signals = j.signals || {}; if (f.term && !g.term) g.term = f.term;
     const WA = { sponsors: ['yes', 'Visa sponsorship offered'], cpt_opt_ok: ['yes', 'CPT/OPT or international students welcome'], auth_required: ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'],
       no_sponsorship: ['warn', 'No future sponsorship · workable on CPT, return-offer risk'], cpt_opt_excluded: ['no', 'CPT/OPT not accepted'], citizens_only: ['no', 'U.S. citizens, permanent residents or U.S. persons only'], clearance_required: ['no', 'Security clearance required'] };
-    const au = S.job.signals.auth;
-    if (WA[f.workAuth] && (!au || !au[0])) S.job.signals.auth = WA[f.workAuth];
-    if (/full[- ]?time/i.test(f.employmentType || '') && !/intern|co-?op/i.test(val('role'))) S.job.signals.notIntern = true;
-    signals(S.job); relabel(); descSummary();
-    st.className = 'ai-state ok'; st.textContent = changed.length ? `Claude filled ${changed.length} field${changed.length > 1 ? 's' : ''} · check them${r.cost ? ` · $${r.cost.toFixed(3)}` : ''}` : 'Claude found nothing to change.';
-    await checkDup();
-  } catch (e) { st.className = 'ai-state err'; st.textContent = 'Claude could not read the page: ' + e.message; }
-  finally { $('#readAi').disabled = false; }
+    if (WA[f.workAuth] && !(g.auth && g.auth[0])) g.auth = WA[f.workAuth];
+    if (/full[- ]?time/i.test(f.employmentType || '') && !/intern|co-?op/i.test(val('role'))) g.notIntern = true;
+    st.textContent = n ? `Claude filled ${n} detail${n > 1 ? 's' : ''}. Check them.` : 'Claude found nothing to change.';
+    view('f'); draw(); await check();
+  } catch (e) { st.className = 'err'; st.textContent = 'Claude could not read the page: ' + (isOffline(e) ? NET : e.message); b.hidden = false; }
 }
-function cutDescription(text, a, b) {
-  const norm = (x) => (x || '').replace(/\s+/g, ' ').trim();
-  const t = norm(text), A = norm(a), B = norm(b);
-  if (!A) return '';
-  const i = t.indexOf(A); if (i < 0) return '';
-  const k = B ? t.indexOf(B, i) : -1;
-  const out = k > i ? t.slice(i, k + B.length) : t.slice(i, i + 12000);
+function cutDescription(page, a, b) {
+  const norm = (x) => (x || '').replace(/\s+/g, ' ').trim(), t = norm(page), A = norm(a), B = norm(b), i = A ? t.indexOf(A) : -1;
+  if (i < 0) return '';
+  const k = B ? t.indexOf(B, i) : -1, out = k > i ? t.slice(i, k + B.length) : t.slice(i, i + 12000);
   return out.length >= 200 ? out : '';
 }
-function relabel() {
-  document.querySelectorAll('[data-from]').forEach((i) => {
-    const k = i.dataset.from, how = S.job.from && S.job.from[k];
-    i.textContent = how ? FROM[how] || how : (['company', 'role'].includes(k) && !val(k) ? 'not found · type it' : '');
-    i.classList.toggle('miss', (!how && ['company', 'role'].includes(k) && !val(k)) || LOW.has(how));
-  });
-}
-/* A career page that embeds a job board (Greenhouse, Lever, Workday, iCIMS...) in an iframe on another site:
-   Chrome only lets the extension read that frame after you allow its site, once (optional host permission). */
-function showEmbed() {
-  const e = (S.job && S.job.embeds) || [], weak = !S.job.description || S.job.from.description === 'largest text block' || !S.job.role || !S.job.company;
-  if (!e.length || !weak) { $('#embed').hidden = true; return; }
-  const host = new URL(e[0]).hostname.replace(/^www\./, '');
-  $('#embedTxt').textContent = `The posting is shown from ${host}. Allow the extension to read ${host} to fill in the fields from it (asked once per site).`;
-  $('#embed').hidden = false;
+/* A career page that shows a job board in a frame: Chrome lets the extension read it only after you allow that one site. */
+function embed() {
+  const e = S.job.embeds || [], weak = !S.job.role || !S.job.company || ['', undefined, 'largest text block'].includes(S.job.from.description);
+  S.embedOffer = e.length > 0 && weak; show('embed', S.embedOffer); if (!S.embedOffer) return;
+  text('embedTxt', `It comes from ${new URL(e[0]).hostname.replace(/^www\./, '')}. Chrome asks you once to allow that site.`);
 }
 async function readEmbed() {
-  const src = S.job.embeds[0], origin = new URL(src).origin;
-  let granted = false;
-  try { granted = await chrome.permissions.request({ origins: [origin + '/*'] }); } catch (_) { /* not allowed */ }
-  if (!granted) { showErr('Not allowed, so the embedded posting was not read. You can still save it with the fields as they are.'); return; }
+  const src = S.job.embeds[0], u = new URL(src);
   try {
-    const res = await chrome.scripting.executeScript({ target: { tabId: S.tab.id, allFrames: true }, func: extractJob });
-    const frame = res.map((r) => r.result).filter((r) => r && r.url && new URL(r.url).origin === origin).sort((a, b) => (b.description || '').length - (a.description || '').length)[0];
-    if (!frame) { showErr('The embedded posting could not be read. Open it on its own page (the link is in the frame) and try again.'); return; }
-    const keep = S.job, merged = Object.assign({}, frame, { from: Object.assign({}, frame.from) });
-    for (const k of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'workMode', 'jobId']) if (!frame[k] && keep[k]) { merged[k] = keep[k]; merged.from[k] = keep.from[k]; }
-    for (const k of Object.keys(frame.from || {})) merged.from[k] = 'embedded board';
-    if (!merged.company && keep.source) { merged.company = keep.company; }
-    merged.url = keep.url || frame.url; // the company page is the one you found; the board link goes in the notes
-    merged.embeds = [];
-    S.job = merged; S.embedUrl = frame.url; S.url = merged.url;
-    fill(S.job); $('#embed').hidden = true; showErr(''); await checkDup();
-    if (S.autoRead && needsClaude()) readWithClaude(true);
-  } catch (err) { showErr('Chrome blocked reading the embedded posting: ' + err.message); }
+    if (!await chrome.permissions.request({ origins: [`${u.protocol}//${u.hostname}/*`] })) { fail('Not allowed. You can open the posting in its own tab instead.'); return; }
+    const rs = await chrome.scripting.executeScript({ target: { tabId: S.tab.id, allFrames: true }, func: extractJob });
+    const f = rs.map((r) => r.result).filter((j) => j && j.role && j.url !== S.tab.url).sort((a, b) => (b.description || '').length - (a.description || '').length)[0];
+    if (!f) { fail('The frame could not be read. Open the posting in its own tab.'); return; }
+    const page = S.job; S.embedUrl = f.url || src; S.job = Object.assign({}, f, { company: f.company || page.company, from: Object.assign({}, f.from) });
+    if (!f.company) S.job.from.company = page.from.company;
+    S.embedOffer = false; show('embed', false); fill(S.job); draw(); await check();
+    if (S.autoRead && S.claude && needsClaude()) readWithClaude();
+  } catch (e) { fail('Chrome blocked the frame: ' + e.message); }
 }
-/* ---------- Update from this email ----------
-   The tracker reads the open message with fixed rules and answers with a suggestion and the sentence it came from.
-   An application is ticked for you only when it clearly fits; you confirm, and the tracker page can undo it. */
-const MSTAGE = [['applied', 'Received'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer'], ['rejected', 'Rejected']];
-const NAMES = { saved: 'To apply', applied: 'Applied', oa: 'Assessment', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', missed: 'Missed deadline', ghosted: 'No response', expired: 'Expired' };
+
+/* ---------- an open email ----------
+   Read on this computer by fixed rules. An application is chosen for you only when it clearly fits. */
 const M = { r: null, apps: new Map() };
-function formView() { $('#mail').hidden = true; $('#f').hidden = false; document.querySelector('.top h1').textContent = 'Add to Internship Tracker'; ($('#company').value ? $('#role') : $('#company')).focus(); }
-async function showMail() {
-  document.querySelector('.top h1').textContent = 'Update from this email';
-  $('#f').hidden = true;
-  const m = S.email, stop = (t) => { $('#pageNote').textContent = t; $('#pageNote').hidden = false; };
-  if (!m || !m.open) { stop('Open one email first, then press the button again. It reads only the message on screen.'); return; }
-  if (!S.online) return;
-  try { M.r = await api('/api/clip/email', { subject: m.subject, from: m.from, fromName: m.fromName, date: m.date, text: m.text }); }
-  catch (e) { stop(/404|Not found/i.test(e.message) ? 'The tracker on this Mac is older than the extension. Update it, then restart it.' : 'The email could not be read: ' + e.message); return; }
-  const r = M.r;
-  $('#mSubj').textContent = m.subject || 'No subject'; $('#mFrom').textContent = [m.fromName, m.from].filter(Boolean).join(' · ');
-  $('#mStage').innerHTML = MSTAGE.map(([k, t]) => `<label><input type="radio" name="mstage" value="${k}" ${r.stage === k ? 'checked' : ''}><span>${t}</span></label>`).join('');
-  $('#mBecause').textContent = r.because ? `“${r.because}”` : 'The rules could not tell. Choose what it says.';
-  $('#mDate').value = r.date; $('#mDue').value = r.due || '';
-  for (const o of [...r.options, ...r.others]) M.apps.set(o.id, o);
-  const line = (o) => `<label class="app"><input type="radio" name="mapp" value="${esc(o.id)}" ${r.pick === o.id ? 'checked' : ''}><span><b>${esc(o.company)}</b><span>${esc(o.role)}</span><span class="hint">${esc(NAMES[o.status] || o.status)}${o.applied ? (o.status === 'applied' ? ' ' : ' · applied ') + esc(fmt(o.applied)) : ''}</span></span></label>`;
-  $('#mApps').innerHTML = r.options.map(line).join('');
-  const why = { 'other-role': `The email is about “${r.role}”. You track a different role at this company, so check before you update it, or add this one.`, several: 'More than one of your applications fits this title.', 'no-role': 'The email does not name the role, and you track more than one at this company.',
-    passing: 'The company is only mentioned in the text, not the sender.', 'not-tracked': 'No application in your tracker matches this sender.' }[r.why];
-  $('#mWhy').textContent = why || ''; $('#mWhy').hidden = !why;
-  $('#mOther').insertAdjacentHTML('beforeend', r.others.map((o) => `<option value="${esc(o.id)}">${esc(o.company)} · ${esc(o.role)}</option>`).join(''));
-  $('#mOtherF').hidden = !r.others.length || !!r.pick;
-  $('#mail').hidden = false; syncMail();
-  ($('#mSave').disabled ? document.querySelector(r.stage ? 'input[name="mapp"], #mOther' : 'input[name="mstage"]') || $('#mNew') : $('#mSave')).focus();
-}
-const picked = (n) => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
 const RANK = ['saved', 'applied', 'oa', 'interview', 'offer'];
-function moves(o, st) { return !!o && !!st && o.status !== st && !(RANK.includes(st) && RANK.includes(o.status) && RANK.indexOf(st) < RANK.indexOf(o.status)) && !(st === 'applied' && !RANK.includes(o.status)); }
+const moves = (o, st) => !!o && !!st && o.status !== st && !(RANK.includes(st) && RANK.includes(o.status) && RANK.indexOf(st) < RANK.indexOf(o.status)) && !(st === 'applied' && !RANK.includes(o.status));
+async function showMail() {
+  const m = S.email;
+  if (!m || !m.open) { nothing('Open one email', 'It reads only the message on screen.', false); return; }
+  if (!S.online) return;
+  let r; try { r = M.r = await api('/api/clip/email', { subject: m.subject, from: m.from, fromName: m.fromName, date: m.date, text: m.text }); }
+  catch (e) { nothing('The email could not be read', isOffline(e) ? NET : e.message, false); return; }
+  if (!r.stage && !r.options.length) { nothing('Nothing to update here', 'This email does not match an application you track.'); return; }
+  text('mFrom', [m.fromName || m.from, m.subject].filter(Boolean).join(' · ')); text('mBecause', r.because ? `“${r.because}”` : ''); show('mBecause', !!r.because);
+  const st = $('#mStage'); st.replaceChildren(new Option('Choose…', ''), ...MAIL_STAGES.map((k) => new Option(STAGE[k], k))); st.value = r.stage || '';
+  const ap = $('#mApp'), opt = (o) => { M.apps.set(o.id, o); return new Option(`${o.company} · ${o.role}`, o.id); };
+  ap.replaceChildren(new Option('Choose…', '')); if (r.options.length) { const g = document.createElement('optgroup'); g.label = 'Likely'; g.append(...r.options.map(opt)); ap.append(g); }
+  if (r.others.length) { const g = document.createElement('optgroup'); g.label = 'Other applications'; g.append(...r.others.map(opt)); ap.append(g); }
+  ap.value = r.pick || ''; $('#mDate').value = r.date; $('#mDue').value = r.due || '';
+  const why = { 'other-role': `The email is about “${r.role}”, not a role you track at this company.`, several: 'More than one of your applications fits.', 'no-role': 'The email does not name the role, and you track more than one here.',
+    passing: 'The company is only mentioned in the text.', 'not-tracked': 'No application you track matches this sender.' }[r.why];
+  text('mWhy', why || ''); show('mWhy', !!why); show('mNew', !r.pick); view('mail'); syncMail();
+  if ($('#mSave').disabled) (st.value ? ap : st).focus();
+}
 function syncMail() {
-  const st = picked('mstage'), id = $('#mOther').value || picked('mapp'), o = M.apps.get(id), b = $('#mSave');
-  $('#mDueF').hidden = st !== 'oa';
-  b.disabled = !moves(o, st);
-  b.textContent = o && st && !moves(o, st) ? `Already ${NAMES[o.status]}` : o && st ? `Mark as ${NAMES[st]}` : 'Update tracker';
+  const st = $('#mStage').value, o = M.apps.get($('#mApp').value), go = moves(o, st);
+  text('mT', o && st ? (go ? `${o.company}: ${STAGE[o.status]} to ${STAGE[st]}` : `${o.company} is already ${STAGE[o.status]}`) : st ? `${STAGE[st]}: which application?` : 'What does it say?');
+  show('mDueF', st === 'oa'); $('#mSave').disabled = !go; text('mSave', go ? `Mark as ${STAGE[st]}` : o && st ? 'Nothing to change' : 'Choose above');
 }
 async function saveMail(e) {
-  e.preventDefault(); const b = $('#mSave'), err = $('#mErr'); if (b.disabled) return;
-  err.hidden = true; b.disabled = true; b.textContent = 'Updating…';
+  e.preventDefault(); const b = $('#mSave'); if (b.disabled) return;
+  show('mErr', false); b.disabled = true; text('mSave', 'Updating…');
   try {
-    const st = picked('mstage'), r = await api('/api/clip/stage', { appId: $('#mOther').value || picked('mapp'), stage: st, date: $('#mDate').value, due: $('#mDue').value });
-    $('#main').hidden = true; $('#done').hidden = false; $('#doneTitle').textContent = `Marked as ${NAMES[st]}`;
-    $('#doneSub').textContent = `${r.clip.company} · ${r.clip.role}. The tracker page shows it with Undo.`; $('#openJob').href = r.open; $('#openJob').focus();
-  } catch (x) { err.textContent = /fetch|network|Failed/i.test(x.message) ? 'Could not reach the tracker. Is it running?' : x.message; err.hidden = false; syncMail(); }
+    const st = $('#mStage').value, id = $('#mApp').value, r = await api('/api/clip/stage', { appId: id, stage: st, date: $('#mDate').value, due: $('#mDue').value });
+    S.undo = { id: r.clip.id, appId: id, stage: st, date: r.clip.date }; show('undo');
+    done(`Marked as ${STAGE[st]}`, `${r.clip.company} · ${r.clip.role}`, r.open);
+  } catch (x) { text('mErr', isOffline(x) ? NET : x.message); show('mErr'); syncMail(); }
 }
-async function submit(e) {
-  e.preventDefault(); showErr('');
-  for (const id of ['company', 'role']) $('#' + id).classList.add('touched');
-  if (!val('company') || !val('role')) { showErr('Company and role are required.'); (val('company') ? $('#role') : $('#company')).focus(); return; }
-  const btn = $('#save'); btn.disabled = true; btn.textContent = 'Saving…';
-  const analyze = $('#analyze').checked && !$('#analyze').disabled;
-  store.set('analyze', $('#analyze').checked);
-  try {
-    S.url = val('url') || S.url;
-    const extra = [val('jobId') && !val('notes').includes(val('jobId')) ? `Job ID: ${val('jobId')}` : '', S.embedUrl && S.embedUrl !== S.url ? `Job board link: ${S.embedUrl}` : '',
-      S.job && S.job.signals && S.job.signals.term ? `Term: ${S.job.signals.term}` : '',
-      S.job && S.job.signals && S.job.signals.auth && S.job.signals.auth[0] ? `Work authorization (from the posting): ${S.job.signals.auth[1]}` : '',
-      S.job && S.job.signals && S.job.signals.degree ? `Degree levels named: ${S.job.signals.degree}` : '',
-      val('deadline') && ((S.job || {}).from || {}).deadline === 'listing expiry' && !S.edited.has('deadline') ? 'Deadline is the listing expiry date; the posting states none.' : ''].filter(Boolean);
-    const notes = [val('notes'), ...extra].filter(Boolean).join('\n');
-    const body = { company: val('company'), role: val('role'), location: val('location'), url: S.url, posted: val('posted'), deadline: val('deadline'), pay: val('pay'), workMode: val('workMode'),
-      track: val('track'), status: document.querySelector('input[name=status]:checked').value, notes, description: $('#description').value, source: (S.job && S.job.source) || '', analyze };
-    const r = await api('/api/clip', body);
-    if (r.status === 409) { S.match = r.match; await checkDup(); return; }
-    $('#main').hidden = true; $('#done').hidden = false;
-    $('#doneTitle').textContent = body.status === 'applied' ? 'Added as Applied' : 'Saved to your tracker';
-    const au = (S.job && S.job.signals && S.job.signals.auth) || [];
-    const sp = au[0] === 'no' ? ` Heads-up: ${au[1]}.` : au[0] === 'warn' ? ' Heads-up: no future sponsorship (workable on CPT; a return-offer risk).' : r.clip.sponsor === 'yes' ? ' The posting mentions sponsorship or CPT/OPT.' : '';
-    $('#doneSub').textContent = `${body.company} · ${body.role}.${analyze ? ' Claude is analyzing it now.' : ''}${sp}`;
-    $('#openJob').href = r.open; $('#openJob').focus();
-  } catch (err) {
-    showErr(/fetch|network|Failed/i.test(err.message) ? 'Could not reach the tracker. Is it running?' : err.message);
-    btn.disabled = false; btn.textContent = 'Save to tracker';
-  }
+async function undo() {
+  const b = $('#undo'); b.disabled = true;
+  try { await api('/api/clip/unstage', S.undo); text('doneTitle', 'Undone'); b.hidden = true; } catch (e) { text('doneTitle', isOffline(e) ? NET : e.message); b.disabled = false; }
 }
 
+/* ---------- settings ---------- */
+function settings(on) {
+  show('set', on); show('main', !on); show('back', on); show('logo', !on); show('toSet', !on); show('openTracker', !on);
+  text('ttl', on ? 'Settings' : 'Internship Tracker'); (on ? $('#back') : $('#toSet')).focus();
+}
+/* The permission question must come from this press. The switch is stored first because Chrome may close the popup while
+   it asks; the background worker finishes when the answer arrives. */
+async function flip(box, pref, sites) {
+  let on = box.checked; store.set(pref, on);
+  if (on) on = await chrome.permissions.request({ origins: sites }).catch(() => false);
+  store.set(pref, on); box.checked = on; S[pref] = on;
+  await chrome.runtime.sendMessage({ type: 'iat-sync' }).catch(() => {});
+  if (!on) await chrome.permissions.remove({ origins: sites }).catch(() => {});
+  tip();
+}
+async function switches() {
+  await chrome.runtime.sendMessage({ type: 'iat-sync' }).then((v) => { S.jobs = !!(v && v.jobs); S.mailOn = !!(v && v.mail); }).catch(() => {});
+  $('#jobs').checked = !!S.jobs; $('#mailOn').checked = !!S.mailOn; tip();
+}
+function tip() {
+  const mail = S.mail && !S.mailOn, job = !S.mail && S.view === 'f' && !S.jobs;
+  show('tip', S.online && (mail || job)); text('tipT', mail ? 'Do this when I open an email' : 'Recognize job postings for me');
+}
+
+/* ---------- start ---------- */
 (async () => {
-  S.base = (await store.get('base', S.base)).replace(/\/+$/, '');
-  $('#base').value = S.base;
-  try { chrome.commands.getAll((cs) => { const c = (cs || []).find((x) => x.name === '_execute_action'); if (c && c.shortcut) $('#kbd').textContent = c.shortcut; }); } catch (_) { /* ignore */ }
-  const pref = await store.get('analyze', true); S.anPref = pref;
-  S.autoRead = await store.get('autoRead', false); $('#autoRead').checked = S.autoRead;
+  S.base = String(await store.get('base', S.base)).replace(/\/+$/, ''); $('#base').value = S.base;
+  try { chrome.commands.getAll((cs) => { const c = (cs || []).find((x) => x.name === '_execute_action'); if (c && c.shortcut) text('kbd', c.shortcut); }); } catch (_) { /* ignore */ }
+  S.analyze = await store.get('analyze', true); S.autoRead = await store.get('autoRead', false); $('#analyze').checked = S.analyze; $('#autoRead').checked = S.autoRead;
   await Promise.all([connect(), readPage()]);
-  if (S.mail) { await showMail(); return; }
-  $('#analyze').checked = pref && !$('#analyze').disabled;
-  $('#readAi').hidden = !S.claude || !(S.job && S.job.pageText);
-  await checkDup();
-  if (S.autoRead && needsClaude()) readWithClaude(true);
-  (val('company') && val('role') ? $('#save') : (val('company') ? $('#role') : $('#company'))).focus();
+  if (S.mail) await showMail();
+  else if (S.view === 'f') {
+    draw(); if (!val('company') || !val('role')) $('#edit').open = true;
+    await check(); if (S.autoRead && S.claude && needsClaude()) readWithClaude();
+    if (!val('company') || !val('role')) (val('company') ? $('#role') : $('#company')).focus();
+  }
+  document.body.dataset.ready = '1';
+  await switches();
 })();
 
-$('#f').addEventListener('submit', submit);
-$('#description').addEventListener('input', descSummary);
-$('#analyze').addEventListener('change', () => { S.anTouched = true; });
-/* Record applications when I submit them: the permission request must happen in this click, so it lives here; the
-   background worker then registers submitted.js on those sites (or removes it when turned off). */
-const SUBMIT_SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
-  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
-(async () => {
-  const box = $('#detectSubmit'); if (!box) return;
-  const granted = await chrome.permissions.contains({ origins: SUBMIT_SITES }).catch(() => false);
-  box.checked = (await store.get('detectSubmit', false)) && granted;
-  box.addEventListener('change', async () => {
-    let on = box.checked;
-    if (on) on = await chrome.permissions.request({ origins: SUBMIT_SITES }).catch(() => false);
-    else await chrome.permissions.remove({ origins: SUBMIT_SITES }).catch(() => {});
-    store.set('detectSubmit', on); box.checked = on;
-    chrome.runtime.sendMessage({ type: 'iat-sync-submit' }).catch(() => {});
-  });
-})();
+$('#f').addEventListener('submit', (e) => { e.preventDefault(); submit(S.status); });
+$('#applied').addEventListener('click', () => submit('applied'));
+$('#f').addEventListener('input', (e) => { if (e.target.id) S.edited.add(e.target.id); draw(); });
 $('#track').addEventListener('change', () => { S.trackTouched = true; });
-for (const id of ['company', 'role']) $('#' + id).addEventListener('change', checkDup);
-$('#url').addEventListener('change', () => { S.url = val('url'); checkDup(); });
+for (const id of ['company', 'role']) $('#' + id).addEventListener('change', check);
+$('#url').addEventListener('change', () => { S.url = val('url'); check(); });
+$('#byHand').addEventListener('click', byHand);
 $('#readEmbed').addEventListener('click', readEmbed);
-$('#readAi').addEventListener('click', () => readWithClaude(false));
-$('#autoRead').addEventListener('change', () => { S.autoRead = $('#autoRead').checked; store.set('autoRead', S.autoRead); });
-for (const id of ['company', 'role', 'location', 'posted', 'deadline', 'pay', 'jobId', 'description']) $('#' + id).addEventListener('input', () => S.edited.add(id));
-document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('#f').requestSubmit(); } });
-const openTracker = (e) => { e.preventDefault(); chrome.tabs.create({ url: S.base + '/#inbox' }); window.close(); };
-$('#openTracker').addEventListener('click', openTracker); $('#openTracker2').addEventListener('click', openTracker); $('#openTracker3').addEventListener('click', openTracker);
-$('#extId').textContent = chrome.runtime.id.slice(-6);
-$('#close').addEventListener('click', () => window.close());
-$('#saveBase').addEventListener('click', async () => { S.base = (val('base') || 'http://127.0.0.1:8765').replace(/\/+$/, ''); store.set('base', S.base); await connect(); await checkDup(); });
+$('#readAi').addEventListener('click', readWithClaude);
 $('#mail').addEventListener('submit', saveMail);
-$('#mail').addEventListener('change', (e) => { if (e.target.name === 'mapp') $('#mOther').value = ''; if (e.target.id === 'mOther' && e.target.value) document.querySelectorAll('input[name="mapp"]').forEach((x) => { x.checked = false; }); syncMail(); });
+$('#mail').addEventListener('change', syncMail);
 $('#mNew').addEventListener('click', () => {
-  const r = M.r || {}; formView();
-  $('#company').value = (r.options && r.options[0] && r.options[0].company) || ''; $('#role').value = r.role || '';
-  if (r.stage === 'applied') document.querySelector('input[name="status"][value="applied"]').checked = true;
-  S.edited.add('company').add('role'); relabel(); descSummary(); checkDup();
+  const r = M.r || {}; view('f'); $('#edit').open = true;
+  $('#company').value = (r.options && r.options[0] && r.options[0].company) || ''; $('#role').value = r.role || ''; if (r.stage === 'applied') S.status = 'applied';
+  S.url = ''; S.edited.add('company').add('role'); draw(); check(); ($('#company').value ? $('#role') : $('#company')).focus();
 });
+$('#undo').addEventListener('click', undo);
+$('#toSet').addEventListener('click', () => settings(true));
+$('#back').addEventListener('click', () => settings(false));
+$('#jobs').addEventListener('change', () => flip($('#jobs'), 'jobs', JOB_SITES));
+$('#mailOn').addEventListener('change', () => flip($('#mailOn'), 'mail', MAIL_SITES).then(() => { S.mailOn = $('#mailOn').checked; tip(); }));
+$('#tipOn').addEventListener('click', () => $(S.mail ? '#mailOn' : '#jobs').click());
+$('#analyze').addEventListener('change', () => { S.analyze = $('#analyze').checked; store.set('analyze', S.analyze); });
+$('#autoRead').addEventListener('change', () => { S.autoRead = $('#autoRead').checked; store.set('autoRead', S.autoRead); });
+$('#saveBase').addEventListener('click', async () => { S.base = (val('base') || DEF_BASE).replace(/\/+$/, ''); store.set('base', S.base); const b = $('#saveBase'); b.textContent = 'Checking…'; await connect(); b.textContent = S.online ? 'Saved ✓' : 'Not found'; check(); });
+/* Return presses the main button: from anywhere with ⌘, or when nothing is focused. */
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !S.busy && $('#done').hidden && $('#set').hidden && (e.metaKey || e.ctrlKey || e.target === document.body)) { e.preventDefault(); if (S.view === 'f') submit(S.status); else if (S.view === 'mail') $('#mail').requestSubmit(); } });
+const openTracker = (e) => { e.preventDefault(); chrome.tabs.create({ url: S.base }); window.close(); };
+for (const id of ['openTracker', 'openTracker2', 'openTracker3']) $('#' + id).addEventListener('click', openTracker);
+text('extId', chrome.runtime.id.slice(-6));
+$('#close').addEventListener('click', () => window.close());

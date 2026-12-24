@@ -109,10 +109,16 @@ document.addEventListener('click', async (e) => {
   const vd = t.closest('[data-vdiff]'); if (vd) { e.preventDefault(); const v = ((JOBS.get(JOB.key) || {}).resume.versions || []).find((x) => x.id === vd.dataset.vdiff); if (v) I.dlg.innerHTML = diffDialog(v); return; }
   const vr = t.closest('[data-vrestore]'); if (vr) { e.preventDefault(); const sel = $('#rsVer'); I.dlg.close(); if (sel) { sel.value = vr.dataset.vrestore; sel.dispatchEvent(new Event('change', { bubbles: true })); } return; }
   const gt = t.closest('[data-goto]'); if (gt) { e.preventDefault(); if (gt.hasAttribute('data-close') && I.dlg && I.dlg.open) I.dlg.close(); return goTo(gt.dataset.goto); }
-  const jc = t.closest('[data-jcopy]'); if (jc) { e.preventDefault(); return I.copyText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; setTimeout(() => { jc.textContent = 'Copy'; }, 1400); }, () => I.toast('Copy failed')); }
+  const jr = t.closest('[data-ans]'), jc = t.closest('[data-jcopy]') || (jr && !String(getSelection()) ? jr.querySelector('[data-jcopy]') : null);
+  if (jc) {
+    e.preventDefault(); const was = jc.dataset.was || (jc.dataset.was = jc.innerHTML);
+    return I.copyText(jc.dataset.jcopy).then(() => { jc.textContent = 'Copied'; clearTimeout(jc._t); jc._t = setTimeout(() => { jc.innerHTML = was; }, 1400); }, () => I.toast('Copy failed'));
+  }
+  const at = t.closest('[data-anstab]'); if (at) { ST.ansTab = at.dataset.anstab; I.render(); const b = $(`[data-anstab="${ST.ansTab}"]`); if (b) b.focus(); return; }
   const rsa = t.closest('[data-rsa]'); if (rsa) { e.preventDefault(); return rsAction(rsa.dataset.rsa, rsa); }
   const lt = t.closest('[data-lt]'); if (lt) { e.preventDefault(); return letterAction(lt.dataset.lt, lt); }
   const sum = t.closest('.pf-entry > summary'); if (sum) { const d = sum.parentElement; P.open = Object.assign({}, P.open, { [d.dataset.eid]: !d.open }); return; }
+  const ro = t.closest('[data-rsopen]'); if (ro) { for (const s of ST.model.sections) ST.sec[s.id] = ro.dataset.rsopen === 'all'; I.render(); const b = $('[data-rsopen]'); if (b) b.focus(); return; }
   const rsum = t.closest('.rs-sec > summary'); if (rsum) { const d = rsum.parentElement; ST.sec[d.dataset.sid] = !d.open; return; }
   const ai = t.closest('[data-ai]');
   if (ai) {

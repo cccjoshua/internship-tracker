@@ -61,7 +61,7 @@ const shoot = async (p, name) => { await p.evaluate(() => { const b = document.g
     if (await tailor.count()) {
       await tailor.click();
       await p.locator('#tlForm button[type="submit"]').click();
-      await p.locator('[data-rs$=".text"]').first().waitFor({ timeout: 15000 });
+      await p.locator('#rsPaper .paper, #rsPaper svg').first().waitFor({ timeout: 15000 });
       await settle(p, 800);
       await shoot(p, 'resume-editor.png'); shots.push('resume-editor.png');
       await p.click('[data-rspane="review"]');

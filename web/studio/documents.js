@@ -2,29 +2,27 @@
    Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
 'use strict';
 /* ---------- Documents: every resume and cover letter, by job ---------- */
-const DOCS = { list: null, loading: false, q: '', kind: 'all' };
+const DOCS = { list: null, loading: false, q: '', kind: '', all: new Set() }; // kind '' = not chosen yet: what needs you when there is something, else everything
 async function loadDocs() { if (DOCS.loading) return; DOCS.loading = true; try { DOCS.list = await api('GET', 'api/studio/docs'); } catch (_) { DOCS.list = []; } DOCS.loading = false; if (I.route() === 'docs') I.render(); }
 const when = (iso) => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 function rDocs() {
   if (!P.server) return `<div class="panel"><p class="empty">Documents are saved by the local server. Start it with python3 server.py.</p></div>`;
   if (!DOCS.list) { loadDocs(); return '<div class="panel"><p class="empty">Loading…</p></div>'; }
   const q = DOCS.q.toLowerCase().trim();
-  /* Needs you: changed after you sent it, or never exported while the job is still open. */
-  /* Needs you: changed after you sent it, never exported while the job is still open, or a draft that states something
-     your Profile no longer backs. */
-  const needs = (r) => ['resume', 'letter'].some((k) => r[k] && (r[k].editedSinceSubmit || (!r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved'))) || !!(r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
-  const rows = DOCS.list.filter((r) => (DOCS.kind === 'all' || (DOCS.kind === 'needs' ? needs(r) : r[DOCS.kind])) && (!q || (r.company + ' ' + r.role).toLowerCase().includes(q)));
+  /* Needs you: only what you can still act on. The job is saved and its page was never exported, or the job is still
+     open and an unsent page states something your Profile no longer backs. A closed job, or a listing that is gone, never needs you. */
+  const live = (r) => { const a = I.appForKey(r.key); return !a ? !!I.jobIdForKey(r.key) : ['saved', 'applied', 'oa', 'interview', 'offer'].includes(a.status); };
+  const needs = (r) => live(r) && (['resume', 'letter'].some((k) => r[k] && !r[k].submittedAt && !r[k].exported && (I.appForKey(r.key) || {}).status === 'saved') || !!(r.resume && !r.resume.submittedAt && staleCount(r.resume.current)));
+  const nN = DOCS.list.filter(needs).length, kind = q ? DOCS.kind || 'all' : DOCS.kind || (nN ? 'needs' : 'all'), LIM = 8;
+  const rows = DOCS.list.filter((r) => (kind === 'all' || (kind === 'needs' ? needs(r) : r[kind])) && (!q || (r.company + ' ' + r.role).toLowerCase().includes(q)));
   const nR = DOCS.list.filter((r) => r.resume).length, nL = DOCS.list.filter((r) => r.letter).length;
   const cell = (r, kind) => {
     const d = r[kind]; if (!d) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><span class="na-s">—</span></td>`;
-    /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
-    const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
-    const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span>new draft since</span>' : ''}` : '';
+    /* Two short lines: what it is, then when; the download sits beside them. */
     const sc = kind === 'resume' && !d.submittedAt && d.current && r.fit ? rsCheck(d.current, r.fit) : null;
-    const scs = sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">resume check ${sc.total}</span>` : '';
-    if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
-    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
-      <div class="dc-dl">${dlMenu(kind, r, false)}</div></td>`;
+    const is = d.submittedAt ? 'Submitted' : kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : d.tailored ? 'Written with Claude' : 'Draft';
+    const at = d.submittedAt ? `${when(d.submittedAt)}${d.editedSinceSubmit ? ', new draft since' : ''}` : d.exported ? `Exported ${when(d.exportedAt)}` : `Edited ${when(d.updatedAt)}, ${d.exportedBefore ? 'after your last export' : 'not exported'}`;
+    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-in"><div class="dc-st"><span><b>${is}</b>${sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">, check ${sc.total}</span>` : ''}${d.reviewed && !d.submittedAt ? ', reviewed' : ''}</span><span>${esc(at)}</span>${kind === 'resume' && !d.submittedAt ? staleTag(d.current, false) : ''}</div>${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
   const row = (r) => {
@@ -36,7 +34,7 @@ function rDocs() {
   const order = [...I.TRACKS, 'Other'].filter((t) => groups[t]);
   const head = '<colgroup><col class="c-co"><col class="c-app"><col class="c-doc"><col class="c-doc"><col class="c-open"></colgroup><thead><tr><th scope="col">Company · Role</th><th scope="col">Application</th><th scope="col">Resume</th><th scope="col">Cover letter</th><th scope="col"><span class="sr">Open</span></th></tr></thead>';
   const tables = order.map((t) => `<section class="dgrp" aria-label="${esc(t)} documents"><h2 class="dgrp-h">${esc(I.TRACK_NAME[t] || t)}<span class="cnt">${plural(groups[t].length, 'job')}</span></h2>
-    <div class="tablewrap"><table class="docs-t">${head}<tbody>${groups[t].map(row).join('')}</tbody></table></div></section>`).join('');
+    <div class="tablewrap"><table class="docs-t">${head}<tbody>${(q || DOCS.all.has(t) ? groups[t] : groups[t].slice(0, LIM)).map(row).join('')}</tbody></table></div>${!q && !DOCS.all.has(t) && groups[t].length > LIM ? `<button class="more" type="button" data-docall="${esc(t)}">Show ${groups[t].length - LIM} more</button>` : ''}</section>`).join('');
   const targets = (I.S.settings.targets || []).filter((t) => I.TRACKS.includes(t));
   /* Base resumes as one grouped list: each row shows the full ordering, so nothing is cut off. */
   const lead = (t) => { const w = ((P.data.tracks || {})[t] || {}).leadWith; return w ? 'Leads with ' + w.split('→').map((x) => x.trim()).filter(Boolean).join(' → ') : 'Profile order'; };
@@ -52,10 +50,9 @@ function rDocs() {
   const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Starting resumes <small>one per role; every job resume starts from one</small></h2>
     <ul class="dbase-l">${targets.map(tbRow).join('')}</ul>
     <details class="why tb-why"><summary>How starting resumes work</summary><p class="sub">Without tailoring, a starting resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume of that role then starts from it.</p></details></section>` : '';
-  const nN = DOCS.list.filter(needs).length;
-  const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
+  const seg = [...(nN ? [['needs', `Needs you ${nN}`]] : []), ['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`]];
   return `${base}${DOCS.list.length ? '' : `<div style="height:${base ? 16 : 0}px"></div>`}${!DOCS.list.length ? '' : `<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
-      <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${DOCS.kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
+      <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
       <a class="btn sm plain" href="#profile/basics">Change file names ›</a></div>`}
     ${DOCS.list.length ? (rows.length ? `<div class="dgrps">${tables}</div>` : '<div class="panel"><p class="empty">Nothing matches.</p></div>')
       : `<div class="panel" style="align-items:flex-start"><h2>No job documents yet</h2><p class="empty">Open a job from New listings or Applications, then build its resume (step 2) or cover letter (step 3). Every draft shows up here, grouped by track, with one-click downloads.</p><div class="row"><a class="btn tint" href="#inbox">Go to New listings</a></div></div>`}`;
@@ -186,6 +183,7 @@ async function docDownload(kind, fmt, key) {
 document.addEventListener('click', (e) => {
   const dl = e.target.closest('[data-dl]'); if (dl) { const [kind, fmt, ...k] = dl.dataset.dl.split(':'); return docDownload(kind, fmt, k.join(':')); }
   const dk = e.target.closest('[data-dockind]'); if (dk) { DOCS.kind = dk.dataset.dockind; return I.render(); }
+  const da = e.target.closest('[data-docall]'); if (da) { DOCS.all.add(da.dataset.docall); return I.render(); }
 });
 /* Keep typed-but-unsent text through background re-renders (refresh checks, saves). */
 document.addEventListener('input', (e) => { if (e.target.id === 'jbPaste') ST.pasteText = e.target.value; });

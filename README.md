@@ -81,6 +81,8 @@ python3 server.py --demo --data demo-data      # or keep the demo in ./demo-data
 
 ### Add the Chrome extension (optional)
 
+It adds the posting you are looking at in one press. With its two switches on, it also recognizes internships on 17 job sites, records an application when you submit it, and updates an application from the email you open, with Undo.
+
 Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Details, supported sites and permissions: [extension/README.md](extension/README.md).
 
 ### Start automatically on macOS (optional)
@@ -151,11 +153,17 @@ node --test tests/*.test.js                    # scoring, eligibility, pay, clai
 npm ci && npx playwright install chromium      # once, for the browser tests
 tests/e2e/run.sh                               # full flow in Chromium on throwaway demo data with stubbed Claude
 npm run test:a11y                              # axe-core WCAG 2.2 AA scan of 12 views in Light, Dark and Increase Contrast
+npm run test:overflow                          # nothing cut off or sticking out, 320 to 2,200 px, every page, menu and dialog
+npm run test:links                             # links, addresses, console errors, links in the docs
+npm run test:feedback                          # presses every kind of button and fails on a silent one (about 10 minutes)
+npm run build:demo && npm run test:demo        # the online demo: static files, made-up data
+BROWSER=webkit npm run test:overflow           # the same in WebKit, Safari's engine (also test:a11y, test:links, tests/e2e/run.sh)
 ```
 
 - `tests/fixtures/jobs.json` is a fixed set of synthetic postings: eligible, weak, ineligible for five different reasons, and too thin to score. Its labels are provisional judgments written during the review. Tests check verdicts, ranking order, score ranges, monotonicity and determinism.
+- `submit.e2e.js` loads the real extension: postings, emails, submitted applications, Undo, and an accessibility scan of every popup state.
 - The end-to-end test runs this flow: search → save → analyze → tailor → edit → switch jobs mid-save → cover letter → review → export .docx/.pdf → edit after export → mark applied → reload.
-- GitHub Actions (`.github/workflows/tests.yml`) runs all of these without secrets or network data.
+- GitHub Actions (`.github/workflows/tests.yml`) runs these without secrets or network data, in Chromium and in WebKit.
 
 ## Architecture
 
@@ -178,8 +186,8 @@ web/               the page: plain scripts in load order, no framework, no build
                     actions, prepare (several drafts in one go), settings, events, documents, register
   search.js, palette.js, tour.js   ⌘K search and the guided tour
 
-extension/         Tracker Clipper (Chrome, Manifest V3)
-scripts/           demo data, screenshots, demo GIF, accessibility scan, macOS LaunchAgent
+extension/         the Chrome extension (Manifest V3)
+scripts/           demo data, the online demo, screenshots, demo GIF, scans (accessibility, overflow, links, button feedback), macOS LaunchAgent
 tests/             unit, regression, fixture, parity, browser end-to-end and extension tests
 docs/              case study, features, design system, product brief, release notes
 ```
@@ -188,7 +196,8 @@ docs/              case study, features, design system, product brief, release n
 
 - **PDF fonts.** The PDF export uses the standard Times/Helvetica fonts. It refuses text they can't show (Chinese, Japanese, emoji) rather than printing "?". Use `.docx` for those. Accented Latin letters work in both formats.
 - **Layout.** Line breaks match between the preview, `.docx` and `.pdf` because they share font metrics, but Word, Pages and other viewers may still differ slightly. Text in the PDF is selectable. ATS compatibility is not guaranteed.
-- **Accessibility.** axe-core reports no WCAG 2.2 A/AA violations on the main pages at 1440, 768 and 390 px in light and dark mode. Keyboard paths were spot-checked. This is not a full WCAG audit, and Safari/WebKit was not tested in this review.
+- **Accessibility.** axe-core reports no WCAG 2.2 A/AA violations on 12 views in light, dark and increased contrast, or on the extension's popup. That is an automated scan with keyboard spot checks. No one has tested it with VoiceOver, and WebKit runs in CI, not Safari on a Mac.
+- **Extension.** It reads English emails and the page layouts of the listed sites; a redesign of a site can break its reader until it is updated. It is loaded by hand, not from the Chrome Web Store.
 - **Data sources.** Listing data depends on the public SimplifyJobs feed and on each employer's page. Eligibility is only as good as the posting's wording and your Profile answers.
 - **Outcome stats.** "Score vs. outcomes" is descriptive and doesn't predict interviews or offers.
 

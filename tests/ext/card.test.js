@@ -1,7 +1,7 @@
 /* Right-click menu: reading the job card around a link. Run: node tests/ext/card.test.js (needs Playwright). */
 const path = require('path'), fs = require('fs');
 const src = fs.readFileSync(path.join(__dirname, '../../extension/background.js'), 'utf8');
-const fn = src.slice(src.indexOf('function readCard'), src.indexOf('/* Runs in the page: a short note'));
+const fn = src.slice(src.indexOf('function readCard'), src.indexOf('/* Runs in the page: one small card')).trim();
 const CASES = [
   ['https://www.linkedin.com/jobs/search/?keywords=data%20intern', `<html><body><ul>
     <li data-occludable-job-id="4111111111"><div class="job-card-container"><a class="job-card-list__title" href="/jobs/view/4111111111/?refId=x" aria-label="Data Engineer Intern with verification">Data Engineer Intern</a>

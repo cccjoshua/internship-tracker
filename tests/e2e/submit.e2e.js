@@ -1,4 +1,4 @@
-/* End-to-end: the Chrome extension records an application when you submit it.
+/* End-to-end: the Chrome extension recognizes postings and emails you open, and records an application when you submit it.
    Loads the real extension into Chromium, serves fictional application sites (Greenhouse, Lever, LinkedIn, Workday)
    from inside the test, and talks to an isolated tracker (tests/e2e/run.sh starts it on a throwaway data folder).
    The one difference from real use: the test copy of the extension lists the application sites as granted up front,
@@ -34,6 +34,14 @@ const PAGES = {
     <div class="adn"><span class="gD" email="no-reply@globex.com" name="Globex Careers">Globex Careers</span><span class="g3" title="2026年12月10日 下午10:15">12月10日</span>
       <div class="a3s"><p>Hi, thank you for applying for the Data Analyst Intern position at Globex.</p><p>Unfortunately, we have decided to move forward with other candidates.</p></div></div>`),
   'https://mail.google.com/mail/u/0/2': page('Inbox', '<h2 class="hP">An update on Research Intern</h2><div class="adn"><span class="gD" email="jobs@globex.com" name="Globex">Globex</span><div class="a3s">Thank you for applying for the Hardware Research Intern position. Please complete this HackerRank test within 5 days.</div></div>'),
+  // from the employer itself, about the one role that fits: clear enough to apply
+  'https://mail.google.com/mail/u/0/4': page('Inbox', '<h2 class="hP">Next steps: Data Analyst Intern</h2><div class="adn"><span class="gD" email="recruiting@globex.com" name="Globex Careers">Globex Careers</span><div class="a3s">Thank you for applying for the Data Analyst Intern position at Globex. Please complete this online assessment within 7 days.</div></div>'),
+  // the same words, but forwarded from a personal address: never applied without asking
+  'https://mail.google.com/mail/u/0/5': page('Inbox', '<h2 class="hP">Fwd: Data Analyst Intern</h2><div class="adn"><span class="gD" email="a.friend@gmail.com" name="Globex Careers">A friend</span><div class="a3s">Your application for the Data Analyst Intern position at Globex: we would like to schedule an interview with you.</div></div>'),
+  'https://mail.google.com/mail/u/0/6': page('Inbox', '<h2 class="hP">Dinner on Friday</h2><div class="adn"><span class="gD" email="a.friend@gmail.com" name="A friend">A friend</span><div class="a3s">Shall we meet at seven?</div></div>'),
+  // a list of openings, not one posting
+  'https://boards.greenhouse.io/acmerobotics': page('Jobs at Acme Robotics', `<h1>Software and Data Internships at Acme Robotics</h1><div class="company-name">Acme Robotics</div>${JD}`),
+  'https://jobs.lever.co/umbra/0a1b2c3d-1111-2222-3333-444455556666': page('Umbra - Data Science Intern, Summer 2027', `<div class="posting-headline"><h2>Data Science Intern, Summer 2027</h2></div><div class="posting-categories"><span class="location">Seattle, WA</span></div><div data-qa="job-description">${JD}<p>International students on CPT are welcome.</p><p>Apply by March 1, 2027.</p></div>`),
   'https://mail.google.com/mail/u/0/3': page('Inbox', '<table><tr><td>Globex Careers: Application Update</td></tr></table>'),
   // LinkedIn Easy Apply: a single-page modal; the confirmation appears in a dialog without a page load
   'https://www.linkedin.com/jobs/view/4123456789/': page('Zeta Labs hiring Machine Learning Intern', `
@@ -59,9 +67,18 @@ const PAGES = {
   man.host_permissions = [...man.host_permissions, ...SITES, MAIL];
   fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man, null, 2));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'iat-prof-'));
-  const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true,
+  const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, deviceScaleFactor: process.env.SHOTS ? 2 : 1,
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
   const errors = [];
+  /* WCAG 2.2 AA on every state, light and dark; pictures too when SHOTS names a folder. */
+  const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'), a11y = [];
+  const shot = async (p, n) => {
+    if (!/^card/.test(n)) for (const c of ['light', 'dark']) {
+      await p.emulateMedia({ colorScheme: c }); await p.evaluate(axe);
+      for (const v of await p.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((x) => `${x.id}: ${x.nodes.map((y) => y.target.join(' ')).slice(0, 3)}`))) a11y.push(`${n} ${c} ${v}`);
+      const cut = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 7 && !/^(INPUT|SELECT|TEXTAREA|BLOCKQUOTE|OPTION|svg)$/.test(e.tagName) && getComputedStyle(e).display !== 'inline').map((e) => e.tagName + '#' + e.id)); if (cut.length) a11y.push(`${n} text cut: ${cut}`);
+    }
+    await p.emulateMedia({ colorScheme: 'light' }); if (!process.env.SHOTS) return; for (const c of ['light', 'dark']) { await p.emulateMedia({ colorScheme: c }); await p.setViewportSize(/^card/.test(n) ? { width: 760, height: 420 } : { width: 360, height: 640 }); await p.waitForTimeout(150); await p.screenshot({ path: `${process.env.SHOTS}/${n}-${c}.png` }); } await p.emulateMedia({ colorScheme: 'light' }); };
   try {
     await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|initech\.wd5\.myworkdayjobs\.com|mail\.google\.com)\//, (r) => {
       const u = r.request().url().split('?')[0].split('#')[0];
@@ -69,12 +86,15 @@ const PAGES = {
     });
     let sw = ctx.serviceWorkers()[0]; if (!sw) sw = await ctx.waitForEvent('serviceworker');
 
-    /* 0. off by default: nothing registered until the switch is on */
-    assert.equal(await sw.evaluate(() => syncSubmitScript()), false, 'off until turned on');
-    await sw.evaluate((b) => new Promise((r) => chrome.storage.sync.set({ base: b, detectSubmit: true, analyze: false }, r)), base);
-    assert.equal(await sw.evaluate(() => syncSubmitScript()), true, 'switch on + sites allowed = on');
-    assert.equal((await sw.evaluate(() => chrome.scripting.getRegisteredContentScripts({ ids: ['iat-submitted'] }))).length, 1);
-    step('the switch registers the script only when it is on and the sites are allowed');
+    for (let i = 0; i < 50 && !(await sw.evaluate(() => typeof syncSites === 'function')); i++) await sleep(100); // the worker is a module
+
+    /* 0. off by default: nothing registered until a switch is on */
+    const pref = (o) => sw.evaluate((v) => new Promise((r) => chrome.storage.sync.set(v, r)), o), scripts = () => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).map((x) => x.id).sort());
+    assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: false, mail: false }, 'off until turned on'); assert.deepEqual(await scripts(), []);
+    await pref({ base, detectSubmit: true, analyze: false });
+    assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: true, mail: false }, 'the 1.x switch carries over');
+    assert.deepEqual(await scripts(), ['iat-submitted', 'iat-watch-jobs']);
+    step('nothing runs on any site until a switch is on; the old switch carries over');
 
     /* the tracker page: two saved jobs whose names differ from the sites' wording */
     const t = await ctx.newPage(); t.on('pageerror', (e) => errors.push('tracker: ' + e.message));
@@ -97,10 +117,10 @@ const PAGES = {
     await t.bringToFront(); await t.evaluate(() => ingestClips()); await t.locator('#exOk').waitFor({ timeout: 5000 });
     assert.ok((await t.locator('#dlg').innerText()).includes(extId0.slice(-6)), 'the dialog names the same ID ending');
     await t.click('#exOk'); await t.waitForFunction(() => !document.querySelector('#dlg').open);
-    await ask.reload(); await ask.locator('#conn.on').waitFor({ timeout: 6000 }); assert.ok(await ask.locator('#askOk').isHidden());
+    await ask.reload(); await ask.locator('#conn.on').waitFor({ timeout: 6000, state: 'attached' }); assert.ok(await ask.locator('#askOk').isHidden());
     assert.deepEqual(await reach(), [403, 403, 403], 'allowed to add jobs, still not to read everything'); await ask.close();
     step('a new extension waits for one Allow in the tracker, and can never read your data');
-    const toastOf = async (p) => { const el = p.locator('#iat-toast'); await el.waitFor({ timeout: 6000 }); return el.innerText(); };
+    const toastOf = async (p) => { const el = p.locator('#iat-toast .c'); await el.waitFor({ timeout: 6000 }); return el.innerText(); };
 
     /* 1. Greenhouse: submit -> confirmation page. The saved job (named differently) moves to Applied. */
     const g = await ctx.newPage(); g.on('pageerror', (e) => errors.push('greenhouse: ' + e.message));
@@ -130,7 +150,7 @@ const PAGES = {
     /* 2. Lever: Apply pressed, but no confirmation -> nothing */
     const l = await ctx.newPage();
     await l.goto('https://jobs.lever.co/globex/77'); await l.click('#apply'); await sleep(1500);
-    assert.equal(await l.locator('#iat-toast').count(), 0); assert.equal((await queue()).length, 0);
+    assert.equal((await queue()).length, 0);
     assert.equal(await statusOf('Globex'), 'saved');
     step('Lever: pressing Apply without a confirmation records nothing');
 
@@ -138,7 +158,7 @@ const PAGES = {
     const li = await ctx.newPage();
     await li.goto('https://www.linkedin.com/jobs/view/4123456789/'); await sleep(500);
     await li.click('#easy');
-    assert.match(await toastOf(li), /Added as applied/);
+    await li.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 6000 });
     await ingest();
     const z = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => x.company === 'Zeta Labs'); return a && { status: a.status, role: a.role, url: a.url }; });
     assert.deepEqual(z, { status: 'applied', role: 'Machine Learning Intern', url: 'https://www.linkedin.com/jobs/view/4123456789/' });
@@ -149,7 +169,7 @@ const PAGES = {
     await w.goto('https://initech.wd5.myworkdayjobs.com/en-US/careers/job/Austin/BI-Engineer-Intern_R123'); await sleep(500);
     await w.click('#toForm'); await w.waitForURL(/myInformation/); await sleep(500);
     await w.click('#sub'); await w.waitForURL(/done/);
-    assert.match(await toastOf(w), /Added as applied/);
+    await w.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 6000 });
     await ingest();
     const i = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => /initech/i.test(x.company)); return a && { status: a.status, role: a.role }; });
     assert.deepEqual(i, { status: 'applied', role: 'Business Intelligence Engineer Intern' });
@@ -164,22 +184,65 @@ const PAGES = {
     await t.evaluate(async () => { setStatus(S.apps.find((x) => x.company === 'Globex'), 'applied', '2026-12-01'); save(); await Store.settled(); });
     const m1 = await mail(1); await m1.locator('#mail').waitFor({ timeout: 6000 });
     assert.match(await m1.locator('#mBecause').innerText(), /move forward with other candidates/, 'shows the sentence it went by');
+    assert.equal(await m1.locator('#mT').innerText(), 'Globex: Applied to Rejected');
     assert.equal(await m1.locator('#mSave').innerText(), 'Mark as Rejected'); assert.equal(await m1.locator('#mDate').inputValue(), '2026-12-10', 'the date of the message on screen, in a Chinese Gmail too');
     assert.equal((await queue()).length, 0, 'reading an email changes nothing');
-    if (process.env.SHOTS) await m1.screenshot({ path: process.env.SHOTS + '/mail1.png' });
-    await m1.click('#mSave'); await m1.locator('#done').waitFor(); await ingest();
+    await shot(m1, 'mail');
+    await m1.click('#mSave'); await m1.locator('#done').waitFor(); await ingest(); await shot(m1, 'done');
     assert.deepEqual(await t.evaluate(() => S.apps.find((x) => x.company === 'Globex').history.at(-1)), { s: 'rejected', d: '2026-12-10' });
-    await t.evaluate(() => undo()); assert.equal(await statusOf('Globex'), 'applied');
-    await t.evaluate(() => Store.settled());
-    step('Update from this email: a rejection is suggested with its sentence, confirmed in one press, and undone');
+    await m1.click('#undo'); await m1.locator('#doneTitle', { hasText: 'Undone' }).waitFor(); await ingest();
+    assert.equal(await statusOf('Globex'), 'applied', 'Undo in the popup takes it back in the tracker');
+    step('Update from an email: suggested with its sentence, confirmed in one press, and undone from the popup');
     const m2 = await mail(2); await m2.locator('#mail').waitFor({ timeout: 6000 });
-    assert.ok(await m2.locator('#mSave').isDisabled(), 'a different role at the same company is never ticked for you');
+    assert.ok(await m2.locator('#mSave').isDisabled(), 'a different role at the same company is never chosen for you');
     assert.match(await m2.locator('#mWhy').innerText(), /Hardware Research Intern/); assert.ok(await m2.locator('#mDue').inputValue(), 'an assessment gets its due date');
-    if (process.env.SHOTS) await m2.screenshot({ path: process.env.SHOTS + '/mail2.png' });
+    await shot(m2, 'mail-ask');
     await m2.click('#mNew'); assert.equal(await m2.locator('#role').inputValue(), 'Hardware Research Intern');
-    const m3 = await mail(3); await m3.locator('#pageNote').waitFor({ timeout: 6000 });
-    assert.match(await m3.locator('#pageNote').innerText(), /Open one email first/); assert.ok(await m3.locator('#mail').isHidden());
+    const m3 = await mail(3); await m3.locator('#none').waitFor({ timeout: 6000 });
+    assert.match(await m3.locator('#noneT').innerText(), /Open one email/); assert.ok(await m3.locator('#mail').isHidden());
     step('an email about another role asks instead of guessing; an inbox list says to open an email first');
+
+    /* 4c. Email switch on: a clear email is applied when opened, with Undo; an unclear one asks; others are left alone */
+    await pref({ mail: true }); assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: true, mail: true });
+    const open = async (u) => { const p = await ctx.newPage(); await p.goto(u); return p; }, gm = (n) => open(`https://mail.google.com/mail/u/0/${n}`);
+    const a4 = await gm(4); await a4.locator('#iat-toast', { hasText: 'Marked as Assessment' }).waitFor({ timeout: 8000 });
+    await shot(a4, 'card-mail'); await ingest(); assert.equal(await statusOf('Globex'), 'oa'); assert.ok(await t.evaluate(() => S.apps.find((x) => x.company === 'Globex').nextDate), 'the due date becomes the next step');
+    await a4.locator('#iat-toast button', { hasText: 'Undo' }).click(); await a4.locator('#iat-toast', { hasText: 'Undone' }).waitFor({ timeout: 6000 }); await ingest();
+    assert.equal(await statusOf('Globex'), 'applied'); assert.equal(await t.evaluate(() => S.apps.find((x) => x.company === 'Globex').nextDate), '');
+    await a4.reload(); await sleep(2500); assert.equal((await queue()).length, 0, 'an email you undid is not applied again'); assert.equal(await a4.locator('#iat-toast').count(), 0);
+    const a5 = await gm(5); await a5.locator('#iat-toast', { hasText: 'which application?' }).waitFor({ timeout: 8000 }); assert.equal((await queue()).length, 0, 'a personal address is never enough');
+    const heard = []; await sw.evaluate(() => { globalThis.__sent = []; const f = fetch; globalThis.fetch = (u, o) => { __sent.push(String(u)); return f(u, o); }; });
+    const a6 = await gm(6); await sleep(2500); heard.push(...await sw.evaluate(() => __sent.filter((u) => /clip\/email/.test(u)))); assert.deepEqual(heard, [], 'an email about something else goes nowhere'); assert.equal(await a6.locator('#iat-toast').count(), 0);
+    step('Email switch: a clear email is applied with Undo, a forwarded one asks, and private mail is not sent anywhere');
+
+    const popOn = async (p) => { const id = await sw.evaluate(async (u) => (await chrome.tabs.query({})).find((x) => x.url === u).id, p.url()); const q = await ctx.newPage(); q.on('pageerror', (e) => errors.push('popup: ' + e.message)); await q.goto(`chrome-extension://${extId}/popup.html?tab=${id}`); await q.waitForFunction(() => document.body.dataset.ready); return q; };
+
+    /* 4d. Job postings switch on: one posting gets a card, a list of openings does not */
+    const li0 = await open('https://boards.greenhouse.io/acmerobotics'); await sleep(3000); assert.equal(await li0.locator('#iat-toast').count(), 0, 'a list of openings is not a posting');
+    const um = 'https://jobs.lever.co/umbra/0a1b2c3d-1111-2222-3333-444455556666';
+    const u1 = await open(um); await u1.locator('#iat-toast', { hasText: 'Data Science Intern' }).waitFor({ timeout: 8000 }); const ct = await toastOf(u1);
+    assert.match(ct, /Umbra · Seattle, WA/); assert.match(ct, /CPT\/OPT mentioned/); assert.match(ct, /Mar 1/); await shot(u1, 'card-job');
+    { const q = await popOn(u1); assert.equal(await q.locator('#facts dd').first().innerText(), 'CPT/OPT mentioned'); assert.match(await q.locator('#facts').innerText(), /Summer 2027[\s\S]*Mar 1/); await shot(q, 'popup-new'); await q.close(); }
+    await u1.evaluate(() => document.querySelector('#iat-toast').shadowRoot && document.querySelector('#iat-toast').shadowRoot.querySelector('button.p').click()); await sleep(700);
+    assert.equal((await queue()).length, 0, 'a page cannot press Add for you');
+    await u1.locator('#iat-toast button', { hasText: 'Add to tracker' }).click(); await u1.locator('#iat-toast', { hasText: 'Added to your tracker' }).waitFor({ timeout: 6000 }); await ingest();
+    assert.deepEqual(await t.evaluate(() => { const a = S.apps.find((x) => x.company === 'Umbra'); return [a.status, a.role, a.deadline]; }), ['saved', 'Data Science Intern, Summer 2027', '2027-03-01']);
+    await u1.reload(); await sleep(2500); assert.equal(await u1.locator('#iat-toast').count(), 0, 'a tracked job shows no card');
+    const badgeOf = async (p) => sw.evaluate(async (u) => { const x = (await chrome.tabs.query({})).find((y) => y.url === u); return chrome.action.getBadgeText({ tabId: x.id }); }, p.url());
+    assert.equal(await badgeOf(u1), '✓');
+    step('Job postings switch: a card with the deciding facts, one press to add, ✓ on the icon afterwards');
+
+    /* 4e. The popup on a posting: new, then tracked */
+    const gl = await open('https://jobs.lever.co/globex/77'); await t.evaluate(() => { S.apps.find((x) => x.company === 'Globex').role = 'Old name'; save(); return Store.settled(); });
+    const p1 = await popOn(gl); assert.equal(await p1.locator('#sRole').innerText(), 'Data Analyst Intern'); assert.equal(await p1.locator('#save').innerText(), 'Add to tracker'); assert.ok(await p1.locator('#company').isHidden(), 'the form stays closed when nothing is missing'); await shot(p1, 'popup-job');
+    await p1.click('#edit summary'); await shot(p1, 'popup-edit'); await p1.click('#save'); await p1.locator('#done').waitFor(); await ingest();
+    const p2 = await popOn(u1); assert.match(await p2.locator('#dup').innerText(), /In your tracker: To apply/); assert.equal(await p2.locator('#save').innerText(), 'Open in tracker'); await shot(p2, 'popup-tracked');
+    await p2.click('#applied'); await p2.locator('#done').waitFor(); await ingest(); assert.equal(await statusOf('Umbra'), 'applied');
+    const p3 = await popOn(li0); assert.ok(await p3.locator('#none').isVisible()); await shot(p3, 'popup-none');
+    await p3.click('#toSet'); await shot(p3, 'popup-settings');
+    /* it fits: nothing wider than the popup, no text cut */
+    for (const q of [p2, p3]) assert.ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    step('The popup shows one job and one main button; a tracked job opens or moves to Applied');
 
     /* 5. tracker not running -> a clear note, nothing lost silently */
     await sw.evaluate(() => new Promise((r) => chrome.storage.sync.set({ base: 'http://127.0.0.1:9' }, r)));
@@ -191,21 +254,14 @@ const PAGES = {
     await sw.evaluate((b) => new Promise((r) => chrome.storage.sync.set({ base: b }, r)), base);
     step('with the tracker stopped, the page says so instead of failing silently');
 
-    /* 6. switch off: the script is removed */
-    await sw.evaluate(() => new Promise((r) => chrome.storage.sync.set({ detectSubmit: false }, r)));
-    assert.equal(await sw.evaluate(() => syncSubmitScript()), false);
-    assert.equal((await sw.evaluate(() => chrome.scripting.getRegisteredContentScripts({ ids: ['iat-submitted'] }))).length, 0);
-    step('turning the switch off removes the script');
+    /* 6. switches off: the scripts are removed */
+    await pref({ jobs: false, mail: false }); assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: false, mail: false }); assert.deepEqual(await scripts(), []);
+    step('turning the switches off removes the scripts');
 
-    /* 7. the popup's switch is a real, full-size checkbox */
-    const id = new URL(sw.url()).host, pop = await ctx.newPage();
-    await pop.goto(`chrome-extension://${id}/popup.html`); await pop.locator('.foot details summary').click();
-    const bb = await pop.locator('#detectSubmit').boundingBox();
-    assert.ok(bb && bb.width >= 14 && bb.height >= 14, `switch is ${bb && bb.width}x${bb && bb.height}`);
-    step('the popup switch is full size (' + Math.round(bb.width) + '×' + Math.round(bb.height) + ')');
-
+    a11y.forEach((x) => console.log('A11Y ' + x)); assert.deepEqual(a11y, [], 'WCAG 2.2 AA and nothing cut off');
+    step('every popup state passes the accessibility scan in light and dark');
     assert.deepEqual(errors, [], 'no page errors');
-    console.log('Submit detection E2E passed');
+    console.log('Extension E2E passed');
   } finally {
     await ctx.close();
     fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true });

@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const fs = require('fs');
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 /* WCAG 2.2 AA scan with axe-core of every main view, in Light, Dark and Increase Contrast (npm run test:a11y).
@@ -6,7 +6,7 @@ const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const base = process.argv[2] || 'http://127.0.0.1:8767';
 const routes = ['#dashboard', '#inbox', '#board', '#table', '#contacts', '#insights', '#docs', '#profile', '#settings', '#job/sx-demo1', '#job/sx-demo6', '#job/sx-demo1/resume'];
 (async () => {
-  const b = await chromium.launch();
+  const b = await engine.launch();
   const out = [];
   for (const [scheme, contrast] of [['light', 'no-preference'], ['dark', 'no-preference'], ['light', 'more'], ['dark', 'more']]) {
     const p = await b.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, contrast, bypassCSP: true }); // axe is injected as a script tag; the page's own policy forbids that

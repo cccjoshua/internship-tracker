@@ -1,12 +1,12 @@
 /* Keyboard interaction test for the ⌘K search palette, in a real browser against demo data (fictional companies).
    Run by tests/e2e/run.sh, or:  node tests/e2e/palette.e2e.js http://127.0.0.1:8783 */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const assert = require('node:assert/strict');
 const base = process.argv[2] || 'http://127.0.0.1:8783';
 const step = (m) => console.log('✓ palette: ' + m);
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await engine.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));

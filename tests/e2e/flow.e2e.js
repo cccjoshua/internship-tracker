@@ -3,18 +3,18 @@
      python3 scripts/make_demo_data.py /tmp/iat-e2e
      IAT_AI_STUB=1 python3 server.py --data /tmp/iat-e2e --no-fetch --no-browser --port 8783
    Then: node tests/e2e/flow.e2e.js http://127.0.0.1:8783 [screenshot-dir] */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const assert = require('node:assert/strict');
 const base = process.argv[2] || 'http://127.0.0.1:8783', shots = process.argv[3] || '';
 const step = (m) => console.log('✓ ' + m);
 const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 'no-store' })).json(), path);
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await engine.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   global.__page = p;
-  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const errors = []; p.on('pageerror', (e) => errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
   p.on('response', async (r) => { if (r.status() >= 500) console.log('HTTP', r.status(), r.url(), (await r.text().catch(() => '')).slice(0, 200)); });
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   assert.ok(await p.locator('#stubBanner').isVisible(), 'stub banner is shown');
@@ -63,7 +63,10 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
   await p.locator('[data-jb="tailor"]').first().click();
   await p.locator('#tlForm button[type="submit"]').click();
-  await p.locator('[data-rs$=".text"]').first().waitFor();
+  await p.locator('[data-rsopen="all"]').waitFor();
+  assert.ok(await p.locator('.rs-sec[data-sec] [data-rs$=".text"], #rsEditW [data-rs$=".text"]').first().isHidden(), 'sections start closed: the page is what you read');
+  const openAll = async () => { const b = p.locator('[data-rsopen="all"]'); if (await b.count()) await b.click(); await p.locator('[data-rs$=".text"]').first().waitFor(); };
+  await openAll();
   const bullet = p.locator('textarea[data-rs*="bullets"]').first();
   await bullet.fill('Built SQL Server stored procedures for an approval workflow used by 3 departments (edited)');
   await p.waitForFunction(() => (document.querySelector('#rsState') || {}).textContent === 'Saved', null, { timeout: 15000 });
@@ -151,7 +154,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // 7a. mark reviewed while an autosave is still on its way (a slow disk or a busy Mac): both must land
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
   await p.route('**/api/resume', async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue(); });
-  { const f = p.locator('[data-rs$=".text"]').first(); await f.fill((await f.inputValue()) + ' again'); }
+  await openAll(); { const f = p.locator('[data-rs$=".text"]').first(); await f.fill((await f.inputValue()) + ' again'); }
   await p.waitForRequest((r) => r.method() === 'PUT' && /api\/resume$/.test(r.url()));
   await p.locator('[data-jb="review"]').click();
   await p.locator('#toast', { hasText: 'Marked reviewed' }).waitFor({ timeout: 8000 });
@@ -173,7 +176,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   step('exported .docx and .pdf; reviewed + exported recorded for this exact content');
 
   // 8. editing after export: no longer "exported"
-  await p.locator('textarea[data-rs*="bullets"]').first().fill('Changed after export');
+  await openAll(); await p.locator('textarea[data-rs*="bullets"]').first().fill('Changed after export');
   await p.waitForFunction(() => (document.querySelector('#rsState') || {}).textContent === 'Saved', null, { timeout: 15000 });
   const doc2 = (await api(p, 'api/job?key=' + encodeURIComponent(await keyOf(appId)))).resume;
   assert.equal(doc2.state.exported, false); assert.equal(doc2.state.exportedBefore, true); assert.equal(doc2.state.reviewed, false);
@@ -181,6 +184,10 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
 
   // 9. mark applied, reload, confirm
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/apply', { waitUntil: 'networkidle' });
+  assert.equal(await p.locator('.ans [role="tab"]').count(), 3); await p.locator('.ans-r').first().click(); await p.locator('.ans-c', { hasText: 'Copied' }).waitFor({ timeout: 3000 });
+  await p.locator('.ans [aria-selected="true"]').focus(); await p.keyboard.press('ArrowRight'); assert.equal(await p.locator('.ans [aria-selected="true"]').innerText(), 'Experience');
+  await p.locator('.ans-h [data-jcopy]').first().waitFor({ timeout: 3000 }); await p.click('[data-anstab="about"]'); assert.match(await p.locator('#ansBody').innerText(), /Email/); await p.click('[data-anstab="auth"]');
+  step('form answers: three short lists, one press copies, arrow keys switch');
   await p.locator(`[data-applied-app="${appId}"]`).first().click();
   await p.waitForTimeout(1200);
   await p.reload({ waitUntil: 'networkidle' });
@@ -478,7 +485,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.setViewportSize({ width: 1280, height: 800 });
   step('applications: with the preview open the list fits beside it (1280, 1440, 1600px), no sideways scroll');
 
-  assert.deepEqual(errors, [], 'no page errors');
+  errors.forEach((x) => console.log('PAGE ERROR ' + x)); assert.deepEqual(errors, [], 'no page errors');
   await b.close();
   console.log('E2E OK');
 })().catch(async (e) => {
