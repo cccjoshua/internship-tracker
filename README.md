@@ -172,7 +172,7 @@ search.py, safeio.py  hidden-listings search; atomic file writes
 web/               the page: plain scripts in load order, no framework, no build step
   internship-tracker.html   shell; styles.css   one stylesheet, design tokens on :root (light and dark)
   core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
-  app/              base (state, storage, helpers), dashboard, contacts, insights, applications, listings, settings,
+  app/              base (state, storage, helpers), dashboard, agenda, contacts, insights, applications, listings, settings,
                     render, dialogs, events, boot
   studio/           profile, profile-page, jobs, job-panels, job-page (analyze, resume, cover letter, apply),
                     actions, prepare (several drafts in one go), settings, events, documents, register

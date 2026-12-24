@@ -203,6 +203,8 @@ document.addEventListener('click', (e) => {
   const ra = t.closest('[data-reanalyze]'); if (ra) return reanalyzeKeys(ra.dataset.reanalyze.split('\n'));
   const dl = t.closest('[data-dismissl]'); if (dl) { const lid = dl.dataset.dismissl; return menuAt(dl, 'Why not interested?', dismissItems(), (r) => { dismissListings([lid], r); location.hash = '#inbox'; }); }
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }
+  const ag = t.closest('[data-ag-day]');
+  if (ag) { const d = ag.dataset.agDay; UI.agDay = UI.agDay === d ? '' : d; render(); const b = $(`.ag-g [data-ag-day="${d}"]`) || $('.ag-g button'); if (b) b.focus(); return; }
   const gl = t.closest('[data-goal]'); if (gl) { UI.editGoal = gl.dataset.goal; render(); const i = $('#g-' + gl.dataset.goal); if (i) { i.focus(); i.select(); } return; }
   const act = t.closest('[data-action]');
   if (act) {
@@ -227,6 +229,7 @@ document.addEventListener('click', (e) => {
     if (k === 'save-download') return downloadUnsaved();
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
     if (k === 'notice-ok') { UI.closedNotice = null; return render(); }
+    if (k === 'ag-all') { UI.agAll = !UI.agAll; render(); const b = $('[data-action="ag-all"]'); if (b) b.focus(); return; }
     if (k === 'attn-all') { UI.attnAll = !UI.attnAll; return render(); }
     if (k === 'tidied-ok') { UI.tidied = null; return render(); }
     if (k === 'fu-bulk') {

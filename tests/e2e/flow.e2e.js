@@ -48,6 +48,16 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('.verdict').waitFor();
   assert.ok(await p.locator('.elig .el').count() >= 3, 'eligibility rows are listed');
   step('analysis shows a verdict and eligibility rows');
+  // About the job: facts first, the posting's own words on request, the rest folded
+  assert.ok(await p.locator('.fgrid .fc').count() >= 2, 'facts are in the grid');
+  if (await p.locator('[data-jb="quotes"]').count()) {
+    assert.equal(await p.locator('.fgrid .ev-q:visible').count(), 0, 'quotes are out of the way at first');
+    await p.locator('[data-jb="quotes"]').click(); await p.waitForTimeout(200);
+    assert.ok(await p.locator('.fgrid .ev-q:visible').count(), 'Show quotes shows the evidence');
+    await p.locator('[data-jb="quotes"]').click(); await p.waitForTimeout(200);
+  }
+  assert.equal(await p.locator('.jf-folds details[open]').count(), 0, 'details start closed');
+  step('about the job: facts, quotes on request, details folded');
 
   // 4. resume: tailor (stub), edit a bullet, autosave
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
@@ -351,6 +361,23 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.a-more').count(), 0, 'no Results panel on the Dashboard');
   assert.ok(await p.locator('.a-top').count(), 'Today’s queue is shown');
   step('profile and settings: facts in Profile, app behaviour in Settings; Dashboard shows today only');
+
+  // Coming up: a fixed date is listed before follow-ups that can move; a day opens its jobs; focus stays on the day
+  const keepD = await p.evaluate(() => { const I = window.IAT, day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return I.iso(d); }, a = I.S.apps.find((x) => !I.CLOSED.includes(x.status));
+    const was = [a.id, a.nextText, a.nextDate]; a.nextText = 'Send the transcript'; a.nextDate = day(3); I.save(); I.render(); return was; });
+  await p.locator('.ag-l', { hasText: 'Send the transcript' }).waitFor({ timeout: 5000 });
+  assert.match(await p.locator('.ag-l').innerText(), /Send the transcript/, 'a next step in three days is under Coming up');
+  assert.equal(await p.locator('#attn .todo:has-text("Send the transcript")').count(), 0, 'and not under Needs attention as well');
+  const in3 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return window.IAT.iso(d); });
+  await p.locator(`.ag-g [data-ag-day="${in3}"]`).click(); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true', 'the chosen day keeps the focus');
+  assert.match(await p.locator('.ag-l').innerText(), /Send the transcript/);
+  await p.locator('.ag .panel-foot [data-ag-day=""]').click(); await p.waitForTimeout(200);
+  assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
+  await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
+  // The daily goal is edited where it is shown
+  await p.locator('.td-goal [data-goal="daily"]').click(); await p.locator('.td-h form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
+  step('dashboard: Coming up lists fixed dates first, a day opens its jobs, the goal is edited in place');
 
   // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);

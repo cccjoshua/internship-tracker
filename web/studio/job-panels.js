@@ -3,13 +3,24 @@
 'use strict';
 /* ---------- job page ---------- */
 const STATUS_TXT = { auth_required: ['U.S. work authorization · CPT/OPT counts', 'v-yes'], sponsors: ['Sponsors visas', 'v-yes'], cpt_opt_ok: ['CPT / OPT welcome', 'v-yes'], not_stated: ['Not stated', 'v-unknown'], no_sponsorship: ['No future sponsorship', 'v-no'], citizens_only: ['U.S. citizens only', 'v-no'], clearance_required: ['Clearance required', 'v-no'] };
+const fIc = (p) => `<svg class="fc-i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const FACT_IC = {
+  pin: fIc('<path d="M8 14s4.5-4 4.5-7.4A4.5 4.5 0 0 0 3.5 6.600C3.500 10 8 14 8 14z"/><circle cx="8" cy="6.500" r="1.600"/>'),
+  cal: fIc('<rect x="2.500" y="3.500" width="11" height="10" rx="2"/><path d="M2.500 6.500h11M5.500 2v2.500M10.500 2v2.500"/>'),
+  cap: fIc('<path d="M1.500 6.200L8 3l6.500 3.200L8 9.400z"/><path d="M4.200 7.700v3.100c1 1 2.300 1.500 3.800 1.500s2.800-.5 3.800-1.500V7.700"/>'),
+  grad: fIc('<path d="M4 14V2.500M4 3h7.500L10 5.700l1.500 2.800H4"/>'),
+  pay: fIc('<rect x="1.500" y="4" width="13" height="8" rx="1.500"/><circle cx="8" cy="8" r="1.800"/>'),
+  clock: fIc('<circle cx="8" cy="8" r="5.800"/><path d="M8 4.700V8l2.200 1.500"/>'),
+  work: fIc('<rect x="2" y="5" width="12" height="8" rx="1.500"/><path d="M6 5V3.500h4V5"/>'),
+  visa: fIc('<rect x="3" y="1.800" width="10" height="12.400" rx="1.500"/><circle cx="8" cy="6.500" r="2.200"/><path d="M5.800 11.300h4.400"/>'),
+};
 const quote = (q) => q ? `<q class="ev-q">${esc(q)}</q>` : '';
 function factsPanel(J, a, job) {
   if (!a) {
     const l = J.l;
     const known = l ? [['Degree (Simplify)', [...new Set((l.degrees || [l.degree]).filter(Boolean))].join(', ') || '—'], ['Employer H-1B record', I.sponsorRecords(l).join(' · ') || 'No record'],
       ['Sponsorship wording', l.sponsor === 'no' ? 'Says no sponsorship' : l.sponsor === 'yes' ? 'CPT/OPT friendly' : 'Not found'], ['Skills found', (l.skillsFound || []).join(', ') || '—'], ['Deadline', l.deadline ? I.fmt(l.deadline) : 'Not stated']] : [];
-    return `<section class="panel jb-facts"><h2>Job facts <small>${known.length ? 'from the free refresh' : ''}</small></h2>
+    return `<section class="panel jb-facts"><h2>About the job <small>${known.length ? 'from the free refresh' : ''}</small></h2>
       ${known.length ? `<dl class="facts">${known.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
         : job && job.textSource === 'extension' ? `<p class="empty">Added with the Chrome extension${J.app && J.app.source ? ' from ' + esc(J.app.source) : ''}. The job description is saved (${Number((job.text || '').length).toLocaleString('en-US')} characters), so analysis reads it without opening the page.</p>`
           : J.app && typeof J.app.score === 'number' ? `<p class="empty">Saved from New listings. The listing's free facts were kept in its notes${job && job.text ? `, and the posting text is saved (${Number(job.text.length).toLocaleString('en-US')} characters)` : ''}.</p>`
@@ -17,35 +28,44 @@ function factsPanel(J, a, job) {
       ${known.length || (job && job.textSource) || (J.app && typeof J.app.score === 'number') ? '<p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>' : ''}${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
   }
   const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
-  const Sk = C.skillSet(P.data, I.S.settings);
-  const row = (k, v, ev) => v ? `<dt>${k}</dt><dd>${v}${quote(ev)}</dd>` : '';
-  const grad = au.gradText || [au.gradFrom, au.gradTo].filter(Boolean).join(' – ');
-  return `<section class="panel jb-facts"><h2>Job facts <small>from Claude’s reading of the posting</small></h2>
+  const Sk = C.skillSet(P.data, I.S.settings), q = (ev) => ev ? `<q class="ev-q">${esc(ev)}</q>` : '', qOn = !!I.UI.jbQuotes;
+  /* Facts at a glance: a sign, what it is, the answer. What the posting leaves out is one line, not a row each. */
+  const fact = (ic, k, v, ev, sub) => v ? `<div class="fc">${FACT_IC[ic]}<dt>${k}</dt><dd>${v}${sub ? `<span class="sub">${sub}</span>` : ''}${q(ev)}</dd></div>` : '';
+  const levels = au.degreeLevels || [], names = levels.map((d) => /^(Bachelor|Master)$/.test(d) ? d + '’s' : d), open = names.length ? names.slice(0, -1).join(', ') + (names.length > 1 ? ' or ' : '') + names[names.length - 1] : '';
+  const grad = (au.gradText || [au.gradFrom, au.gradTo].filter(Boolean).join(' – ')).replace(/^\s*(?:expected to )?graduat(?:ing|e|ion)(?: dates?)?:?\s+/i, '').replace(/^./, (x) => x.toUpperCase());
+  const day = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? I.fmt(x) : /^\d{4}-\d{2}$/.test(x || '') ? I.parse(x + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : x || '';
+  const span = [tm.start, tm.end].filter(Boolean).map(day).join(' – '), dl = C.deadlineOf(a), yrs = C.yearsMin(au);
+  const mode = lc.workMode && lc.workMode !== 'unknown' ? lc.workMode[0].toUpperCase() + lc.workMode.slice(1) : '';
+  const st = C.authStatus(sp), rec = J.l0 ? I.sponsorRecords(J.l0) : [], emp = I.empTagsHtml(J.company);
+  const facts = [
+    fact('pin', 'Where', esc((lc.places || []).join('; ') || mode), '', esc([(lc.places || []).length ? mode : '', lc.relocation].filter(Boolean).join(' · '))),
+    fact('cal', 'When', esc(tm.term || span), tm.evidence, esc([tm.term ? span : '', tm.duration].filter(Boolean).join(' · '))),
+    fact('cap', 'Open to', esc(open || au.enrollment || ''), au.evidence, esc((au.majors || []).join(', '))),
+    fact('grad', 'Graduating', esc(grad)),
+    fact('pay', 'Pay', a.pay ? payYours(a) + payHourlyNote(a) : '', '', a.pay ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/apply">Salary guide ›</a>` : ''),
+    fact('clock', 'Deadline', tm.deadline ? esc(day(tm.deadline)) : '', '', dl.doubt ? 'After the start date, so probably a typo. Check the posting.' : ''),
+    fact('work', 'Experience', yrs ? esc(yrs + '+ years') : ''),
+    st !== 'not_stated' || rec.length || emp ? fact('visa', 'Sponsorship', st === 'not_stated' ? 'Not stated' : `<span class="chip ${scls}">${stx}</span>`, sp.evidence, [emp, esc(rec.join(' · ')), st === 'auth_required' ? 'Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.' : esc(sp.note || '')].filter(Boolean).join(' ')) : '',
+  ].filter(Boolean);
+  const none = [!a.pay && 'pay', !tm.deadline && 'deadline', !grad && 'graduation date', st === 'not_stated' && !rec.length && !emp && 'sponsorship', !(tm.term || tm.start) && 'dates'].filter(Boolean);
+  const hasQ = !!(tm.evidence || au.evidence || (st !== 'not_stated' && sp.evidence));
+  const R = a.responsibilities || [], RN = R.length > 4 ? 3 : R.length, li = (L) => L.map((x) => `<li>${esc(x)}</li>`).join('');
+  /* Keywords: yours, then the ones you do not have; inside each, the most important first. */
+  const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1)), have = kw.filter((k) => C.claimable(k.term, Sk)), lack = kw.filter((k) => !C.claimable(k.term, Sk));
+  const chip = (cls) => (k) => `<span class="chip ${cls} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}">${esc(k.term)}</span>`;
+  const fold = (key, t, sub, body) => I.more('jb-' + key, t, sub, body);
+  return `<section class="panel jb-facts${qOn ? ' show-q' : ''}"><div class="jf-h"><h2>About the job</h2>${hasQ ? `<button class="btn sm plain" type="button" data-jb="quotes" aria-pressed="${qOn}">${qOn ? 'Hide quotes' : 'Show quotes'}</button>` : ''}</div>
     <p class="jb-sum">${esc(a.summary)}</p>
-    <dl class="facts">
-      ${row('Who it is for', (au.degreeLevels || []).length ? `<span class="chips">${au.degreeLevels.map((d) => `<span class="chip tag">${esc(d)}</span>`).join('')}</span>` : 'Degree not stated', au.evidence)}
-      ${row('Enrollment', esc(au.enrollment))}${row('Graduation', esc(grad))}${row('Majors', esc((au.majors || []).join(', ')))}
-      ${row('Experience', typeof au.yearsExperience === 'number' ? esc(au.yearsExperience + '+ years') : '')}
-      ${row('Dates', esc([tm.term, [tm.start, tm.end].filter(Boolean).join(' – '), tm.duration].filter(Boolean).join(' · ')), tm.evidence)}
-      ${row('Deadline', tm.deadline ? esc(I.fmt(tm.deadline)) : '')}
-      ${row('Location', esc([lc.workMode && lc.workMode !== 'unknown' ? lc.workMode[0].toUpperCase() + lc.workMode.slice(1) : '', (lc.places || []).join('; '), lc.relocation].filter(Boolean).join(' · ')))}
-      ${row('Pay', a.pay ? payYours(a) + payHourlyNote(a) + ` <a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/apply">Salary guide ›</a>` : '')}
-      <dt>Sponsorship</dt><dd><span class="chip ${scls}">${stx}</span>${I.empTagsHtml(J.company)}${J.l0 && I.sponsorRecords(J.l0).length ? ` <span class="sub">${esc(I.sponsorRecords(J.l0).join(' · '))}</span>` : ''}${C.authStatus(sp) === 'auth_required' ? ' <span class="sub">Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.</span>' : sp.note ? ` <span class="sub">${esc(sp.note)}</span>` : ''}${quote(sp.evidence)}</dd>
-    </dl>
-    ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
-    ${flagsShown.length ? `<div class="notice warn watch"><b>Watch out</b><ul>${flagsShown.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    <details class="why" open><summary>Responsibilities</summary><ul class="jb-ul">${(a.responsibilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
-    ${(a.priorities || []).length || a.about ? `<details class="why"><summary>What they value</summary>${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}<ul class="jb-ul">${(a.priorities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    ${(() => {
-      /* Most important first; yours marked; the first 12 shown, the rest one click away (a wall of 25 pills hid the point). */
-      const kw = (a.keywords || []).slice().sort((x, y) => (y.importance || 1) - (x.importance || 1));
-      const chip = (k) => { const have = !!C.claimable(k.term, Sk); return `<span class="chip ${have ? 'v-yes' : 'miss'} imp${k.importance}" title="${k.importance === 3 ? 'Required or repeated' : k.importance === 2 ? 'Preferred' : 'Mentioned'} · ${k.kind}${have ? ' · in your Profile' : ''}">${have ? '✓ ' : ''}${esc(k.term)}</span>`; };
-      const mine = kw.filter((k) => C.claimable(k.term, Sk)).length;
-      return kw.length ? `<div class="kw-block"><h3 class="sub-h">Keywords <small>${mine} of ${kw.length} in your Profile</small></h3><div class="kw-l">${kw.slice(0, 8).map(chip).join('')}</div>
-        ${kw.length > 8 ? `<details class="kw-more"><summary>${kw.length - 8} more</summary><div class="kw-l">${kw.slice(8).map(chip).join('')}</div></details>` : ''}</div>` : '';
-    })()}
-    <p class="sub jb-meta">Analyzed ${I.fmt((job.analyzedAt || '').slice(0, 10))} with ${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'} (${((job.text || '').length / 1000).toFixed(1)}K characters after trimming boilerplate) · cached, viewing again is free${job.checkedAt ? ` · posting re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}
-      <button class="btn sm ghost" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></p></section>`;
+    ${flagsShown.length ? `<div class="notice warn watch"><b>Watch out</b><ul>${li(flagsShown)}</ul></div>` : ''}
+    <dl class="fgrid">${facts.join('')}</dl>
+    ${none.length ? `<p class="fc-none">Not in the posting: ${none.join(', ')}</p>` : ''}
+    ${R.length ? `<h3 class="sub-h">What you would do</h3><ul class="jb-ul">${li(R.slice(0, RN))}</ul>${R.length > RN ? `<details class="jb-more"><summary>${R.length - RN} more</summary><ul class="jb-ul">${li(R.slice(RN))}</ul></details>` : ''}` : ''}
+    <div class="jf-folds">
+      ${kw.length ? fold('kw', 'Keywords', `${have.length} of ${kw.length} in your Profile`, `${have.length ? `<div class="kw-g"><span class="sub">In your Profile</span><div class="kw-l">${have.map(chip('v-yes')).join('')}</div></div>` : ''}${lack.length ? `<div class="kw-g"><span class="sub">Not in your Profile</span><div class="kw-l">${lack.map(chip('miss')).join('')}</div></div>` : ''}`) : ''}
+      ${(a.priorities || []).length || a.about ? fold('values', 'What they value', '', `${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}${(a.priorities || []).length ? `<ul class="jb-ul">${li(a.priorities)}</ul>` : ''}`) : ''}
+      ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
+      ${fold('read', 'About this reading', `Claude, ${esc(I.fmt((job.analyzedAt || '').slice(0, 10)))}`, `<p class="sub">${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'}, ${((job.text || '').length / 1000).toFixed(1)}K characters${job.checkedAt ? ` · re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}. Opening it again is free.</p><div class="row"><button class="btn sm" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></div>`)}
+    </div></section>`;
 }
 /* A posting with a rate per degree: yours first, the posting's own words under it. */
 function payYours(a) {
@@ -222,7 +242,7 @@ function gates(f) {
   return `<ul class="gates" aria-label="Can you take this job">${cells.join('')}</ul>`;
 }
 function verdict(J, a, f) {
-  const dl = (a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '') && a.timing.deadline) || J.deadline;
+  const dl = C.deadlineOf(a).date || J.deadline;
   const days = dl ? I.daysFrom(dl) : null;
   const part = (k) => f.parts.find((p) => p.k === k) || { v: null, note: '' };
   const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'], workpermit: ['fld:preferences.workCountries', 'Countries you can work in'] };

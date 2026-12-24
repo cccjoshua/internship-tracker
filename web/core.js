@@ -387,7 +387,7 @@
     /* A class-based language used for real work shows object-oriented programming; a test framework shows unit testing. */
     java: ['oop'], 'c++': ['oop'], 'c#': ['oop'], swift: ['oop'], pytest: ['unit testing', 'software testing', 'test automation'], 'integration testing': ['software testing'], 'scikit-learn': ['machine learning'], pytorch: ['deep learning'],
     tensorflow: ['deep learning'], 'deep learning': ['machine learning'], textcnn: ['deep learning'], 'doc2vec': ['nlp'],
-    tableau: ['data visualization'], plotly: ['data visualization'], matplotlib: ['data visualization'], 'claude api': ['llms'], 'openai api': ['llms'], 'llm agent evaluation and benchmarking': ['llms'] };
+    tableau: ['data visualization'], plotly: ['data visualization'], matplotlib: ['data visualization'], 'claude api': ['llms', 'llm apis', 'llm api', 'apis', 'api integration'], 'openai api': ['llms', 'llm apis', 'llm api', 'apis', 'api integration'], aws: ['cloud platforms', 'cloud'], azure: ['cloud platforms', 'cloud'], gcp: ['cloud platforms', 'cloud'], 'llm agent evaluation and benchmarking': ['llms'] };
   function nk(s) {
     let k = String(s || '').toLowerCase().replace(/[“”"']/g, '').replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '');
     return ALIAS[k] || k;
@@ -632,7 +632,7 @@
       eligibility.push(elig('enrollment', 'Enrollment', est, det, au.evidence));
     }
     // experience level
-    const needY = typeof au.yearsExperience === 'number' ? au.yearsExperience : null;
+    const needY = yearsMin(au);
     const haveY = ['', null, undefined].includes(pref.yearsExperience) ? null : num(pref.yearsExperience, null);
     if (needY === null || needY <= 0) { v.experience = null; notes.experience = 'No minimum experience stated'; }
     else if (haveY === null) { v.experience = null; notes.experience = `Asks for ${needY}+ years; add yours in Profile`; }
@@ -1451,7 +1451,20 @@
   /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
   function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  /* "Less than two years of experience" is a ceiling, not a minimum, whatever number the reading put in the field. */
+  function yearsMin(au) {
+    const y = (au || {}).yearsExperience;
+    if (typeof y !== 'number' || y <= 0) return null;
+    return /\b(less than|fewer than|under|no more than|not more than|at most|up to|maximum(?: of)?)\s+(?:\w+\s+){0,2}?(?:\d+|one|two|three|four|five)\b[^.;]{0,20}\byears?\b/i.test(au.evidence || '') ? null : y;
+  }
+  /* The posting's deadline. One that falls after the job starts is a typing error in the posting: shown with a note, never scheduled. */
+  function deadlineOf(a) {
+    const t = (a || {}).timing || {}, d = /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : '';
+    const s = /^\d{4}-\d{2}/.test(t.start || '') ? t.start : '', y = /\b(20\d\d)\b/.exec(t.term || '');
+    const doubt = !!d && (s ? d.slice(0, s.length) > s : !!y && d.slice(0, 4) > y[1]);
+    return { date: doubt ? '' : d, stated: d, doubt };
+  }
+  return { yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

@@ -367,7 +367,7 @@ function renderPeek() {
     : !A ? `<p class="sub">${an && an.loading ? 'Loading…' : 'Analysis not available.'}</p>`
       : `<p>${esc(A.summary || '')}</p><dl class="pk-dl">${(A.audience && (A.audience.degreeLevels || []).length) ? `<dt>Who it is for</dt><dd>${esc(A.audience.degreeLevels.join(', '))}${A.audience.gradText ? ' · ' + esc(A.audience.gradText) : ''}</dd>` : ''}
         <dt>Sponsorship</dt><dd>${esc(C.AUTH_TEXT[C.authStatus(A.sponsorship)] || 'Not stated')}</dd>
-        ${A.timing && (A.timing.term || A.timing.deadline) ? `<dt>Timing</dt><dd>${esc([A.timing.term, A.timing.deadline ? 'apply by ' + fmt(A.timing.deadline) : ''].filter(Boolean).join(' · '))}</dd>` : ''}
+        ${A.timing && (A.timing.term || A.timing.deadline) ? `<dt>Timing</dt><dd>${esc([A.timing.term, C.deadlineOf(A).date ? 'apply by ' + fmt(C.deadlineOf(A).date) : ''].filter(Boolean).join(' · '))}</dd>` : ''}
         ${(A.requiredSkills || []).length ? `<dt>Required</dt><dd>${esc(A.requiredSkills.slice(0, 8).join(', '))}</dd>` : ''}</dl>`;
   el.innerHTML = `<div class="pk-head"><div class="pk-t"><h2 id="pkTitle" tabindex="-1">${esc(x.company)}</h2><p>${esc(x.role)}</p></div>
       <button class="btn icon ghost" type="button" data-pkclose aria-label="Close preview" title="Close (Esc)"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>

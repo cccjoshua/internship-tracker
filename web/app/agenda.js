@@ -1,0 +1,67 @@
+/* Internship Tracker page · Coming up (three weeks of dates) and This week (what you sent, day by day), for the Dashboard.
+   Plain scripts loaded in order (see internship-tracker.html) that share one scope; no build step. */
+'use strict';
+/* Every date the tracker already knows, from tomorrow on; today's and overdue items are under Needs attention.
+   A mark is a shape and a color, so it reads the same without color. */
+const AG_KIND = { interview: ['Interview', 'Interviews'], deadline: ['Application closes', 'Deadlines'], step: ['Next step', 'Next steps'], follow: ['Follow up if quiet', 'Follow-ups'], closes: ['Closes, not saved yet', 'Closing, not saved'] };
+const agMark = (k) => `<i class="ag-m m-${k}" aria-hidden="true"></i>`;
+function agendaItems(days) {
+  const out = [], add = (d, kind, co, ref, text) => { const n = daysFrom(d); if (n !== null && n >= 1 && n <= days) out.push({ d: iso(parse(d)), n, kind, co, ref, text: text || AG_KIND[kind][0] }); };
+  const fu = +S.settings.followUpDays || 14, plus = (d, n) => { const x = parse(d); if (!x) return ''; x.setDate(x.getDate() + n); return iso(x); };
+  for (const a of S.apps) {
+    if (CLOSED.includes(a.status)) continue;
+    const ref = 'a:' + a.id;
+    if (a.status === 'saved' && a.deadline) add(a.deadline, 'deadline', a.company, ref);
+    if (a.nextText && a.nextDate) add(a.nextDate, 'step', a.company, ref, a.nextText);
+    for (const r of upcomingRounds(a)) add(r.date, 'interview', a.company, ref, `${r.kind}${r.time ? ' at ' + r.time : ''}`);
+    for (const c of a.contacts || []) if (c.followUp) add(c.followUp, 'step', a.company, ref, `Write to ${c.name || 'your contact'}`);
+    /* The day a follow-up is due: quiet long enough, or the end of a snooze, whichever is later. */
+    if (a.status === 'applied') add(maxDate(plus(maxDate(lastDate(a), a.followedUp), fu), a.snoozeUntil), 'follow', a.company, ref, (a.followLog || []).length ? 'Still quiet? Close it' : '');
+  }
+  for (const p of S.people || []) if (p.followUp) add(p.followUp, 'step', p.company || p.name || 'Contact', '', `Write to ${p.name || 'your contact'}`);
+  for (const x of queueList()) if (x.l && x.l.deadline) add(x.l.deadline, 'closes', x.l.company, 'l:' + x.l.id);
+  const rank = Object.keys(AG_KIND);
+  return out.sort((x, y) => x.d.localeCompare(y.d) || rank.indexOf(x.kind) - rank.indexOf(y.kind));
+}
+const AG_ROWS = 4;
+function agendaPanel() {
+  const from = weekStart(), last = new Date(from); last.setDate(last.getDate() + 20);
+  const L = agendaItems(Math.round((last - TODAY) / 864e5)), byDay = new Map();
+  for (const x of L) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x); }
+  if (UI.agDay && !byDay.has(UI.agDay)) UI.agDay = '';
+  const sel = UI.agDay, today = iso(TODAY), wd = (d, o) => d.toLocaleDateString('en-US', o);
+  let cells = '';
+  for (let i = 0; i < 21; i++) {
+    const d = new Date(from); d.setDate(d.getDate() + i); const k = iso(d), E = byDay.get(k) || [], kinds = [...new Set(E.map((x) => x.kind))];
+    const cls = `ag-c${k < today ? ' past' : ''}${k === today ? ' today' : ''}${k === sel ? ' on' : ''}`;
+    /* The first cell and the first of a month name the month, so "4" is never a guess. */
+    const inner = `<span class="ag-n">${i === 0 || d.getDate() === 1 ? `<small>${wd(d, { month: 'short' })}</small> ` : ''}${d.getDate()}</span><span class="ag-ms">${kinds.slice(0, 3).map(agMark).join('')}</span>`;
+    cells += E.length ? `<button class="${cls}" type="button" data-ag-day="${k}" aria-pressed="${k === sel}" aria-label="${esc(wd(d, { weekday: 'long', month: 'long', day: 'numeric' }) + ': ' + kinds.map((x) => `${E.filter((y) => y.kind === x).length} ${AG_KIND[x][1].toLowerCase()}`).join(', '))}">${inner}</button>`
+      : `<span class="${cls}"${k === today ? ' aria-current="date"' : ''}>${inner}</span>`;
+  }
+  /* One row per day and kind ("Mon, Dec 28 · Follow up · three companies"); a chosen day lists each job. */
+  const rows = [];
+  for (const x of sel ? byDay.get(sel) : L) { const g = !sel && rows.find((r) => r.d === x.d && r.kind === x.kind && r.text === x.text); if (g) g.cos.push(x.co); else rows.push(Object.assign({ cos: [x.co] }, x)); }
+  const row = (r) => { const cos = [...new Set(r.cos)], many = r.cos.length > 1, when = r.n === 1 ? 'Tomorrow' : wd(parse(r.d), { weekday: 'short', month: 'short', day: 'numeric' });
+    const body = `<span class="ag-w">${when}</span>${agMark(r.kind)}<span class="ag-t"><b>${esc(cos.slice(0, 3).join(', '))}${cos.length > 3 ? ` +${cos.length - 3}` : ''}</b><span>${esc(r.text)}${many ? ` · ${r.cos.length} jobs` : ''}</span></span>`;
+    return `<li>${many ? `<button type="button" data-ag-day="${r.d}">${body}</button>` : r.ref ? `<button type="button" data-peek="${esc(r.ref)}" aria-controls="peek">${body}</button>` : `<a href="#contacts">${body}</a>`}</li>`; };
+  /* Short list: fixed dates (interviews, deadlines, next steps) come before follow-ups, which can move; then in date order. */
+  const short = rows.filter((r) => r.kind !== 'follow').concat(rows.filter((r) => r.kind === 'follow')).slice(0, AG_ROWS);
+  const shown = UI.agAll || sel ? rows : rows.filter((r) => short.includes(r)), kindsAll = Object.keys(AG_KIND).filter((k) => L.some((x) => x.kind === k));
+  return `<section class="panel ag"><h2>Coming up <small>${sel ? esc(wd(parse(sel), { weekday: 'long', month: 'long', day: 'numeric' })) : 'three weeks'}</small></h2>
+    <div class="ag-cal" role="group" aria-label="Three weeks of dates"><div class="ag-wd" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div><div class="ag-g">${cells}</div></div>
+    ${kindsAll.length > 1 ? `<p class="ag-key">${kindsAll.map((k) => `<span>${agMark(k)}${AG_KIND[k][1]}</span>`).join('')}</p>` : ''}
+    ${rows.length ? `<ul class="ag-l">${shown.map(row).join('')}</ul>${sel ? '<div class="panel-foot"><button class="btn sm plain" type="button" data-ag-day="">All dates</button></div>' : rows.length > AG_ROWS ? `<div class="panel-foot"><button class="btn sm plain" type="button" data-action="ag-all" aria-expanded="${!!UI.agAll}">${UI.agAll ? 'Show fewer' : `${plural(rows.length - AG_ROWS, 'more date')}`}</button></div>` : ''}`
+      : '<p class="empty">No dates yet. Deadlines, interviews and follow-ups land here by themselves.</p>'}</section>`;
+}
+/* This week: a column per day against your daily goal, and the pace the weekly goal needs from today. */
+function weekPanel(goalBtn, goalForm) {
+  const from = weekStart(), dG = Math.max(1, +S.settings.dailyGoal || 3), wG = Math.max(0, +S.settings.weeklyGoal || 0) || 10, done = appliedThisWeek(), today = iso(TODAY);
+  const D = Array.from({ length: 7 }, (_, i) => { const d = new Date(from); d.setDate(d.getDate() + i); return { d, k: iso(d), c: appliedOn(iso(d)) }; });
+  const prev = (() => { const a = new Date(from), b = new Date(from); a.setDate(a.getDate() - 7); const lo = iso(a), hi = iso(b); return S.apps.filter((x) => x.history.some((h) => h.s === 'applied' && h.d >= lo && h.d < hi)).length; })();
+  const left = wG - done, daysLeft = D.filter((x) => x.k >= today).length, per = Math.ceil(left / daysLeft), top = Math.max(dG, ...D.map((x) => x.c));
+  /* A pace over twice your daily goal is not a plan, so it is not offered as one. */
+  const pace = left <= 0 ? 'Weekly goal met' : daysLeft === 1 ? `${left} to go, and today is the last day` : per > dG * 2 ? `${left} to go` : `${left} to go: ${per} a day through Sunday`;
+  return `<section class="panel wkp"><div class="wk-h"><h2>This week <small>${pace} <span aria-hidden="true">·</span> ${prev} last week</small></h2>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : goalBtn('weekly', done, wG)}</div>
+    <div class="wk-b" style="--goal:${(dG / top).toFixed(3)}"><span class="wk-gl" aria-hidden="true"><span>${dG} a day</span></span><div class="wk-cs" role="img" aria-label="Applications sent each day this week: ${D.filter((x) => x.k <= today).map((x) => `${x.d.toLocaleDateString('en-US', { weekday: 'long' })} ${x.c}`).join(', ')}. Daily goal ${dG}.">${D.map((x) => `<span class="wk-c${x.k === today ? ' wk-now' : x.k > today ? ' wk-next' : ''}" title="${x.d.toLocaleDateString('en-US', { weekday: 'long' })}: ${x.k > today ? 'ahead' : x.c + ' sent'}"><span class="wk-p">${x.k <= today ? `<b>${x.c}</b>` : ''}${x.c ? `<i style="--v:${(x.c / top).toFixed(3)}"></i>` : ''}</span><small>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>`).join('')}</div></div></section>`;
+}

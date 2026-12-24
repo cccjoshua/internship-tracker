@@ -186,7 +186,8 @@ function startList() {
 R.dashboard = () => {
   const applied = S.apps.filter((a) => reached(a, 'applied')).length;
   const toApply = savedApps().length;
-  const items = attentionItems();
+  /* Today and overdue only: later dates are in Coming up, so nothing is listed twice. */
+  const items = attentionItems().filter((i) => i.n < 1);
   const urg = (i) => i.missed || (i.n < 0 && !i.fu) ? 'u-hot' : (i.fu || i.saved || i.n <= 3) ? 'u-soon' : '';
   /* Follow-ups: one visible action (copy the email); "Followed up" and "Snooze" sit in the row's ··· menu. */
   /* One action per follow-up, chosen by the situation: close it, write to the person you know, or find someone. */
@@ -208,11 +209,15 @@ R.dashboard = () => {
   const picks = queueList(), moreSaved = qMoreSaved(picks);
   /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
   const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
-  const meta = (bits) => { const b = bits.filter(Boolean); return b.length ? `<span class="q-meta">${b.join('<span aria-hidden="true"> · </span>')}</span>` : ''; };
-  const qli = (x) => x.kind === 'app'
-    ? `<li class="qsaved${peekCls('a:' + x.a.id)}" data-ref="a:${x.a.id}">${savedBadge(x.a)}<button class="what" type="button" data-peek="a:${x.a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + x.a.id}"><b>${esc(x.a.company)}<span class="sr">, saved</span></b><span>${esc(x.a.role)}</span>${meta([x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `Saved ${savedAgo(x.a)}`, fitWarn(x.a)])}</button>${acts(primaryFor('a:' + x.a.id), 'a:' + x.a.id, x.a.company)}</li>`
-    : `<li class="${peekCls('l:' + x.l.id)}" data-ref="l:${esc(x.l.id)}">${ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="l:${esc(x.l.id)}" aria-controls="peek" aria-expanded="${UI.peek === 'l:' + x.l.id}"><b>${esc(x.l.company)}</b><span>${esc(x.l.role)}</span>${meta([x.l.isNew ? '<span class="new-t">New</span>' : '', x.l.deadline ? dlTag(x.l.deadline) : '', x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : '', !x.l.deadline && !x.l.permit ? esc(firstLoc(x.l.location) || '') : ''])}</button>${x.l.alsoAt ? `<button class="linkbtn q-also" type="button" data-watch-show="${esc(x.l.company)}">${x.l.alsoAt} more at ${esc(x.l.company)} ›</button>` : ''}${acts(primaryFor('l:' + x.l.id), 'l:' + x.l.id, x.l.company)}</li>`;
-  const QMAX = 8, shownQ = picks.slice(0, QMAX);
+  const side = (bits) => `<span class="q-side">${bits.filter(Boolean).slice(0, 2).join('')}</span>`;
+  const qli = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
+    const bits = x.a ? [x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
+      : [x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : x.l.deadline ? `<span class="due ${dueCls(daysFrom(x.l.deadline))}">Closes ${fmt(x.l.deadline)}</span>` : `<span>${esc(firstLoc(x.l.location) || '')}</span>`,
+        x.l.alsoAt ? `<button class="linkbtn q-also" type="button" data-watch-show="${esc(x.l.company)}" aria-label="${x.l.alsoAt} more at ${esc(x.l.company)}">${x.l.alsoAt} more here ›</button>` : ''];
+    return `<li class="${x.a ? 'qsaved' : ''}${peekCls(ref)}" data-ref="${esc(ref)}">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}${x.a ? '<span class="sr">, saved</span>' : x.l.isNew ? ' <span class="new-t">New</span>' : ''}</b><span title="${esc(y.role)}">${esc(y.role)}</span></button>${side(bits)}${acts(primaryFor(ref), ref, y.company)}</li>`; };
+  /* As many as today's goal still asks for (at least four), so the list reads as a plan and not a backlog. */
+  const dG = Math.max(1, +S.settings.dailyGoal || 3), dDone = appliedOn(iso(TODAY));
+  const QMAX = Math.max(4, Math.min(8, dG - dDone)), shownQ = picks.slice(0, QMAX);
   /* Row actions are never filled (DESIGN.md §6); the queue order already puts the next action first. */
   /* The first pick, larger, with the reason it is first (the same order savedQueue() and listingPicks() sort by) and the
      page's one filled button: "what do I do now?" answered without reading the list. */
@@ -230,22 +235,15 @@ R.dashboard = () => {
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>
       <p class="nx-why">${esc(why(x))} ${x.a ? fitWarn(x.a) : ''}</p>${what(x)}
       <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}${HOOKS.prepare && !HOOKS.prepare.running() && picks.length > 1 ? '<span class="grow"></span><button class="btn ghost" type="button" data-prep-open title="Claude writes a tailored draft for each job you choose; you review every one">Prepare several…</button>' : ''}</div></div></div>`; };
-  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<h3 class="att-h nx-then">Then</h3><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
-    <div class="panel-foot">${picks.length > QMAX ? `<a class="btn sm plain" href="#inbox">${picks.length - QMAX} more in the queue ›</a>` : ''}${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
+  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>a dashed score is an estimate until you analyze the job</small>' : ''}</h3><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
+    <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
     : !F.listings.length ? `<p class="empty">No listings yet. The first load reads public internship lists and takes a minute or two; you can keep working.</p><div class="row"><button class="btn primary" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Loading listings…' : 'Load new listings'}</button><span class="empty fetch-line">${refreshing ? fetchSummary() : ''}</span></div>`
     : `<p class="empty">You are caught up: nothing saved is waiting, and no new listing stands out today.</p><div class="row"><a class="btn" href="#inbox">Browse all listings</a></div>`;
-  const goalW = Math.max(0, +S.settings.weeklyGoal || 0);
-  const dG = +S.settings.dailyGoal || 3, dDone = appliedOn(iso(TODAY));
-  const wDone = appliedThisWeek(), wG = goalW || 10;
   const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono">${k === 'weekly' ? `<span aria-hidden="true">–</span><label class="sr" for="g-weeklyMax">Up to (optional)</label><input id="g-weeklyMax" type="number" min="0" max="80" value="${goalTop() > v ? goalTop() : ''}" placeholder="up to" class="mono">` : ''}<button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;
-  const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${k === 'weekly' ? goalText() : g}, edit your ${k} goal">${n}<span>/${k === 'weekly' ? goalText() : g}</span></button>`;
-  const meter = (n, g) => `<span class="meter${n >= g ? ' done' : ''}" aria-hidden="true"><i style="width:${Math.min(100, n / g * 100)}%"></i></span>`;
-  /* One quiet status line instead of hero tiles: today's pace, the week, what needs you, what you saved. */
-  const strip = `<div class="strip" role="group" aria-label="Today">
-    <div class="si"><span class="sk">Today</span>${UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `${goalBtn('daily', dDone, dG)}${meter(dDone, dG)}<span class="ss">${dDone >= dG ? 'Daily goal met' : 'applied'}</span>`}</div>
-    <div class="si"><span class="sk">This week</span>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `${goalBtn('weekly', wDone, wG)}${meter(wDone, wG)}<span class="ss">${wDone >= wG ? 'Weekly goal met' : `${wG - wDone} to go`}</span>`}</div>
-    <div class="si"><span class="sk">To apply</span>${toApply ? `<button class="sv mono" type="button" data-action="show-saved" aria-label="${toApply} saved to apply, review">${toApply}</button><span class="ss">saved</span>` : '<span class="sv mono is-zero">0</span><span class="ss">saved</span>'}</div>
-  </div>${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.tidied ? `<div class="notice"><span class="grow">Closed today because the posting is over ${maxPostAge()} days old: <b>${UI.tidied.slice(0, 4).map(esc).join(', ')}${UI.tidied.length > 4 ? ` and ${UI.tidied.length - 4} more` : ''}</b>. Reopen one from Applications › Closed, or change this in Settings › Goals.</span><button class="btn sm ghost" type="button" data-action="tidied-ok">OK</button></div>` : ''}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
+  const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${k === 'weekly' ? goalText() : g}, edit your ${k} goal">${n}<span> of ${k === 'weekly' ? goalText() : g}</span></button>`;
+  /* Today's goal as one mark per application: how many are left is counted, not read. */
+  const goalRow = UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `<span class="td-goal">${dG <= 10 ? `<span class="td-u" aria-hidden="true">${Array.from({ length: Math.max(dG, Math.min(dDone, 10)) }, (_, i) => `<i class="${i < dDone ? 'on' : ''}"></i>`).join('')}</span>` : ''}${goalBtn('daily', dDone, dG)}<span class="sub">${dDone >= dG ? 'sent, goal met' : 'sent'}</span></span>`;
+  const notices = `${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.tidied ? `<div class="notice"><span class="grow">Closed today because the posting is over ${maxPostAge()} days old: <b>${UI.tidied.slice(0, 4).map(esc).join(', ')}${UI.tidied.length > 4 ? ` and ${UI.tidied.length - 4} more` : ''}</b>. Reopen one from Applications › Closed, or change this in Settings › Goals.</span><button class="btn sm ghost" type="button" data-action="tidied-ok">OK</button></div>` : ''}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
   const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
   { const st = staleSaved(); if (st.length) tidy.unshift({ tone: 'info', text: `${plural(st.length, 'saved job')} posted over ${maxPostAge()} days ago and not sent yet. Late applications rarely get a reply: apply this week or close them.`, action: 'stale-saved', label: 'Review' }); }
@@ -264,20 +262,21 @@ R.dashboard = () => {
   const quietN = cleanupLists().quiet.length;
   if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${quietLimit()}+ days. Closing the ones you have given up on keeps your rates honest.`, action: 'cleanup', label: 'Clean up' });
   /* Housekeeping never competes with today's work: one line, opened when you want it. Something wrong opens it by itself. */
-  const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad') || !items.length;
+  const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad');
   const tidyList = tidy.length ? `<details class="tidy"${tidyOpen ? ' open' : ''}><summary>To tidy up <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';
-  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn"><h2>Needs attention <small>${items.length ? 'next 7 days' : 'nothing due in the next 7 days'}</small></h2>${items.length ? todo : ''}${tidyList}</section>`
-    : `<section class="panel a-att quiet" id="attn"><h2>Needs attention <small>nothing due in the next 7 days</small></h2><p class="empty">Deadlines, interviews and next steps show here a week ahead; a follow-up shows ${S.settings.followUpDays || 14} quiet days after you apply.</p></section>`;
+  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn">${items.length ? `<h2>Needs attention <small>today</small></h2>${todo}` : ''}${tidyList}</section>` : '';
+  const head = `<div class="td-h"><h2>Today</h2>${goalRow}</div>`, urgent = items.length > 0 || tidy.some((t) => t.tone === 'bad');
   /* Until the first application is sent: a checklist read from what is really there, so a finished step ticks itself. */
-  if (!applied) return `<div class="dashwrap">${strip}<div class="dash v2">
-    <section class="panel a-top"><h2>Today’s queue</h2>${topPanel}</section>
-    <div class="a-att stackd">${startList()}${items.length || tidy.length ? attPanel : ''}</div></div></div>`;
+  if (!applied) return `<div class="dashwrap">${notices}<div class="dash v3">
+    <section class="panel a-top">${head}${topPanel}</section>
+    <div class="dash-r">${startList()}${attPanel}${agendaItems(20).length ? agendaPanel() : ''}</div></div></div>`;
   return `<div class="dashwrap">
-  ${strip}
+  ${notices}
   ${HOOKS.prepare ? HOOKS.prepare.panel() : ''}
-  <div class="dash v2">
-    <section class="panel a-top"><h2>Today’s queue <small title="Deadlines first, then saved jobs, then new listings. A ring is your Fit, measured by analysis; “~62” is an estimate from the listing alone.">${plural(picks.length, 'job')}</small></h2>${topPanel}</section>
-    ${attPanel}
+  <div class="dash v3">
+    <section class="panel a-top">${head}${topPanel}</section>
+    <div class="dash-r">${urgent ? attPanel : ''}${agendaPanel()}${urgent ? '' : attPanel}</div>
+    ${weekPanel(goalBtn, goalForm)}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */

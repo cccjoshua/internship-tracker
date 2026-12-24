@@ -6,6 +6,13 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 **The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
 
+**Today at a glance (Dec 24).**
+- The Dashboard answers three questions: what to do now (*Today*), what is next (*Coming up*, a three-week calendar of interviews, deadlines, next steps and follow-ups), and whether you are on pace (*This week*, a column per day against your goal). *Needs attention* appears only when something is due.
+- *About the job* replaces *Job facts*: a grid of facts, the posting's quotes on request, keywords split into yours and not yours, and everything else folded. What the posting leaves out is one line.
+- Fix: "Less than two years of experience" was read as a two-year minimum.
+- Fix: a deadline that falls after the job starts (a typing error in the posting) was scheduled as real. It is shown with a note and no longer set as your deadline.
+- The Claude API counts as an inferred match for "LLM APIs" and "APIs", and AWS for "Cloud platforms".
+
 **Privacy.**
 - Fix: past cover letters were sent to Claude as style samples with the name, email, phone and links in their header. All of that is removed first, and a test checks every prompt.
 - The Chrome extension no longer sends an unclear page to Claude on its own. *Read with Claude* is a button; automatic reading is a setting, off by default. **If you use the extension, reload it.**

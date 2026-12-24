@@ -1196,7 +1196,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0
 /* Dialogs and sheets: 14px */
 dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop-filter:none}
 .modal h2,.drawer h2{font-size:var(--t-large)}
-@media (min-width:761px){}
 .menu button:hover,.menu button:focus-visible{background:var(--sel-strong);color:var(--ink)}
 @media (prefers-reduced-transparency:reduce){
   .rail,dialog.menu,.info-pop,.toast,thead th{-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -1205,14 +1204,6 @@ dialog::backdrop{background:rgba(0,0,0,.2);-webkit-backdrop-filter:none;backdrop
 }
 /* Dashboard: status line, queue first, quiet empty states */
 .dashwrap{display:flex;flex-direction:column;gap:16px}
-.strip{flex-wrap:wrap;border-radius:var(--r);background:var(--surface);min-height:48px}
-.strip .si{align-items:center;gap:8px;min-width:0}
-.strip .sv{all:unset;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums;border-radius:6px}
-.strip .sv span{color:var(--muted);font-weight:400}
-.strip .sv:hover{color:var(--accent-text)}
-.strip .sv:focus-visible{outline:3px solid color-mix(in srgb,var(--tint) 50%,transparent);outline-offset:1px}
-.strip form{display:flex;gap:6px;align-items:center}
-.strip form input{width:64px;min-height:24px;padding:2px 8px}
 .meter{width:56px;height:4px;border-radius:2px;background:var(--fill);overflow:hidden;flex:none}
 .meter i{display:block;height:100%;background:var(--tint);border-radius:2px}
 .meter.done i{background:var(--good)}
@@ -1698,7 +1689,6 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
   .rs-ptool #rsFit{flex-basis:100%;order:-1}
   .rs-ptool .grow{display:none}
 }
-@container (max-width:520px){}
 /* No side stripes anywhere: urgency reads from the due text ("Tomorrow", "In 2 days") and its colour */
 .lrow.u-soon,.lrow.u-hot,tr.u-soon,tr.u-hot,li.u-soon,li.u-hot{box-shadow:none}
 /* Verdict checks: a link stays on the line of its sentence instead of becoming a column */
@@ -1753,7 +1743,6 @@ input[type=search]{border-radius:999px}
 /* Cards and panels: hairline, no shadow */
 .card{border-radius:var(--r-row);box-shadow:var(--card-shadow)}
 .card:hover{box-shadow:var(--card-shadow),0 0 0 1px color-mix(in srgb,var(--tint) 35%,transparent)}
-.strip{box-shadow:var(--card-shadow)}
 .jsteps a,.choice,.sh-act,.pk-open,.rs-paper,.info-pop,.rs-canvas{border-radius:var(--r)}
 /* Floating layers keep their shadow; sheets and dialogs use the large radius */
 dialog{border-radius:var(--r)}
@@ -1862,10 +1851,6 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 #dlg section h3{font-size:var(--t-headline);margin:14px 0 4px}
 #dlg section .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 /* Dashboard v2: today only (queue + needs attention), then a pipeline summary linking to Insights */
-.dash.v2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"top att";align-items:start}
-@media (max-width:1080px){
-  .dash.v2{grid-template-columns:minmax(0,1fr);grid-template-areas:"top""att"}
-}
 /* Insights page */
 .ins-page{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 /* Phone tab bar (five tabs): Home, Apps, Listings, Insights, Docs. Profile and Settings are icons in the header. */
@@ -2025,7 +2010,6 @@ details.panel[open]>summary{margin-bottom:8px}
 /* "Posting says" links: 4.28:1 (light) and 4.14:1 (dark) were under 4.5:1; a touch toward the ink colour passes in both. */
 .el-q>summary{color:color-mix(in srgb,var(--accent-text) 82%,var(--ink))}
 /* Targets at least 24 by 24 px (WCAG 2.5.8): the goal counters and the preview zoom segments. */
-.strip .sv{display:inline-flex}
 .rs-seg button{min-height:24px}
 /* Score rings never stretch or squash inside flex rows (the job page's 56px ring rendered 47×56). */
 .ring{flex:none;aspect-ratio:1;align-self:center}
@@ -2216,9 +2200,6 @@ body.dock header.top .tools>select{flex:0 1 150px;min-width:104px}
 /* Documents: each track group is a full-height table; no scroll area nested inside the page */
 .dgrp .tablewrap{max-height:none;overflow-x:auto;overflow-y:visible}
 /* Dashboard stats: when four do not fit on one line, two by two instead of one orphan */
-@media (min-width:761px) and (max-width:1150px){
-  .strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px}
-}
 /* New listings status: groups separated by "·" on one line; stacked without separators when narrow */
 .inbox-head{container-type:inline-size}
 .inbox-head .ih-l{gap:2px 0}
@@ -2305,22 +2286,8 @@ body:has(#view .btn.primary) #addBtn,body:has(#view .btn.primary) #addBtn:hover{
 .btn .chev{margin-left:4px;opacity:.8}
 /* Row actions are compact and never filled: Save / Analyze size to their label, with a shared minimum width so a column of them still lines up. */
 .tmatch li .lacts .s-main .btn,.todo li .lacts .s-main .btn{min-width:76px}
-/* One stat component. The Dashboard pace strip and Results use the same cell: a caption, a 22 pt number, then one line of context, in equal columns separated by hairlines. */
-.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:12px 0;align-items:stretch}
-.strip .si{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;column-gap:10px;row-gap:2px;padding:0 18px;border-left:.5px solid var(--line)}
-.strip .si:first-child{border-left:0}
-.strip .sk{grid-column:1/-1;font-size:var(--t-callout);color:var(--muted)}
-.strip .sv{grid-column:1;font-size:var(--t-large);line-height:34px;font-weight:600;align-items:baseline;padding:0}
-.strip .sv span{font-size:var(--t-headline)}
-.strip .meter{grid-column:2;align-self:center;width:auto;max-width:96px}
-.strip .ss{grid-column:1/-1;font-size:var(--t-callout);color:var(--muted)}
-.strip .si>.ss:nth-child(2){grid-row:2;align-self:center;line-height:28px}
+/* One stat component. Results cells: a caption, a 22 pt number, then one line of context, in equal columns separated by hairlines. */
 /* "Nothing due" when there is no number */
-.strip form{grid-column:1/-1}
-@media (max-width:1100px){
-  .strip{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
-  .strip .si:nth-child(3){border-left:0}
-}
 /* Sidebar counts are always secondary grey (Mail, Reminders): urgency is shown on the Dashboard itself. */
 .nav .n.hot{font-weight:400}
 /* Job steps: the current step is a tinted fill, not an outline ring. */
@@ -2350,7 +2317,6 @@ details.why[open]>summary::before,details.pf-todo[open]>summary::before{transfor
 .el-q>summary::after{content:" ›"}
 .el-q[open]>summary::after{content:" ›";display:inline-block;transform:rotate(90deg)}
 /* Strip numbers sit at the start of their cell; legends keep a little air between their marks */
-.strip .sv{justify-content:flex-start}
 .legend{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .legend i+*,.legend i{margin-left:2px}
 .inbox-head .legend{color:var(--muted);font-size:var(--t-callout);gap:4px}
@@ -2461,7 +2427,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 .watch-l .w-st .pos{color:var(--good);font-weight:600}
 .watch-l .w-acts{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .w-foot{padding:8px 10px;border-top:.5px solid var(--line)}
-@media (max-width:760px){}
 @media (max-width:760px){
   .nav a[data-nav="contacts"]{display:none}
 }
@@ -2524,7 +2489,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .ins-fp td.fpc{min-width:0}
   .fpl-t{max-width:none}
 }
-@media (max-width:700px){}
 .stoc .stoc-gap{display:block;height:12px}
 @media (max-width:820px){
   .stoc .stoc-gap{display:none}
@@ -2536,7 +2500,6 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .todo li:has(>.mini>:nth-child(3)){grid-template-columns:minmax(0,1fr)}
   .todo li:has(>.mini>:nth-child(3))>.mini{grid-column:1}
 }
-.strip .sv.is-zero{color:var(--faint)}
 /* Insights: a week's bar opens its applications; resume changes are marked */
 .chartbox .stk{cursor:pointer;outline:none}
 .chartbox .stk .hit{fill:transparent;transition:fill .12s var(--ease)}
@@ -2733,7 +2696,6 @@ body:has(#view .btn.primary) #addBtn:hover{background:var(--fill-2);color:var(--
 .c-adder{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .c-adder select{max-width:280px}
 /* WCAG 2.2 target size (2.5.8, 24px) and a visible focus on every row control */
-.strip .sv{min-width:24px;min-height:28px;text-align:center}
 .contacts-t td button,.ctab td button,table td button[data-open]{min-height:24px}
 .switch input[type=checkbox]{width:40px;height:24px}
 .switch input[type=checkbox]::after{width:20px;height:20px}
@@ -3139,7 +3101,6 @@ dialog.pal,:root:not([data-theme="light"]) dialog.pal,:root[data-theme="dark"] d
 .jsteps a[aria-current]{background:var(--sel);border-color:var(--accent);box-shadow:none}
 
 /* Dashboard: today's queue on the left (1.7), needs attention on the right (1) */
-.dash.v2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-areas:"top att";gap:16px}
 
 /* under 950px the sidebar becomes a top bar; the views fold into a menu button */
 @media (max-width:950px){
@@ -3169,7 +3130,6 @@ dialog.pal,:root:not([data-theme="light"]) dialog.pal,:root[data-theme="dark"] d
   .selbar{bottom:16px}
   .top-acts .phone-only[data-action="palette"]{display:inline-flex}
   .top-acts a.phone-only{display:none}
-  .dash.v2{grid-template-columns:minmax(0,1fr);grid-template-areas:"top""att"}
   .tools #q{width:100%}
   h1{font-size:var(--t-large)}
 }
@@ -3628,9 +3588,6 @@ td.co .sub2{max-width:none}
 .fold>summary{color:var(--ink)}
 .settings .panel>.sub{margin-bottom:12px;max-width:none}
 .start-l li b{overflow-wrap:anywhere}
-/* Today strip: three numbers, one row, at every width */
-@media (max-width:1100px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))!important}.strip .si:nth-child(3){border-left:.5px solid var(--line)!important}}
-@media (max-width:560px){.strip .meter{display:none}.strip .si{padding:0 14px!important}}
 .fold>summary .hint{color:var(--muted);font-weight:400}
 
 /* Menus: a hint sits under its label, so neither is ever cut */
@@ -3758,8 +3715,6 @@ td.co .sub2{max-width:none}
 @media (max-width:760px){.tmatch li>.lacts{grid-column:2/-1;grid-row:auto}.tmatch li>.q-also{grid-row:auto;margin-top:0}}
 .ct-cmp tr:last-child>*{border-bottom:0}
 .ins-contact .sm-take{margin:10px 0 0;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--fill-2) 45%,transparent);line-height:1.45}
-.strip .si{grid-template-rows:auto 34px auto}
-.strip .si>.sv{align-self:center}
 .rs.sent .rs-paper svg.pg{width:100%;height:auto;max-width:none;max-height:none}
 /* Sent page and its lines stay inside the panel on any width */
 .rs.sent .sent-b{grid-template-columns:minmax(0,1fr)}
@@ -3789,3 +3744,122 @@ td.co .sub2{max-width:none}
 .place-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
 .place-bar .cnt{color:var(--muted);font-weight:400;margin-left:3px}
 .place-bar select{height:30px;min-height:30px;width:auto;padding:0 30px 0 12px}
+
+/* ---------- Dashboard: Today · Coming up · This week ---------- */
+.dash.v3{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);grid-template-rows:auto 1fr;grid-template-areas:"top side""week side";gap:16px;align-items:start}
+.dash.v3>.a-top{grid-area:top}
+.dash.v3>.dash-r{grid-area:side}
+.dash.v3>.wkp{grid-area:week}
+.dash-r{display:flex;flex-direction:column;gap:16px;min-width:0}
+.dash-r .a-att{grid-area:auto}
+.td-h,.wk-h,.jf-h{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.td-h h2,.wk-h h2,.jf-h h2{margin:0}
+.td-goal{display:inline-flex;align-items:center;gap:8px}
+.td-goal .sub{color:var(--muted);font-size:var(--t-body);margin-left:-4px}
+.td-u{display:inline-flex;gap:3px}
+.td-u i{width:18px;height:6px;border-radius:3px;background:var(--fill-2)}
+.td-u i.on{background:var(--good)}
+.td-goal .sv,.wk-h .sv{all:unset;cursor:pointer;font-weight:600;font-size:var(--t-body);font-variant-numeric:tabular-nums;color:var(--ink);border-radius:6px;padding:4px 2px;min-height:16px}
+.td-goal .sv span,.wk-h .sv span{font-weight:400;color:var(--muted)}
+.td-goal .sv:hover,.wk-h .sv:hover{color:var(--accent-text)}
+.td-goal .sv:focus-visible,.wk-h .sv:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.td-h form,.wk-h form{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.td-h form input,.wk-h form input{width:64px;min-height:28px;padding:2px 8px}
+.nx-then small{font-weight:400;margin-left:4px;font-size:var(--t-callout)}
+.dash.v3 .tmatch li{grid-template-columns:40px minmax(0,1fr) minmax(0,auto) auto;padding-block:9px}
+.dash.v3 .tmatch li>.lacts{grid-column:4;grid-row:1}
+.dash.v3 .panel-foot{flex-wrap:wrap}
+.q-side{grid-column:3;grid-row:1;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:var(--t-callout);color:var(--muted);text-align:right;max-width:150px;line-height:1.35}
+.q-side>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-side .q-warn{white-space:normal}
+.q-side .q-also{font-size:var(--t-callout);min-height:24px}
+@container dashw (max-width:620px){
+  .dash.v3 .tmatch li{grid-template-columns:40px minmax(0,1fr) auto;row-gap:2px}
+  .dash.v3 .tmatch li>.lacts{grid-column:3;grid-row:1/3}
+  .dash.v3 .tmatch li>.what span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .q-side{grid-column:2;grid-row:2;flex-direction:row;flex-wrap:wrap;gap:0 10px;align-items:center;max-width:none;text-align:left}
+}
+/* Coming up */
+.ag-cal{margin-bottom:4px}
+.ag-wd,.ag-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.ag-wd span{font-size:var(--t-caption);color:var(--muted);text-align:center;padding-bottom:4px}
+.ag-c{appearance:none;border:0;background:none;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;height:42px;padding:4px 0 0;border-radius:8px;min-width:0}
+span.ag-c{color:var(--muted)}
+.ag-c.past{color:var(--faint)}
+.ag-n{font-size:var(--t-body);font-variant-numeric:tabular-nums;line-height:20px;white-space:nowrap}
+.ag-n small{font-size:var(--t-caption)}
+.ag-c.today .ag-n{min-width:22px;padding:0 4px;box-sizing:border-box;text-align:center;border-radius:11px;background:var(--accent);color:var(--surface);font-weight:600}
+button.ag-c{cursor:pointer;background:var(--fill-3);font-weight:600}
+@media (hover:hover){button.ag-c:hover{background:var(--sel)}}
+button.ag-c.on{background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ag-c:focus-visible,.ag-l button:focus-visible,.ag-l a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ag-ms{display:flex;gap:4px;height:9px;align-items:center}
+.ag-m{display:inline-block;width:7px;height:7px;flex:none;box-sizing:border-box}
+.m-follow{border-radius:50%;background:var(--accent)}
+.m-step{border-radius:50%;border:1.75px solid var(--accent)}
+.m-interview{border-radius:1.5px;width:8px;height:8px;background:var(--good)}
+.m-deadline{transform:rotate(45deg);background:var(--warn)}
+.m-closes{transform:rotate(45deg);border:1.75px solid var(--warn)}
+.ag-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:var(--t-callout);color:var(--muted)}
+.ag-key.ag-key{margin:8px 0 0}
+.ag-key span{display:inline-flex;align-items:center;gap:6px}
+.ag-l{list-style:none;margin:10px 0 0;padding:6px 0 0;border-top:1px solid var(--line)}
+.ag-l button,.ag-l a{appearance:none;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer;width:100%;box-sizing:border-box;display:grid;grid-template-columns:86px 8px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:7px 6px;border-radius:8px}
+@media (hover:hover){.ag-l button:hover,.ag-l a:hover{background:var(--row-hover)}}
+.ag-w{font-size:var(--t-callout);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ag-t{min-width:0;font-size:var(--t-body);line-height:1.4}
+.ag-t b{font-weight:600;overflow-wrap:anywhere}
+.ag-t>span{color:var(--muted);display:block;font-size:var(--t-callout)}
+/* This week */
+.wk-b{position:relative;--h:44px;margin-top:0;padding-right:52px}
+.wk-cs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.wk-c{display:flex;flex-direction:column;align-items:center;font-size:var(--t-caption);color:var(--muted);font-variant-numeric:tabular-nums}
+.wk-p{height:calc(var(--h) + 18px);width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
+.wk-p b{font-weight:400;line-height:16px}
+.wk-p i{width:min(70%,24px);height:calc(var(--h)*var(--v));background:var(--accent);border-radius:4px 4px 0 0}
+.wk-c small{font-size:var(--t-caption);line-height:20px}
+.wk-now b,.wk-now small{color:var(--accent-text);font-weight:600}
+.wk-gl{position:absolute;left:0;right:0;bottom:calc(21px + var(--h)*var(--goal));border-top:1px dashed var(--faint);pointer-events:none}
+.wk-gl span{position:absolute;right:0;top:-9px;padding-left:6px;background:var(--surface);font-size:var(--t-caption);line-height:16px;color:var(--muted)}
+@container dashw (max-width:900px){.dash.v3{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"top""side""week"}}
+@media (max-width:760px){
+  .ag-c{height:46px}
+  .td-goal .sv,.wk-h .sv{min-height:28px;display:inline-flex;align-items:center;gap:4px;padding:8px 2px}
+}
+@media (forced-colors:active){.ag-m,.td-u i,.wk-p i{forced-color-adjust:none}}
+
+/* ---------- Job page: About the job ---------- */
+.jb-facts .jf-h{margin-bottom:6px}
+.jb-facts .jb-sum{line-height:1.5}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.fc{display:grid;grid-template-columns:16px minmax(0,1fr);grid-template-rows:auto 1fr;gap:1px 10px;align-items:start;min-width:0}
+.fc-i{grid-row:1/3;color:var(--muted);margin-top:1px}
+.fc dt{font-size:var(--t-callout);color:var(--muted);line-height:18px}
+.fc dd{grid-column:2;margin:0;font-size:var(--t-body);font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.fc dd .sub{display:block;font-weight:400;color:var(--muted);font-size:var(--t-callout);margin-top:1px}
+.fc dd .ev-q{display:none;margin-top:6px;font-weight:400;color:var(--muted)}
+.show-q .fc dd .ev-q{display:block}
+.fc-none{margin:14px 0 0;font-size:var(--t-callout);color:var(--muted)}
+.jb-facts .sub-h{margin:20px 0 0;font-size:var(--t-body);font-weight:600;color:var(--ink)}
+.jb-facts .jb-ul{gap:6px;line-height:1.45}
+.jb-more>summary{cursor:pointer;list-style:none;font-size:var(--t-body);color:var(--link);padding:6px 0;min-height:18px;width:max-content}
+.jb-more>summary::-webkit-details-marker{display:none}
+.jb-more[open]>summary{display:none}
+.jb-more .jb-ul{margin-top:6px}
+.jf-folds{margin-top:16px}
+.jf-folds .fold>summary>span:first-child{flex:1}
+.jf-folds .emp-ck{margin:0;padding:0;border-top:1px solid var(--line);gap:0}
+.jf-folds .emp-ck>summary{min-height:44px;align-items:center;gap:8px;margin:0;border-radius:6px}
+.jf-folds .emp-ck>summary h3{font-size:var(--t-body);font-weight:500;color:var(--ink);margin:0}
+.jf-folds .emp-ck>summary .sub{margin-left:auto;color:var(--muted);font-size:var(--t-callout)}
+.jf-folds .emp-ck>summary::after{content:"";margin:0 4px 0 0;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg)}
+.jf-folds .emp-ck[open]>summary::after{transform:rotate(45deg)}
+.jf-folds .emp-ck[open]{padding-bottom:16px}
+.jf-folds .kw-g{display:flex;flex-direction:column;gap:6px}
+@media (max-width:520px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.dashwrap{container:dashw/inline-size}
+
+.a-att>.tidy:first-child{margin-top:0;padding-top:0;border-top:0}
+.td-h,.wk-h{margin-bottom:0}
+.wk-h h2 small{margin-left:4px;font-weight:400}
+.wk-p b{position:relative;z-index:1;padding:0 4px;background:var(--surface)}

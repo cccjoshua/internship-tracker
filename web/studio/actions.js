@@ -27,7 +27,9 @@ function syncApp(app, a) {
   if ((app.sponsor === 'unknown' || app.sponsorFrom === 'analysis') && app.sponsor !== want && (want !== 'unknown' || app.sponsorFrom === 'analysis')) { app.sponsor = want; app.sponsorFrom = 'analysis'; ch = true; }
   // Set to "no" by the old misreading of the plain authorization sentence (before the analysis value was tracked).
   if (app.sponsor === 'no' && !app.sponsorFrom && sp === 'auth_required') { app.sponsor = 'unknown'; app.sponsorFrom = 'analysis'; ch = true; }
-  if (!app.deadline && a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '')) { app.deadline = a.timing.deadline; ch = true; }
+  const dl = C.deadlineOf(a);
+  if (dl.doubt && app.deadline === dl.stated) { app.deadline = ''; ch = true; }
+  if (!app.deadline && dl.date) { app.deadline = dl.date; ch = true; }
   if (ch) I.save();
 }
 /* What the server did to the posting before writing (fresh_posting), for the toast: " · posting changed, re-analyzed". */
@@ -233,6 +235,7 @@ async function jobAction(k) {
   const J = JOB, st = JOBS.get(J.key);
   if (k === 'analyze') return analyze();
   if (k === 'reanalyze') return analyze(null, true);
+  if (k === 'quotes') { I.UI.jbQuotes = !I.UI.jbQuotes; I.render(); const b = $('[data-jb="quotes"]'); if (b) b.focus(); return; }
   if (k === 'paste') { ST.paste = true; I.render(); const t = $('#jbPaste'); if (t) t.focus(); return; }
   if (k === 'paste-cancel') { ST.paste = false; ST.pasteText = ''; return I.render(); }
   if (k === 'analyze-paste') { const t = ($('#jbPaste') || {}).value || ''; if (t.trim().length < 200) return I.toast('Paste the full job description (at least a few paragraphs).'); return analyze(t); }

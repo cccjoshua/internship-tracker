@@ -163,8 +163,15 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 
 **Content.**
 
-- **Dashboard**: the goal strip on one row, then Today's queue on the left and Needs attention on the right
-  (1.7 : 1). On small screens the queue comes first.
+- **Dashboard**: one question per panel. *Today* (what do I do now): today's goal as one mark per application, one job
+  with the only filled button, then as many rows as the goal still asks for. *Coming up* (what is next): three weeks of
+  dates and the four that matter most, fixed dates before follow-ups. *This week* (am I on pace): a column per day
+  against the daily goal line. *Needs attention* exists only when something is due today or overdue; an empty panel is
+  never drawn. A date is shown in one panel only. On a phone the order is Today, Needs attention, Coming up, This week.
+- **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing
+  that closes and is not saved, ring next step, dot follow-up.
+- **About the job**: what the reader decides on is on screen (summary, warnings, facts, three duties); evidence and
+  bookkeeping are one step away (Show quotes, folded rows). What a posting leaves out is one line, not a row each.
 - **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows
   separated by inset hairlines. New listings and Applications use the same group. On a phone the group's action moves
   under its title.

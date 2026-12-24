@@ -242,3 +242,25 @@ test('#writing-standard: signs of work with other people, and finished work in t
   for (const t of ['Built a dashboard in Python', 'Merged county data in pandas']) assert.doesNotMatch(t, C.WITH_PEOPLE);
   assert.match('Build a dashboard', C.PRESENT_OPENER); assert.doesNotMatch('Built a dashboard', C.PRESENT_OPENER);
 });
+
+test('a ceiling on experience is not read as a minimum', () => {
+  assert.equal(C.yearsMin({ yearsExperience: 2, evidence: 'Less than two years of full-time, relevant work experience' }), null);
+  assert.equal(C.yearsMin({ yearsExperience: 1, evidence: 'no more than 1 year of experience' }), null);
+  assert.equal(C.yearsMin({ yearsExperience: 8, evidence: '8+ years of professional experience' }), 8);
+  assert.equal(C.yearsMin({ yearsExperience: 2, evidence: 'At least 2 years; travel up to 10%' }), 2);
+  assert.equal(C.yearsMin({ yearsExperience: 0, evidence: '' }), null);
+});
+test('a deadline after the job starts is shown but never scheduled', () => {
+  const D = (timing) => C.deadlineOf({ timing });
+  assert.deepEqual(D({ deadline: '2027-12-02', start: '2027-05-24' }), { date: '', stated: '2027-12-02', doubt: true });
+  assert.equal(D({ deadline: '2027-12-02', term: 'Summer 2027' }).doubt, false, 'the year alone does not prove it');
+  assert.equal(D({ deadline: '2028-01-10', term: 'Summer 2027' }).doubt, true);
+  assert.equal(D({ deadline: '2026-09-25', start: '2027-06' }).date, '2026-09-25');
+  assert.equal(D({ deadline: '2027-02-19', start: 'Spring/Summer 2027' }).date, '2027-02-19');
+  assert.equal(D({}).date, '');
+});
+test('the Claude API suggests LLM APIs, and AWS suggests cloud platforms, both as inferred', () => {
+  const S = C.skillSet({ skills: [{ id: 'a', label: 'AI', value: 'Claude API, AWS (EMR)' }] }, C.DEFAULTS);
+  for (const k of ['LLM APIs', 'APIs', 'Cloud platforms']) assert.equal(C.hasSkill(k, S), 'implied', k);
+  assert.ok(!C.hasSkill('Agent frameworks', S), 'a framework is not suggested by an API');
+});

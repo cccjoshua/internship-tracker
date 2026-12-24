@@ -10,7 +10,7 @@ The README keeps the four ideas that matter most. This page lists everything els
 | **Decide** | Per job: **eligibility** (meets / does not meet / to confirm / not applicable, each with a quote from the posting) kept separate from **candidate fit** (your Profile against the posting). A failed requirement shows "Not eligible", whatever the other scores are. |
 | **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
 | **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
-| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard of what needs you next, a Data check, backups and undo. |
+| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard with today's next job, a three-week calendar and this week's pace, a Data check, backups and undo. |
 | **Learn** | Insights: where you stand, your weekly pace, where applications stop, the pay you apply to and what is waiting for a reply. |
 
 
