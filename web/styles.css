@@ -3915,3 +3915,19 @@ body:has(#stubBanner){height:auto;min-height:100%} /* else the banner stops stic
 .fold{overflow:clip}.fold-b>.field{min-width:0;overflow-x:auto}
 @media (max-width:480px){.fold>summary{flex-wrap:wrap;column-gap:8px;row-gap:0;padding:8px 24px 8px 0;position:relative}.fold>summary::after{position:absolute;right:0;top:calc(50% - 4px)}}
 .rail-foot:has(#reloadNew:not([hidden])){flex-wrap:wrap}.rail-foot #reloadNew{flex:1 1 100%;justify-content:center;margin-bottom:6px}
+/* Analyzing (docs/DESIGN.md, Progress): the ring is the progress, the header counts, nothing else moves */
+.est .est-ok{display:none;position:absolute;inset:0;margin:auto;color:var(--good)}
+.est>span,.est>svg.est-r circle{transition:opacity .2s var(--ease)}
+.est.an-now>svg.est-r{animation:spin 4s linear infinite}
+.est.an-now>svg.est-r circle{stroke:var(--tint);stroke-width:2}
+.est.an-now>span{color:var(--ink)}
+.est.an-ok>span{opacity:0}
+.est.an-ok>.est-ok{display:block;animation:an-in .25s var(--ease)}
+.est.an-ok>svg.est-r circle{stroke:color-mix(in srgb,var(--good) 45%,transparent);stroke-dasharray:none}
+@keyframes an-in{from{opacity:0;transform:scale(.7)}}
+.an-run{position:relative;display:inline-flex;align-items:center;min-height:26px;padding:0 12px;border-radius:var(--r-ctl);overflow:hidden;background:var(--fill);font-size:var(--t-callout);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.an-run i{position:absolute;inset:0;background:color-mix(in srgb,var(--tint) 20%,transparent);transform-origin:left;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.an-run-t{position:relative}
+.an-stop{min-height:26px;padding:0 10px}
+@media (min-width:900px){.lrow .lacts .s-main{min-width:158px}}
+@media (prefers-reduced-motion:reduce){.est.an-now>svg.est-r,.est.an-ok>.est-ok{animation:none}.an-run i{transition:none}}

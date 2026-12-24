@@ -147,11 +147,11 @@ function cellLabels(tr, cols) {
 }
 /* Fit after Claude has analyzed the posting; before that, the listing estimate, labelled "Est." so the two never read
    as the same number. Shown on board cards and in every List section (Jobscan shows a match rate on each card). */
-const scoreCell = (a) => { const sc = appScore(a); return `<td class="sc-c">${sc ? ring(sc.n, sc.kind) : '<span class="na-s" title="Not analyzed yet">—</span>'}</td>`; };
+const scoreCell = (a) => { const sc = appScore(a); return `<td class="sc-c">${sc ? ring(sc.n, sc.kind, a.id) : '<span class="na-s" title="Not analyzed yet">—</span>'}</td>`; };
 function cardScore(a) {
   const v = eligOf(a); if (v && v.verdict === 'blocked') return '<span class="cscore blocked" title="Not eligible as your Profile stands"><span class="cs-x" aria-hidden="true">✕</span><small>Not eligible</small></span>';
   const sc = appScore(a); if (!sc) return '';
-  return `<span class="cscore">${ring(sc.n, sc.kind)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Match' : 'Estimated'}</small></span>`;
+  return `<span class="cscore">${ring(sc.n, sc.kind, a.id)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Match' : 'Estimated'}</small></span>`;
 }
 function rowFor(k, a) {
   if (k === 'todo') {

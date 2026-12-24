@@ -36,6 +36,23 @@ const CASES = [
   ['https://www.tokyodev.com/companies/mercari/jobs/backend-intern', `<html lang="ja"><head><title>Backend Engineer Intern at Mercari | TokyoDev</title><meta property="og:site_name" content="TokyoDev">${ld({ '@context': 'https://schema.org', '@type': 'JobPosting', title: 'バックエンドエンジニア インターン', hiringOrganization: 'Mercari, Inc.',
     jobLocation: { address: { addressLocality: '港区', addressRegion: '東京都', addressCountry: 'JP' } }, datePosted: '2026-10-25T09:00:00+09:00', description: '<p>Go と Kubernetes を使ったバックエンド開発。応募締切 2026年11月30日</p>' + '<p>詳細</p>'.repeat(60) })}</head><body><h1>Backend Engineer Intern</h1></body></html>`,
     { company: 'Mercari, Inc.', role: 'バックエンドエンジニア インターン', location: '港区, 東京都, Japan', posted: '2026-10-25', deadline: '2026-11-30', source: 'TokyoDev' }],
+  /* Seen on real sites on Dec 25, 2026: what each gives and what the reader made of it before. */
+  ['https://job-boards.greenhouse.io/point72/jobs/8999284002', `<html><head><title>Job Application for Quantitative Researcher Intern at Point72</title><meta property="og:title" content="Quantitative Researcher Intern"></head><body><img alt="Point72  Logo"><h1 class="section-header">Quantitative Researcher Intern</h1>
+    <div class="job__location">London, Paris, Hong Kong</div><div class="job__description">${'<p>Research signals with Python and statistics.</p>'.repeat(10)}</div></body></html>`,
+    { company: 'Point72', role: 'Quantitative Researcher Intern' }],
+  ['https://jobs.lever.co/mirego/a23beae1-116c-4cd0-8282-2986ca069ebf', `<html><head><title>Mirego - Software Developer Intern - Summer 2027</title>${ld({ '@type': 'JobPosting', title: 'Software Developer Intern - Summer 2027', hiringOrganization: { name: 'Mirego' }, jobLocation: [{ address: { addressLocality: 'Montréal, QC', addressRegion: null, addressCountry: null } }], description: '<p>Build apps.</p>'.repeat(40) })}</head><body><h2>x</h2></body></html>`,
+    { company: 'Mirego', role: 'Software Developer Intern - Summer 2027', location: 'Montréal, QC' }],
+  ['https://seagatecareers.example.com/job/Bloomington/1438719100/', `<html><head><title>Summer Intern - AFM Software Job Details | Seagate Technology</title><meta property="og:title" content="Summer Intern - AFM Software"></head><body><form><div class="locationField">All</div></form><h1>Job Title:  Summer Intern - AFM Software</h1>
+    <div class="jobdescription"><script>var junk = 1;</script>${'<p>Write software for atomic force microscopes in Python.</p>'.repeat(10)}</div></body></html>`,
+    { company: 'Seagate Technology', role: 'Summer Intern - AFM Software', location: '', noText: 'var junk' }],
+  ['https://jobs.smartrecruiters.com/TheWonderfulCompany/744000168300968', `<html><head><title>The Wonderful Company Wonderful CSR Internship, Data | SmartRecruiters</title><meta property="og:title" content="Wonderful CSR Internship, Data"><meta property="og:site_name" content="The Wonderful Company"></head><body><div itemscope itemtype="http://schema.org/JobPosting"><h1 itemprop="title">Wonderful CSR Internship, Data</h1>
+    <span itemprop="jobLocation"><span itemprop="address"><meta itemprop="addressLocality" content="Los Angeles"><meta itemprop="addressRegion" content="California"><meta itemprop="addressCountry" content="United States"></span></span><div itemprop="description">${'<p>Analyze health program data.</p>'.repeat(15)}</div></div></body></html>`,
+    { company: 'The Wonderful Company', role: 'Wonderful CSR Internship, Data', location: 'Los Angeles, California' }],
+  ['https://synopsys.avature.net/careers/JobDetail/20153', `<html><head><title>Agentic AI Intern - 20153 - 20153 - Synopsys</title><meta property="og:title" content="Agentic AI Intern - 20153"><meta property="og:site_name" content="Synopsys"></head><body><h1>Synopsys</h1><main>${'<p>Build agents for chip design.</p>'.repeat(20)}</main></body></html>`,
+    { company: 'Synopsys', role: 'Agentic AI Intern' }],
+  ['https://www.workatastartup.com/jobs/123533', `<html><head><title>Forward Deployed Engineer Intern at Netter | Y Combinator's Work at a Startup</title></head><body><main><span>Netter · P26</span><h1>Forward Deployed Engineer Intern</h1><div><div>Location</div><div>Paris, Île-de-France, FR</div></div><div><div>Salary</div><div>€3K EUR / monthly</div></div><div><div>Visa</div><div>US citizenship/visa not required</div></div>
+    <section class="description"><p>Fluent spoken French is required for this role.</p><p>Final-year internships only.</p><p>Knowledge of German is a plus.</p>${'<p>Prepare customer data with Python and SQL.</p>'.repeat(10)}</section></main></body></html>`,
+    { company: 'Netter', role: 'Forward Deployed Engineer Intern', location: 'Paris, Île-de-France, France', sigAuth: 'yes', language: 'French', year: 'Final-year students', fromRole: 'page', fromCompany: 'page' }],
   ['https://careers.example-bank.de/stellen/working-student-data-analytics', `<html><head><title>Working Student Data Analytics (m/w/d) - Example Bank Careers</title></head><body><main><h1>Working Student Data Analytics (m/w/d)</h1>
     <div class="job-location">Frankfurt am Main, Germany</div><section class="description">${'<p>Analyse data with SQL and Power BI. Apply by 2026-12-01.</p>'.repeat(8)}</section></main></body></html>`,
     { company: 'Example Bank', role: 'Working Student Data Analytics', location: 'Frankfurt am Main, Germany', deadline: '2026-12-01' }],
@@ -81,6 +98,9 @@ const CASES = [
       if (k === 'postedDaysAgo') { const d = new Date(); d.setDate(today.getDate() - v); const exp = d.toISOString().slice(0, 10); actual = got.posted; ok = Math.abs(new Date(actual) - new Date(exp)) <= 864e5 * 1.01; }
       else if (k === 'fromDeadline') { actual = got.from.deadline; ok = actual === v; }
       else if (k === 'sigAuth') { actual = (got.signals.auth || [])[0]; ok = actual === v; }
+      else if (k === 'language' || k === 'year') { actual = got.signals[k]; ok = actual === v; }
+      else if (k === 'fromRole' || k === 'fromCompany') { actual = got.from[k.slice(4).toLowerCase()]; ok = actual === v; }
+      else if (k === 'noText') { actual = got.description.includes(v) ? v + ' found' : ''; ok = !actual; }
       else if (k === 'sigTerm') { actual = got.signals.term; ok = actual === v; }
       else if (k === 'sigDegree') { actual = got.signals.degree; ok = actual === v; }
       else if (k === 'descIncludes') { actual = got.description.slice(0, 80) + '…'; ok = got.description.includes(v); }

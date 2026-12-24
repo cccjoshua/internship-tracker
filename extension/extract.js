@@ -118,7 +118,7 @@ export function extractJob() {
 
   /* 3) general heuristics */
   /* "Role - 20153 - Acme", "Role - Summer 2027 | Acme | Careers": parts that name neither the role nor the employer go first. */
-  const tidy = (t) => { const p = one(t).split(/\s+[|\-–—]\s+/); return p.length < 2 ? one(t) : p.filter((x, i) => !i || !(/^[\d\W]+$|^(jobs?|careers?|job details?|job search|apply|home)$|^(summer|fall|autumn|winter|spring)\b.*\b20\d\d$|^(remote|hybrid|on-?site)$/i.test(x))).join(' | '); };
+  const tidy = (t) => { const p = one(t).split(/\s+[|\-–—]\s+/); return p.length < 2 ? one(t) : p.filter((x, i) => !i || !(/^[\d\W]+$|^(jobs?|careers?|job details?|job search|apply|home)$|^(summer|fall|autumn|winter|spring)\b.*\b20\d\d$|^(remote|hybrid|on-?site)$|^(linkedin|indeed(\.com)?|glassdoor|smartrecruiters|greenhouse|lever|ashby|workday|workable|jobvite|icims|simplify|handshake|built in|wellfound|bamboohr|paylocity|breezy hr)$/i.test(x))).join(' | '); };
   const titled = (t) => { t = tidy(t); return t.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/i) || t.match(/^(.+?)\s+\|\s+(.+?)(?:\s+\|\s+.*)?$/) || t.match(/^(.+?)\s+[|\-–—]\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/); };
   const pat = titled(meta('og:title')) || titled(document.title);
   if (pat) {
@@ -147,7 +147,7 @@ export function extractJob() {
     else set(k, v, 'page label');
   });
   /* The job title: the heading that reads like a job, not "New notifications" or a site banner. Bigger and earlier wins. */
-  const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|designer|manager|associate|specialist|consultant|working student|インターン|エンジニア|實習|实习/i;
+  const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|designer|manager|associate|specialist|consultant|working student|stagiaire|\bstage\b|praktik|インターン|エンジニア|實習|实习/i;
   const heads = [...document.querySelectorAll('h1,h2,[class*="job-title" i],[class*="jobTitle"],[data-testid*="title" i]')].filter((e) => !isNoise(e)).map((e, i) => {
     const t = one(T(e)).replace(/^job title:\s*/i, ''); let fs = 0; try { fs = parseFloat(getComputedStyle(e).fontSize) || 0; } catch (_) { /* no layout */ }
     return { t, sc: (JOBISH.test(t) ? 100 : 0) + fs - i * 2 + (e.tagName === 'H1' ? 10 : 0) - (t.length > 140 ? 100 : 0) };
@@ -163,7 +163,7 @@ export function extractJob() {
   if (!out.company && !site) { const h = host.split('.'), n = (h.length > 2 && !/^(co|com)$/.test(h[h.length - 2]) ? h[h.length - 2] : h[0]).replace(/^(careers?|jobs?|lifeat|workat|join)-?|-?(careers?|jobs?)$/g, ''); if (n.length > 1) set('company', n.replace(/^[a-z]/, (c) => c.toUpperCase()), 'address'); }
   /* The place of the job, never the page's own search box or menu. */
   { const bad = /^(all|any|locations?|search.*|select.*|find .*|filter.*|share|apply.*)$/i, e = [...document.querySelectorAll('[class*="job-location" i],[class*="jobLocation"],[data-testid*="location"],[class*="location" i]')].find((x) => { if (x === document.documentElement || x === document.body || x.closest('form,select,label,button,[class*="search" i],[class*="filter" i]') || isNoise(x)) return false; const v = one(T(x).split('\n')[0]).replace(/^locations?:\s*/i, ''); return v.length > 1 && v.length < 90 && !bad.test(v); });
-    if (e) set('location', one(T(e).split('\n')[0]).replace(/^locations?:\s*/i, ''), 'page'); }
+    if (e) set('location', one(T(e).split('\n')[0]).replace(/^locations?:\s*/i, '').replace(/\s+(travel|req(uisition)?|job|shift)\b[^,]*:.*$/i, ''), 'page'); }
   if (!out.description) {
     /* Also look inside open shadow roots: some career sites render the posting in web components. */
     const roots = [document], seen = new Set();
@@ -241,12 +241,12 @@ export function extractJob() {
   const deg = [(/\b(bachelor'?s?|undergraduate)\b|\bb\.s\./i.test(text) || /\bBS\b/.test(text)) && "Bachelor's",
     (/\b(master'?s?|graduate student)\b|\bm\.s\./i.test(text) || new RegExp(`\\bMS\\b${OFFICE}`).test(text)) && "Master's", /\bph\.?\s?d\b|doctoral/i.test(text) && 'PhD'].filter(Boolean);
   if (deg.length) out.signals.degree = deg.join(' / ');
-  const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
+  const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|stagiaire|praktik|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
   if (out.role && !intern && /FULL_TIME|full[- ]time/i.test(out.employmentType + ' ' + out.role)) out.signals.notIntern = true;
   /* "Bengaluru, KA, IN" is India, not Indiana: a country code at the end of "city, region, code" is written out. */
   out.location = out.location.split('; ').map((l) => { const m = l.match(/^(.+,.+), ?([A-Z]{2})$/); if (!m || m[2] === 'US') return l; try { const n = new Intl.DisplayNames(['en'], { type: 'region' }).of(m[2]); return n && n !== m[2] ? `${m[1]}, ${n}` : l; } catch (_) { return l; } }).join('; ');
   out.role = out.role.replace(/\s*\((?:m|f|w|d|x)\/(?:m|f|w|d|x)(?:\/(?:m|f|w|d|x))?\)\s*$/i, '').slice(0, 200);
-  out.company = out.company.replace(/\s*[|·•].*$/, '').replace(/\s+(external|careers?)$/i, '').slice(0, 120);
+  out.company = out.company.replace(/\s*[|·•].*$/, '').replace(/\s+(external|careers?|internships?)$/i, '').replace(/^[a-z](?=[a-z]+$)/, (c) => c.toUpperCase()).slice(0, 120);
   out.description = out.description.slice(0, 60000);
   out.canonicalUrl = out.canonical || '';
   /* The page's readable text without navigation, banners and pop-ups, for Claude to read when the rules are unsure. */

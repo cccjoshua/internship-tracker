@@ -31,7 +31,7 @@ async function api0(method, path, body) {
 }
 const AI = { status: null };
 async function refreshStatus() { try { AI.status = await api('GET', 'api/ai/status'); } catch (_) { AI.status = null; } }
-const aiReady = () => !!(AI.status && AI.status.configured);
+const aiReady = () => !!(AI.status && (AI.status.configured || AI.status.stub));
 const prov = (task) => (AI.status && AI.status.config.providers && AI.status.config.providers[task]) || 'api';
 const ccOK = () => { const c = AI.status && AI.status.claudeCode; return !!(c && c.found && c.loggedIn && c.subscription); };
 /* Can this task run? Claude Pro needs Claude Code signed in (or the API as fallback); the API needs a key. */

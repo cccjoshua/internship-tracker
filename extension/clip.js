@@ -24,7 +24,7 @@ export async function call(base, path, body) {
 
 /* A page with one job on it, not a search, a list or an article. Structured job data settles it; otherwise the address
    must look like a single posting, and the title and description must have been read from the page. */
-const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|data|software|designer|manager|associate|specialist|consultant|programmer|graduate/i;
+const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|data|software|designer|manager|associate|specialist|consultant|programmer|graduate|stagiaire|praktik|développeu|ingénieur/i;
 const ONE_JOB = /\/(?:jobs?|job-detail|jobdetail|postings?|positions?|requisitions?|careers?|roles?|openings?|view|p)\/(?:[^?#]*?)\d{4,}|\/jobs\/[\w-]*\d|[?&](?:currentJobId|gh_jid|jk|vjk|jobId|jl|pid)=\w+|smartrecruiters\.com\/[^/]+\/\d{6,}|workable\.com\/.*\/j\/\w{6,}|jobvite\.com\/.*\/job\/\w{6,}|simplify\.jobs\/p\/\w+|breezy\.hr\/p\/\w{6,}|avature\.net\/.*JobDetail\/\d+|[?&]opportunityId=[\w-]{8,}|(?:lever\.co|ashbyhq\.com)\/[^/]+\/[\da-f]{8}-|myworkday(?:jobs|site)\.com\/.*\/job\//i;
 export function isPosting(j) {
   if (!j || !j.role || !j.company || (j.description || '').length < 250 || !JOBISH.test(j.role)) return false;
@@ -33,7 +33,7 @@ export function isPosting(j) {
 }
 /* A company's list of openings on a job board. */
 export const isList = (u) => /^https:\/\/[^/]*(?:greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|smartrecruiters\.com)\/[^/?#]+\/?(?:[?#]|$)/.test(u || '') && !ONE_JOB.test(u);
-export const isIntern = (j) => /\bintern(ship)?s?\b|\bco-?op\b|working student|インターン/i.test(`${j.role} ${j.employmentType || ''}`);
+export const isIntern = (j) => /\bintern(ship)?s?\b|\bco-?op\b|working student|werkstudent|stagiaire|praktik|インターン/i.test(`${j.role} ${j.employmentType || ''}`);
 
 /* [tone, short text] for a fact row; the full sentence stays in the saved notes. */
 export function authShort(a) {
@@ -47,7 +47,7 @@ export function authShort(a) {
 /* The rows both the popup and the card show, in the order that decides: can you work there, then can you do it, then when. */
 export function deciding(g, check, more = {}) {
   const c = check || {}, away = c.abroad && c.permit ? c.abroad[0] : '', a = authShort(g.auth), v = c.abroad ? null : visaShort(c.h1b, c.lca);
-  return [away ? ['Work authorization', 'warn', `${away} work permit needed`, `The job is in ${c.abroad.join(' and ')}. CPT and OPT cover jobs in the U.S. only.`] : c.abroad ? ['Location', '', c.abroad.join(', ')] : ['Work authorization', ...a, g.auth && g.auth[0] ? g.auth[1] : ''],
+  return [away ? ['Work authorization', 'warn', `${away} permit needed`, `The job is in ${c.abroad.join(' and ')}. CPT and OPT cover jobs in the U.S. only.`] : c.abroad ? ['Location', '', c.abroad.join(', ')] : ['Work authorization', ...a, g.auth && g.auth[0] ? g.auth[1] : ''],
     g.language && ['Language', 'warn', `Fluent ${g.language} required`], g.year && ['Class year', 'warn', g.year], v && ['Visa history', ...v, 'H-1B approvals and Labor Department filings on record for this employer'],
     g.term && ['Term', '', g.term], more.deadline, more.pay && ['Pay', '', more.pay], g.notIntern && ['Type', 'warn', 'Looks full-time']].filter(Boolean);
 }

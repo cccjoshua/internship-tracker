@@ -401,16 +401,35 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('.pg-day [data-goal="daily"]').click(); await p.locator('.pg-day form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
   step('dashboard: Coming up lists fixed dates first, a day opens its jobs, the goal is edited in place');
 
-  // Back: one button on every page, to the page and the place you left; it survives a reload
-  const y = () => p.evaluate(() => Math.round(window.scrollY)), backTo = () => p.locator('#viewBack').getAttribute('title');
+  // Analyzing a batch: the ring is the progress, one place counts, nothing shifts, Stop stops, then measured rings
+  { await p.setViewportSize({ width: 1440, height: 900 });
+    let open = 0, most = 0; await p.route('**/api/ai/analyze', async (r) => { most = Math.max(most, ++open); await new Promise((x) => setTimeout(x, 500)); open--; const d = JSON.parse(r.request().postData()); await r.continue({ postData: JSON.stringify(Object.assign(d, { text: 'Data Analyst Intern. '.repeat(3) + 'You will write SQL and Python for dashboards. Requirements: Python, SQL, Tableau. Pursuing a degree in Computer Science. '.repeat(6) })) }); });
+    await p.evaluate(() => { location.hash = 'inbox'; }); await p.waitForTimeout(400);
+    const n0 = await p.locator('.lrow .est').count(), cols = () => p.evaluate(() => [...new Set([...document.querySelectorAll('.lrow .lc-fit')].map((e) => Math.round(e.getBoundingClientRect().left)))].join()), c0 = await cols();
+    if (n0 > 1) {
+      await p.locator('.lsec-ab[data-analyze-many]').first().click(); await p.locator('.est.an-now').first().waitFor({ timeout: 4000 });
+      assert.equal(await p.locator('.an-run').count(), 1, 'one place counts'); assert.equal(await p.locator('.an-spin').count(), 0, 'no spinners in the list'); assert.equal(await cols(), c0, 'no column moves');
+      assert.ok(await p.evaluate(() => { const b = document.querySelector('#netbar'); return !b || b.hidden; }), 'no second bar at the top');
+      await p.locator('.an-run').waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(900);
+      assert.ok(await p.locator('.lrow .est').count() < n0, 'measured rings replace the estimates'); assert.equal(await cols(), c0); assert.ok(most <= 3);
+    }
+    await p.unroute('**/api/ai/analyze'); step('analyzing: the ring shows the progress, the header counts, no column moves'); }
+
+  // Back: only on a page inside another, named after where it leads, to the place you left; it survives a reload
+  const y = () => p.evaluate(() => Math.round(window.scrollY)), backTo = () => p.evaluate(() => { const b = document.querySelector('#viewBack'); return b.hidden ? '' : b.innerText.trim(); }), go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(400); };
+  const J = await p.evaluate(() => window.IAT.S.apps.slice(0, 2).map((a) => 'job/' + a.id));
   await p.setViewportSize({ width: 1280, height: 420 });
-  await p.locator('[data-nav="inbox"]').click(); await p.waitForTimeout(300); assert.equal(await backTo(), 'Back to Dashboard');
-  await p.mouse.move(700, 300); await p.evaluate(() => window.scrollTo(0, 240)); await p.waitForTimeout(150); const y0 = await y(); assert.ok(y0 > 0);
-  await p.evaluate(() => { location.hash = 'job/' + window.IAT.S.apps[0].id; }); await p.waitForTimeout(500);
-  assert.equal(await backTo(), 'Back to New listings'); assert.equal(await y(), 0, 'a new page starts at the top');
-  await p.locator('#viewBack').click(); await p.waitForTimeout(500);
-  assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page');
-  await p.reload({ waitUntil: 'networkidle' }); assert.equal(await backTo(), 'Back to Dashboard', 'Back still works after a reload');
+  for (const n of ['inbox', 'apps', 'contacts', 'insights', 'profile', 'docs', 'settings', 'dashboard', 'inbox']) { await p.locator(`nav [data-nav="${n}"], [data-nav="${n}"]`).first().click(); await p.waitForTimeout(150); assert.equal(await backTo(), '', n + ' is in the sidebar: no Back'); }
+  await p.waitForTimeout(300); await p.mouse.move(700, 300); await p.evaluate(() => window.scrollTo(0, 240)); await p.waitForTimeout(150); const y0 = await y(); assert.ok(y0 > 0);
+  await go(J[0]); assert.equal(await backTo(), 'New listings'); assert.equal(await y(), 0, 'a new page starts at the top');
+  await go(J[0] + '/resume'); await go(J[1]); assert.equal(await backTo(), 'New listings', 'past the steps and the other job, to the list');
+  await p.reload({ waitUntil: 'networkidle' }); assert.equal(await backTo(), 'New listings', 'Back still works after a reload');
+  await p.locator('#viewBack').click(); await p.waitForTimeout(600);
+  assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page'); assert.equal(await backTo(), '');
+  await go(J[0]); await go('profile'); assert.ok(await backTo(), 'a link on a job page leads back to that job'); await p.locator('#viewBack').click(); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => location.hash), '#' + J[0]);
+  await p.locator('[data-nav="profile"]').first().click(); await p.waitForTimeout(300); assert.equal(await backTo(), '', 'the sidebar starts fresh');
+  { const q = await p.context().newPage(); await q.goto(base + '/#' + J[0], { waitUntil: 'networkidle' }); assert.ok(await q.evaluate(() => !document.querySelector('#viewBack').hidden && document.querySelector('#viewBack').getAttribute('href').startsWith('#')), 'opened in a new tab: Back leads to its list'); await q.close(); }
+  await p.locator('[data-nav="inbox"]').first().click(); await p.waitForTimeout(300);
   await p.locator('.skip').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
   assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');
   await p.evaluate(() => { location.hash = 'no-such-page'; }); await p.locator('#toast', { hasText: 'No page at that address' }).waitFor({ timeout: 3000 });
@@ -422,7 +441,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   }
   assert.deepEqual(own, [], 'a link to another site opens its own tab, so the tracker stays where it is');
   await p.setViewportSize({ width: 1280, height: 800 });
-  step('back: same button on every page, returns to the same place, survives a reload; outside links never replace the page');
+  step('back: only inside a page, named, returns to the same place, survives a reload; outside links never replace the page');
 
   // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);
