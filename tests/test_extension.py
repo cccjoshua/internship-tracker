@@ -18,7 +18,7 @@ class ExtensionTest(unittest.TestCase):
         # sites beyond the tracker are only optional: asked per site, for an embedded job board
         self.assertEqual(m.get("optional_host_permissions"), ["https://*/*"])
         self.assertEqual(m["background"], {"service_worker": "background.js"})
-        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js", "background.js", "submitted.js"]
+        files = [m["action"]["default_popup"], *m["icons"].values(), *m["action"]["default_icon"].values(), "popup.js", "popup.css", "extract.js", "email.js", "background.js", "submitted.js"]
         for f in files:
             self.assertTrue(os.path.exists(os.path.join(EXT, f)), f)
         # "Record applications when I submit them": its sites are asked for at run time (optional), never declared up front

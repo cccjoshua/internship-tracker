@@ -5,8 +5,8 @@
 let menuPick = null;
 function showMenu(x, y, title, items, onPick) {
   const m = $('#menu');
-  const head = title && typeof title === 'object' ? `<div class="mt"><b>${esc(title.title)}</b>${title.sub ? `<span>${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
-  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
+  const head = title && typeof title === 'object' ? `<div class="mt"><b title="${esc(title.title)}">${esc(title.title)}</b>${title.sub ? `<span title="${esc(title.sub)}">${esc(title.sub)}</span>` : ''}</div>` : title ? `<div class="mt">${esc(title)}</div>` : '';
+  m.innerHTML = head + items.map((it, i) => `${it.sep && i ? '<div class="mdiv" role="separator"></div>' : ''}<button type="button" role="menuitem" data-mi="${i}" class="${it.quiet ? 'quiet' : ''}"${it.more ? ' aria-haspopup="menu"' : ''}><span class="mw"><span class="ml">${esc(it.label)}${it.ext ? ' <span aria-hidden="true">↗</span>' : ''}</span>${it.hint ? `<span class="mh">${esc(it.hint)}</span>` : ''}</span>${it.more ? '<span class="mc" aria-hidden="true">›</span>' : ''}</button>`).join('');
   menuPick = (i) => { m.close(); onPick(items[i].value); };
   m.style.left = '0px'; m.style.top = '0px';
   m.showModal();
@@ -53,18 +53,22 @@ function showHelp() {
 
 /* Glossary: every term the app uses that a new user may not know, in one place (? › Glossary, or search "glossary"). */
 const GLOSSARY = [
-  ['Listing priority', 'A 0–100 rank for a listing from what the listing alone says, using your Scoring weights: role fit, skills, sponsorship evidence, recency and location. Shown as a plain number in a dashed ring.'],
-  ['Fit', 'A 0–100 score after you Analyze a job: your Profile against Claude’s reading of the full posting. Shown in a solid ring. It replaces the listing priority for that job.'],
-  ['Top priority', 'The top 15% of today’s eligible listings, or a job whose Fit is at or above your Top score (Settings › Scoring).'],
-  ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not required, or what is missing.'],
-  ['Track', 'The kind of role: SWE (software engineering), DE (data engineering), DA (data analyst), DS (data science), BIE (business intelligence). Each track has its own base resume.'],
+  ['Match', 'A 0–100 score for how your Profile compares with the full posting, after you Analyze it. Shown in a solid ring.'],
+  ['Estimated match', 'The same scale before you Analyze: from the listing alone, with your Scoring weights (role, skills, sponsorship, how new it is, location). Shown in a dashed ring.'],
+  ['Best matches', 'The top 15% of today’s eligible listings, or an analyzed job with a strong match (Settings › Scoring).'],
+  ['Abroad', 'Jobs whose every location is outside the U.S. CPT and OPT do not cover them: you need that country’s work permit. Countries where you can already work are set in Profile › Work authorization.'],
+  ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not stated, or what is missing.'],
+  ['Role', 'The kind of job: software engineering, data engineering, data analysis, data science or business intelligence. Each has its own starting resume.'],
+  ['To apply · Applied · Assessment · Interview · Offer', 'The status of an application, with the same names on every page. In progress = Applied, Assessment, Interview and Offer together. Open = To apply and In progress.'],
   ['Sponsorship', 'What the posting text says: yes (it sponsors or welcomes CPT/OPT), not stated, or no. An employer’s H-1B history alone never counts as yes.'],
   ['CPT / OPT', 'Work permission for F-1 students: CPT during your studies, OPT after (or during). Most internships for international students use one of them.'],
   ['H-1B approvals', 'How many H-1B petitions USCIS approved for this employer in one fiscal year (USCIS H-1B Employer Data Hub). Past sponsorship, not a promise.'],
   ['H-1B filings · LCA', 'Labor Condition Applications: the Department of Labor filing an employer makes before an H-1B petition. Counted over the last 12 months when you import DOL data (Settings › Sponsorship data).'],
   ['Confirmed fact', 'A Profile point you pressed Confirm on, because you can defend it in an interview. Only confirmed facts reach a tailored resume or letter.'],
-  ['Base resume', 'The starting resume for a track, built from your Profile. Every job resume in that track starts from it.'],
-  ['Moved forward · No reply · Waiting', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: quiet past your close mark. Waiting: still inside it.'],
+  ['Starting resume', 'One per role, built from your Profile. Every resume for a job of that role starts from it.'],
+  ['From your Profile', 'The Profile points a resume line was written from. Select it to read them.'],
+  ['Likely, please confirm', 'A skill suggested by a related one you have. It earns part of the points and is never claimed for you.'],
+  ['Moved forward · No reply, 30+ days · Waiting, under 30 days', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: nothing 30 days after you applied, or closed without an answer. Waiting: applied less than 30 days ago.'],
 ];
 function showGlossary() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Glossary</h2><dl class="keys gloss">${GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>
@@ -92,39 +96,96 @@ function renderInstallHint() {
 function go(v) { if (route() === v) render(); else location.hash = v; }
 function showPalette() { if (window.IATPalette) window.IATPalette.open(); }
 
-/* First-run setup */
+/* First-run setup: four short steps. Step 2 asks what the eligibility checks need (they are the point of this tracker, and
+   without them every listing looks open to you); its answers go to the Profile, never guessed, and can be skipped. */
+const OB_STEPS = 4;
+const OB_STATUS = [
+  ['citizen', 'U.S. citizen', { usCitizen: true, needsSponsorship: false, cptOpt: false }],
+  ['resident', 'Permanent resident (green card)', { usCitizen: false, needsSponsorship: false, cptOpt: false }],
+  ['f1-later', 'F-1 student, will need sponsorship after graduation', { usCitizen: false, needsSponsorship: true, cptOpt: true }],
+  ['f1-only', 'F-1 student, will not need sponsorship', { usCitizen: false, needsSponsorship: false, cptOpt: true }],
+  ['other', 'Another visa, will need sponsorship', { usCitizen: false, needsSponsorship: true, cptOpt: false }]];
+const obStatusNow = () => { const p = HOOKS.setup ? HOOKS.setup() : {}; const hit = OB_STATUS.find(([, , v]) => v.needsSponsorship === p.needs && v.cptOpt === p.cptOpt && v.usCitizen === p.citizen); return hit ? hit[0] : ''; };
 function showOnboarding(step) {
-  step = step || 1; const st = S.settings;
-  const steps = `<div class="steps" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>`;
+  step = step || 1; const st = S.settings, pf = HOOKS.setup ? HOOKS.setup() : {};
+  const steps = `<div class="ob-head"><div class="steps" aria-hidden="true">${Array.from({ length: OB_STEPS }, (_, i) => `<i class="${i < step ? 'on' : ''}"></i>`).join('')}</div><span class="sub">Step ${step} of ${OB_STEPS}</span></div>`;
   let body = '';
-  if (step === 1) body = `<h2 id="dlgTitle">Welcome to your internship tracker</h2><p class="empty">Three quick choices so new listings are ranked for you. You can change all of them later in Settings.</p>
-    <div class="field"><span>Which roles are you targeting?</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-ob-target="${t}" ${st.targets.includes(t) ? 'checked' : ''}> ${t} <span class="sub">${TRACK_NAME[t]}</span></label>`).join('')}</div></div>
-    <label class="field"><span>Preferred locations</span><input id="ob-places" type="text" value="${esc(st.places.join(', '))}"><span class="hint">Comma separated, e.g. TX, Remote</span></label>`;
-  if (step === 2) body = `<h2 id="dlgTitle">Which of these can you truly claim?</h2><p class="empty">Listings that ask for these skills rank higher. Only tick what you could explain in an interview.</p>
-    <div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-ob-skill="${esc(k)}" ${st.mySkills.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div>`;
-  if (step === 3) body = `<h2 id="dlgTitle">Set a pace you can keep</h2><div class="grid2">
+  if (step === 1) body = `<h2 id="dlgTitle">What are you looking for?</h2><p class="sub">New listings are ranked for these. You can change every answer later.</p>
+    <div class="field"><span>Roles</span><div class="checks ob-roles">${TRACKS.map((t) => `<label><input type="checkbox" data-ob-target="${t}" ${st.targets.includes(t) ? 'checked' : ''}> ${TRACK_NAME[t]}</label>`).join('')}</div></div>
+    <label class="field"><span>Preferred places</span><input id="ob-places" type="text" value="${esc(st.places.join(', '))}" placeholder="e.g. TX, Seattle, Remote"><span class="hint">Separate with commas. Other U.S. jobs still show, ranked lower.</span></label>`;
+  if (step === 2) { const now = obStatusNow();
+    body = `<h2 id="dlgTitle">Which jobs are open to you?</h2><p class="sub">Postings limited to other degrees, graduation years or citizens are marked, so you do not spend time on them. Your answers stay on this computer.</p>
+    <div class="grid2"><label class="field"><span>Degree in progress</span><select id="ob-degree"><option value="">Choose…</option>${['Bachelor', 'Master', 'PhD', 'MBA'].map((x) => `<option ${pf.degree === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label class="field"><span>Graduation</span><input id="ob-grad" type="month" value="${esc(pf.graduation || '')}"></label></div>
+    <fieldset class="field ob-status"><legend>Work status in the U.S.</legend>${OB_STATUS.map(([k, l]) => `<label><input type="radio" name="ob-status" value="${k}" ${now === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>`; }
+  if (step === 3) { const mine = new Set(profileSkills() || st.mySkills), L = [...C.SKILL_NAMES.filter((k) => mine.has(k)), ...C.SKILL_NAMES.filter((k) => !mine.has(k))];
+    body = `<h2 id="dlgTitle">What can you do?</h2><p class="sub">Listings that ask for these rank higher. Keep only what you could explain in an interview.</p>
+    <label class="field"><span>Paste your resume to find your skills</span><textarea id="ob-resume" rows="3" placeholder="Paste the text here"></textarea><span class="hint">Read on this computer, then discarded. Nothing is sent to Claude.</span></label>
+    <div class="ob-skh"><b id="ob-count" role="status"></b><span class="grow"></span><input id="ob-find" type="search" placeholder="Find a skill" aria-label="Find a skill"></div>
+    <div class="checks ob-sk" id="ob-sk">${L.map((k) => `<label><input type="checkbox" data-ob-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div>
+    <button class="btn sm ghost" type="button" id="ob-more"></button>`; }
+  if (step === 4) body = `<h2 id="dlgTitle">Set a pace you can keep</h2><p class="sub">The Dashboard counts toward these. A steady week matters more than one big day.</p><div class="grid2">
     <label class="field"><span>Applications per day</span><input id="ob-d" type="number" min="1" max="20" value="${st.dailyGoal}"></label>
     <label class="field"><span>Applications per week</span><input id="ob-w" type="number" min="1" max="60" value="${st.weeklyGoal}"></label></div>
-    <p class="empty">Start empty, or look around with fictional example data first (you can remove it with one click).</p>`;
-  openDialog(`<form class="mbody" id="obForm" method="dialog">${steps}${body}<div class="mfoot">${step > 1 ? '<button class="btn ghost" type="button" data-ob="back">Back</button>' : '<button class="btn ghost" type="button" data-ob="skip">Skip</button>'}<span class="spacer"></span>
-    ${step < 3 ? '<button class="btn primary" type="button" data-ob="next">Next</button>' : '<button class="btn" type="button" data-ob="examples">Explore with examples</button><button class="btn primary" type="button" data-ob="finish">Start tracking</button>'}</div></form>`, 'locked', () => { if (!S.settings.onboarded) { S.settings.onboarded = true; save(); render(); } });
+    <p class="sub">Not ready yet? Look around with made-up example jobs first; one click removes them.</p>`;
+  openDialog(`<form class="mbody ob" id="obForm" method="dialog">${steps}${body}<div class="mfoot">${step > 1 ? '<button class="btn ghost" type="button" data-ob="back">Back</button>' : '<button class="btn ghost" type="button" data-ob="skip">Skip setup</button>'}<span class="spacer"></span>
+    ${step < OB_STEPS ? '<button class="btn primary" type="submit" data-ob="next">Next</button>' : '<button class="btn" type="button" data-ob="examples">Explore with examples</button><button class="btn primary" type="submit" data-ob="finish">Start tracking</button>'}</div></form>`, 'locked', () => { if (!S.settings.onboarded) { S.settings.onboarded = true; save(); render(); } });
   const keep = () => {
     if (step === 1) { S.settings.targets = $$('[data-ob-target]', dlg).filter((x) => x.checked).map((x) => x.dataset.obTarget); S.settings.places = $('#ob-places').value.split(',').map((x) => x.trim()).filter(Boolean); }
-    if (step === 2) S.settings.mySkills = $$('[data-ob-skill]', dlg).filter((x) => x.checked).map((x) => x.dataset.obSkill);
-    if (step === 3) { S.settings.dailyGoal = clampInt($('#ob-d').value, 1, 20, 3); S.settings.weeklyGoal = clampInt($('#ob-w').value, 1, 60, 10); }
+    if (step === 2 && HOOKS.saveSetup) {
+      const k = ($('[name="ob-status"]:checked', dlg) || {}).value, hit = OB_STATUS.find((x) => x[0] === k), patch = Object.assign({}, hit ? hit[2] : {});
+      if ($('#ob-degree').value) patch.degreePursuing = $('#ob-degree').value; if ($('#ob-grad').value) patch.graduation = $('#ob-grad').value;
+      if (Object.keys(patch).length) HOOKS.saveSetup(patch);
+      if (hit && !hit[2].cptOpt) S.settings.workAuth = Object.assign(waOf(), { status: 'Other' }); // no F-1 timeline to track
+      UI.scoredRev++;
+    }
+    if (step === 3) {
+      S.settings.mySkills = C.SKILL_NAMES.filter((k) => $$('[data-ob-skill]', dlg).some((x) => x.checked && x.dataset.obSkill === k));
+      if (HOOKS.saveSkills) HOOKS.saveSkills(S.settings.mySkills); // the Profile is the one list that counts
+      UI.scoredRev++;
+    }
+    if (step === 4) { S.settings.dailyGoal = clampInt($('#ob-d').value, 1, 20, 3); S.settings.weeklyGoal = clampInt($('#ob-w').value, 1, 60, 10); }
   };
-  dlg.querySelector('#obForm').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ob]'); if (!b) return; const k = b.dataset.ob;
+  if (step === 3) obSkills();
+  const act = (k) => {
     if (k !== 'skip') keep();
     if (k === 'next') return showOnboarding(step + 1);
     if (k === 'back') return showOnboarding(step - 1);
     S.settings.onboarded = true;
     if (k === 'examples') addSamples();
     save(); dlg.close(); render();
-    if (k === 'skip') return toast('You can change these choices any time in Settings. Search “tour” for a one-minute guide.');
+    if (k === 'skip') return toast('Setup skipped. The Get started list on the Dashboard shows what is left.');
     setTimeout(() => { if (window.IATTour) window.IATTour.start(); }, 250); // first run: show the daily routine
-  });
-  const f = dlg.querySelector('input,button.primary'); if (f) f.focus();
+  };
+  const fm = dlg.querySelector('#obForm');
+  fm.addEventListener('submit', (e) => { e.preventDefault(); act(step < OB_STEPS ? 'next' : 'finish'); }); // Enter goes on, like the filled button
+  fm.addEventListener('click', (e) => { const b = e.target.closest('[data-ob]'); if (b && b.type !== 'submit') act(b.dataset.ob); });
+  const f = step === 1 ? fm.querySelector('button.primary') : fm.querySelector('.mbody input,.mbody select,textarea,select,input'); if (f) f.focus();
+}
+/* Step 3: ticked skills first and 15 in view; the rest by search or Show all. Pasted text ticks what it names. */
+function obSkills() {
+  const box = $('#ob-sk'), find = $('#ob-find'), more = $('#ob-more'), count = $('#ob-count'), ta = $('#ob-resume'); let all = false, t = null, turn = 0;
+  const draw = () => {
+    const q = find.value.trim().toLowerCase(), L = $$('label', box); let shown = 0;
+    for (const l of L) { const on = l.querySelector('input').checked, hit = !q || l.textContent.toLowerCase().includes(q); const see = hit && (q || all || on || shown < 15); l.hidden = !see; if (see) shown++; }
+    const n = $$('input:checked', box).length; count.textContent = n ? `${n} selected` : 'None selected yet';
+    more.hidden = !!q; more.textContent = all ? 'Show fewer' : `Show all ${L.length} skills`;
+  };
+  box.addEventListener('change', draw); find.addEventListener('input', draw);
+  find.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const l = $$('label', box).find((x) => !x.hidden); if (find.value.trim() && l) { const c = l.querySelector('input'); c.checked = !c.checked; find.value = ''; draw(); } });
+  more.addEventListener('click', () => { all = !all; draw(); });
+  ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
+    const text = ta.value.trim(), me = ++turn; if (text.length < 40) return;
+    count.textContent = 'Reading…';
+    try {
+      const r = await fetch('api/skills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); if (!r.ok) throw new Error(r.status);
+      const found = new Set((await r.json()).skills); if (me !== turn || !box.isConnected) return;
+      for (const l of $$('label', box)) { const c = l.querySelector('input'); if (found.has(c.dataset.obSkill)) c.checked = true; }
+      $$('label', box).filter((l) => l.querySelector('input').checked).reverse().forEach((l) => box.prepend(l));
+      draw(); count.textContent = found.size ? `Found ${plural(found.size, 'skill')}. Untick any you could not explain.` : 'No skill from the list was found. Tick them below.';
+    } catch (_) { draw(); count.textContent = 'Could not read it. Tick your skills below.'; }
+  }, 350); });
+  draw();
 }
 const clampInt = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Math.round(+v || d)));
 
@@ -158,7 +219,7 @@ function openDrawer(id, prefill) {
       ${f('company', 'Company *', 'text', '', 'required autocomplete="off"')}${f('role', 'Role *', 'text', '', 'required autocomplete="off"')}
       <label class="field"><span>Status</span><select id="f-status">${opts(STAGES, a.status)}</select></label>
       <label class="field" id="stdateWrap" hidden><span>Date of this change</span><input id="f-stdate" type="date" value="${iso(TODAY)}"></label>
-      <label class="field"><span>Track</span><select id="f-track">${opts([['', '—'], ...TRACKS.map((t) => [t, t + ' · ' + TRACK_NAME[t]])], a.track)}</select></label>
+      <label class="field"><span>Role type</span><select id="f-track">${opts([['', '—'], ...TRACKS.map((t) => [t, TRACK_NAME[t]])], a.track)}</select></label>
       <label class="field"><span>Priority</span><select id="f-priority">${opts([['3', 'High'], ['2', 'Medium'], ['1', 'Low']], String(a.priority))}</select></label>
       <label class="field"><span>Visa sponsorship</span><select id="f-sponsor">${opts([['unknown', 'Unknown'], ['yes', 'Sponsors'], ['no', 'Does not sponsor']], a.sponsor)}</select></label>
       ${f('location', 'Location')}${f('pay', 'Pay', 'text', '', `placeholder="${esc((kitOf(a) || {}).pay || 'e.g. $40/hr')}" autocomplete="off"`)}
@@ -315,6 +376,62 @@ function restoreFrom(d, label) {
 }
 function download(name, text, type) {
   const b = new Blob([text], { type }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+/* ---------- Full backup: one .zip to keep somewhere else ----------
+   data/backups/ is on the same disk as the data. This file holds everything you typed or approved (applications,
+   Profile, resumes, letters, analyses), without keys. */
+async function fullBackup() {
+  toast('Packing your backup…');
+  try {
+    await Store.settled();
+    const r = await fetch('api/backup/full', { cache: 'no-store' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+    const blob = await r.blob(), u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = `internship-tracker-backup-${iso(TODAY)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    S.settings.fullBackupAt = iso(TODAY); save(); render();
+    toast(`Backup saved to Downloads (${Math.max(0.1, blob.size / 1048576).toFixed(1)} MB). Move it to iCloud Drive or an external disk.`);
+  } catch (e) { toast('The backup was not made: ' + e.message); }
+}
+/* Offered under To tidy up: never made, or older than 30 days, once there is something to lose. */
+function backupDue() {
+  if (Store.mode !== 'file' || S.apps.filter((a) => !a.sample).length < 10) return null;
+  const d = S.settings.fullBackupAt, n = d ? -daysFrom(d) : null;
+  return n !== null && n <= 30 ? null : { tone: 'info', text: n === null ? 'Your data is on this computer only. Download a full backup and keep it somewhere else.' : `Your last full backup is ${n} days old.`, action: 'full-backup', label: 'Back up' };
+}
+function restoreFull(file) {
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Restore this backup?</h2><p>Everything here is replaced by <b>${esc(file.name)}</b>: applications, Profile, resumes and letters.</p>
+    <p class="sub">What you have now is set aside first in data/backups. Your API key stays as it is.</p><p class="err" id="rfErr" role="alert" hidden></p>
+    <div class="mfoot"><span class="spacer"></span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="rfGo">Restore</button></div></div>`);
+  $('#rfGo').addEventListener('click', async () => {
+    const b = $('#rfGo'); b.disabled = true; b.textContent = 'Restoring…';
+    try {
+      await Store.settled();
+      const r = await fetch('api/backup/full', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      b.textContent = `Restored ${plural(d.apps, 'application')}`; setTimeout(() => location.reload(), 900);
+    } catch (e) { const x = $('#rfErr'); x.textContent = e.message; x.hidden = false; b.disabled = false; b.textContent = 'Restore'; }
+  });
+}
+/* ---------- Which Chrome extension may talk to the tracker: asked once ---------- */
+let extAsked = '';
+function askExtension(id) {
+  if (extAsked === id || dlg.open) return;
+  extAsked = id;
+  const answer = async (allow) => {
+    const r = await fetch('api/clip/extensions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, allow }) }).catch(() => null);
+    dlg.close(); toast(!r || !r.ok ? 'That did not work. Press the extension’s button again.' : allow ? 'Extension allowed. Press its button again.' : 'Not allowed. It cannot read or change anything here.');
+  };
+  openDialog(`<div class="mbody"><h2 id="dlgTitle">Allow this Chrome extension?</h2>
+    <p>An extension with an ID ending in <b class="mono">${esc(id.slice(-6))}</b> wants to add jobs and update applications.</p>
+    <p class="sub">Allow it only if you just pressed the Tracker Clipper’s button and it shows the same ending. Other extensions are never answered.</p>
+    <div class="mfoot"><span class="spacer"></span><button class="btn ghost" type="button" id="exNo">Don’t allow</button><button class="btn primary" type="button" id="exOk">Allow</button></div></div>`);
+  $('#exOk').addEventListener('click', () => answer(true)); $('#exNo').addEventListener('click', () => answer(false));
+}
+async function loadExtensions() {
+  const el = $('#extList'); if (!el) return;
+  try {
+    const L = (await (await fetch('api/clip/extensions', { cache: 'no-store' })).json()).allowed || [];
+    el.innerHTML = L.length ? L.map((x) => `<li><span>ID ending in <span class="mono">${esc(x.id.slice(-6))}</span> <span class="sub">allowed ${esc(fmt((x.at || '').slice(0, 10)))}</span></span><button class="btn sm ghost" type="button" data-ext-off="${esc(x.id)}">Remove</button></li>`).join('')
+      : '<li class="empty">None yet. Press the extension’s button on a job page, and the tracker asks you here.</li>';
+  } catch (_) { el.innerHTML = '<li class="empty">Could not read the list.</li>'; }
 }
 function doExport() {
   const j = JSON.stringify(Object.assign(userData(), { exportedAt: new Date().toISOString() }), null, 2);

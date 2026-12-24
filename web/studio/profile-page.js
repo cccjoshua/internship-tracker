@@ -1,21 +1,37 @@
 /* Internship Tracker studio · The Profile page.
    Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
 'use strict';
+/* Skills ticked at setup (or in the hand-ticked list older versions kept) that the Profile does not show. */
+function unfiledSkills() {
+  const p = P.data; if (!p || !(p.skills || []).some((x) => (x.value || '').trim())) return [];
+  const Sk = C.skillSet(p, {});
+  return (I.S.settings.mySkills || []).filter((k) => !C.claimable(k, Sk));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-unfiled]'); if (!b || !P.data) return;
+  const [act, k] = b.dataset.unfiled.split(/:(.*)/);
+  if (act === 'add') {
+    const L = P.data.skills, line = L.find((x) => /tool|framework|software/i.test(x.label)) || L[L.length - 1];
+    if (line) line.value = [line.value, k].filter(Boolean).join(', '); else L.push({ id: sid(), label: 'Skills', value: k });
+    saveProfile(true);
+  }
+  I.S.settings.mySkills = (I.S.settings.mySkills || []).filter((x) => x !== k);
+  I.save(); I.render(); I.toast(act === 'add' ? `${k} added to your skill lines` : `${k} dropped`);
+});
 function rProfile() {
   if (!P.data) return '<p class="empty">Loading your profile…</p>';
   const p = P.data, pr = p.preferences, S = I.S.settings, cm = completeness(p);
   /* One section at a time (like Settings): the page stays short, and every "fix this" link opens the right one. */
   const want = location.hash.split('/')[1], active = PF_SECTIONS.some(([k]) => k === want) ? want : 'basics';
   const sec = (id, title, sub, body) => `<section class="panel" id="s-${id}" ${id === active ? '' : 'hidden'}><h2>${title}${sub ? ` <small>${sub}</small>` : ''}</h2>${body}</section>`;
-  const mine = new Set(S.mySkills);
   return `<div class="settings pf">
   <nav class="stoc" aria-label="Profile sections">${PF_SECTIONS.map(([k, l, gap]) => { const n = PT_SECS.includes(k) ? (p[k] || []).reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0) : 0; return `${gap ? '<span class="stoc-gap" aria-hidden="true"></span>' : ''}<a href="#profile/${k}" data-pftoc="${k}"${k === active ? ' aria-current="page"' : ''}>${l}${n ? ` <span class="toc-n" title="${n} to confirm">${n}</span>` : ''}</a>`; }).join('')}</nav>
   <div class="sbody">
   <div class="pf-top panel"><div class="pf-status">
     <div><b>${cm.missing.length ? `${cm.total - cm.missing.length} of ${cm.total} essentials filled` : 'All essentials filled'}</b>${cm.confirm ? ` <span class="warn-t">· ${plural(cm.confirm, 'point', 'points')} to confirm</span>` : ''}
-      <div class="sub">${cm.missing.length ? 'Missing: ' + cm.missing.map((x) => `<button type="button" class="linkbtn" data-goto="${MISSING_GOTO[x] || 'sec:basics'}">${esc(x)}</button>`).join(', ') + '. ' : ''}This page is the only source of facts for tailored resumes, fit and eligibility checks. Unconfirmed points and hidden entries are never sent to Claude.</div></div>
+      <div class="sub">${cm.missing.length ? 'Missing: ' + cm.missing.map((x) => `<button type="button" class="linkbtn" data-goto="${MISSING_GOTO[x] || 'sec:basics'}">${esc(x)}</button>`).join(', ') + '. ' : ''}Claude uses only what you have confirmed here.</div></div>
     <span class="savestate" id="pfState">${P.server ? (p.updatedAt ? 'Saved ' + new Date(p.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not saved yet') : 'Saved in this browser only'}</span></div>
-    ${cm.confirm ? (() => { const L = toConfirm(p); return `<details class="pf-todo" ${L.length <= 8 ? 'open' : ''}><summary><b>To confirm (${L.length})</b> <span class="sub">Read each point. If it is true as written, press Confirm. If not, press Edit, fix the wording, then confirm it.</span></summary>
+    ${cm.confirm ? (() => { const L = toConfirm(p); return `<details class="pf-todo" ${L.length <= 8 ? 'open' : ''}><summary><b>To confirm (${L.length})</b> <span class="sub">True as written? Confirm it. If not, edit it first.</span></summary>
       ${[...new Set(L.map((y) => y.e))].map((e) => { const G = L.filter((y) => y.e === e), k = G[0].k, i = G[0].i;
         return `<div class="pf-tgroup"><div class="pf-tg-h"><b>${esc(ENTRY[k].title)} › ${esc(entryName(k, e))}</b>${e.hidden ? `<span class="chip tag">hidden from Claude</span><button type="button" class="linkbtn" data-pfa="hide:${k}:${i}">Show to Claude</button>` : ''}<span class="grow"></span>${G.length > 1 ? `<button class="btn xs ghost" type="button" data-pfa="cfmall:${k}:${i}">Confirm all ${G.length}</button>` : ''}</div>
         <ul class="fixlist">${G.map(({ j, x }) => `<li><span class="fix-w"><span class="fix-t">${esc(x.text || '(empty)')}</span></span>
@@ -24,8 +40,8 @@ function rProfile() {
   ${sec('basics', 'Basics', 'resume header', `<div class="dgrid">${fld('basics.name', 'Name as on resume')}${fld('basics.location', 'Location', { hint: 'city and state only' })}${fld('basics.email', 'Email', { input: 'email' })}${fld('basics.phone', 'Phone')}${fld('basics.linkedin', 'LinkedIn')}${fld('basics.github', 'GitHub')}${fld('basics.website', 'Website / portfolio')}${fld('resumeFileName', 'Resume file name', { hint: '[Company] is replaced' })}</div>
     ${fld('preferences.headline', 'One-line headline', { cls: 'full', ph: 'e.g. MS Computer Science student building data pipelines and dashboards' })}`)}
 
-  ${sec('prefs', 'What I am looking for', 'used by listing priority, fit, eligibility checks and Claude', `
-    <div class="field"><span>Target tracks ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${t} <span class="sub">${I.TRACK_NAME[t]}</span></label>`).join('')}</div></div>
+  ${sec('prefs', 'What I am looking for', 'used by your match, the eligibility checks and Claude', `
+    <div class="field"><span>Roles ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${t} <span class="sub">${I.TRACK_NAME[t]}</span></label>`).join('')}</div></div>
     ${I.strategyField ? I.strategyField() : ''}
     <div class="field"><span>Job types</span>${checks('preferences.jobTypes', ['Internship', 'Co-op', 'Part-time', 'New grad (full-time)'])}</div>
     <div class="field"><span>Regions</span>${checks('preferences.regions', ['United States', 'Canada', 'Europe', 'Japan', 'Taiwan', 'Remote only'])}</div>
@@ -58,23 +74,22 @@ function rProfile() {
     <div class="field"><span>Skill lines on the resume</span><div class="pf-skills">${p.skills.map((s, i) => `<div class="pf-sk"><input type="text" data-pf="skills.${i}.label" value="${esc(s.label)}" placeholder="Label" aria-label="Skill line label"><textarea class="auto one" rows="1" data-pf="skills.${i}.value" placeholder="Comma-separated skills" aria-label="Skills">${esc(s.value)}</textarea>
       <button class="btn icon sm ghost" type="button" data-pfa="mvs:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost danger" type="button" data-pfa="dels:${i}" aria-label="Remove line">${IC.x}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" type="button" data-pfa="adds">+ Skill line</button></div></div>
-    ${(() => { const fromP = S.skillsSource !== 'manual', ps = C.profileCatalogSkills(p, S) || [];
-      return fromP ? `<div class="field"><span>Skills the listing scorer looks for <span class="hint">${ps.length} of ${C.SKILL_NAMES.length} · read from the skill lines and entries above, the same skills the per-job fit uses</span></span>
-        <div class="ev">${ps.map((k) => `<span class="chip tag">${esc(k)}</span>`).join('') || '<span class="sub">None yet: add skill lines above.</span>'}</div>
-        <span class="hint">Add a skill to a skill line or an entry’s tech to count it. <button type="button" class="linkbtn" data-skillsrc="manual">Tick them by hand instead</button></span></div>`
-      : `<div class="field"><span>Skills the listing scorer looks for ${I.eff(true)} <span class="hint">${mine.size} of ${C.SKILL_NAMES.length} · ticked by hand · <button type="button" class="linkbtn" data-skillsrc="profile">Read them from this Profile</button></span></span><div class="checks sm">${C.SKILL_NAMES.map((k) => `<label><input type="checkbox" data-skill="${esc(k)}" ${mine.has(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>`; })()}
+    ${(() => { const ps = C.profileCatalogSkills(p, S) || [], left = unfiledSkills();
+      return `<div class="field"><span>Skills that count toward your scores <span class="hint">${ps.length} · read from the skill lines and entries on this page</span></span>
+        <div class="ev">${ps.map((k) => `<span class="chip tag">${esc(k)}</span>`).join('') || '<span class="sub">None yet: add skill lines above.</span>'}</div></div>
+        ${left.length ? `<div class="notice"><span class="grow"><b>Ticked in an older list, not on this page:</b> ${left.map((k) => `<span class="unfiled">${esc(k)} <button type="button" class="btn sm" data-unfiled="add:${esc(k)}" aria-label="Add ${esc(k)} to your skills">Add</button><button type="button" class="btn sm ghost" data-unfiled="drop:${esc(k)}" aria-label="Drop ${esc(k)}">Drop</button></span>`).join('')}<br><span class="sub">They no longer count. Add one only if you can say where you used it.</span></span></div>` : ''}`; })()}
     ${fld('notYet', 'Do not claim', { area: true, type: 'lines', rows: 4, hint: 'one per line · never counted as a match and Claude is told not to use them', cls: 'full' })}
     <div class="dgrid">${fld('certifications', 'Certifications', { area: true, type: 'lines', hint: 'one per line' })}${fld('languages', 'Spoken languages')}</div>
     ${fld('additional', 'Additional lines', { area: true, type: 'lines', hint: 'one per line, e.g. military service', cls: 'full' })}`)}
 
-  ${sec('rules', 'Resume rules and track playbook', 'sent to Claude with every tailoring', `
+  ${sec('rules', 'Resume rules and what to lead with', 'sent to Claude with every tailoring', `
     ${I.resumeVersionsField ? I.resumeVersionsField() : ''}
     ${fld('resumeRules', 'Standing rules', { area: true, type: 'lines', rows: 5, hint: 'one per line', cls: 'full' })}
     <label class="field"><span>Leadership &amp; Activities on the resume</span><select data-pf="resumeActivities">${[['auto', 'Only when it fits and helps (recommended)'], ['always', 'Always include (1–2 entries)'], ['never', 'Never include']].map(([v, l]) => `<option value="${v}" ${(p.resumeActivities || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="hint">For SWE and data internships, recruiters weigh experience, projects and skills far more. With “only when it fits”, this section is the first thing dropped to keep one page.</span></label>
-    <label class="field"><span>GPA on resumes</span><select data-pf="resumeGpa">${[['show', 'Show when 3.0 or higher (Rice CCD guide)'], ['hide', 'Hide on every resume']].map(([v, l]) => `<option value="${v}" ${(p.resumeGpa || 'show') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="field"><span>GPA on resumes</span><select data-pf="resumeGpa">${[['show', 'Show when 3.0 or higher (Rice and Berkeley guides)'], ['hide', 'Hide on every resume']].map(([v, l]) => `<option value="${v}" ${(p.resumeGpa || 'show') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="hint">Hide keeps GPA and class rank off new and tailored resumes and out of what Claude sees. Your GPA stays in Profile › Education for application forms.</span></label>
-    <div class="field"><span>Lead with, per track</span><div class="pf-tracks">${TRACKS.map((t) => `<label class="field"><span>${t} · ${I.TRACK_NAME[t]}</span><textarea rows="2" data-pf="tracks.${t}.leadWith">${esc((p.tracks[t] || {}).leadWith)}</textarea></label>`).join('')}</div></div>
+    <div class="field"><span>Lead with, per role</span><div class="pf-tracks">${TRACKS.map((t) => `<label class="field"><span>${I.TRACK_NAME[t]}</span><textarea rows="2" data-pf="tracks.${t}.leadWith">${esc((p.tracks[t] || {}).leadWith)}</textarea></label>`).join('')}</div></div>
     ${fld('openQuestions', 'Open questions to resolve', { area: true, type: 'lines', rows: 3, hint: 'notes for yourself; not sent to Claude', cls: 'full' })}`)}
 
   ${sec('cover', 'Cover letters', 'style and defaults for generated letters', `
@@ -91,7 +106,7 @@ function rProfile() {
 }
 
 function profileMarkdown(p) {
-  const out = [`# Experience Details — ${p.basics.name}`, '', `Updated ${new Date().toISOString().slice(0, 10)} from the Internship Tracker profile. Points marked [CONFIRM] must be verified before use.`, ''];
+  const out = [`# Experience Details — ${p.basics.name}`, '', `Updated ${I.iso(new Date())} from the Internship Tracker profile. Points marked [CONFIRM] must be verified before use.`, ''];
   const pr = p.preferences;
   out.push('## Basics', ...['location', 'email', 'phone', 'linkedin', 'github', 'website'].filter((k) => p.basics[k]).map((k) => `- ${k}: ${p.basics[k]}`),
     `- Looking for: ${pr.jobTypes.join(', ')} · ${pr.terms} · ${I.S.settings.targets.join(', ')} · ${pr.regions.join(', ')} · preferred ${I.S.settings.places.join(', ')}`,

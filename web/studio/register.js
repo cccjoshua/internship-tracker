@@ -2,11 +2,12 @@
    Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
 'use strict';
 /* ---------- register ---------- */
-I.VIEWS.profile = ['Profile', () => 'Facts about you and what you want: the single source for resumes, fit and eligibility', () => I.backCrumb()];
-I.VIEWS.docs = ['Documents', () => 'Every resume and cover letter you have made, by job', () => I.backCrumb()];
+I.VIEWS.profile = ['Profile', () => 'The facts behind every resume and letter'];
+I.VIEWS.docs = ['Documents', () => 'Your resumes and cover letters'];
 I.R.docs = rDocs;
 I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 'Job'; }, 1: () => { const J = resolveJob(curId()); return J ? J.role : ''; },
-  2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Back to Applications'] : ['#inbox', 'Back to New listings']; } };
+  2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Applications'] : ['#inbox', 'New listings']; },
+  tab: () => { const J = resolveJob(curId()), k = location.hash.split('/')[2]; return `${J ? J.company : 'Job'}${k && k !== 'overview' ? ' ' + ({ analyze: 'analysis', resume: 'resume', letter: 'cover letter', apply: 'application' }[k] || '') : ''}`.trim(); } };
 I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
@@ -22,6 +23,18 @@ I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
 I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
+/* First-run checklist and setup (app/dialogs.js): what the Profile already answers, and saving the answers there. */
+I.HOOKS.setup = () => { const p = P.data; if (!p) return {}; const pr = p.preferences || {};
+  return { degree: pr.degreePursuing || '', graduation: pr.graduation || '', needs: pr.needsSponsorship, cptOpt: pr.cptOpt, citizen: pr.usCitizen,
+    who: !!(pr.degreePursuing && pr.graduation && pr.needsSponsorship !== null && pr.needsSponsorship !== undefined), facts: ['experience', 'projects'].some((k) => (p[k] || []).some((e) => (e.points || []).some((x) => (x.text || '').trim()))) }; };
+I.HOOKS.saveSetup = (patch) => { if (!P.data) return; Object.assign(P.data.preferences, patch); saveProfile(true); };
+/* Skills ticked at setup become the Profile's first skill line; a Profile that has its own lines is left alone. */
+I.HOOKS.saveSkills = (list) => {
+  const p = P.data; if (!p || !list.length) return;
+  const L = (p.skills = p.skills || []), own = L.filter((x) => (x.value || '').trim());
+  if (own.length > 1 || (own.length === 1 && own[0].label !== 'Skills')) return;
+  p.skills = [{ id: (own[0] || {}).id || sid(), label: 'Skills', value: list.join(', ') }]; saveProfile(true);
+};
 I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preferences.degreePursuing || '' : '');
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
@@ -81,7 +94,7 @@ I.HOOKS.analyzeListings = async (ls, progress) => {
     if (progress) progress(done, failedIds.splice(0), why);
   }
   await I.loadKit();
-  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · ranked by measured match` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
 };
 
 /* ---------- housekeeping for the dashboard ----------
@@ -92,7 +105,7 @@ const TODO = { list: null, loading: false, at: 0 };
 I.HOOKS.changeEvents = () => {
   if (!TB.docs && !TB.loading && P.server) loadBases();
   const out = [];
-  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${t} base resume` });
+  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${I.TRACK_NAME[t] || t} starting resume` });
   return out;
 };
 I.HOOKS.todo = () => {
@@ -103,13 +116,18 @@ I.HOOKS.todo = () => {
       .finally(() => { TODO.loading = false; TODO.at = Date.now(); if (I.route() === 'dashboard') I.render(); });
   }
   const out = [], L = TODO.list || [];
-  const sent = L.filter((r) => r.resume && r.resume.submittedAt && staleCount(r.resume.submittedModel || r.resume.current));
-  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && staleCount(r.resume.current));
+  const inPlay = (r) => ['oa', 'interview'].includes((I.appForKey(r.key) || {}).status); // only when you may be asked about it soon
+  const sent = L.filter((r) => r.resume && r.resume.submittedAt && inPlay(r) && staleCount(r.resume.submittedModel || r.resume.current));
+  /* Only a draft you may still send: a saved job, or a listing that is still open. A draft for a job you closed, or one that
+     left the feed without being saved, stays in Documents and asks for nothing. */
+  const open = new Set(I.scored().map((l) => I.listingKey(l)));
+  const toSend = (r) => { const a = I.appForKey(r.key); return a ? a.status === 'saved' : open.has(r.key); };
+  const drafts = L.filter((r) => r.resume && !r.resume.submittedAt && toSend(r) && staleCount(r.resume.current));
   const bases = (I.S.settings.targets || I.TRACKS).filter((t) => tbDoc(t) && staleCount(tbDoc(t).current));
   /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
   const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
   const names = (rs) => rs.slice(0, 3).map((r) => shortCo(r.company)).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
-  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
+  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + (I.TRACK_NAME[bases[0]] || bases[0]) + ' starting resume states' : bases.length + ' starting resumes (' + bases.map((t) => I.TRACK_NAME[t] || t).join(', ') + ') state'} something your Profile no longer backs. New resumes for that role start from it.`, href: '#docs', label: 'Fix in Documents' });
   if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
   /* Informational, so it can be put away: OK hides it until another sent resume falls behind your Profile. */
   const sig = String(sent.length) + ':' + sent.map((r) => r.key || r.company + '|' + r.role).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
@@ -164,7 +182,7 @@ async function autoAnalyze() {
   log.cost = +(((log.cost || 0) + cost).toFixed(4)); I.S.settings.autoAnalyzeLog = log; I.save();
   AUTO.running = false;
   if (n) { await I.loadKit(); I.render(); }
-  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). Their Fit now ranks them.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
+  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). They are ranked by their measured match.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
 }
 I.HOOKS.afterRender.push((v) => { if (['inbox', 'dashboard'].includes(v) && I.S && I.S.settings.autoAnalyze && !AUTO.triedThisVisit) setTimeout(autoAnalyze, 1500); });
 

@@ -79,3 +79,21 @@ kbd{font:11px ui-monospace,monospace;border:1px solid var(--line-strong);border-
 .ai-state.ok{color:var(--good)}.ai-state.err{color:#b3261e}
 @keyframes iatspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.ai-state.busy::before{animation:none}}
+
+/* Update from this email */
+.m-head{display:grid;gap:2px}.m-head b{font-weight:600;overflow-wrap:anywhere}.m-head .hint{overflow-wrap:anywhere;margin:0}
+.picks{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
+.picks legend{padding:0;margin-bottom:5px;font-size:12px;font-weight:600;color:var(--muted)}
+.stages{display:flex;flex-wrap:wrap;gap:6px}
+.stages label{position:relative;cursor:pointer}
+.stages input{position:absolute;opacity:0;pointer-events:none}
+.stages span{display:block;padding:5px 10px;border-radius:var(--r-ctl);background:var(--fill);font-weight:500}
+.stages input:checked+span{background:color-mix(in srgb,var(--tint) 14%,var(--bg));box-shadow:inset 0 0 0 1.5px var(--tint);font-weight:600}
+.stages input:focus-visible+span{box-shadow:inset 0 0 0 1.5px var(--tint),var(--focus)}
+.app{display:flex;gap:9px;align-items:flex-start;padding:7px 4px;border-top:.5px solid var(--line);cursor:pointer}
+.app:first-child{border-top:0}
+.app input{flex:none;width:16px;height:16px;margin:2px 0 0;padding:0;box-shadow:none;accent-color:var(--tint)}
+.app>span{display:grid;min-width:0}.app b{font-weight:600}.app span span{overflow-wrap:anywhere}.app .hint{margin:0}
+#mBecause{margin:0;overflow-wrap:anywhere}
+#mail .notice{margin:0}
+#mail+#f{margin:0}

@@ -1,8 +1,10 @@
 """Dec 2026 audit: posting text that is site code, the Eightfold reader, and the truth checks on resumes and letters."""
+import datetime as dt
 import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ai  # noqa: E402
@@ -127,6 +129,51 @@ class StaleDraft(unittest.TestCase):
             ai.run = old
         self.assertIn("never keep those claims", sent["user"])
         self.assertIn("rewrite it from its cited facts as they are now, or drop it", sent["user"])
+
+
+class WritingStandard(unittest.TestCase):
+    """docs/WRITING.md: what the career guides ask for, checked without tokens."""
+
+    def test_parked_facts_never_reach_claude_but_still_back_old_drafts(self):
+        p = {"projects": [{"id": "x", "name": "App", "points": [
+            {"id": "x.1", "kind": "bullet", "text": "Built an app"},
+            {"id": "x.2", "kind": "fact", "text": "Found 17 of 17. HOLD: rerun first"},
+            {"id": "x.3", "kind": "fact", "text": "Built 9 pages (Superseded Dec 23, 2026: use x.1.)"}]}]}
+        block = ai.profile_block(p)
+        self.assertIn("(x.1)", block)
+        self.assertNotIn("x.2", block)
+        self.assertNotIn("x.3", block)
+        self.assertEqual(set(ai.profile_points(p)) & {"x.2", "x.3"}, {"x.2", "x.3"})
+
+    def test_an_engineer_title_alone_earns_half_the_role_points(self):
+        base = {"source": "simplify", "category": "Hardware", "posted": "2026-12-20", "skillsFound": ["Python"], "locations": ["Austin, TX"]}
+        fit = lambda role, cat="Hardware": fetcher.components(dict(base, role=role, category=cat), {"targets": ["SWE"]}, dt.date(2026, 12, 24))["v"]["fit"]
+        self.assertEqual(fit("Engineering Intern - Storage Product Analysis"), 0.5)
+        self.assertEqual(fit("Software Engineer Intern"), 1.0)
+        self.assertEqual(fit("R&D Engineering Intern", "Software"), 1.0)
+
+    def test_a_role_on_hold_is_left_out_until_its_day(self):
+        e = {"id": "c", "org": "Club", "title": "Planner", "points": [
+            {"id": "c.1", "kind": "bullet", "text": "Plan events"}, {"id": "c.2", "kind": "fact", "text": "HOLD until January 11, 2027: starts then."}]}
+        self.assertTrue(ai.on_hold(e, dt.date(2027, 1, 10)))
+        self.assertFalse(ai.on_hold(e, dt.date(2027, 1, 11)))
+        with mock.patch.object(ai, "on_hold", side_effect=lambda x: True):
+            self.assertNotIn("Planner", ai.profile_block({"leadership": [e]}))
+        with mock.patch.object(ai, "on_hold", side_effect=lambda x: False):
+            block = ai.profile_block({"leadership": [e]})
+        self.assertIn("(c.1)", block)
+        self.assertNotIn("c.2", block)
+
+    def test_letter_that_leans_on_i(self):
+        mono = {"paragraphs": [{"text": "I am a student. I built a tool. I tested it. I wrote the rules. I use it daily. Thank you for your time."}]}
+        mixed = {"paragraphs": [{"text": "I am a student. In class, I built a tool. The rules came next. I tested them. It runs daily. Thank you for your time."}]}
+        self.assertTrue(any("start with" in x for x in ai.letter_style_issues(mono)[1]))
+        self.assertFalse(any("start with" in x for x in ai.letter_style_issues(mixed)[1]))
+
+    def test_rules_say_what_the_guides_say(self):
+        self.assertIn("never an accuracy rate", ai.TAILOR_RULES)
+        self.assertIn("200-300 words", ai.COVER_RULES)
+        self.assertNotIn("250-380", ai.COVER_RULES + json.dumps(ai.COVER_SCHEMA))
 
 
 if __name__ == "__main__":

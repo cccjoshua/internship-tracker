@@ -2,6 +2,113 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.6 · Four questions, and checks that hold up (Dec 23, 2026)
+
+**The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
+
+**One name for each thing (Dec 25).**
+- A status has the same name on every page: To apply, Applied, Assessment, Interview, Offer. The Dashboard said "Waiting", the board "Saved" and "Interviewing".
+- One score name: *Match* (solid ring), or *Estimated match* (dashed ring) before a posting is analyzed. It was Fit, Estimate, Listing priority and Top priority.
+- Insights: the weekly chart covers the period you choose, its groups say their cut-off ("Waiting, under 30 days", "No reply, 30+ days"), and the open list says that it covers every date.
+- A resume has one check number on every page. The list and the job page could differ by a point, because one of them did not know the page layout.
+- Plain words: role names in full instead of SWE, DE, DA, DS and BIE; "Filed for visas before (66)" and "No sponsorship history found" instead of "66 H-1B filings" and "No H-1B record"; *Starting resume*; *From your Profile*; *Likely, please confirm*. The glossary explains each.
+
+**Today at a glance (Dec 24).**
+- The Dashboard opens with your progress on one line (sent today, this week, open applications), then *Do this next*, then *Coming up*, a three-week calendar of interviews, deadlines, next steps and follow-ups. *Needs attention* appears only when something is due.
+- *Write several resumes* (was *Prepare several*) sits with the list it works on, and its dialog says who does what. The steps of a job are a numbered path instead of rings that looked like choices.
+- A Back button on every page returns to the page and the scroll position you left, also after a reload. *Skip to content* used to jump to the Dashboard, and an unknown address showed it without a word; both fixed.
+- A job site that does not answer is not a closed job: the job stays, says "Job site is down", steps back one place in the queue and is checked again at every refresh. A failed name lookup is tried twice before a resume or letter falls back to the saved text.
+- The message after writing a resume or letter is one short line; what needs your attention stays on the page.
+- Fix: "2 large language models" was flagged as unsupported by a fact that says "2 LLMs", and skills named in coursework were reported as not on the page.
+- *About the job* replaces *Job facts*: a grid of facts, the posting's quotes on request, keywords split into yours and not yours, and everything else folded. What the posting leaves out is one line.
+- Fix: "Less than two years of experience" was read as a two-year minimum.
+- Fix: a deadline that falls after the job starts (a typing error in the posting) was scheduled as real. It is shown with a note and no longer set as your deadline.
+- The Claude API counts as an inferred match for "LLM APIs" and "APIs", and AWS for "Cloud platforms".
+
+**Privacy.**
+- Fix: past cover letters were sent to Claude as style samples with the name, email, phone and links in their header. All of that is removed first, and a test checks every prompt.
+- The Chrome extension no longer sends an unclear page to Claude on its own. *Read with Claude* is a button; automatic reading is a setting, off by default. **If you use the extension, reload it.**
+- The posting analysis no longer describes the candidate. It was written for an F-1 master's student, so its pay and red flags could be wrong for anyone else.
+
+**Checks.**
+- Work-authorization wording: the free rules missed 9 of 17 postings closed to an F-1 student in my own data, and tagged two of them *CPT/OPT friendly*. All 17 are found now. One pattern is shared by the server, the page and the extension.
+- Fix: the listing preview showed "Sponsorship: Not stated" for every analyzed posting, including citizens-only ones. It now shows what the analysis found.
+- Resume bullets: numbers used for something else, reversed results, unknown tools, inflated verbs and invented scale are flagged.
+- "Resume score" is now "Resume check", and says how many required skills are on the page.
+- Fit is capped at 50 when fewer than 40% of three or more required skills are yours.
+- Fix: a housing stipend, sign-on bonus or relocation amount was averaged into the hourly pay.
+
+**The writing standard.** Resume and letter rules now follow published guides from Harvard, MIT, CMU, Berkeley, Rice, Google, Microsoft and Amazon, listed with links in [docs/WRITING.md](docs/WRITING.md).
+- Letters: 200–300 words instead of 250–380, a closing thank-you, no more than 60% of sentences starting with "I", and a warning for any `[blank]` left in.
+- Resumes: a result keeps its limits (one model, one data set), and a check looks for work with other people.
+- Fix: finished work inside a current project was flagged for being in the past tense.
+- A Profile fact marked `HOLD:` or `(Superseded …)` is no longer sent to Claude.
+
+**Never lose data.** Two timing bugs the browser tests had been hitting:
+- *Mark reviewed* pressed while an autosave was still on its way looked like a conflict with another tab, and the mark was lost. Saves of one document now go out one at a time.
+- A background redraw took the focus away from the field you were typing or pasting in. The field, its text and the cursor now stay.
+
+**One person before you apply.**
+- The Apply page starts with *First, one person at [company]*: LinkedIn searches for alumni and recruiters, and a first message to copy that asks for a talk, not a job. *Apply without one* is always there, and is remembered.
+- The message and the follow-up note fit the 200 characters LinkedIn gives a free account (they were written for 300, which needs Premium).
+- Insights compares applications with and without a contact, with counts only until each group has 10.
+
+**Listings, backup and access.**
+- New listings has two views, *United States* and *Abroad*, with a country filter. The Dashboard's queue stays in the United States; a search looks through both.
+- Dates in a posting's title or link beat the feed's term label: "Jan - June 2027" no longer appears under Summer 2027. Year-round programs are filtered out, and an internship over 4 months shows its length.
+- A title that says only "engineer" and that the feed files outside software earns half the role points until you read the posting, so "Semiconductor Equipment Engineering" no longer ranks with software jobs.
+- The guided tour covers what is new (Abroad, *Allow*, stages from email, one person first, full backup), is shorter, and opens a real job for the four steps.
+- Fix: the Dashboard asked you to fix old drafts for jobs you had closed. Only drafts you may still send count.
+- Fix: the Data check used the UTC date, so a status set this morning in Asia read "in the future".
+- Fix: a row in *How you match* could show more points than its maximum (14/13).
+- Fix: the first clip failed when the data folder did not exist yet; the clip queue is now written like every other file (atomic, private), and an unreadable one is kept aside instead of replaced.
+- A request with a wrong type gets a clear 400. 4,636 malformed requests caused 80+ server errors before, none now.
+- "HOLD until January 11, 2027: …" on a Profile point keeps its whole entry away from Claude until that day.
+- *Settings › Your data* downloads a full backup: applications, Profile, resumes, letters and analyses in one .zip, without the API key. Restoring it sets the current data aside first.
+- A Chrome extension is answered only after you press *Allow* once in the tracker (extension version 1.8). Even then it can only add jobs and suggest a stage, not read your data.
+- The Applications list draws about nine times faster with 1,000 applications: it was building a new date formatter for every cell.
+- On the Apply page the person to write to comes first, above the documents.
+- Resumes and letters use Sonnet 5.6 (same price per token), with Sonnet 5.5 as the fallback. Settings that named 5.5 move over once; choosing 5.5 again is kept. Tested with a stubbed Claude, not yet with real calls.
+
+**Update from an email.** Open a message in Gmail or Outlook on the web and press the extension's button (version 1.7).
+- It suggests a stage (received, assessment, interview, offer, rejected) and shows the sentence it went by, plus the due date of an assessment.
+- An application is ticked only when it clearly fits. If the email names another role at the same company, it says so and leaves the choice to you: a rejection for one opening must not close another.
+- Fixed rules on your computer, no Claude call, nothing from the email stored, no new permission. The change is one press, with Undo in the tracker.
+
+**Prepare several.** *Prepare several…* on the Dashboard reads up to ten postings and writes a tailored draft for each, one at a time. The cost shows before you start, a job you are not eligible for is skipped before its resume is written, and every draft waits for you to read it. The weekly goal can be a range (25–30).
+
+**What you sent stays as sent.** A submitted resume or letter opens read-only, without warnings about a page nobody can change; *Edit a copy* starts a new draft.
+- Fix: opening a sent resume could adjust its bold words and save it as a new edit.
+- Fix: a skill ticked in Settings long ago counted as "in your Profile". There is one list now, the Profile's; leftovers are shown there to add or drop.
+- Fix: Insights called 30 days of silence a "result". Rates are now "of the N no longer waiting".
+
+**One thing to do.** The Dashboard opens with *Do this next*: one job, why it is first, one button.
+- Fix: the queue recommended saved jobs that the daily tidy-up closed a second later. A job past your age limit now leaves the queue, and nothing is closed without asking unless you turn that on.
+- First-run setup asks for degree, graduation and work status, which the four questions depend on, and finds your skills in a pasted resume (read on your computer, not stored). A checklist shows the next step until your first application.
+
+**An answer to every press.** A spinner in the pressed button, a bar at the top while the server works, and messages in the corner instead of over the list. `npm run test:feedback` presses 180+ kinds of buttons and fails on a silent one.
+
+**Fewer words, clearer groups.** The sidebar and Settings are grouped; rarely changed options sit behind one line. Settings › Claude went from 614 words to 115. Pages stop growing at 1,240 px.
+
+**Numbers that say what they mean.**
+- Rejected and No reply are counted apart in Insights, and advice leaves out applications still waiting.
+- Fix: the four-week forecast counted applications already waiting as if they were new ones.
+- Fix: a lump sum ("$9,000 for the summer") was read as yearly or monthly pay. It is shown as written.
+- Deadlines: 24 found in 108 real postings, up from 19 ("accepted at least until…", "submit your application by…").
+
+**Fit you can add up.** The job page shows points that add up to the score; a longer track counts more, and the largest loss comes first. Skills are one square per requirement: shown in your work, only listed or inferred, missing. The dashed outlines and symbols are gone.
+- Fix: "San Francisco", "New York City" or "San Jose, California" read as outside the United States. 18 of my 105 analyzed postings lost location points for it.
+- Fix: with one rate per degree ("Undergraduate $40; Master's $50"), a master's student was told $40.
+- Export-controlled work (ITAR/EAR) that depends on access without a license now reads "At risk" under *Can I work it?*, not "Yes".
+
+**Nothing cut off.** Menu hints sit under their label. `npm run test:overflow` checks 180 pages, menus and dialogs at five widths on data with long names.
+
+**Listings.** 68 software and data postings that one day's feed had filed under "Other" (such as "Salesforce Software Engineer Intern", caught by the word "sales") are back. U.S. citizens keep citizenship-only roles. The season follows the calendar instead of a fixed year.
+
+**Pages.** Needs attention shows two lines before cutting text; New listings explains its two rings; Insights shows "2 of 5" instead of a percentage until a step has 10 applications, and no longer gives advice its numbers do not support. The accessibility scan now covers Documents (it had been scanning the Dashboard twice).
+
+**Cover letters.** The rules ask for 2–3 requirements answered in detail instead of 4–5 touched, and the first paragraph may open with the company.
+
 ## 1.5 · Pay you can compare, Settings you can find (Dec 18, 2026)
 
 **Pay, per hour everywhere.** Every posting's pay is converted to one hourly figure (2,080 work hours a year), wherever it shows: Listings, Applications (table and cards), the Dashboard's offers, Job facts and Insights. Hover a figure for the posting's own words.

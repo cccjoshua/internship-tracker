@@ -20,7 +20,7 @@ jobs:
       - name: Python tests
         run: python -m unittest discover -s tests
       - name: JavaScript tests
-        run: node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js
+        run: node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js tests/search.test.js tests/claims.test.js
   e2e:
     runs-on: ubuntu-24.04  # Playwright 1.56 supports Ubuntu up to 24.04
     steps:
@@ -36,3 +36,5 @@ jobs:
         run: node tests/ext/extract.test.js
       - name: Accessibility (axe-core, WCAG 2.2 AA)
         run: npm run test:a11y
+      - name: Nothing cut off (180 screens, long names, five widths)
+        run: npm run test:overflow

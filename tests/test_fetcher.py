@@ -87,6 +87,23 @@ class Classification(unittest.TestCase):
 class Deadlines(unittest.TestCase):
     TODAY = dt.date(2026, 10, 28)
 
+    def test_deadline_wordings_from_real_postings(self):
+        t = dt.date(2026, 12, 23)
+        for text, want in [
+            ("Applications for this job will be accepted at least until December 26, 2026", "2026-12-26"),
+            ("We are accepting applications for this position until 2/19/2027", "2027-02-19"),
+            ("Please submit your application by January 31, 2027", "2027-01-31"),
+            ("Applications close on 19th February, 2027", "2027-02-19"),
+            ("The application window will close on or about 02/01/2027", "2027-02-01"),
+            ("This job will be open until January 30, 2027", "2027-01-30"),
+            # a firm deadline beats the earliest day it may close
+            ("Applications will be accepted at least until December 26, 2026. Application deadline: 2027-01-10", "2027-01-10"),
+            ("Program applications open on January 4, 2027", None),
+            ("This position is expected to start May 2027 and end August 20, 2027", None),
+            ("Applications are reviewed on January 5, 2027", None),
+        ]:
+            self.assertEqual(fetcher.find_deadline(text, t), want, text)
+
     def test_find_deadline_formats(self):
         f = lambda t: fetcher.find_deadline(t, self.TODAY)
         self.assertEqual(f("Application deadline: November 15th, 2026."), "2026-11-15")
@@ -192,6 +209,33 @@ class Refresh(unittest.TestCase):
         with mock.patch.object(fetcher, "load_feed", return_value=feed), mock.patch.object(fetcher, "analyze_text", side_effect=analyze), mock.patch.object(fetcher, "H1B", return_value=h1b):
             return fetcher.refresh(user or {}, listings or {}, log=lambda m: None)
 
+    def test_dates_in_the_title_or_link_beat_the_feeds_term_label(self):
+        T = ["Winter 2027", "Summer 2027"]  # the feed tags one job with several terms
+        feed = [
+            feed_item(1, terms=T, url="https://bank.wd1.myworkdayjobs.com/x/job/Boston/Intern---Full-time-Internship--Jan---June-2027-_R-1"),
+            feed_item(2, terms=T, title="Data Science Intern - Winter 2027"),
+            feed_item(3, title="Junior Software Development Engineer Intern - Jr. Developer Program"),
+            feed_item(4, terms=T, title="Software Engineer Intern - Java Spring Boot"),
+            feed_item(5, terms=T, title="Software Engineer Co-op - Summer/Fall 2027 (8-12 Months)"),
+            feed_item(6, title="Data Analyst Intern"),
+        ]
+        year = {"read": True, "citizen": False, "clearance": False, "noSponsor": False, "friendly": False, "skills": [], "at": "x", "yearRound": True}
+        res = self.run_refresh(feed, texts={feed[5]["url"]: year})
+        ex = res["fetch"]["excluded"]
+        self.assertEqual((ex["Dates outside Summer 2027"], ex["Year-round program"]), (2, 2))
+        got = {l["sid"]: l for l in res["listings"]}
+        self.assertEqual(len(got), 2)
+        self.assertEqual({l["term"] for l in got.values()}, {"Summer 2027"})
+        self.assertEqual(sorted(str(l["months"]) for l in got.values()), ["None", "[8, 12]"])
+
+    def test_dates_that_are_not_a_term(self):
+        same = lambda t, u="https://x.com/a": fetcher.wrong_dates({"title": t, "url": u}, ["Summer 2027"])
+        for t in ("Intern, Silver Spring MD 2026 office", "Intern May - Dec 2027", "Marketing Data Intern", "Analyst Intern March 2027", "Spring Intern", "SWE Intern 2027"):
+            self.assertFalse(same(t), t)
+        self.assertTrue(same("Intern January to June"))
+        self.assertFalse(fetcher.wrong_dates({"title": "Intern Jan - June 2027", "url": ""}, ["Spring 2027"]))
+        self.assertIsNone(fetcher.months_long({"title": "Intern 2027 60 months", "url": ""}))
+
     def test_gates_and_merge(self):
         feed = [
             feed_item(1), feed_item(2, terms=["Summer 2026"]), feed_item(3, locations=["Toronto, Canada"]),
@@ -253,6 +297,15 @@ class Refresh(unittest.TestCase):
         # checked today: not checked again
         res2 = self.run_refresh([], user=user, listings={"liveChecked": res["liveChecked"]}, texts={})
         self.assertEqual(res2["closures"], [])
+
+    def test_a_site_that_is_down_is_not_a_closed_job(self):
+        user = {"apps": [{"id": "a1", "status": "saved", "company": "Toll", "url": "https://jobs-toll.icims.com/jobs/1"}]}
+        dead = {"read": False, "error": "cannot resolve jobs-toll.icims.com", "at": "x"}
+        res = self.run_refresh([feed_item(1)], user=user, listings={"linkDown": {"a1": {"since": "2026-12-17"}}}, texts={user["apps"][0]["url"]: dead})
+        self.assertEqual((res["closures"], res["liveChecked"]), ([], {}))  # and it is tried again at the next refresh
+        self.assertEqual(res["linkDown"], {"a1": {"since": "2026-12-17", "host": "jobs-toll.icims.com"}})
+        res = self.run_refresh([feed_item(1)], user=user, listings=res)
+        self.assertEqual(res["linkDown"], {})  # back
 
     def test_deadlines(self):
         today = dt.date.today()

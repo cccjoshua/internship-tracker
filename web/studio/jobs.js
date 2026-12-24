@@ -239,12 +239,12 @@ function letterCtx() {
   if (url && posting) { try { const u = new URL(url); urlBad = [...new Set((u.hostname + ' ' + u.pathname).toLowerCase().match(/[a-z0-9]{5,}/g) || [])].filter((t) => !pw.has(t) && !/^\d+$/.test(t) && !L_URL_SKIP.has(t)); } catch (e) { /* not a URL */ } }
   return (L_CTX = { sig, grams: posting ? lGrams(lWords(posting), L_COPY) : new Set(), names, urlBad, co: company.split(/\s+/)[0] || '' });
 }
-function letterStyle(p) {
+function letterStyle(p, first) {
   const txt = typeof p === 'string' ? p : (p && p.text) || ''; if (!txt.trim()) return [];
   const c = letterCtx(), sents = SENT(txt), out = [];
   const s0 = sents[0] || '';
   const startsCo = c.co.length > 1 && new RegExp('^' + reEsc(c.co) + '\\b', 'i').test(s0);
-  if (s0 && (startsCo || L_OPEN_BAD.test(s0) || !L_OPEN_OK.test(s0)) && !c.names.some(([ln]) => s0.startsWith(ln))) out.push('First sentence: make “I” or your project the subject');
+  if (s0 && !(first && startsCo) && (startsCo || L_OPEN_BAD.test(s0) || !L_OPEN_OK.test(s0)) && !c.names.some(([ln]) => s0.startsWith(ln))) out.push('First sentence: make “I” or your project the subject');
   for (const x of sents) {
     const w = x.split(/\s+/).filter(Boolean).length;
     if (w > 30) out.push(`${w}-word sentence: split it (“${x.split(/\s+/).slice(0, 6).join(' ')}…”)`);
@@ -305,7 +305,7 @@ function scheduleFit() {
   const seq = (ST.fitSeq = (ST.fitSeq || 0) + 1), key = ST.key;
   ST.fitT = setTimeout(async () => {
     if (!ST.model) return;
-    if (JOB && JOB.key === key && applyBold(ST.model, JOB)) scheduleSave();
+    if (JOB && JOB.key === key && !lockedSent((JOBS.get(key) || {}).resume, ST.model, 'resume') && applyBold(ST.model, JOB)) scheduleSave(); // a sent page is never touched
     let fit = null;
     try { fit = await api('POST', 'api/resume/fit', { resume: ST.model }); } catch (_) { fit = null; }
     if (ST.fitSeq !== seq || ST.key !== key) return; // a newer edit or another job: this layout is stale
@@ -329,7 +329,18 @@ function adopt(kind, J, doc) {
   else { LT.model = I.clone(doc.current); LT.notes = doc.notes || null; letterFit(); }
 }
 /* One PUT with the revision check. Returns the saved document. */
-async function putDoc(kind, J, model, extra) {
+/* Saves of one document go out one at a time. Each names the revision it was based on, so two at once from this tab
+   would look like a conflict with another tab, and the second (such as "Mark reviewed") would be lost. */
+const SAVING = new Map();
+function putDoc(kind, J, model, extra) {
+  const id = kind + '|' + J.key, sent = I.clone(model);
+  const run = (SAVING.get(id) || Promise.resolve()).catch(() => {}).then(() => sendDoc(kind, J, sent, extra));
+  SAVING.set(id, run);
+  const done = () => { if (SAVING.get(id) === run) SAVING.delete(id); };
+  run.then(done, done);
+  return run;
+}
+async function sendDoc(kind, J, model, extra) {
   const st = JOBS.get(J.key) || {}, base = st[kind] && st[kind].updatedAt;
   const body = Object.assign(meta(J), { resume: model, baseUpdatedAt: base || undefined }, extra || {});
   try {
@@ -373,7 +384,6 @@ async function flushDoc(id) {
 const flushJob = (J, kind) => Promise.all([...PEND.keys()].filter((id) => (!J || id.endsWith('|' + J.key)) && (!kind || id.startsWith(kind + '|'))).map(flushDoc));
 window.addEventListener('beforeunload', (e) => { if (PEND.size) { flushJob(); e.preventDefault(); e.returnValue = ''; } });
 function scheduleSave() { queueSave('resume', JOB, ST.model); }
-function setRsState(t, warn) { const el = $('#rsState'); if (el) { el.textContent = t; el.classList.toggle('warn', !!warn); } }
 /* A named version of the resume. Bound to J and the model given (default: the open job and its editor). */
 async function saveVersion(label, by, J, model, notes) {
   J = J || JOB; model = model || ST.model; notes = notes !== undefined ? notes : ST.notes;

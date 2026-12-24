@@ -4,7 +4,7 @@ const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 /* WCAG 2.2 AA scan with axe-core of every main view, in Light, Dark and Increase Contrast (npm run test:a11y).
    Exits 1 on any violation, so a release cannot ship with one. */
 const base = process.argv[2] || 'http://127.0.0.1:8767';
-const routes = ['#dashboard', '#inbox', '#board', '#table', '#contacts', '#insights', '#documents', '#profile', '#settings', '#job/sx-demo1', '#job/sx-demo6', '#job/sx-demo1/resume'];
+const routes = ['#dashboard', '#inbox', '#board', '#table', '#contacts', '#insights', '#docs', '#profile', '#settings', '#job/sx-demo1', '#job/sx-demo6', '#job/sx-demo1/resume'];
 (async () => {
   const b = await chromium.launch();
   const out = [];

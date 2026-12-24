@@ -57,15 +57,33 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
+/* ---------- working… ----------
+   Every request to the local server that takes longer than a moment shows it: a thin bar at the top of the window, and a
+   spinner in the button that started it. Autosave and status checks are left out (the sidebar already says Saving…). */
+const Net = (() => {
+  const real = window.fetch.bind(window), QUIET = /api\/(state|listings|fetch\/status|kit|clips|backups$)/; let n = 0, btn = null, at = 0, bar = null, t = null;
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button,a.btn'); btn = b; at = b ? performance.now() : 0; }, true);
+  const show = () => { if (!n) return; if (!bar) { bar = document.createElement('div'); bar.id = 'netbar'; bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Working'); document.body.appendChild(bar); } bar.hidden = false; };
+  window.fetch = (url, opt) => {
+    const u = String((url && url.url) || url); if (QUIET.test(u) || !/^(\.?\/)?api\//.test(u.replace(location.origin, ''))) return real(url, opt);
+    const b = btn && performance.now() - at < 120 ? btn : null; if (!n++) t = setTimeout(show, 300);
+    const bt = b && setTimeout(() => { if (b.isConnected && !b.disabled && !b.querySelector('.an-spin')) { b.classList.add('net-busy'); b.setAttribute('aria-busy', 'true'); } }, 200);
+    return real(url, opt).finally(() => { if (!--n) { clearTimeout(t); if (bar) bar.hidden = true; } if (b) { clearTimeout(bt); b.classList.remove('net-busy'); b.removeAttribute('aria-busy'); } });
+  };
+  return { get busy() { return n; } };
+})();
+
 /* ---------- dates ---------- */
 let TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const rel = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return iso(d); };
 const parse = (s) => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const daysFrom = (s) => { const p = parse(s); return p ? Math.round((p - TODAY) / 864e5) : null; };
-const fmt = (s) => { const p = parse(s); if (!p) return '—'; const o = { month: 'short', day: 'numeric' }; if (p.getFullYear() !== TODAY.getFullYear()) o.year = 'numeric'; return p.toLocaleDateString('en-US', o); };
+/* Building a formatter is the slow part of printing a date (0.4 s of a 1,000-row list), so each shape is built once. */
+const DF = { md: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }), mdy: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), full: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) };
+const fmt = (s) => { const p = parse(s); return p ? (p.getFullYear() === TODAY.getFullYear() ? DF.md : DF.mdy).format(p) : '—'; };
 /* The whole date for a tooltip ("Friday, January 31, 2027"), where a cell shows the short form or "3d ago". */
-const fullDate = (s) => { const p = parse(s); return p ? p.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : ''; };
+const fullDate = (s) => { const p = parse(s); return p ? DF.full.format(p) : ''; };
 const maxDate = (x, y) => (!y || (x && x > y)) ? x : y;
 const ago = (s) => { const n = -daysFrom(s); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
 /* Disclosure glyphs (DESIGN.md §12): a pull-down ends in a chevron, never a ▾ character. */
@@ -80,17 +98,17 @@ const safeUrl = (u) => { u = normUrl(u); return /^https?:\/\/[^\s"'<>]+$/i.test(
 const urlKey = (u) => safeUrl(u).toLowerCase().replace(/#.*$/, '').replace(/\/+$/, '');
 
 /* ---------- model ---------- */
-const STAGES = [['saved', 'Saved'], ['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interviewing'], ['offer', 'Offer'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn'], ['missed', 'Missed deadline'], ['ghosted', 'No response'], ['expired', 'Posting closed']];
+const STAGES = [['saved', 'To apply'], ['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn'], ['missed', 'Missed deadline'], ['ghosted', 'No response'], ['expired', 'Posting closed']];
 const LABEL = Object.fromEntries(STAGES);
 const ORDER = { saved: 0, applied: 1, oa: 2, interview: 3, offer: 4, rejected: 5, withdrawn: 6, missed: 7, ghosted: 8, expired: 9 };
 const CLOSED = ['rejected', 'withdrawn', 'missed', 'ghosted', 'expired'];
 const FLOW = ['saved', 'applied', 'oa', 'interview', 'offer'];
 const TRACKS = ['SWE', 'DE', 'DA', 'DS', 'BIE'];
-const TRACK_NAME = { SWE: 'Software Eng.', DE: 'Data Eng.', DA: 'Data Analyst', DS: 'Data Science', BIE: 'BI Engineer', Quant: 'Quant', Other: 'Other' };
+const TRACK_NAME = Object.assign({}, C.ROLE_NAME, { Quant: 'Quant', Other: 'Other' });
 const SPONSOR = { yes: 'Sponsorship: yes', no: 'Sponsorship: no', unknown: 'Sponsorship: not stated' };
 const DEFAULTS = C.DEFAULTS;
 const WEIGHT_LABEL = { fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship evidence', recency: 'Recency', degree: 'Degree', location: 'Preferred location' };
-const WEIGHT_HINT = { fit: 'title matches a target track', skills: 'posting skills on your resume', sponsor: 'H-1B history, CPT/OPT wording', recency: 'halves every few days', degree: 'Master’s listed', location: 'one of your preferred places' };
+const WEIGHT_HINT = { fit: 'title matches a role you want', skills: 'posting skills on your resume', sponsor: 'visa history and what the posting says', recency: 'halves every few days', degree: 'Master’s listed', location: 'one of your preferred places' };
 const ROUND_KINDS = ['Recruiter call', 'Technical', 'Behavioral', 'Case / take-home', 'Hiring manager', 'Final round', 'Other'];
 const DISMISS_REASONS = [['location', 'Location doesn’t work'], ['skills', 'Skills gap too big'], ['role', 'Role isn’t a fit'], ['company', 'Not interested in the company'], ['sponsor', 'Sponsorship concern'], ['timing', 'Dates or term don’t work'], ['other', 'Other']];
 const DISMISS_LABEL = Object.fromEntries(DISMISS_REASONS);
@@ -133,7 +151,6 @@ function fuMessage(g, c) {
   const apps = g.map((a) => ({ company: a.company, role: a.role, url: a.url, appliedOn: ((a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0]) || a.applied }));
   return C.followUpMessage(apps, HOOKS.me ? HOOKS.me() : null, c, proof);
 }
-const fuSearch = (co, school) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(co + ' university recruiter' + (school ? '' : ''))}`;
 function fuLog(g, how) { checkpoint(); for (const a of g) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); toast(`${g[0].company}: follow-up logged${how ? ' · ' + how : ''}`, true); }
 function fuClose(g) { checkpoint(); for (const a of g) moveToStage(a, 'ghosted'); save(); render(); toast(`${g[0].company}: closed as No response`, true); }
 function fuPreview(G) {
@@ -142,14 +159,14 @@ function fuPreview(G) {
     <p class="sub">${c ? `To ${esc(c.name || c.email)}${c.title ? ' · ' + esc(c.title) : ''}${c.email ? ' · ' + esc(c.email) : ''}` : 'No contact yet: find a recruiter or an alum on LinkedIn and send the short note there.'}</p>
     <label class="field"><span>Subject</span><input id="fuS" type="text" value="${esc(m.subject)}"></label>
     <label class="field"><span>Email <span class="hint" id="fuW">${m.words} words</span></span><textarea id="fuB" rows="9">${esc(m.body)}</textarea></label>
-    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} / 300 characters</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
+    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} characters · a free account sends ${C.NOTE_MAX}</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
     <p class="hint">The middle sentence comes from your confirmed Profile bullets${m.jobId ? `; ${esc(m.jobId)} is the posting's job ID` : ''}. Edit anything before you send it.</p>
     <div class="mfoot"><button class="btn ghost" type="button" data-close-dlg>Close</button><span class="spacer"></span>
       <button class="btn" type="button" id="fuCopyL">Copy LinkedIn note</button><button class="btn" type="button" id="fuCopyE">Copy email</button>${c && c.email ? '<button class="btn primary" type="button" id="fuMail">Open in Mail</button>' : ''}</div>
     <div class="fu-after" id="fuAfter" hidden><span>Sent it?</span><button class="btn sm primary" type="button" id="fuDone">Mark followed up</button></div></div>`);
   const after = () => { $('#fuAfter').hidden = false; };
   $('#fuB').addEventListener('input', (e) => { $('#fuW').textContent = `${e.target.value.trim().split(/\s+/).filter(Boolean).length} words`; });
-  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} / 300 characters`; });
+  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} characters · a free account sends ${C.NOTE_MAX}${e.target.value.length > C.NOTE_MAX ? ', Premium 300' : ''}`; });
   $('#fuCopyE').addEventListener('click', () => copyText(`Subject: ${$('#fuS').value}\n\n${$('#fuB').value}`).then(() => { toast('Email copied'); after(); }));
   $('#fuCopyL').addEventListener('click', () => copyText($('#fuL').value).then(() => { toast('LinkedIn note copied'); after(); }));
   const mb = $('#fuMail'); if (mb) mb.addEventListener('click', () => { location.href = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent($('#fuS').value)}&body=${encodeURIComponent($('#fuB').value)}`; after(); });
@@ -159,7 +176,7 @@ function copyFollowUp(a) { const G = fuGroups().find((x) => x.g.some((y) => y.id
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
   return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', expectedPay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
-    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
+    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', contactSkip: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
 }
 /* Follow-ups are logged separately from stage history so they never change the application's stage. */
 function logFollowUp(a, d) { a.followLog = [...new Set([...(a.followLog || []), d])].filter((x) => parse(x)).sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
@@ -254,13 +271,13 @@ function migrate(d) {
     if (b.trackAuto) b.track = inferTrack(b.role);
     if (typeof b.score !== 'number' && typeof b.matchScore === 'number') b.score = b.matchScore;
     delete b.matchScore;
-    if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
+    if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority|Estimated match) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
     return b;
   });
   if (ds.onboarded === undefined && (s.apps.length || legacy.length)) s.settings.onboarded = true;
   return s;
 }
-function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {},
+function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {}, linkDown: d.linkDown || {},
   degreeHidden: (Array.isArray(d.degreeHidden) ? d.degreeHidden : []).filter((x) => x && x.company).map((x) => Object.assign({}, x, { url: safeUrl(x.url) })) }; }
 const userData = () => ({ v: SCHEMA, apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, people: S.people || [], settings: S.settings, ui: Object.assign({}, S.ui, { q: '' }) });
 const listingKey = (l) => urlKey(l.url) || ('k:' + norm(l.company) + '|' + norm(l.role));
@@ -443,14 +460,26 @@ async function ingestClips() {
   clipping = true;
   try {
     const r = await fetch('api/clips', { cache: 'no-store' }); if (!r.ok) return;
-    const list = (await r.json()).pending || []; if (!list.length) return;
-    const added = [], skipped = [], marked = [];
+    const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
+    if (!list.length) return;
+    const added = [], skipped = [], marked = [], mailed = new Set();
     for (const c of list) {
       /* "You submitted this one": the extension saw a submit button, then a confirmation page. A saved application
          becomes Applied on that day (with the usual history entry, so ⌘Z undoes it); anything further along is left alone. */
       if (c.kind === 'applied') {
         const a = S.apps.find((x) => x.id === c.appId);
         if (a && a.status === 'saved') { if (!added.length && !marked.length) checkpoint(); setStatus(a, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); a.submitSeen = c.at || ''; marked.push(a); }
+        skipped.push(c.id); continue;
+      }
+      /* A stage you confirmed from an email in the popup. */
+      if (c.kind === 'stage') {
+        const a = S.apps.find((x) => x.id === c.appId);
+        if (a && a.status !== c.stage) {
+          if (!added.length && !marked.length) checkpoint();
+          setStatus(a, c.stage, c.date || iso(TODAY)); a.snoozeUntil = '';
+          if (c.stage === 'oa') { a.nextText = 'Complete the assessment'; a.nextDate = c.due || ''; }
+          mailed.add(a.id); marked.push(a);
+        }
         skipped.push(c.id); continue;
       }
       if (S.apps.some((a) => a.id === c.id)) continue;            // already added: the ack below confirms it once saved
@@ -467,7 +496,7 @@ async function ingestClips() {
     if (added.length || marked.length) {
       UI.scoredRev++; save(); render();
       const all = added.length + marked.length;
-      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? `${marked[0].company} moved to Applied · you submitted it in Chrome` : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
+      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? (mailed.has(marked[0].id) ? `${marked[0].company}: ${(STAGES.find(([k]) => k === marked[0].status) || ['', ''])[1]} · from the email you confirmed` : `${marked[0].company} moved to Applied · you submitted it in Chrome`) : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
       await Store.settled();
     }
     /* The server removes an added clip from its queue only after tracker.json contains it, so a failed save never loses it. */
@@ -543,9 +572,12 @@ function findDup(company, role, url, exceptId) {
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
 const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
-/* The skills the listing priority reads: your Profile's (the same ones the per-job fit uses), unless Settings says
-   to use the hand-ticked list. Falls back to the ticked list until the Profile has loaded. */
-function profileSkills() { return S.settings.skillsSource === 'manual' || !HOOKS.profileSkills ? null : HOOKS.profileSkills(); }
+/* The weekly goal, as one number or a range ("25–30"). The low end is the goal; the top end is only shown. */
+const goalTop = () => { const w = +S.settings.weeklyGoal || 0, m = +S.settings.weeklyMax || 0; return m > w ? m : w; };
+const goalText = () => { const w = +S.settings.weeklyGoal || 10, m = goalTop(); return m > w ? `${w}–${m}` : String(w); };
+/* The skills the listing priority reads: your Profile's, the same ones the per-job fit uses. The skills ticked at setup
+   stand in until the Profile has some. */
+function profileSkills() { return HOOKS.profileSkills ? HOOKS.profileSkills() : null; }
 /* Listing scores read the Profile: skills you can claim, and countries outside the U.S. where you can already work. */
 function scoringSettings() {
   const ps = profileSkills(), wc = HOOKS.workCountries ? HOOKS.workCountries() : '';
@@ -596,11 +628,18 @@ function scored() {
     l.merged = true;
   }
   for (let i = list.length - 1; i >= 0; i--) if (list[i].merged) list.splice(i, 1);
-  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
+  /* Jobs that need a work permit you do not have have their own view in New listings; they stay out of the queue and the
+     "top 15%". With nothing else in the feed (you search in one country abroad), they are the list. */
+  for (const l of list) l.away = !!outsideUS(l) && l.permit !== false;
+  UI.awayN = list.some((l) => !l.away) ? list.filter((l) => l.away && !l.dup).length : 0;
+  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !(l.away && UI.awayN) && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
-const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no'));
+/* Jobs abroad: UI.awayN counts them; New listings › Abroad shows them (ui.place). The Dashboard's queue never does. */
+const awayHidden = (l) => l.away && !!UI.awayN;
+const abroadView = () => S.ui.place === 'abroad' && !!UI.awayN;
+const visibleListings = () => scored().filter((l) => !(S.settings.hideNoSponsor && l.sponsor === 'no') && !awayHidden(l));
 /* ---------- Freshness (DESIGN.md §19) ----------
    New listings already expire on their own: each refresh keeps only postings from the last windowDays, and drops closed
    postings and passed deadlines. What piles up is jobs you saved and never sent. The chance of an interview falls as a
@@ -614,17 +653,19 @@ function staleSaved() {
     const d = a.posted || ((a.history || []).find((h) => h.s === 'saved') || {}).d || ''; return { a, n: d ? -daysFrom(d) : null };
   }).filter((x) => x.n !== null && x.n > m && !(x.a.deadline && daysFrom(x.a.deadline) >= 0)).sort((x, y) => y.n - x.n);
 }
-/* Once a day (on by default; Settings › Job search): close those as “Missed deadline”, with Undo. Nothing is deleted:
+/* Once a day (off by default: the Dashboard asks first; Settings › Listings feed): close those as “Missed deadline”, with Undo. Nothing is deleted:
    they stay in Closed and in your statistics, and reopen from their ⋯ menu. A future deadline keeps a job open. */
 function autoTidy() {
-  if (S.settings.autoCloseOld === false || !maxPostAge()) return;
+  if (S.settings.autoCloseOld !== true || !maxPostAge()) return;
   const today = iso(TODAY); if (S.settings.tidyRan === today) return;
   const L = staleSaved(); S.settings.tidyRan = today;
   if (!L.length) { save(); return; }
   checkpoint(true);
   for (const { a, n } of L) { setStatus(a, 'missed'); a.notes = ((a.notes || '').trim() + `\nClosed automatically on ${today}: saved but not sent, posted ${n} days ago.`).trim(); }
+  /* Closed without a click, so it is also written on the Dashboard until you dismiss it, not only in a message that fades. */
+  UI.tidied = L.map((x) => x.a.company);
   save(); render();
-  toast(`Closed ${plural(L.length, 'saved job')} posted over ${maxPostAge()} days ago and never sent: ${L.slice(0, 3).map((x) => x.a.company).join(', ')}${L.length > 3 ? '…' : ''}`, true);
+  toast(`Closed ${plural(L.length, 'saved job')} posted over ${maxPostAge()} days ago`, true);
 }
 /* Listing priority label (Apply now / Tailor first / Low priority). An analyzed posting that fails an eligibility check
    (studio.js computes it from your Profile) is "Not eligible", whatever its priority score. */
@@ -632,7 +673,7 @@ const eligOf = (x) => (HOOKS.verdictOf ? HOOKS.verdictOf(x) : null);
 /* Fit (analyzed) is judged on its absolute bands; listing priority relative to today's listings (top / bottom share). */
 const action = (l) => {
   const v = eligOf(l); if (v && v.verdict === 'blocked') return ['blocked', 'Not eligible'];
-  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Low priority'] : ['tailor', 'Tailor first'];
+  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Weaker match'] : ['tailor', 'Tailor first'];
   return C.action(l, S.settings, UI.cut);
 };
 /* Search: every word must appear somewhere in the item (any order), case and punctuation ignored, so
@@ -665,9 +706,13 @@ const savedApps = () => S.apps.filter((a) => a.status === 'saved');
 /* Anything with a deadline within 7 days goes first. */
 function soonDl(x) { const n = daysFrom(x.deadline); return n !== null && n >= 0 && n <= 7 ? 0 : 1; }
 /* Saved applications not applied to yet, most urgent first: deadline, then score, then the longest waiting. */
+/* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under To tidy up, so
+   the queue never recommends what the tidy-up is about to close. */
 function savedQueue() {
-  return savedApps().filter((a) => !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
-    .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || (y.score ?? -1) - (x.score ?? -1) || savedOn(x).localeCompare(savedOn(y)));
+  const n = new Map(), shown = (a) => { if (!n.has(a.id)) { const s = appScore(a); n.set(a.id, s ? s.n : -1); } return n.get(a.id); }; // the number in the ring: Fit when measured, else the listing's estimate
+  const old = new Set(staleSaved().map((x) => x.a.id));
+  return savedApps().filter((a) => !old.has(a.id) && !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
+    .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || shown(y) - shown(x) || savedOn(x).localeCompare(savedOn(y)));
 }
 /* Priority order: a measured Fit (posting read against your Profile) before an estimate from the listing alone, then the
    higher score. The two scales are not the same ruler (a listing naming one skill you have scores its skills in full), so a
@@ -677,23 +722,38 @@ const byPriority = (a, b) => ((b.kind === 'fit') - (a.kind === 'fit')) || b.tota
 const dlKey = (l) => { const n = daysFrom(l.deadline); return n !== null && n >= 0 ? n : Infinity; };
 const dlCmp = (a, b) => { const x = dlKey(a), y = dlKey(b); return x === y ? 0 : x - y; };
 function listingPicks() { return visibleListings().filter((l) => !l.dup && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))).sort((a, b) => soonDl(a) - soonDl(b) || byPriority(a, b)); }
+/* An employer that lists the same internship for three cities is one line in the queue, with the others counted. */
+function onePerEmployer(L) {
+  const at = new Map();
+  for (const l of L) { const k = companyKey(l.company) || l.id, x = at.get(k); if (x) x.alsoAt = (x.alsoAt || 0) + 1; else { l.alsoAt = 0; at.set(k, l); } }
+  return [...at.values()];
+}
 /* Today's queue: saved applications before new picks; anything due within 7 days first of all. */
+/* A saved job whose site did not answer at the last check. The job may well be open, so it is never closed for this. */
+const siteDown = (a) => (a && a.status === 'saved' && (F.linkDown || {})[a.id]) || null;
 function queueList() {
   const lim = Math.max(5, (+S.settings.dailyGoal || 3) + 2);
-  const sv = savedQueue().map((a) => ({ kind: 'app', id: a.id, a, soon: soonDl(a) })), ls = listingPicks().map((l) => ({ kind: 'listing', id: l.id, l, soon: soonDl(l) }));
-  return [...sv.filter((x) => !x.soon), ...ls.filter((x) => !x.soon), ...sv.filter((x) => x.soon), ...ls.filter((x) => x.soon)].sort((x, y) => x.soon - y.soon).slice(0, lim);
+  const sv = savedQueue().map((a) => ({ kind: 'app', id: a.id, a, soon: soonDl(a) })), at = new Set(sv.map((x) => companyKey(x.a.company))), // a saved job at an employer comes before its other openings
+    ls = onePerEmployer(listingPicks()).filter((l) => !at.has(companyKey(l.company))).map((l) => ({ kind: 'listing', id: l.id, l, soon: soonDl(l) }));
+  /* Ready to send, but its site is down: nothing to do there now, so it steps back one place and says why. */
+  const stuck = (x) => siteDown(x.a) && !!(kitOf(x.a) || {}).resume, up = sv.filter((x) => !stuck(x)), wait = sv.filter(stuck);
+  const Q = [...up.filter((x) => !x.soon), ...ls.filter((x) => !x.soon), ...up.filter((x) => x.soon), ...ls.filter((x) => x.soon)].sort((x, y) => x.soon - y.soon);
+  return [...Q.slice(0, 1), ...wait, ...Q.slice(1)].slice(0, lim);
 }
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
 /* Applications › List stage filter. */
 /* One vocabulary on every page: Open = To apply + In progress (the sidebar badge); Sent = ever submitted, closed ones included (Results, Insights). */
-const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Sent and still open'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
+const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Applied, Assessment, Interview or Offer'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
 const filtersOn = () => !!(S.ui.q || S.ui.track || S.ui.sponsor);
 const upcomingRounds = (a) => (a.rounds || []).filter((r) => parse(r.date) && daysFrom(r.date) >= 0).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 
 /* ---------- small renderers ---------- */
+/* Less-used options behind one line. Open or closed is remembered while the page re-renders (a changed setting redraws it). */
+UI.open = {};
+const more = (key, title, sub, body) => `<details class="fold" data-keep="${key}"${UI.open[key] ? ' open' : ''}><summary><span>${title}</span>${sub ? ` <span class="hint">${sub}</span>` : ''}</summary><div class="fold-b">${body}</div></details>`;
+document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k && e.target.isConnected) UI.open[k] = e.target.open; }, true);
 const stChip = (s) => `<span class="chip st s-${s}">${LABEL[s]}</span>`;
 const spChip = (s) => `<span class="chip v-${s}">${SPONSOR[s] || SPONSOR.unknown}</span>`;
-const prio = (p) => `<span class="prio" role="img" aria-label="Your priority ${p} of 3" title="Your priority: ${['', 'low', 'medium', 'high'][p] || p}">${[1, 2, 3].map((i) => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</span>`;
 const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('');
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */
@@ -703,8 +763,8 @@ const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect fro
 const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0))); return `<svg class="rg" viewBox="0 0 36 36" aria-hidden="true"><circle class="rg-t" cx="18" cy="18" r="15.5"/>${v ? `<circle class="rg-a" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${v} 100"/>` : ''}</svg>`; };
 const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
 const ring = (n, kind) => kind === 'fit'
-  ? ringH(n, 'sm fit', 'Fit').replace(/title="Fit (\d+) of 100 · (\w+)"/, 'title="Fit $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to match the Fit of your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure the Fit"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
+  ? ringH(n, 'sm fit', 'Match').replace(/title="Match (\d+) of 100 · (\w+)"/, 'title="Match $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
+  : `<span class="est" role="img" aria-label="Estimated match ${n} of 100, not analyzed yet" title="Estimated match ${n} of 100, from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to line up with your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -712,42 +772,41 @@ const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { 
 const VIEWS = {
   dashboard: ['Dashboard', () => TODAY.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })],
   board: ['Applications', () => 'Drag a card to change its stage'],
-  table: ['Applications', () => 'Select a row to see it, or a column to sort'],
-  insights: ['Insights', () => 'Results and pace, from your own applications'],
-  inbox: ['New listings', () => 'Ranked by your own rules. Select a row to see why.'],
-  contacts: ['Contacts', () => 'Everyone you have talked to, across your applications'],
-  settings: ['Settings', () => 'How the app works for you: the feed, scoring, reminders, Claude and your data. Saved right away; undo with ' + MOD + 'Z.', () => backCrumb()],
+  table: ['Applications', () => 'Everything you saved or sent'],
+  insights: ['Insights', () => 'What is working so far'],
+  inbox: ['New listings', () => 'Best matches first'],
+  contacts: ['Contacts', () => 'People who can help you get in'],
+  settings: ['Settings', () => 'Changes save right away. Undo with ' + (IS_MAC ? '⌘Z' : 'Ctrl+Z') + '.'],
 };
-/* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
-function backCrumb() {
-  return null; // Settings, Profile and Documents are top-level pages: the sidebar is the way back (DESIGN.md §6).
-  const h = UI.backTo; if (!h) return null; // eslint-disable-line no-unreachable
-  const v = h.slice(1).split('/')[0], name = UI.backName || (VIEWS[v] || [''])[0];
-  return name ? [h, 'Back to ' + name] : null;
-}
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
 async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } } catch (_) { /* offline: rows just show no progress */ } }
 const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.role })] || null;
+/* People you know at an employer: on this application, on another one there, or on the Contacts page. */
+function peopleAt(company) {
+  const k = companyKey(company); if (!k) return [];
+  const out = [];
+  for (const a of S.apps) if (companyKey(a.company) === k) for (const c of a.contacts || []) if (c.name || c.email || c.link) out.push({ c, a });
+  for (const c of S.people || []) if (companyKey(c.company) === k && (c.name || c.email || c.link)) out.push({ c, a: null });
+  return out;
+}
+/* A saved job with nobody on your list there, unless you chose to go without. */
+const needsPerson = (a) => !!a && !a.contactSkip && !peopleAt(a.company).length;
+/* You wrote to someone about it, or someone referred you: what Insights compares. */
+const reachedOut = (a) => !!a.referral || (a.contacts || []).some((c) => c.referred || c.contacted);
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
   const k = kitOf(x);
   if (!k || !k.analyzed) return ['Analyze', 'overview', 'Analyze the posting, then build the resume'];
   if (!k.resume) return ['Write resume', 'resume', 'Build the resume for this job'];
+  if (needsPerson(x)) return ['Find a contact', 'apply', 'Resume ready. Write to one person at the company, then apply'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
-}
-function kitLine(x, always) {
-  const k = kitOf(x) || {};
-  if (!always && !k.analyzed && !k.resume && !k.letter) return '';
-  const st = [['Analyzed', k.analyzed], [k.resume === 'ai' ? 'Tailored resume' : k.resume ? 'Master resume' : 'Resume', !!k.resume], ['Letter', !!k.letter]];
-  return `<span class="kit" title="Application kit: ${st.map(([l, on]) => `${l} ${on ? 'done' : 'not yet'}`).join(', ')}">${st.map(([l, on]) => `<i class="${on ? 'on' : ''}">${l}</i>`).join('')}</span>`;
 }
 const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 0 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
-const skipBtn = (a) => `<button class="btn sm ghost" type="button" data-skip-app="${a.id}" title="You decided not to apply: moves to Closed (Withdrawn); Undo is available">Not applying</button>`;

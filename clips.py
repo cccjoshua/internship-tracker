@@ -11,19 +11,69 @@ import re
 import secrets
 import threading
 import datetime as dt
+import time
 import urllib.parse
 
 import fetcher
+import safeio
 
 LOCK = threading.Lock()
 PATH = ""
+ALLOW = ""  # data/extensions.json: the Chrome extensions you allowed, by ID
+ASKING = {}  # extension ID -> when it last asked; memory only
 FIELDS = ("company", "role", "location", "url", "posted", "deadline", "source", "track", "status", "notes", "pay", "workMode")
 TRACKING = re.compile(r"^(utm_|trk|tracking|ref|refid|src|source|gh_src|lever-|ccuid|cmp|campaign|fbclid|gclid|mc_|_hs|si$|position$|pagenum$|from$)", re.I)
 
 
 def configure(data_dir):
-    global PATH
-    PATH = os.path.join(data_dir, "clips.json")
+    global PATH, ALLOW
+    PATH, ALLOW = os.path.join(data_dir, "clips.json"), os.path.join(data_dir, "extensions.json")
+    ASKING.clear()
+
+
+# ---- which extension may talk to the tracker
+# Chrome sets the Origin header itself, so an extension cannot pretend to be another one. Any extension you installed
+# could reach 127.0.0.1, though; only the ones you allowed once in the tracker are answered.
+EXT_ORIGIN = re.compile(r"^chrome-extension://([a-p]{32})$")
+
+
+def allowed():
+    try:
+        with open(ALLOW, encoding="utf-8") as f:
+            d = json.load(f)
+        return [x for x in d.get("allowed") or [] if isinstance(x, dict) and re.match(r"^[a-p]{32}$", str(x.get("id")))]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def ext_ok(ext_id):
+    if any(x["id"] == ext_id for x in allowed()):
+        return True
+    if ext_id in ASKING or len(ASKING) < 5:
+        ASKING[ext_id] = dt.datetime.now()
+    return False
+
+
+def asking():
+    """Extensions that asked in the last 10 minutes and are not allowed yet."""
+    old = dt.datetime.now() - dt.timedelta(minutes=10)
+    for k in [k for k, t in ASKING.items() if t < old]:
+        ASKING.pop(k, None)
+    return sorted(ASKING, key=ASKING.get, reverse=True)
+
+
+def decide(ext_id, ok):
+    if not re.match(r"^[a-p]{32}$", str(ext_id or "")):
+        raise ValueError("Unknown extension.")
+    with LOCK:
+        L = [x for x in allowed() if x["id"] != ext_id]
+        if ok:
+            if ext_id not in ASKING:
+                raise ValueError("That extension is no longer asking. Press its button again.")
+            L.append({"id": ext_id, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        safeio.write_json(ALLOW, {"allowed": L}, indent=1, private=True)
+        ASKING.pop(ext_id, None)
+    return L
 
 
 # ---- keys: the same rules as app.js (norm, urlKey, listingKey), so duplicates match across both
@@ -74,16 +124,21 @@ def _read():
     try:
         with open(PATH, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) and isinstance(d.get("pending"), list) else {"pending": []}
-    except (OSError, ValueError):
+        if isinstance(d, dict) and isinstance(d.get("pending"), list):
+            return d
+    except OSError:
         return {"pending": []}
+    except ValueError:
+        pass
+    try:  # unreadable: kept under another name, never overwritten by the next clip
+        os.replace(PATH, PATH + time.strftime(".unreadable-%Y%m%d-%H%M%S"))
+    except OSError:
+        pass
+    return {"pending": []}
 
 
 def _write(d):
-    tmp = PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, PATH)
+    safeio.write_json(PATH, d, indent=1, private=True)
 
 
 def pending():
@@ -287,3 +342,25 @@ def submitted(body, state):
             _write(d)
     return "marked", m
 
+
+
+# ---- "Update from this email": you confirmed a stage in the popup
+STAGES = ("applied", "oa", "interview", "offer", "rejected")
+
+
+def stage(body, state):
+    """Queue a confirmed stage change for the open tracker page (with Undo there). The email itself is not kept."""
+    st, d, due = str(body.get("stage") or ""), _date(body.get("date")), _date(body.get("due"))
+    if st not in STAGES:
+        raise ValueError("Choose what the email says.")
+    a = next((x for x in (state or {}).get("apps") or [] if x.get("id") == body.get("appId")), None)
+    if not a:
+        raise ValueError("Choose the application this email is about.")
+    c = {"id": secrets.token_hex(6), "kind": "stage", "appId": a["id"], "company": a.get("company"), "role": a.get("role"), "stage": st,
+         "date": min(d or dt.date.today().isoformat(), dt.date.today().isoformat()), "due": due if st == "oa" else "",
+         "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+    with LOCK:
+        d = _read()
+        d["pending"] = [x for x in d["pending"] if not (x.get("kind") == "stage" and x.get("appId") == a["id"])] + [c]
+        _write(d)
+    return c

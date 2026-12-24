@@ -1,4 +1,5 @@
 """Tests for the Chrome extension endpoints (clips.py + server routes)."""
+import datetime as dt
 import json
 import os
 import shutil
@@ -15,7 +16,8 @@ import ai  # noqa: E402
 import clips  # noqa: E402
 import server  # noqa: E402
 
-EXT = {"Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop", "X-IAT-Client": "extension"}
+EXT_ID = "abcdefghijklmnopabcdefghijklmnop"
+EXT = {"Origin": "chrome-extension://" + EXT_ID, "X-IAT-Client": "extension"}
 DESC = ("We are hiring a Software Engineer Intern to build IVR call flows in Java. "
         "Legally authorized to work in the United States now and in the future. " + "Responsibilities include testing and code review. " * 6)
 
@@ -27,6 +29,8 @@ class ClipTest(unittest.TestCase):
         self.httpd = server.Server(("127.0.0.1", 0), server.Handler)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        clips.ASKING[EXT_ID] = dt.datetime.now()
+        clips.decide(EXT_ID, True)  # allowed once, as in the tracker's dialog
         self._an = ai.analyze
         self.analyzed = []
         ai.analyze = lambda meta, *a, **k: self.analyzed.append(meta)
@@ -36,6 +40,11 @@ class ClipTest(unittest.TestCase):
         self.httpd.shutdown()
         self.httpd.server_close()
         shutil.rmtree(self.tmp)
+
+    def test_a_wrong_type_is_a_400_not_a_server_error(self):
+        for path, body, h in (("/api/clip/check", {"url": 5}, EXT), ("/api/clip", {"company": ["x"], "role": "y", "url": "https://x.com"}, EXT), ("/api/clips/ack", {"added": True}, None),
+                              ("/api/ai/key", {"key": {"a": 1}}, None), ("/api/resume/fit", {"resume": "x"}, None), ("/api/job/text", {"key": "k", "text": 5}, None)):
+            self.assertEqual(self.j("POST", path, body, h or {"Origin": self.base})[0], 400, path)
 
     def j(self, method, path, body=None, headers=None):
         data = json.dumps(body).encode() if body is not None else None
@@ -162,6 +171,93 @@ class ClipTest(unittest.TestCase):
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/hooli/1", "company": "Acme Robotics", "role": "Hardware Intern"}, EXT)
         self.assertEqual(r["clip"]["status"], "applied")  # a different role at a known company is a new application
 
+    def test_only_an_extension_you_allowed_is_answered(self):
+        other = {"Origin": "chrome-extension://" + "b" * 32, "X-IAT-Client": "extension"}
+        server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Intern", "status": "applied", "history": []}]})
+        for p, b in (("/api/clip/hello", {"hello": 1}), ("/api/clip", {"company": "A", "role": "B"}), ("/api/clip/stage", {"appId": "x1", "stage": "rejected"}), ("/api/clip/email", {"subject": "x"})):
+            code, r, _ = self.j("POST", p, b, other)
+            self.assertEqual((code, r.get("needsApproval")), (403, True), p)
+        self.assertEqual(clips.pending(), [])
+        self.assertEqual(self.j("GET", "/api/clips")[1]["asking"], ["b" * 32])
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": True}, other)[0], 403)  # it cannot allow itself
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "c" * 32, "allow": True})[0], 400)  # nobody asked
+        self.assertEqual(self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": True})[0], 200)
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, other)[0], 200)
+        self.assertEqual(self.j("GET", "/api/clips")[1]["asking"], [])
+        self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": False})
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, other)[0], 403)
+        self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, EXT)[0], 200)
+
+    def test_your_data_is_read_by_the_tracker_page_only(self):
+        for p in ("/api/state", "/api/profile", "/api/backup/full", "/api/studio/docs"):
+            for site in ("cross-site", "none", "same-site"):
+                self.assertEqual(self.j("GET", p, headers={"Sec-Fetch-Site": site})[0], 403, p + " " + site)
+        self.assertEqual(self.j("GET", "/api/state", headers={"Sec-Fetch-Site": "same-origin"})[0], 200)
+
+    MAILS = [  # fictional wording modelled on common applicant-tracking emails: (subject, text, stage)
+        ("Application Update: Data Intern", "Thank you for applying. Unfortunately, you haven\u2019t met the requirements for this position.", "rejected"),
+        ("Your application to Acme", "After careful review, we have decided not to move forward with your application.", "rejected"),
+        ("Your candidacy", "At this time we won\u2019t be moving forward with your application.", "rejected"),
+        ("Update", "We are moving forward with candidates whose experience more closely matches the role.", "rejected"),
+        ("Application status", "You were not selected for this position.", "rejected"),
+        ("Schedule a call", "Your application is moving forward! Use this link to schedule a phone screen.", "interview"),
+        ("Update", "We regret to inform you that the position has been filled.", "rejected"),
+        ("Thank you for applying!", "We received your application. If you are not selected, we will let you know. Due to the volume of applications we are unable to respond to everyone.", "applied"),
+        ("Thanks for applying", "Our team will review it. You may be asked to complete an online assessment.", "applied"),
+        ("Next step", "Please complete the coding assessment by January 5, 2027.", "oa"),
+        ("HackerRank invitation", "You have been invited to take a test within 7 days.", "oa"),
+        ("Interview with Acme", "We would like to invite you to an interview. Please share your availability.", "interview"),
+        ("Great news", "We are pleased to offer you the internship. Your offer letter is attached.", "offer"),
+        ("Weekly newsletter", "Five tips for your job search this winter.", ""),
+    ]
+
+    def test_an_email_is_read_by_rules_and_conditional_sentences_do_not_count(self):
+        import mailread
+        for subject, text, want in self.MAILS:
+            self.assertEqual(mailread.classify(subject, text)[0], want, subject + " / " + text)
+        today = dt.date(2026, 12, 23)
+        self.assertEqual(mailread.due_date("Please complete the test by January 5.", today), "2027-01-05")
+        self.assertEqual(mailread.due_date("You have been invited to take a test within 7 days.", today), "2026-12-30")
+        self.assertEqual(mailread.due_date("Good luck!", today), "")
+
+    def test_an_email_picks_an_application_only_when_one_clearly_fits(self):
+        import mailread
+        st = {"apps": [
+            {"id": "a", "company": "Acme Robotics, Inc.", "role": "Software Engineering Intern", "status": "applied"},
+            {"id": "b", "company": "Acme Robotics, Inc.", "role": "Data Science Intern", "status": "applied"},
+            {"id": "c", "company": "Initech", "role": "Software Engineer Intern - Core", "status": "applied", "url": "https://initech.example/job/1970393557"},
+            {"id": "d", "company": "Hooli", "role": "Data Intern", "status": "interview", "url": "https://hooli.example/jobs/R0067024"}]}
+        rd = lambda subject, text, name="", addr="": mailread.read(st, {"subject": subject, "text": text, "fromName": name, "from": addr, "date": "2026-12-10"}, dt.date(2026, 12, 23))
+        r = rd("Your application", "Thank you for applying for the Software Engineer Intern, Summer 2027 role.", "Acme Robotics")
+        self.assertEqual((r["pick"], r["date"], r["options"][0]["change"]), ("a", "2026-12-10", False))  # already Applied: nothing to change
+        r = rd("Update on your application", "We have decided to move forward with other candidates.", "Acme Robotics")
+        self.assertEqual((r["pick"], r["why"], len(r["options"])), ("", "no-role", 2))
+        # the same employer, another requisition: never closed on a near miss
+        r = rd("Application Update: Software Engineering Intern - Federal, 200052634", "Unfortunately, you haven\u2019t met the requirements for this position.", "Initech Careers")
+        self.assertEqual((r["stage"], r["pick"], r["why"], r["role"]), ("rejected", "", "other-role", "Software Engineering Intern - Federal"))
+        self.assertEqual(rd("Status", "Your application R0067024: we are pleased to offer you the internship.", "Talent")["pick"], "d")  # by job number
+        r = rd("Tech news", "Initech traced the outage to a bug.", "Newsletter", "hi@news.example")
+        self.assertEqual((r["stage"], r["pick"]), ("", ""))
+        self.assertEqual(rd("Interview", "We would like to invite you to an interview.", "Globex")["why"], "not-tracked")
+
+    def test_a_confirmed_stage_is_queued_and_the_email_is_not_kept(self):
+        server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Intern", "status": "applied", "history": []}]})
+        mail = {"subject": "Update", "from": "jobs@acme.example", "fromName": "Acme", "text": "SECRET-LINE. We have decided not to move forward with your application.", "date": "2026-12-10"}
+        for p in ("/api/clip/email", "/api/clip/stage"):
+            self.assertEqual(self.j("POST", p, mail, {"Origin": "https://evil.example"})[0], 403)
+        code, r, _ = self.j("POST", "/api/clip/email", mail, EXT)
+        self.assertEqual((code, r["stage"], r["pick"]), (200, "rejected", "x1"))
+        self.assertEqual(clips.pending(), [])  # reading changes nothing
+        code, r, _ = self.j("POST", "/api/clip/stage", {"appId": "x1", "stage": "rejected", "date": "2026-12-10"}, EXT)
+        self.assertEqual(code, 200)
+        self.j("POST", "/api/clip/stage", {"appId": "x1", "stage": "rejected", "date": "2026-12-10"}, EXT)
+        self.assertEqual([(c["kind"], c["appId"], c["stage"], c["date"]) for c in clips.pending()], [("stage", "x1", "rejected", "2026-12-10")])
+        self.assertEqual(self.j("POST", "/api/clip/stage", {"appId": "nope", "stage": "rejected"}, EXT)[0], 400)
+        self.assertEqual(self.j("POST", "/api/clip/stage", {"appId": "x1", "stage": "hired"}, EXT)[0], 400)
+        for d, _, fs in os.walk(self.tmp):
+            for f in fs:
+                self.assertNotIn(b"SECRET-LINE", open(os.path.join(d, f), "rb").read(), f)
+
     def test_submitted_adds_an_unknown_job_as_applied_or_asks_when_it_cannot_tell(self):
         server.write_state({"rev": 1, "apps": []})
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.ashbyhq.com/zeta/application/submitted"}, EXT)
@@ -176,6 +272,30 @@ class ClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClipQueueOnDisk(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.old, clips.PATH = clips.PATH, os.path.join(self.tmp, "new", "clips.json")
+
+    def tearDown(self):
+        clips.PATH = self.old
+        shutil.rmtree(self.tmp)
+
+    def test_the_first_clip_creates_the_folder_and_the_file_is_private(self):
+        clips._write({"pending": [{"id": "a"}]})
+        self.assertEqual(clips.pending(), [{"id": "a"}])
+        self.assertEqual(os.stat(clips.PATH).st_mode & 0o077, 0)
+
+    def test_an_unreadable_queue_is_kept_aside(self):
+        clips._write({"pending": []})
+        with open(clips.PATH, "w") as f:
+            f.write('{"pending": [{"id": "lost')
+        self.assertEqual(clips.pending(), [])
+        clips._write({"pending": [{"id": "b"}]})
+        kept = [n for n in os.listdir(os.path.dirname(clips.PATH)) if "unreadable" in n]
+        self.assertEqual(len(kept), 1)
 
 
 class SponsorOfClip(unittest.TestCase):

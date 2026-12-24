@@ -7,6 +7,11 @@ R.inbox = () => {
   let L = scored();
   const hidden = S.settings.hideNoSponsor ? L.filter((l) => l.sponsor === 'no').length : 0;
   if (S.settings.hideNoSponsor) L = L.filter((l) => l.sponsor !== 'no');
+  /* United States and Abroad are two views of one list; a search looks through both. */
+  const away = !t && abroadView(), usN = L.filter((l) => !awayHidden(l) && !l.dup).length, awayL = L.filter(awayHidden), byCountry = new Map();
+  for (const l of awayL) if (!l.dup) for (const c of outsideUS(l) || []) byCountry.set(c, (byCountry.get(c) || 0) + 1);
+  if (away && S.ui.country && !byCountry.has(S.ui.country)) S.ui.country = '';
+  if (!t) L = away ? awayL.filter((l) => !S.ui.country || (outsideUS(l) || []).includes(S.ui.country)) : L.filter((l) => !awayHidden(l));
   if (S.ui.sponsor) L = L.filter((l) => l.sponsor === S.ui.sponsor);
   if (S.ui.track) L = L.filter((l) => l.t === S.ui.track);
   if (t) {
@@ -23,22 +28,27 @@ R.inbox = () => {
   const ex = F.fetch && F.fetch.excluded ? Object.entries(F.fetch.excluded).sort((a, b) => b[1] - a[1]) : [];
   const exN = ex.reduce((s, e) => s + e[1], 0);
   /* One status line: count · refresh state · a quiet refresh button, and a single View menu for sort, filters and selection. */
-  const head = `<div class="inbox-head" role="group" aria-label="Listings">
+  const places = UI.awayN && !t ? `<div class="place-bar"><div class="segctl ins-seg" role="group" aria-label="Where">${[['us', 'United States', usN], ['abroad', 'Abroad', UI.awayN]].map(([k, l, n]) => `<button type="button" data-action="place" data-place="${k}" aria-pressed="${(k === 'abroad') === away}">${l} <span class="cnt">${n}</span></button>`).join('')}</div>${away && byCountry.size > 1 ? `<select id="fCountry" aria-label="Filter by country"><option value="">All countries</option>${[...byCountry].sort((a, b) => b[1] - a[1]).map(([c, n]) => `<option value="${esc(c)}" ${S.ui.country === c ? 'selected' : ''}>${esc(c)} (${n})</option>`).join('')}</select>` : ''}${away ? '<span class="sub">CPT and OPT cover U.S. work only. Each of these needs a local work permit.</span>' : ''}</div>` : '';
+  const head = places + `<div class="inbox-head" role="group" aria-label="Listings">
     <div class="ih-l"><span class="g g1"><b>${L.length}</b> listing${L.length === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden for degree level</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
-    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : S.ui.lsort === 'deadline' ? 'Deadline' : 'Priority'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
+    <span class="ring-key" title="Match compares the full posting with your Profile. An estimated match uses only what the listing says."><i aria-hidden="true"></i>Match <i class="est" aria-hidden="true"></i>Estimated match</span>
+    ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : S.ui.lsort === 'deadline' ? 'Deadline' : 'Best match'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
   const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications ›</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
   if (!L.length && A.length) return head + `<div style="margin-top:12px">${appsSec}<p class="empty" style="margin:12px 4px">No new listings match. Only the applications above do.</p></div>`;
-  if (!L.length) return head + `<div class="panel" style="margin-top:12px"><p class="empty">${filtersOn() ? `Nothing matches${S.ui.q ? ` “${esc(S.ui.q.trim())}”` : ''}. Search looks at company, role, location, track, skills and sponsorship; every word has to match.` : 'No listings yet. Refresh now, or widen the window in Settings › Job search.'}</p>${filtersOn() ? '<div class="row"><button class="btn sm" type="button" data-action="clear-filters">Clear search and filters</button></div>' : '<div class="row"><button class="btn sm tint" type="button" data-action="refresh">Refresh now</button><a class="btn sm" href="#settings/search">Job search settings</a></div>'}</div>`;
+  if (!L.length) return head + `<div class="panel" style="margin-top:12px"><p class="empty">${filtersOn() ? `Nothing matches${S.ui.q ? ` “${esc(S.ui.q.trim())}”` : ''}. Search looks at company, role, location, track, skills and sponsorship; every word has to match.` : 'No listings yet. Refresh now, or widen the window in Settings › Listings feed.'}</p>${filtersOn() ? '<div class="row"><button class="btn sm" type="button" data-action="clear-filters">Clear search and filters</button></div>' : '<div class="row"><button class="btn sm tint" type="button" data-action="refresh">Refresh now</button><a class="btn sm" href="#settings/search">Listings feed settings</a></div>'}</div>`;
   const topS = +S.settings.topScore || 75, minS = +S.settings.minScore || 55, open = S.ui.sec || {};
   const rest = L;
   const fOn = filtersOn();
-  const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : [
+  const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : away ? [
+    ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew), true],
+    ['abroad', 'Open now', 'best match first', rest.filter((l) => !gone(l) && !l.isNew), true],
+  ].filter((g) => g[3].length) : [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
-    ['top', 'Top priority', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong fit` : `priority ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
+    ['top', 'Best matches', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong match` : `match ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
     ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
-    ['low', 'Lower priority', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak fit` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
+    ['low', 'Weaker matches', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak match` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
   ].filter((g) => g[3].length);
   const vis = [];
   const ws = fOn ? '' : watchSection();
@@ -125,23 +135,23 @@ function fitCol(l) {
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
-  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${(l.textTries || 0) < 3
+  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${(l.textTries || 0) < 3
     ? '<span class="lc2" title="The site did not answer this time; the next refresh tries again (up to 3 times a day)">Retrying at the next refresh</span>'
     : `<a class="lc2 lc-paste" href="${jobHref(l.id, 'analyze')}" title="The site blocks automatic reading: paste the description on the job page and it is analyzed from that">Paste the description ›</a>`}</span>`;
-  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
+  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
-  const ab = outsideUS(l), where = ab ? ab.join(' / ') : '';
+  const ab = outsideUS(l), where = ab ? ab.join(' / ').replace('United Kingdom', 'UK') : '';
   const say = ab ? (l.permit === false ? ['pos', `Can work in ${where}`, 'Profile lists this country as one where you can already work']
-      : ['warn', `Needs a ${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
+      : ['warn', `${where} work permit`, 'Outside the U.S.: CPT and OPT do not apply. If you can already work there, add the country in Profile › Work authorization'])
     : l.sponsor === 'no' && l.optExcluded ? ['neg', 'CPT/OPT not accepted', 'The posting turns away CPT/OPT candidates']
       : l.sponsor === 'no' && l.hardBlock === false ? ['warn', 'No future sponsorship', 'Workable on CPT for the internship; a screening and return-offer risk']
       : l.sponsor === 'no' ? ['neg', 'No sponsorship', 'The posting says it does not sponsor']
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
-  const rec = lca !== null ? [`${lca.toLocaleString('en-US')} H-1B filings`, `U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
-    : n !== null ? [`${n.toLocaleString('en-US')} H-1B approvals`, `USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No H-1B record', 'This employer is not in the USCIS or DOL files'] : null;
+  const rec = ab ? null /* U.S. visa records say nothing about a job abroad */ : lca ? [`Filed for visas before (${lca.toLocaleString('en-US')})`, `${lca.toLocaleString('en-US')} H-1B work-visa filings · U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
+    : n ? [`Sponsored visas before (${n.toLocaleString('en-US')})`, `${n.toLocaleString('en-US')} H-1B work visas approved · USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No sponsorship history found', 'No H-1B work-visa filings or approvals for this employer in the U.S. government files. A new or small employer may still sponsor'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
@@ -155,7 +165,7 @@ function visaCol(l) {
 /* The one fact that most changes the decision for a listing, if any. */
 function decisive(l) {
   const [ak] = action(l);
-  if (l.dup) return UI.justSaved.has(l.id) ? `<span class="saved-t">✓ ${esc(LABEL[l.dup.status])} · in Applications</span>` : `<span>Tracking · ${esc(LABEL[l.dup.status])}</span>`;
+  if (l.dup) return UI.justSaved.has(l.id) ? `<span class="saved-t">✓ ${l.dup.status === 'saved' ? 'Saved' : esc(LABEL[l.dup.status])} · in Applications</span>` : `<span>Tracking · ${esc(LABEL[l.dup.status])}</span>`;
   if (ak === 'blocked') return `<span class="neg" title="${esc(((eligOf(l) || {}).blockers || []).join('; '))}">Not eligible</span>`;
   const n = daysFrom(l.deadline);
   if (n !== null && n <= 7) return dlTag(l.deadline);
@@ -169,7 +179,7 @@ const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}
 function analyzeAppsBtn(rows) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   const todo = rows.filter((a) => canAnalyzeApp(a) && !UI.anFailed.has(a.id)).slice(0, 8); if (!todo.length) return '';
-  return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile for a Fit score (blue ring), eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
+  return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile: match, eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
 /* Analyses that could not run need something from you: say which job, why, and the one thing that fixes it. Stays until
    the job is analyzed or closed, instead of a toast that is gone before it is read. */
@@ -187,22 +197,22 @@ function analyzeBar(items) {
   const all = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, ANALYZE_ALL_MAX), todo = all.slice(0, 8); if (!todo.length) return '';
   /* The top 8 by default (about 30 s, under two cents); "All N" for clearing a section in one go. Same progress either way. */
   const cost = (n) => `$${(n * 0.002).toFixed(3)}`, ids = (xs) => esc(xs.map((l) => l.id).join(','));
-  const tip = 'Read the full postings against your Profile for a measured Fit (solid ring). A dashed ring is an estimate from the listing alone.';
+  const tip = 'Read the full postings against your Profile for a measured match (solid ring). A dashed ring is an estimate from the listing alone.';
   return all.length > todo.length
     ? `<span class="lsec-abs"><button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze top 8 of ${all.length}<span class="cost">${cost(8)}</span></button><button class="btn sm ghost lsec-all" type="button" data-analyze-many="${ids(all)}" title="Analyze all ${all.length} in this section, three at a time">All ${all.length}<span class="cost">${cost(all.length)}</span></button></span>`
     : `<button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze ${todo.length}<span class="cost">${cost(todo.length)}</span></button>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 5);
-  return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', priority ' + l.total)}">
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
+  return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', match ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? `<button class="btn sm ghost an-btn busy" type="button" disabled><span class="an-spin" aria-hidden="true"></span>Analyzing</button>` : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and compute the Fit (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? `<button class="btn sm ghost an-btn busy" type="button" disabled><span class="an-spin" aria-hidden="true"></span>Analyzing</button>` : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -217,7 +227,7 @@ function menuFor(ref) {
       { value: 'applied', label: 'Mark as applied today' },
       ...(canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? [{ value: 'analyze', label: 'Analyze the posting', hint: 'about $0.002' }] : []),
       { value: 'peek', label: 'Quick view', sep: true },
-      { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' },
+      { value: 'job', label: 'Open job page', hint: 'match · resume · letter' },
       ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
       { value: 'watch', label: watched(l.company) ? `Edit ${l.company} on the Watchlist…` : `Watch ${l.company}…`, hint: 'tell me when it posts', sep: true },
       { value: 'dismiss', label: 'Not interested', more: true, sep: true, quiet: true }];
@@ -228,7 +238,7 @@ function menuFor(ref) {
   if (a.status === 'saved') { const [nl] = nextStep(a); it.push({ value: 'next', label: nl }, { value: 'applied-app', label: 'Mark as applied today' }); }
   else if (!closed) { it.push({ value: 'stage', label: 'Move to stage', more: true }); it.push({ value: 'followup', label: 'Log a follow-up today', hint: (a.followLog || []).length ? `${a.followLog.length} so far` : '' }); if (a.status === 'applied') it.push({ value: 'fu-email', label: 'Copy follow-up email', hint: 'from your Profile' }); }
   else it.push({ value: 'reopen', label: 'Reopen', hint: 'back to ' + (reached(a, 'applied') ? 'Applied' : 'Saved') });
-  it.push({ value: 'peek', label: 'Quick view', sep: true }, { value: 'job', label: 'Open job page', hint: 'fit · resume · letter' });
+  it.push({ value: 'peek', label: 'Quick view', sep: true }, { value: 'job', label: 'Open job page', hint: 'match · resume · letter' });
   if (url) it.push({ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' });
   it.push({ value: 'edit', label: 'Edit details…', hint: 'dates, notes, contacts', sep: true });
   const fromListing = a.listingId || scored().some((l) => l.dup && l.dup.id === a.id);
@@ -350,14 +360,14 @@ function renderPeek() {
     ps.map((v, i) => [v - fl[i], i]).sort((u, w) => w[0] - u[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } }); return fl; };
   const partsOf = (x) => { const tot = typeof x.priority === 'number' ? x.priority : x.total; /* an analyzed listing's total is its Fit; the breakdown explains the priority */
     const pts = shownPts(x.parts.map((p) => p.pts)), sum = pts.reduce((t, v) => t + v, 0), capped = typeof tot === 'number' && sum - (x.pen || 0) > tot;
-    return `<div class="pk-parts">${x.parts.map((p, i) => { if (!p.max) return ''; const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n">${pts[i]}/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}${capped ? `<div class="fp"><span class="fp-l" title="${x.sponsor === 'no' || x.permit ? 'Listings that will not sponsor have a maximum score (Settings › Scoring)' : 'The total has a maximum for this listing'}">${x.sponsor === 'no' || x.permit ? 'No-sponsor cap' : 'Cap'}</span><span></span><span class="num fp-n neg">max ${tot}</span></div>` : ''}</div>`; };
+    return `<div class="pk-parts">${x.parts.map((p, i) => { if (!p.max) return ''; const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar" style="width:${Math.max(14, p.max / Math.max(...x.parts.map((q) => q.max || 0)) * 100)}%"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n"><b>${pts[i]}</b>/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}${capped ? `<div class="fp"><span class="fp-l" title="${x.sponsor === 'no' || x.permit ? 'Listings that will not sponsor have a maximum score (Settings › Scoring)' : 'The total has a maximum for this listing'}">${x.sponsor === 'no' || x.permit ? 'No-sponsor cap' : 'Cap'}</span><span></span><span class="num fp-n neg">max ${tot}</span></div>` : ''}</div>`; };
   const parts = l ? partsOf(l) : '';
   const an = k.analyzed ? peekAnalysis(key) : null, A = an && an.job && an.job.analysis;
-  const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and a fit score.</p>`
+  const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and your match.</p>`
     : !A ? `<p class="sub">${an && an.loading ? 'Loading…' : 'Analysis not available.'}</p>`
       : `<p>${esc(A.summary || '')}</p><dl class="pk-dl">${(A.audience && (A.audience.degreeLevels || []).length) ? `<dt>Who it is for</dt><dd>${esc(A.audience.degreeLevels.join(', '))}${A.audience.gradText ? ' · ' + esc(A.audience.gradText) : ''}</dd>` : ''}
-        <dt>Sponsorship</dt><dd>${esc({ yes: 'Sponsors', no: 'No sponsorship', not_stated: 'Not stated', unknown: 'Not stated' }[A.sponsorship && A.sponsorship.status] || 'Not stated')}</dd>
-        ${A.timing && (A.timing.term || A.timing.deadline) ? `<dt>Timing</dt><dd>${esc([A.timing.term, A.timing.deadline ? 'apply by ' + fmt(A.timing.deadline) : ''].filter(Boolean).join(' · '))}</dd>` : ''}
+        <dt>Sponsorship</dt><dd>${esc(C.AUTH_TEXT[C.authStatus(A.sponsorship)] || 'Not stated')}</dd>
+        ${A.timing && (A.timing.term || A.timing.deadline) ? `<dt>Timing</dt><dd>${esc([A.timing.term, C.deadlineOf(A).date ? 'apply by ' + fmt(C.deadlineOf(A).date) : ''].filter(Boolean).join(' · '))}</dd>` : ''}
         ${(A.requiredSkills || []).length ? `<dt>Required</dt><dd>${esc(A.requiredSkills.slice(0, 8).join(', '))}</dd>` : ''}</dl>`;
   el.innerHTML = `<div class="pk-head"><div class="pk-t"><h2 id="pkTitle" tabindex="-1">${esc(x.company)}</h2><p>${esc(x.role)}</p></div>
       <button class="btn icon ghost" type="button" data-pkclose aria-label="Close preview" title="Close (Esc)"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>
@@ -365,7 +375,7 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">›</span></a>
     ${a ? pkEdit(a) : ''}
-    <section class="pk-sec"><h3>${l ? (l.kind === 'fit' && typeof l.priority === 'number' ? `Fit ${l.total} <small>listing priority before analysis: ${l.priority}</small>` : `Listing priority ${typeof l.priority === 'number' ? l.priority : l.total}`) : typeof a.score === 'number' ? `Listing priority ${a.score} when saved` : 'Priority'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
+    <section class="pk-sec"><h3>${l ? (l.kind === 'fit' && typeof l.priority === 'number' ? `Match ${l.total} <small>estimated ${l.priority} before analysis</small>` : `Estimated match ${typeof l.priority === 'number' ? l.priority : l.total}`) : typeof a.score === 'number' ? `Estimated match ${a.score} when saved` : 'Match'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;

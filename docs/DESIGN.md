@@ -39,8 +39,15 @@ Applied by its symbol (a stopwatch where other stages show a dot), not by a seco
 color-blindness; there are no free hues left that stay apart from blue, green, amber and slate for every viewer.
 A deadline is marked on its own (amber date), so it never hides the stage.
 
-**Outcomes** have one name each everywhere: Moved forward (green), Rejected (dark slate), No reply (light slate),
-Waiting (hatched). Charts are mostly blue and slate; green appears only for progress.
+**Outcomes** have one name each everywhere: Moved forward (green), Rejected (mid slate, #647C8F), No reply (light slate,
+#A9BAC8), Waiting (hatched). A rejection is information, not an alarm, so it is never the darkest thing on the page.
+Charts are mostly blue and slate; green appears only for progress. A silence is never called a result.
+
+**A goal** in a chart is a dashed line, or a band when it is a range. It is drawn only when it is at most twice the
+tallest week; otherwise it would flatten every bar.
+
+**Sent is read-only.** What an employer has is shown as a page, centered, with no fields and no warnings. The one action is
+*Edit a copy*.
 
 Rules:
 - One filled (default) button per area, in the action color with surface-colored text. Other actions are quiet fills or text links; the rest go into the ⋯ menu and the right-click menu.
@@ -156,8 +163,21 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 
 **Content.**
 
-- **Dashboard**: the goal strip on one row, then Today's queue on the left and Needs attention on the right
-  (1.7 : 1). On small screens the queue comes first.
+- **Dashboard**: progress first, as one line (sent today, this week, open applications), then the work. One outlined mark
+  is one application still to send, one filled mark is one sent, in both the day and the week. One pace is named, the
+  daily goal the user set; never a second, higher number. Below it *Do this next* holds the only filled button, *Then*
+  lists as many jobs as the goal still asks for, and *Coming up* shows three weeks of dates. *Needs attention* exists only
+  when something is due today or overdue. A date is shown in one panel only.
+- **Steps** are a joined, numbered path with a check for what is done. Separate rings are not used for steps: they read
+  as options to choose from.
+- **Back** sits left of the title on every page that has a page before it, says where it leads in its tooltip, and
+  returns to the same scroll position, after a reload too. A link to another site always opens its own tab and ends in ↗.
+- **Messages** that fade say the result and how many things to review, in one line. Anything the user must act on later
+  is written on the page instead.
+- **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing
+  that closes and is not saved, ring next step, dot follow-up.
+- **About the job**: what the reader decides on is on screen (summary, warnings, facts, three duties); evidence and
+  bookkeeping are one step away (Show quotes, folded rows). What a posting leaves out is one line, not a row each.
 - **List group**: a card with a title row (title, gray count, gray qualifier, one action, a fold chevron) and rows
   separated by inset hairlines. New listings and Applications use the same group. On a phone the group's action moves
   under its title.
@@ -173,7 +193,7 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   always shows). A date cell shows the short form ("Jan 31", "3d ago") and the whole date on hover.
 - **Glossary**: every term a new user may not know, in one sheet (? › Glossary, or search "glossary"). Add a term
   there whenever the app introduces one.
-- **Tour**: six stops in the order of a working day; anything else is named, not toured.
+- **Tour**: six stops in the order of a working day; anything else is named, not toured. The stop about one job opens a real one.
 - **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers.
 - **Charts** follow Swift Charts: bars with exact counts on top, three light gridlines, 11 px axis labels, a legend in
   the same order as the stack, and a "How to read this chart" fold. A goal is a dashed line only when it is within
@@ -183,6 +203,19 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 spirit of SF Symbols. SF Symbols themselves are licensed only for apps on Apple platforms, so the web app never
 uses or traces them. One meaning has one symbol everywhere, always beside a word.
 
+## The four questions
+
+An international student decides on a posting in this order, so the job page answers in this order, across the foot of
+the verdict: **Right degree? · Right year? · Can I work it? · Could I stay?** It is the one element that belongs only to
+this app; everything around it stays plain.
+
+- Each answer is the worst of the checks behind it (`gates()` in `job-panels.js`): Yes, No, At risk, Check, Not stated.
+- An answer is a word with a symbol, never color alone. Amber and red appear only for At risk, Check and No.
+- "Not stated" is set in regular weight and muted. Silence is never drawn as good news.
+- Divided by 1 px lines, two by two on a phone. No boxes, no percentages, no fifth question.
+
+A solid ring is a measured Fit and a dashed ring an estimate; New listings says so once, beside the View menu.
+
 ## Numbers: pay
 
 - One unit everywhere: **per hour**, converted at 2,080 hours a year (40 h × 52 w). Monthly ×12, bi-weekly ×26, semi-monthly ×24, weekly ×52, daily ÷8. The posting's own words stay one hover away (title), and the Expected salary card prints them as "As written".
@@ -191,6 +224,56 @@ uses or traces them. One meaning has one symbol everywhere, always beside a word
 - Charts are HTML positioned by percent, not a scaled SVG, so labels stay at the caption size at any width. Every chart has a sentence that says what it shows.
 - The user's floor (Settings › Goals) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
 
+## One thing to do
+
+The Dashboard answers "what do I do now?" before anything else.
+
+- **Do this next** is the first job of the queue, with the reason it is first in one sentence and the page's one filled
+  button. It wears the icon's folder: a tab, and the job on the paper inside. No other card uses that shape.
+- The reason always restates the real sort rule (deadline, then score, then longest waiting), never a compliment.
+- A job the tidy-up would close is never recommended.
+- Housekeeping is one closed line, *To tidy up*. Bulk actions share one menu, *Do several at once*.
+- Until the first application is sent, *Get started* shows five steps and explains only the next one. A step ticks itself
+  from the data.
+
+## An answer to every press
+
+Within 0.4 seconds, something a person can see changes. `npm run test:feedback` presses every kind of button on 23 pages
+and fails on a silent one, or on a disabled button that does not say why.
+
+| How long it takes | What shows |
+|---|---|
+| At once | the row, switch or page itself changes; a message in the corner says what happened, with Undo when it can be undone |
+| Over 0.2 s | a spinner in the button that was pressed |
+| Over 0.3 s | a thin bar along the top of the window |
+| Claude at work | a card with the current step, the seconds so far and the usual time |
+| It failed | an amber mark, what went wrong and what to do; it stays longer than a success |
+
+Motion only shows what changed (a message arriving, a sheet opening, a bar filling), 0.1 to 0.35 s, and none of it plays
+under Reduce Motion.
+
+## Color on a job page
+
+Four meanings, and nothing else gets a color:
+
+| Color | Means |
+|---|---|
+| Blue | yours: points earned, skills shown in your work (lighter: only listed or inferred) |
+| Green | met: a requirement you meet, a keyword you have |
+| Amber | needs an answer from you |
+| Red | rules you out |
+
+Missing is an empty outline or plain gray, never a color. Tags have no outline, solid or dashed. A symbol is used only
+beside a word that says the same thing.
+
+## Fewer words
+
+- One sentence under a title, at most. A setting gets a hint only when its label cannot say it.
+- Options most people never change sit behind one closed line (`more()` in `web/app/base.js`), which stays open while
+  you work in it.
+- The page keeps 1,240 px at most, so a row's button stays near its name on a large display.
+- The sidebar has three groups: an overview, the jobs, and you. Settings has three: every day, advanced, data.
+
 ## Settings layout
 
 Grouped by the question the user has: where listings come from (Listings feed), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
@@ -198,6 +281,11 @@ Grouped by the question the user has: where listings come from (Listings feed), 
 ## Writing
 
 - Say what a number is and what it covers, in the caption, once.
+- One name per thing, on every page. Status: To apply, Applied, Assessment, Interview, Offer ("In progress" is the last
+  four together, "Open" adds To apply). Score: Match, or Estimated match before analysis; "resume check" is about the page,
+  never about the person. Outcomes carry their cut-off in the name: "No reply, 30+ days", "Waiting, under 30 days".
+- Role names, visa records and Profile links are written for someone who has never seen the app: no SWE, DS or BIE, and
+  the technical term (H-1B, LCA, CPT) comes second, in the tooltip or the glossary.
 - Unknown is "not stated" or "—", never 0 and never a guess.
 - Buttons are verbs ("Analyze", "Save", "Mark applied"); links that leave the app end in ↗, links inside it in ›.
 - No emoji, no exclamation marks, no "AI-powered".

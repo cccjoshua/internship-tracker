@@ -236,3 +236,43 @@ test('#course-names and header: course codes and a repeated header link are flag
   const t = 'Developed 3 BPM workflow forms for external B2B clients in a 7-person team using C#';
   const s = C.metricSpan(t); assert.equal(t.slice(s[0], s[1]), '3 BPM workflow forms');
 });
+
+test('#writing-standard: signs of work with other people, and finished work in the present tense', () => {
+  for (const t of ['Built 3 forms in a 7-person team', 'Joined code reviews', 'Presented at the university AI exhibition', 'Wrote API documentation for handoff']) assert.match(t, C.WITH_PEOPLE);
+  for (const t of ['Built a dashboard in Python', 'Merged county data in pandas']) assert.doesNotMatch(t, C.WITH_PEOPLE);
+  assert.match('Build a dashboard', C.PRESENT_OPENER); assert.doesNotMatch('Built a dashboard', C.PRESENT_OPENER);
+});
+
+test('a ceiling on experience is not read as a minimum', () => {
+  assert.equal(C.yearsMin({ yearsExperience: 2, evidence: 'Less than two years of full-time, relevant work experience' }), null);
+  assert.equal(C.yearsMin({ yearsExperience: 1, evidence: 'no more than 1 year of experience' }), null);
+  assert.equal(C.yearsMin({ yearsExperience: 8, evidence: '8+ years of professional experience' }), 8);
+  assert.equal(C.yearsMin({ yearsExperience: 2, evidence: 'At least 2 years; travel up to 10%' }), 2);
+  assert.equal(C.yearsMin({ yearsExperience: 0, evidence: '' }), null);
+});
+test('a deadline after the job starts is shown but never scheduled', () => {
+  const D = (timing) => C.deadlineOf({ timing });
+  assert.deepEqual(D({ deadline: '2027-12-02', start: '2027-05-24' }), { date: '', stated: '2027-12-02', doubt: true });
+  assert.equal(D({ deadline: '2027-12-02', term: 'Summer 2027' }).doubt, false, 'the year alone does not prove it');
+  assert.equal(D({ deadline: '2028-01-10', term: 'Summer 2027' }).doubt, true);
+  assert.equal(D({ deadline: '2026-09-25', start: '2027-06' }).date, '2026-09-25');
+  assert.equal(D({ deadline: '2027-02-19', start: 'Spring/Summer 2027' }).date, '2027-02-19');
+  assert.equal(D({}).date, '');
+});
+test('the Claude API suggests LLM APIs, and AWS suggests cloud platforms, both as inferred', () => {
+  const S = C.skillSet({ skills: [{ id: 'a', label: 'AI', value: 'Claude API, AWS (EMR)' }] }, C.DEFAULTS);
+  for (const k of ['LLM APIs', 'APIs', 'Cloud platforms']) assert.equal(C.hasSkill(k, S), 'implied', k);
+  assert.ok(!C.hasSkill('Agent frameworks', S), 'a framework is not suggested by an API');
+});
+
+test('"2 large language models (LLMs)" is the same count as "2 LLMs"', () => {
+  const src = 'Ran a 2,080-run evaluation of 5 agent harnesses on 2 LLMs with a teammate for $10.17. memory notes 0 on the default model';
+  assert.deepEqual(C.numberMeaning('Ran a 2,080-run evaluation of 5 agent harnesses on 2 large language models (LLMs) for $10.17', src), []);
+  assert.ok(C.numberMeaning('Compared 3 large language models (LLMs)', src).length, 'a different count is still flagged');
+});
+test('key requirements: a course on the page is on the page', () => {
+  const m = { sections: [{ kind: 'entries', key: 'education', entries: [{ title: 'Tamkang University', lines: ['Relevant Coursework: Data Structures; Algorithms'], bullets: [] }] },
+    { kind: 'skills', lines: [{ label: 'AI', value: 'Claude API' }] }] };
+  const R = C.requirementMap(m, { analysis: { requiredSkills: ['Data structures', 'APIs', 'Rust'], preferredSkills: [], keywords: [] }, skills: null });
+  assert.deepEqual(R.rows.map((r) => r.status), ['course', 'listed', 'gap']);
+});

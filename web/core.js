@@ -47,10 +47,11 @@
     staleDays: 45,
     savedStaleDays: 7,
     maxPostAge: 30,           // saved jobs not sent close once their posting is older than this (0 = never)
-    autoCloseOld: true,       // ... once a day, with Undo; off: the Dashboard asks first
+    autoCloseOld: false,      // on: close them once a day, with Undo; off: the Dashboard asks first
     savedLimit: 15,
     dailyGoal: 3,
     weeklyGoal: 10,
+    weeklyMax: 0, // top of a weekly range (25–30); 0 = one number
     hideNoSponsor: false,
     autoAnalyze: false,       // spends API money: only when you turn it on
     autoAnalyzePerDay: 5,
@@ -66,28 +67,41 @@
   const isBI = T(/business intelligence|\bBI\b/i);
   const isDE = T(/data engineer|analytics engineer|data platform|\betl\b|data infrastructure/i);
   const isQuant = T(/\bquant(itative)?\b/i);
-  const isNonTech = T(/product manag|program manag|project manag|product owner|\bdesign(er)?\b|marketing/i);
+  const isNonTech = T(/product manag|program manag|project manag|product owner|\bdesign(er)?\b|\bUX\b/i);
+  const isDataAnalyst = T(/\bdata (?:science )?analy(?:st|tics)/i);
+  const isSoftwareJob = T(/software (?:engineer|develop)|application develop/i);
+  const isHandsOnHW = T(/hardware|firmware|embedded|fpga|asic|silicon|electronic|high[- ]voltage/i);
+  const isMarketing = T(/marketing/i);
+  const isPlainData = (s) => /\bdata\b/i.test(s) && !/data cent|data entry/i.test(s);
   const isHW = T(/hardware|electrical|electronic|mechanical|manufactur|sensor|firmware|asic|fpga|silicon|analog|\bRF\b/i);
   const isSoftData = T(/software|data|machine learning|\bML\b/i);
   const isFin = T(/financ|accounting|audit|\btax\b|investment|equity research|credit/i);
   const isDataWord = T(/data|analytics/i);
   const isDA = T(/analyst|analytics|insights/i);
-  const isDS = T(/data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
-  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer/i);
+  const isDS = T(/data scien|decision scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM/i);
+  const isOther = T(/data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|\bsales\b|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer/i);
   const isSWE = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer/i);
 
+  /* "Engineering Intern - Storage Product Analysis": only the word "engineer" points to software, and the feed does not say
+     so either. Half the role points until the posting is read. Mirrors fetcher.vague_role. */
+  const isNamedSoftware = T(/software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|\bUI\b|infrastructure|automation|\bdata\b/i);
+  const vagueRole = (l) => l.source === 'simplify' && l.category !== 'Software' && !isNamedSoftware(l.role || '') && inferTrack(l.role, l.category || '') === 'SWE';
   function inferTrack(title, category) {
     const t = title || '';
     if (isBI(t)) return 'BIE';
     if (isDE(t)) return 'DE';
     if (isQuant(t) || category === 'Quant') return 'Quant';
+    if (isDataAnalyst(t)) return 'DA';
     if (isNonTech(t)) return 'Other';
+    if (isMarketing(t) && !/software (?:engineer|develop)/i.test(t)) return 'Other';
     if (isHW(t) && !isSoftData(t)) return 'Other';
     if (isFin(t) && !isDataWord(t)) return 'Other';
     if (isDA(t)) return 'DA';
     if (isDS(t)) return 'DS';
+    if (isSoftwareJob(t) && !isHandsOnHW(t)) return 'SWE';
     if (isOther(t)) return 'Other';
     if (isSWE(t)) return 'SWE';
+    if (isPlainData(t)) return 'DA';
     return 'Other';
   }
 
@@ -159,7 +173,7 @@
     const s = settingsOf(settings);
     const track = trackOf(l);
     let fit = track === 'Quant' ? 0.4 : track === 'Other' ? 0.1 : (s.targets.indexOf(track) >= 0 ? 1.0 : 0.4);
-    if (SENIOR.test(l.role || '')) fit *= 0.5;
+    if (SENIOR.test(l.role || '') || vagueRole(l)) fit *= 0.5;
 
     const found = Array.isArray(l.skillsFound) ? l.skillsFound : [];
     const mine = new Set(s.mySkills);
@@ -220,6 +234,8 @@
     if (c.friendly) flags.push('CPT/OPT friendly');
     if (c.noSponsor) flags.push(c.hard ? (l.optExcluded ? 'CPT/OPT not accepted' : 'No sponsorship') : 'No future sponsorship');
     if (c.permit) flags.push(`Needs a ${c.abroad.join(' / ')} work permit`);
+    if (Array.isArray(l.months) && l.months[0] > 4) flags.push(`${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months long`); // runs into the fall semester
+    if (vagueRole(l)) flags.push('Field not clear from the title');
     if (l.source === 'simplify' && !l.textRead) flags.push('Text not read');
     return {
       total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor || c.permit ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track, abroad: c.abroad, permit: c.permit,
@@ -241,7 +257,7 @@
      without (terminal, tests, under 10 listings), the absolute topScore / minScore. */
   function action(scored, settings, cut) {
     const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
-    if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
+    if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Weaker match'];
     /* A job abroad that needs a work permit you do not have is never "Apply now", even when relative mode's top-15% cut
        sits below its capped score. */
     if (scored.permit) return ['low', 'Needs a work permit'];
@@ -343,13 +359,16 @@
           "blocked" and caps the total, so no other strength can hide it.
        3. A synonym is a match; a related skill is partial credit, labelled "inferred", never chained. */
   const FIT_KEYS = ['skills', 'education', 'experience', 'role', 'location', 'auth'];
-  const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role fit', location: 'Location', auth: 'Work authorization' };
+  const ROLE_NAME = { SWE: 'Software Engineering', DE: 'Data Engineering', DA: 'Data Analysis', DS: 'Data Science', BIE: 'Business Intelligence' };
+  const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role', location: 'Location', auth: 'Work authorization' };
   /* Skills decide most of the Fit. Education and role are near-constant for listings that already passed the feed's
      degree and track filters (almost always 100%), so at 15 + 15 they handed a 1-of-4 skills match a passing score. */
   const FIT_WEIGHTS = { skills: 45, education: 10, experience: 10, role: 10, location: 10, auth: 15 };
   const MIN_COVERAGE = 0.6, BLOCKED_CAP = 35, IMPLIED_CREDIT = 0.5, SKILL_PRIOR = 0.5, SKILL_PRIOR_W = 2;
   /* An eligible job with a sponsorship risk (an internship that will not sponsor later) stays below the 75 "strong fit" band. */
   const RISK_CAP = 70;
+  /* Missing most of the required skills is a weak fit whatever the degree, place and visa say. */
+  const GAP_CAP = 50, GAP_SHARE = 0.4, GAP_MIN_REQ = 3;
   const ALIAS = {
     'database systems': 'databases', 'relational databases': 'databases', 'database': 'databases', 'dbms': 'databases',
     js: 'javascript', 'node': 'node.js', nodejs: 'node.js', ts: 'typescript', py: 'python', postgres: 'postgresql', ml: 'machine learning',
@@ -358,7 +377,7 @@
     mssql: 'sql server', 'ab testing': 'a/b testing', 'a/b tests': 'a/b testing', 'data viz': 'data visualization', 'visualization': 'data visualization',
     'natural language processing': 'nlp', 'large language models': 'llms', llm: 'llms', 'prompting': 'prompt engineering', 'cplusplus': 'c++',
     'version control': 'git', 'object oriented programming': 'oop', 'object-oriented': 'oop', 'object oriented': 'oop', 'convolutional neural network': 'cnn', 'convolutional neural networks': 'cnn', cnns: 'cnn', 'object-oriented programming': 'oop', 'object-oriented design': 'oop',
-    'rest': 'rest apis', 'restful apis': 'rest apis', 'rest api': 'rest apis', 'etl/elt': 'etl', 'elt': 'etl', 'ms excel': 'excel', 'microsoft excel': 'excel',
+    'rest': 'rest apis', 'restful apis': 'rest apis', 'rest api': 'rest apis', 'api': 'apis', 'llm api': 'llm apis', 'etl/elt': 'etl', 'elt': 'etl', 'ms excel': 'excel', 'microsoft excel': 'excel',
     'golang': 'go', 'html5': 'html', 'css3': 'css', 'reactjs': 'react', 'react.js': 'react', 'powerbi': 'power bi', 'statistical analysis': 'statistics',
   };
   /* A combined claim is a direct claim of each part. */
@@ -369,7 +388,7 @@
     /* A class-based language used for real work shows object-oriented programming; a test framework shows unit testing. */
     java: ['oop'], 'c++': ['oop'], 'c#': ['oop'], swift: ['oop'], pytest: ['unit testing', 'software testing', 'test automation'], 'integration testing': ['software testing'], 'scikit-learn': ['machine learning'], pytorch: ['deep learning'],
     tensorflow: ['deep learning'], 'deep learning': ['machine learning'], textcnn: ['deep learning'], 'doc2vec': ['nlp'],
-    tableau: ['data visualization'], plotly: ['data visualization'], matplotlib: ['data visualization'], 'claude api': ['llms'], 'openai api': ['llms'], 'llm agent evaluation and benchmarking': ['llms'] };
+    tableau: ['data visualization'], plotly: ['data visualization'], matplotlib: ['data visualization'], 'claude api': ['llms', 'llm apis', 'llm api', 'apis', 'api integration'], 'openai api': ['llms', 'llm apis', 'llm api', 'apis', 'api integration'], aws: ['cloud platforms', 'cloud'], azure: ['cloud platforms', 'cloud'], gcp: ['cloud platforms', 'cloud'], 'llm agent evaluation and benchmarking': ['llms'] };
   function nk(s) {
     let k = String(s || '').toLowerCase().replace(/[“”"']/g, '').replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '');
     return ALIAS[k] || k;
@@ -393,13 +412,16 @@
   /* set: direct claims; implied: skill -> the direct claim that suggests it; no: do-not-claim. */
   function skillSet(profile, settings) {
     profile = profile || {};
-    const raw = [...((settings || {}).mySkills || [])];
+    /* One list of skills: your Profile. The skills ticked at setup count only until the Profile has any of its own, so a
+       tick you forgot about can never show as "in your Profile" (a MATLAB tick once did). */
+    const raw = [];
     for (const s of profile.skills || []) raw.push(...splitTerms(s.value));
     for (const sec of ['experience', 'projects', 'leadership', 'education']) for (const e of profile[sec] || []) if (!e.hidden) raw.push(...splitTerms(e.tech));
     /* Courses you took ("Probabilistic Algorithms and Data Structures", "Machine Learning") are knowledge you can claim,
        shown as "from coursework": weaker evidence than a job or project, stronger than a bare skills line. */
     const course = new Set();
     for (const e of profile.education || []) if (!e.hidden) for (const c of splitTerms(e.coursework)) { const k = nk(c.replace(/^(intro(duction)? to|fundamentals of|advanced|applied|graduate)\s+/i, '')); if (k) { raw.push(k); course.add(k); } }
+    if (!raw.length) raw.push(...((settings || {}).mySkills || []));
     const no = new Set((profile.notYet || []).flatMap(splitTerms).map(nk));
     const set = new Set(), implied = new Map();
     const add = (k) => { if (!k || no.has(k) || set.has(k)) return; set.add(k); for (const x of EXPANDS[k] || []) add(x); };
@@ -421,7 +443,7 @@
     return { set, implied, no, depth };
   }
   const DEPTH_CREDIT = { work: 1, project: 0.9, course: 0.8, listed: 0.7 };
-  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed only' };
+  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed, no example yet' };
   /* Evidence level of a skill you have: 'work' | 'project' | 'listed' | 'implied' | null. */
   function skillDepth(term, S) {
     const h = credited(term, S);
@@ -470,11 +492,16 @@
   const claimable = (term, S) => { const h = hasSkill(term, S); return h === 'direct' || h === 'implied'; };
   const ym = (s) => { const m = /^(\d{4})-(\d{2})/.exec(s || ''); return m ? +m[1] * 12 + (+m[2] - 1) : null; };
   const ymText = (s) => { const v = ym(s); return v === null ? '' : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][v % 12] + ' ' + Math.floor(v / 12); };
-  const NOW_FUTURE = /authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship/i;
+  const NOW_FUTURE = /(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|sponsor|consider)\w*[^.;]{0,60}\b(visa|immigration)\b|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|consider)\w*[^.;]{0,30}\b(work|employment|h-?1b)\s+(\w+\s+)?sponsorship|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(sponsor|offer sponsorship|provide sponsorship)\b|(not|never)\s+be\s+sponsored\b|without\s+(\w+\s+){0,6}sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|not\s+(be\s+)?eligible\s+for\s+(\w+\s+){0,4}sponsorship|\bno\s+(visa\s+|immigration\s+)?sponsorship|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\b[^.;]{0,40}\b(visa|immigration|employer|employment|future)\b[^.;]{0,20}sponsorship|(not|never)\s+require,?\s+(now\s+or\s+in\s+the\s+future,?\s+)?sponsorship|(requir\w+|need\w*)\s+(\w+\s+){0,3}sponsorship[^.;]{0,50}\b(not|cannot|unable|ineligible)\b|\b(permanent|unrestricted)\s+(u\.?s\.?\s+)?(work\s+)?authori[sz]ation|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future/i; // the same pattern as fetcher.NO_SPONSOR
   /* "Candidates on CPT or OPT are not eligible", "This role does not accept OPT candidates". Mirrors fetcher.OPT_EXCLUDED. */
   const OPT_EXCLUDED = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b/i;
   /* "CPT and OPT students are welcome", "F-1 students on CPT are eligible": checked sentence by sentence, never a negated one. */
   const OPT_WELCOME = /\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(welcome|eligible|encouraged|accept(ed)?|consider(ed)?)\b/i;
+  /* Export control (ITAR / EAR). When the job itself depends on access to controlled information without a license, a student
+     visa may not be enough: a risk to ask about, never a verdict. "A license may be needed for some countries" is only a notice. */
+  const EXPORT = /\bITAR\b|\bEAR\b|export[- ]?control|export licen[sc]/i;
+  const EXPORT_HARD = /contingent|without (?:any |additional |an )?export|(?:requires?|must have|needs?) (?:\w+ ){0,3}access|must be (?:legally )?(?:authorized|able|eligible)|may (?:exclude|block)/i;
+  const exportRisk = (a) => ((a || {}).redFlags || []).find((x) => EXPORT.test(String(x)) && EXPORT_HARD.test(String(x))) || '';
   const optWelcome = (t) => String(t || '').split(/(?<=[.!?;])\s+/).some((x) => OPT_WELCOME.test(x) && !OPT_EXCLUDED.test(x) && !/\b(not|no|never|ineligible|unable|cannot)\b/i.test(x));
   /* Wording that really is about sponsorship ("will not sponsor", "now and in the future", H-1B), as opposed to the
      plain "open to candidates legally authorized to work in the United States", which an F-1 student on CPT/OPT meets. */
@@ -490,6 +517,8 @@
     if (raw === 'not_stated' && AUTH_ONLY.test(evd) && !SPONSOR_WORDS.test(evd)) return 'auth_required';
     return raw;
   }
+  const AUTH_TEXT = { sponsors: 'Sponsors visas', cpt_opt_ok: 'CPT / OPT welcome', auth_required: 'U.S. work authorization (CPT/OPT counts)', not_stated: 'Not stated',
+    no_sponsorship: 'No future sponsorship', citizens_only: 'U.S. citizens only', clearance_required: 'Security clearance required' };
   /* Red flags the model wrote from the same misreading ("likely excludes F-1 students") are dropped with it. */
   const AUTH_FLAG = /authori[sz]|sponsor|visa|f-?1|international|cpt|opt\b|citizen/i;
   function redFlagsFor(a) {
@@ -507,13 +536,17 @@
     ['Hong Kong', /hong kong/i], ['India', /\bindia\b|bangalore|bengaluru|hyderabad|pune|chennai|mumbai/i], ['Singapore', /singapore/i], ['South Korea', /\bkorea\b|seoul/i], ['Israel', /israel|tel aviv|haifa/i],
     ['Mexico', /\bmexico\b|guadalajara|monterrey/i], ['Brazil', /brazil|s[aã]o paulo/i], ['Australia', /australia|sydney|melbourne/i]];
   const US_STATE = /,\s*(A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY])\b/; // case-sensitive: "Paris, TX"
+  /* "San Francisco" with no state is still the United States. Only names that are not also a well-known city abroad. */
+  const US_CITY = /\b(san francisco|bay area|silicon valley|new york( city)?|nyc|brooklyn|seattle|bellevue|redmond|kirkland|austin|dallas|houston|chicago|boston|los angeles|san jose|santa clara|sunnyvale|mountain view|palo alto|menlo park|cupertino|san diego|irvine|denver|boulder|atlanta|pittsburgh|philadelphia|miami|minneapolis|detroit|phoenix|raleigh|charlotte|nashville|salt lake city|washington,? d\.?c\.?|arlington)\b/i;
+  const US_NAME = /\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)\b/i;
+  const EUROPE = ['United Kingdom', 'Ireland', 'Germany', 'France', 'Netherlands', 'Switzerland', 'Spain', 'Poland', 'Sweden', 'Denmark', 'Italy'];
   const US_WORDS = /united states|\bu\.?s\.?a?\b|new mexico|remote\b(?!.*\b(uk|canada|india|europe|emea|apac)\b)/i;
   function countryOf(place) {
     const x = String(place || '');
     if (/,\s*(ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\b/.test(x)) return 'Canada';
     if (US_STATE.test(x) || /new mexico/i.test(x)) return 'United States';
     for (const [c, re] of COUNTRIES) if (re.test(x)) return c;
-    return US_WORDS.test(x) ? 'United States' : null;
+    return US_WORDS.test(x) || US_CITY.test(x) || US_NAME.test(x) ? 'United States' : null;
   }
   /* All of a job's places are outside the U.S. (and each names its country): the countries, else null. */
   function foreignOnly(places) {
@@ -522,7 +555,7 @@
     return [...new Set(cs)];
   }
   const workCountriesOf = (pref) => (Array.isArray(pref.workCountries) ? pref.workCountries : String(pref.workCountries || '').split(/[,;]/)).map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const elig = (key, label, status, detail, evidence) => ({ key, label, status, detail: detail || '', evidence: evidence || '' });
+  const elig = (key, label, status, detail, evidence, word) => ({ key, label, status, detail: detail || '', evidence: evidence || '', word: word || '' }); // word: what the page shows instead of the status's own word
   const known = (x) => x !== null && x !== undefined;
 
   /* profile: Profile page data; a: job analysis; ctx: { settings, role, track, h1b, h1bYear, locations } */
@@ -565,7 +598,7 @@
     const thin = denom > 0 && denom <= 3;
     const flagged = [...req, ...opt].filter((x) => S.no.has(nk(x)));
     notes.skills = !denom ? 'The posting lists no concrete skills' : !haveSkills ? 'Your Profile lists no skills yet'
-      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} inferred` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed only (not shown in a job or project)` : ''; })()}${thin ? ' · few skills listed, so this counts for less' : ''}`;
+      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} likely, to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed, with no example yet` : ''; })()}${thin ? ' · few skills listed, so this counts for less' : ''}`;
     // education and graduation window
     const au = a.audience || {}, levels = au.degreeLevels || [];
     const pursuing = pref.degreePursuing || '', held = Array.isArray(pref.degreesHeld) ? pref.degreesHeld : [];
@@ -600,7 +633,7 @@
       eligibility.push(elig('enrollment', 'Enrollment', est, det, au.evidence));
     }
     // experience level
-    const needY = typeof au.yearsExperience === 'number' ? au.yearsExperience : null;
+    const needY = yearsMin(au);
     const haveY = ['', null, undefined].includes(pref.yearsExperience) ? null : num(pref.yearsExperience, null);
     if (needY === null || needY <= 0) { v.experience = null; notes.experience = 'No minimum experience stated'; }
     else if (haveY === null) { v.experience = null; notes.experience = `Asks for ${needY}+ years; add yours in Profile`; }
@@ -608,7 +641,7 @@
     // role: is this one of your target tracks
     const track = ctx.track || inferTrack(ctx.role || '');
     v.role = track === 'Other' ? 0.3 : track === 'Quant' ? 0.5 : s.targets.indexOf(track) >= 0 ? 1 : 0.5;
-    notes.role = `${track}${s.targets.indexOf(track) >= 0 ? ' is a target track' : ' is not one of your target tracks'}`;
+    notes.role = `${ROLE_NAME[track] || track}${s.targets.indexOf(track) >= 0 ? ' is a role you want' : ' is not one of the roles you want'}`;
     // location
     const L = a.location || {}, mode = L.workMode || 'unknown';
     const places = s.places.map((p) => String(p).toLowerCase()), locs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map((x) => String(x).toLowerCase());
@@ -616,10 +649,12 @@
     if (!locs.length && mode === 'unknown') { v.location = null; notes.location = 'Location not stated'; }
     else {
       const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
-      const usLike = locs.some((x) => /,\s*[a-z]{2}\b|united states|\busa?\b/.test(x)) || (mode === 'remote' && !locs.length);
-      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || locs.some((x) => x.indexOf(r) >= 0));
-      v.location = preferred ? 1 : inRegion ? 0.7 : regions.length ? 0.3 : null;
-      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : regions.length ? 'outside your regions' : 'add your regions in Profile');
+      const cs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map(countryOf);
+      const usLike = cs.indexOf('United States') >= 0 || (mode === 'remote' && !locs.length);
+      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || (r === 'europe' && cs.some((c) => EUROPE.indexOf(c) >= 0)) || locs.some((x) => x.indexOf(r) >= 0) || cs.some((c) => c && c.toLowerCase() === r));
+      const unsure = !preferred && !inRegion && cs.some((c) => !c); // the place names no country we know: unknown, not "outside"
+      v.location = preferred ? 1 : inRegion ? 0.7 : unsure || !regions.length ? null : 0.3;
+      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : unsure ? 'country not stated' : regions.length ? 'outside your regions' : 'add your regions in Profile');
     }
     // work authorization: separate questions, answered only from your Profile (never from name, school or nationality)
     const needs = pref.needsSponsorship === true ? true : pref.needsSponsorship === false ? false : null;
@@ -638,7 +673,7 @@
       const what = st === 'citizens_only' ? 'U.S. citizenship required' : 'Security clearance required';
       const stc = usCitizen === false ? 'fails' : (usCitizen === true && st === 'citizens_only') ? 'meets' : 'unknown';
       eligibility.push(elig('citizenship', st === 'citizens_only' ? 'Citizenship' : 'Security clearance', stc, usCitizen === null ? `${what}; your Profile does not say` : what, ev));
-    } else eligibility.push(elig('citizenship', 'Citizenship / clearance', 'na', 'Not required by the posting'));
+    } else eligibility.push(elig('citizenship', 'Citizenship / clearance', 'na', 'The posting names no requirement', '', 'Not stated'));
     /* Working this role. An F-1 student on CPT (internship) or OPT is legally authorized to work in the U.S. and needs no
        employer sponsorship for it, so "must be authorized to work in the U.S." is met; only wording that turns away
        CPT/OPT candidates, or citizenship/clearance, blocks the role itself. */
@@ -646,6 +681,7 @@
     const cpt = intern ? 'CPT' : 'OPT';
     if (optOut) eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : usesOpt === false ? 'meets' : 'unknown', 'The posting does not accept CPT/OPT candidates', ev));
     else if (usesOpt === false) eligibility.push(elig('cptopt', wl, 'na', 'You do not need CPT/OPT'));
+    else if (usCitizen !== true && needs !== false && exportRisk(a)) eligibility.push(elig('cptopt', wl, 'risk', 'Export-controlled work (ITAR/EAR). Employers often limit it to U.S. citizens and permanent residents. Ask the recruiter before you spend time on it', exportRisk(a)));
     else if (st === 'cpt_opt_ok' || optWelcome(said)) eligibility.push(elig('cptopt', wl, 'meets', 'CPT / OPT welcome', ev));
     else if (st === 'citizens_only' || st === 'clearance_required') eligibility.push(elig('cptopt', wl, usesOpt === true ? 'fails' : 'unknown', 'CPT/OPT does not meet a citizenship or clearance requirement', ev));
     else if (usesOpt !== true) eligibility.push(elig('cptopt', wl, 'unknown', 'Not stated in the posting'));
@@ -656,19 +692,21 @@
     /* After graduation. For an internship this is about a return offer, not about doing the internship, so it is a risk,
        never a blocker. For a full-time role that needs sponsorship it still blocks. */
     const sl = intern ? 'Sponsorship after graduation (return offer)' : 'Future sponsorship (H-1B)';
-    if (needs === false) eligibility.push(elig('sponsorship', sl, st === 'no_sponsorship' ? 'meets' : 'na', st === 'no_sponsorship' ? 'Says no sponsorship; you do not need it' : 'You do not need sponsorship'));
+    if (needs === false) eligibility.push(elig('sponsorship', sl, st === 'no_sponsorship' ? 'meets' : 'na', st === 'no_sponsorship' ? 'Says no sponsorship; you do not need it' : 'You do not need sponsorship', '', st === 'no_sponsorship' ? '' : 'Not needed'));
     else if (st === 'sponsors') eligibility.push(elig('sponsorship', sl, 'meets', 'Says it sponsors visas', ev));
     else if (st === 'no_sponsorship') eligibility.push(intern
       ? elig('sponsorship', sl, needs === true ? 'risk' : 'unknown', `Says it will not sponsor now or in the future. A return offer would rely on ${later}, with no H-1B from this employer`, ev)
       : elig('sponsorship', sl, needs === true ? 'fails' : 'unknown', 'Requires work authorization without sponsorship, now and in the future', ev));
-    else eligibility.push(elig('sponsorship', sl, intern ? 'na' : 'unknown', (intern ? 'Not stated · matters only for a return offer' : 'Not stated') + ref));
+    else eligibility.push(elig('sponsorship', sl, intern ? 'na' : 'unknown', (intern ? 'The posting is silent. Ask before you count on a return offer' : 'The posting is silent') + ref, '', intern ? 'Not stated' : ''));
     const authFails = eligibility.some((e) => ['citizenship', 'cptopt', 'sponsorship'].includes(e.key) && e.status === 'fails');
     const authRisk = eligibility.some((e) => ['cptopt', 'sponsorship'].includes(e.key) && e.status === 'risk');
     /* Silence ("not stated") stays unscored: no gap and no bonus. Only what the posting says moves the score. */
-    v.auth = authFails ? 0 : needs === false && !optOut ? 1 : st === 'sponsors' ? 1 : st === 'cpt_opt_ok' ? 0.95
+    const exportAsk = usCitizen !== true && needs !== false && !optOut && !!exportRisk(a);
+    v.auth = authFails ? 0 : exportAsk ? 0.35 : needs === false && !optOut ? 1 : st === 'sponsors' ? 1 : st === 'cpt_opt_ok' ? 0.95
       : authRisk ? (intern ? 0.35 : 0.2) : st === 'auth_required' && usesOpt === true ? 0.85 : null;
     notes.auth = ({ sponsors: 'Sponsors visas', cpt_opt_ok: 'CPT / OPT welcome', no_sponsorship: 'No future sponsorship', citizens_only: 'Citizens only', clearance_required: 'Clearance required', auth_required: 'U.S. work authorization (CPT/OPT counts)' })[st] || 'Not stated';
     if (optOut) notes.auth += ' · CPT/OPT not accepted';
+    else if (exportAsk) notes.auth = 'Export-controlled work: ask first';
     else if (st === 'no_sponsorship' && intern && usesOpt === true) notes.auth += ' · internship OK on CPT, return-offer risk';
     if ((st === 'not_stated' || st === 'auth_required') && ctx.h1b) notes.auth += ` · ${Number(ctx.h1b).toLocaleString('en-US')} H-1B approvals on record (reference)`;
     /* Outside the U.S.: CPT and OPT authorize U.S. work only, so the U.S. questions above do not apply. What matters is a
@@ -697,7 +735,9 @@
     const rawTotal = total;
     if (blockers.length && total !== null) total = Math.min(total, BLOCKED_CAP);
     else if (risks.length && total !== null) total = Math.min(total, RISK_CAP);
-    return { total, rawTotal, coverage: Math.round(coverage * 100) / 100, verdict, parts, track, blockers, open: open.map((e) => e.label), risks: risks.map((e) => e.label), authStatus: st, internship: intern, eligibility, flagged,
+    const skillGap = haveSkills && req.length >= GAP_MIN_REQ && reqHit.length / req.length < GAP_SHARE;
+    if (skillGap && total !== null) total = Math.min(total, GAP_CAP);
+    return { total, rawTotal, skillGap, coverage: Math.round(coverage * 100) / 100, verdict, parts, track, blockers, open: open.map((e) => e.label), risks: risks.map((e) => e.label), authStatus: st, internship: intern, eligibility, flagged,
       skills: { evidence: [...reqHit, ...optHit].map((x) => ({ term: show(x), depth: kind.get(x) === 'implied' ? 'implied' : depthOf.get(x) || 'work', required: req.indexOf(x) >= 0 })), reqHit: reqHit.map(show), reqMiss: req.filter((x) => reqHit.indexOf(x) < 0).map(show), optHit: optHit.map(show), optMiss: opt.filter((x) => optHit.indexOf(x) < 0).map(show), inferred } };
   }
 
@@ -743,8 +783,8 @@
     ...(String(t || '').match(new RegExp('\\b(' + NUM_WORDS.join('|') + ')\\b', 'gi')) || []).map((w) => String(NUM_WORDS.indexOf(w.toLowerCase()) + 2))]);
   /* (number, first 4 letters of the next word): "a 12-week internship" -> "12|week". Mirrors num_pairs in ai.py. */
   const numPairs = (t) => new Set([...String(t || '').matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)/g)].map((m) => [...numsOf(m[1])][0] + '|' + m[2].slice(0, 4).toLowerCase()));
-  const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw)\b/i;
-  const LEAD_FACT = /\b(lead|led|leader|leading|manag|own(ed|er)?|direct|head|architect|supervis|oversaw|mentor|coordinat)/i;
+  const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw|pioneered|championed|orchestrated|drove|founded|launched|invented)\b/i;
+  const LEAD_FACT = /\b(lead|led|leader|leading|manag|own(ed|er)?|direct|head|architect|supervis|oversaw|mentor|coordinat|found(ed|er)|launch|invent|drove|start(ed)? the)/i;
   const SOLO = /\b(independently|single-?handedly|solely|on my own|by myself|sole (developer|engineer|author|owner))\b/i;
   const TEAM = /\b(team|we|our|together|collaborat\w*|co-?(built|developed|wrote|authored)|teammates?|classmates?|colleagues|partner)\b/i;
   /* Category words a bullet may use when its cited facts name a tool of that kind ("deep learning" for a PyTorch
@@ -757,6 +797,66 @@
     cnn: /textcnn|\bcnn\b|convolutional/i,
     python: /pandas|numpy|scipy|matplotlib|plotly|pytorch|scikit-learn|tkinter|pytest|jupyter|nltk|networkx/i, // Python libraries
   };
+  /* Words that claim a scale or a result. Each needs the same word (or its family) in the cited facts. */
+  const BIG_CLAIMS = [
+    [/\b(significant|dramatic|substantial|massive|drastic)(ly)?\b/i, /significant|dramatic|substantial|massive|drastic/i],
+    [/\b(company|organi[sz]ation|enterprise|firm|campus|university)-?\s?wide\b/i, /-?wide\b|across the/i],
+    [/\b(enterprise|production|industry)-(grade|ready|level|leading)\b/i, /-(grade|ready|level|leading)|production/i],
+    [/\b(state-of-the-art|cutting-edge|world-class|best-in-class|award-winning|mission-critical|groundbreaking)\b/i, /state-of-the-art|cutting-edge|world-class|best-in-class|award|mission-critical|groundbreaking/i],
+    [/\b(scalable|highly available|large-scale|at scale)\b/i, /scal(e|able|ing)|available/i],
+    [/\b(global|worldwide|international) (customers?|clients?|users?|teams?)\b/i, /global|worldwide|international/i],
+    [/\b(hundreds|thousands|millions|dozens) of\b/i, /hundred|thousand|million|dozen|\d{2,}/i],
+    [/\b(revenue|profits?|sales)\b/i, /revenue|profit|sales/i],
+    [/\b(cut|cutting|reduc\w+|sav(ed|es|ing))\b[^.;]{0,30}\b(costs?|hours|time|money|effort)\b/i, /\b(cut|reduc\w*|sav(ed|es|ing)|lower\w*|faster|shorten\w*|sped)\b/i],
+    [/\b(adopted|loved|praised|relied on|used) (by|across|company)/i, /adopt|love|praise|rel(y|ied)|\bus(e|ed|ers?|ing)\b/i],
+  ];
+  /* "from 78% to 80%" -> [['78','80']]. */
+  const fromTo = (t) => [...String(t || '').matchAll(/\bfrom\s+[~≈$]?(\d[\d,]*(?:\.\d+)?)\s?%?(?:\s+[A-Za-z]+)?\s+to\s+[~≈$]?(\d[\d,]*(?:\.\d+)?)/gi)].map((m) => [m[1], m[2]].map((x) => x.replace(/,/g, '')));
+  /* What each number counts: "team of 10" and "10-person team" -> 10: team; "10 REST pipelines" -> 10: rest, pipel. */
+  const COUNT_SKIP = /^(and|or|of|in|to|for|with|on|at|by|from|the|a|an|per|each|new|more|different|other)$/i;
+  function numNouns(t) {
+    const out = new Map(), put = (n, w) => { const k = [...numsOf(n)][0]; if (!k) return; if (!out.has(k)) out.set(k, new Set()); out.get(k).add(w.toLowerCase().replace(/ies$/, 'y').replace(/(es|s)$/, '').slice(0, 5)); };
+    const N = '(\\d[\\d,]*(?:\\.\\d+)?|' + NUM_WORDS.join('|') + ')';
+    for (const m of String(t || '').matchAll(new RegExp('\\b' + N + '\\+?(?!\\s?%)(?:\\s|-)((?:[A-Za-z][A-Za-z-]*\\s?){1,3})', 'gi'))) for (const w of m[2].trim().split(/\s+/)) { if (COUNT_SKIP.test(w)) break; put(m[1], w); }
+    for (const m of String(t || '').matchAll(new RegExp('\\b([A-Za-z]+) of ' + N + '\\b', 'gi'))) put(m[2], m[1]);
+    return out;
+  }
+  /* Numbers that are in the facts but say something else there: a result turned around, a count moved to another noun,
+     a count written as a percentage. */
+  const sameLLM = (x) => String(x || '').replace(/\b(?:large )?language models?\b(?:\s*\(LLMs?\))?/gi, 'LLMs'); // "2 large language models (LLMs)" counts the same thing as "2 LLMs"
+  function numberMeaning(t, src) {
+    t = sameLLM(t); src = sameLLM(src);
+    const out = [], have = fromTo(src).map((x) => x.join('>'));
+    for (const [a, b] of fromTo(t)) if (have.includes(b + '>' + a) && !have.includes(a + '>' + b)) out.push(`The facts say from ${b} to ${a}, not from ${a} to ${b}`);
+    const A = numNouns(t), B = numNouns(src);
+    for (const [n, ws] of A) for (const w of ws) {
+      if (B.has(n) && [...ws].some((x) => B.get(n).has(x))) break; // the facts count the same thing with this number
+      const others = [...B].filter(([k, v]) => k !== n && v.has(w)).map(([k]) => k);
+      if (others.length) { out.push(`The facts give ${others[0]}, not ${n}, for this count`); break; }
+    }
+    const pct = (x) => new Set([...String(x || '').matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(?:%|percent)/gi)].map((m) => m[1].replace(/,/g, '')));
+    const P1 = pct(t), P2 = pct(src), S0 = numsOf(src);
+    for (const n of P1) if (!P2.has(n) && S0.has(n) && !fromTo(src).flat().includes(n)) out.push(`${n} is a count in the facts, not a percentage`);
+    return out;
+  }
+  /* Product and tool names ("Terraform", "FastAPI", "k6") that the cited facts never mention. Any capitalized word after
+     the first counts, so this does not depend on a list of known tools. Resume bullets only: a letter names companies. */
+  const PLAIN_CAPS = /^(I|A|US|U\.S|English|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Friday|MB|GB|KB|TB|ms|GUI|UI|APIs?|CLI|PDFs?|CSV|JSON|XML|HTTP|URLs?|IDs?)$/;
+  function unknownNames(t, src) {
+    const sl = ' ' + String(src || '').toLowerCase() + ' ', out = [];
+    const initials = String(src || '').split(/[^A-Za-z]+/).filter(Boolean).map((w) => w[0].toLowerCase()).join('');
+    for (const m of String(t || '').matchAll(/[A-Za-z][A-Za-z0-9+#]*(?:\.[A-Za-z]+)*/g)) {
+      const w = m[0], before = t.slice(0, m.index).trim();
+      if (!before || !/[A-Z]/.test(w) || PLAIN_CAPS.test(w) || w.length < 3) continue;
+      const k = nk(w), stem = w.toLowerCase().replace(/s$/, '');
+      if (sl.includes(stem) || sl.includes(k) || Object.keys(ALIAS).some((x) => ALIAS[x] === k && sl.includes(x))) continue;
+      if (/^[A-Z]{2,5}s?$/.test(w) && initials.includes(stem)) continue; // NLP for "natural language processing"
+      if (CATEGORY_BACKING[k] && CATEGORY_BACKING[k].test(src)) continue;
+      if (SKILL_NAMES.some((x) => nk(x).split(/[^a-z0-9+#.]+/).includes(k))) continue; // the catalog check below reports these
+      if (!out.includes(w)) out.push(w);
+    }
+    return out;
+  }
   /* Items on a resume's Technical Skills line that nothing in your Profile backs: not a skill you list or imply, not
      named in any entry, point or course, and not a category one of your tools belongs to. */
   function unsupportedSkills(value, profile, settings) {
@@ -798,26 +898,32 @@
       else if (S && !claimable(name, S)) out.push(`${name} is not in your Profile`);
       else out.push(`${name} is not in the cited facts (it may belong to another experience)`);
     }
+    out.push(...numberMeaning(t, src));
+    if (postingText === undefined) { const u = unknownNames(t, src); if (u.length) out.push(`${u.slice(0, 3).join(', ')} ${u.length > 1 ? 'are' : 'is'} not in the cited facts`); }
+    for (const [claim, back] of BIG_CLAIMS) { const m = claim.exec(t); if (m && !back.test(src)) out.push(`“${m[0]}” is not in the cited facts`); }
     if (LEAD_VERB.test(t) && !LEAD_FACT.test(src)) out.push(`“${t.trim().split(/\s+/)[0]}” claims more than the cited facts`);
     if (SOLO.test(t) && TEAM.test(src)) out.push('Says the work was done alone; the cited facts describe team work');
     return out;
   }
 
-  /* ---------- resume score: how ready this resume is for this posting (0-100) ----------
+  /* ---------- resume check: wording, evidence and format for this posting (0-100) ----------
      Five parts, each 0-1, weighted: Match 35 (the posting's required and preferred skills that you truly have and that
      the resume shows), Impact 25 (bullets with a number; bullets that open with an action verb), Clarity 15 (length,
      vague phrases, repeated openers), Format 15 (one page at a readable size, density, 2-5 bullets per entry, LinkedIn,
      section order) and Truth 10 (bullets whose cited Profile facts do not back them). A part that cannot be assessed
-     (no analysis, no layout yet) is left out and the rest is rescaled. Every lost point comes with a fix. */
+     (no analysis, no layout yet) is left out and the rest is rescaled. Every lost point comes with a fix.
+     It reads patterns, not meaning: nonsense with numbers in it can pass. `required` says what no wording can fix. */
   const RS_WEIGHTS = { match: 35, impact: 25, clarity: 15, format: 15, truth: 10 };
   const UNBACKED_CAP = 84; // just under "Strong" (85)
-  const RS_LABEL = { match: 'Match', impact: 'Impact', clarity: 'Clarity', format: 'Format', truth: 'Truth' };
+  const RS_LABEL = { match: 'Keywords', impact: 'Impact', clarity: 'Clarity', format: 'Format', truth: 'Truth' };
   const WEAK_START = /^(responsible|duties|tasks?|was|were|is|are|i|my|the|a|an|worked on|helped|assisted|in charge|participated)\b/i;
   /* A bullet that says what changed (a percentage, "from 78% to 80%", "cut … by 3", accuracy, latency), not only how big
      the work was (team size, record counts). Recruiters read outcomes as impact; scale alone is context. */
   const OUTCOME = /\d+(?:\.\d+)?\s?%|\b\d+(?:\.\d+)?\s?[x×]\b|\bfrom\b[^,;]{0,40}\bto\b\s*[~≈]?\d|\b(?:reduc|increas|improv|rais|cut|sav|boost|accelerat|shorten|lower|grew|grow|decreas|eliminat|doubl|halv|sped|speed)\w*\b[^.;]{0,60}\d|\b(?:accuracy|latency|throughput|error rate|recall|precision|f1|runtime|speed-?up|uptime|conversion)\b/i;
   const GERUND = /^[A-Za-z]+ing\b/;
   const PRESENT_OPENER = /^(build|develop|design|create|write|lead|manage|implement|analy[sz]e|train|test|maintain|improve|optimi[sz]e|collaborate|use|work|support|conduct|perform|deploy|automate|integrate|research|evaluate|engineer|architect|coordinate|present)s?\b/i;
+  /* A sign of work with other people: MIT and Microsoft both ask student resumes to show it. */
+  const WITH_PEOPLE = /\b\d+-(?:person|people|member)\b|\bteam(?:mates?)?\b|\bcode reviews?\b|\bpresented\b|\bpartner(?:ed)?\b|\bcollaborat|\bmentor|\btaught\b|\bdocument(?:ed|ation)\b/i;
   const VAGUE = /\b(responsible for|helped( to)?|assisted (with|in)|worked on|various|a variety of|etc\.?|successfully|effectively|utilized|participated in|duties included)\b/i;
   /* The posting's deciding requirements, each with the first bullet on the page that proves it (DESIGN.md §31).
      Required skills first, then preferred, then the posting's most important tools; at most 10. Status:
@@ -830,6 +936,8 @@
     const bullets = [];
     for (const x of secs) if (x.kind === 'entries' && x.key !== 'education') for (const e of x.entries || []) if (!e.hidden) for (const b of e.bullets || []) if (!b.hidden && String(b.text || '').trim()) bullets.push({ b, e, t: ' ' + String(b.text).toLowerCase().replace(/[ \t]+/g, ' ') + ' ' });
     const skillT = ' ' + secs.filter((x) => x.kind === 'skills').flatMap((x) => (x.lines || []).filter((l) => !l.hidden).map((l) => `${l.label}: ${l.value}`)).join('\n').toLowerCase() + ' ';
+    /* The rest of the page: coursework lines, headings and the summary. A course is on the page, it just proves less than a bullet. */
+    const restT = ' ' + secs.filter((x) => x.kind !== 'skills').flatMap((x) => [x.text || '', ...(x.entries || []).filter((e) => !e.hidden).flatMap((e) => [e.title, e.subtitle, ...(e.lines || []), ...(x.key === 'education' ? (e.bullets || []).filter((b) => !b.hidden).map((b) => b.text) : [])])]).filter(Boolean).join('\n').toLowerCase().replace(/[ \t]+/g, ' ') + ' ';
     const forms = (term) => { const k = nk(term); return [...new Set([k, String(term || '').toLowerCase().trim(), ...Object.keys(ALIAS).filter((x) => ALIAS[x] === k)])].filter(Boolean); };
     const says = (ops, t) => ops.some((o) => forms(o).some((f) => affirmed(f, t) === 'yes'));
     const items = [], seen = new Set();
@@ -844,6 +952,7 @@
       const label = it.ops.length > 1 ? it.ops.join(' or ') : it.term;
       if (i >= 0) return { term: label, req: it.req, status: 'proven', bullet: bullets[i].b.id, text: bullets[i].b.text, entry: String(bullets[i].e.title || '').split(',')[0], low: i >= half && bullets.length > 3 };
       if (says(it.ops, skillT)) return { term: label, req: it.req, status: 'listed' };
+      if (says(it.ops, restT)) return { term: label, req: it.req, status: 'course' };
       return { term: label, req: it.req, status: mine.length ? 'add' : 'gap', have: mine[0] || '' };
     });
     const req = rows.filter((r) => r.req);
@@ -975,7 +1084,8 @@
     const unbacked = bullets.filter((x) => flagged.has(x.b.id)).length + (ctx.unbackedSkills || 0);
     let total = all ? Math.round(got / all * 100) : null;
     if (total !== null && unbacked) total = Math.min(total, UNBACKED_CAP);
-    return { total, parts, fixes, bullets: bullets.length, unbacked };
+    const required = a ? (() => { const rq = [...new Set(a.requiredSkills || [])]; return { shown: rq.filter((x) => anyOf(x).some(shown)).length, total: rq.length }; })() : null;
+    return { total, parts, fixes, bullets: bullets.length, unbacked, required };
   }
 
   /* The key number of a bullet, bolded like a strong one-page resume does ("10+ Python-based ETL pipelines", "from 78% to
@@ -1142,6 +1252,9 @@
   }
   /* Follow-up messages (Dashboard › Needs attention). Pure: the page passes who you are, the application(s), the contact
      and one proof point picked from your Profile. Short on purpose: a recruiter reads it in ten seconds. */
+  /* LinkedIn's own limits: 200 characters for the note on a connection request from a free account (300 with Premium), and
+     about five requests with a note a month. Written for the free account. (LinkedIn Help, read Dec 23, 2026) */
+  const NOTE_MAX = 200;
   const jobId = (url) => { const m = String(url || '').match(/[_/-](JR?\d{4,}|R-?\d{5,}|REQ-?\d{4,})\b/i); return m ? m[1].toUpperCase() : ''; };
   function followUpMessage(apps, me, contact, proof, todayIso) {
     const A = (apps || []).filter(Boolean), a = A[0] || {}, first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '';
@@ -1154,9 +1267,20 @@
     const body = [`Hi ${first || 'there'},`, '', `I applied for the ${rl} role${roles.length > 1 ? 's' : ''} at ${a.company}${when}.${proof ? ' ' + proof : ''}`, '', ask, '', 'Thank you,', nm,
       [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].join('\n').replace(/\n+$/, '');
     const short = proof.length <= 120 ? proof : proof.slice(0, proof.slice(0, 117).lastIndexOf(' ')).replace(/[,;:]$/, '') + '…';
-    let note = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}. ${short} Could you point me to the right recruiter, or tell me where my application stands? Thank you, ${nm.split(/\s+/)[0]}`;
-    if (note.length > 300) note = note.replace(' ' + short, '');
-    return { subject, body, note: note.slice(0, 300), words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+    /* The longest version that fits a free account's note; a sentence is dropped whole, never cut. */
+    const n1 = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}.`, n2 = `Hi ${first || 'there'}, I applied for an internship at ${a.company}${when}.`, by = `Thank you, ${nm.split(/\s+/)[0]}`;
+    const q = 'Could you point me to the right recruiter?', note = [[n1, short, q, by], [n1, q, by], [n2, q, by]].map((x) => x.filter(Boolean).join(' ')).find((x) => x.length <= NOTE_MAX) || `${n2} ${q}`.slice(0, NOTE_MAX);
+    return { subject, body, note, words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+  }
+  /* The first message to someone at a company, before you apply: who you are, the role, one question. It asks for a
+     conversation, never for a job or a referral, and fits the free LinkedIn note. */
+  function introMessage(job, me, contact) {
+    const first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '', nm = ((me && me.name) || '[your name]').split(/\s+/)[0];
+    const long = me && me.school ? `a ${me.degree ? me.degree + ' ' : ''}student at ${me.school}` : 'a student', short = me && me.school ? `a student at ${me.school}` : 'a student';
+    const role = job.role ? `the ${job.role}${/\bintern/i.test(job.role) ? '' : ' internship'}${/\b(?:intern|co-?op)$/i.test(job.role) ? ' role' : ''}` : 'an internship';
+    const make = (who, what) => `Hi ${first || 'there'}, I'm ${nm}, ${who}. I'm applying for ${what} at ${job.company}. Could I ask you a question about the team? Thank you!`.replace(/’/g, "'");
+    const L = [make(long, role), make(short, role), make(long, 'an internship'), make(short, 'an internship')];
+    return L.find((x) => x.length <= NOTE_MAX) || L[3].slice(0, NOTE_MAX);
   }
   /* One proof sentence from your Profile for a follow-up: the first required skill of the posting that a confirmed
      bullet of yours shows, written as "At <org>, I <bullet>". Unconfirmed points are never used. */
@@ -1214,6 +1338,11 @@
     const w = m[0].toLowerCase();
     return /h/.test(w[0] === '/' ? w.slice(1).trim()[0] : w[0]) ? 'hour' : /^w/.test(w) ? 'week' : /^(m|\/\s?mo)/.test(w) ? 'month' : 'year';
   };
+  const EXTRA_PAY = /\b(sign(?:ing|-?\s?on)|bonus(?:es)?|relocation|housing|equity|RSUs?|travel|moving|meals?|commut\w+|wellness|tuition|allowance|one-?time)\b/i;
+  /* A lump sum for the whole internship ("$9,000 for the summer", "$3,000 per semester"). The posting does not say how many
+     hours it covers, so it is shown as written and never turned into an hourly rate. */
+  const LUMP = /\b(?:per|for\s+the|for\s+a|a|each|every|entire|total)\s+(?:entire\s+|full\s+|whole\s+)?(?:summer|semester|quarter|term|season|internship|program|co-?op)\b|\bstipend\b/i;
+  const CLAUSE = /;|,\s|\.\s|\bplus\b|\band\b|\+\s|\bwith\b/i;
   const byMagnitude = (v) => v < 300 ? 'hour' : v < 1500 ? 'week' : v < 25000 ? 'month' : 'year';
   const fits = (u, v) => u === 'hour' ? v < 400 : u === 'day' ? v >= 40 && v < 3000 : u === 'week' ? v >= 200 && v < 8000 : u === 'biweek' ? v >= 400 && v < 16000 : u === 'semimonth' ? v >= 400 && v < 30000 : u === 'month' ? v >= 800 && v < 60000 : v >= 12000;
   const tierOf = (s) => [/\b(bachelor|undergrad|b\.?s\.?\b)/i.test(s) && 'Bachelor', /\b(master|m\.?s\.?\b|graduate|grad student)/i.test(s) && 'Master', /\b(ph\.?\s?d|doctoral)/i.test(s) && 'PhD'].filter(Boolean);
@@ -1240,19 +1369,27 @@
     }
     const T = toks.filter((t) => t.marked && t.v > 0 && !(t.v >= 1900 && t.v <= 2100 && !t.cur));
     if (!T.length) return null;
-    const groups = [];
+    const groups = []; let extras = 0;
     for (let i = 0; i < T.length; i++) {
       const a = T[i], b = T[i + 1] && CONN.test(s.slice(a.end, T[i + 1].start)) ? T[++i] : null, last = b || a;
       const next = T[i + 1] ? T[i + 1].start : s.length;
-      const tail = s.slice(last.end, Math.min(next, last.end + 40)), prevEnd = groups.length ? groups[groups.length - 1].end : 0;
+      const tail = s.slice(last.end, Math.min(next, last.end + 40)), about = s.slice(last.end, Math.min(next, last.end + 110)), prevEnd = groups.length ? groups[groups.length - 1].end : 0;
       const head = s.slice(prevEnd, a.start);
+      /* "$45/hr; housing stipend $3,000": an extra is not the wage. Only the amount's own clause is read. */
+      const own = head.split(CLAUSE).pop() + ' ' + s.slice(last.end, next).split(CLAUSE)[0];
+      if (EXTRA_PAY.test(own)) { extras++; continue; }
       const lo = Math.min(a.v, b ? b.v : a.v), hi = Math.max(a.v, b ? b.v : a.v);
+      if (hi >= 500 && LUMP.test(own) && !unitWord(own)) continue;
       let unit = unitWord(tail) || unitWord(s.slice(Math.max(prevEnd, a.start - 25), a.start)) || unitWord(s);
       const named = !!unit && fits(unit, hi); // the posting names the period (else it is guessed from the amount)
       if (!named) unit = byMagnitude(hi);
       const label = head.replace(/^[\s;,.)(]+|[\s:;,(-]+$/g, '').split(/[.;]\s/).pop().slice(-40).trim();
-      groups.push({ lo, hi, unit, named, cur: a.cur || last.cur || 'USD', label, tier: tierOf(head + ' ' + tail), end: last.end });
+      /* The degree a rate belongs to is in the amount's own clause, before it ("Master's $50") or after it ("$50 (Master's)").
+         "Undergraduate $40; Master's $50" must never give the master's student the $40. */
+      const before = tierOf(head.split(/[;,|•\n)]|\s\/\s/).pop()), after = tierOf(about.split(/[;,|•\n]/)[0]);
+      groups.push({ lo, hi, unit, named, cur: a.cur || last.cur || 'USD', label, tier: before.length ? before : after.length || groups.length ? after : tierOf(head), end: last.end });
     }
+    if (!groups.length) return null; // only a bonus or an allowance is stated
     const cur = groups[0].cur, same = groups.filter((g) => g.cur === cur);
     const units = [...new Set(same.map((g) => g.unit))];
     const hourly = same.map((g) => [g.lo * PER_HOUR[g.unit], g.hi * PER_HOUR[g.unit]]);
@@ -1320,8 +1457,21 @@
   /* A pay text you typed in Profile ("at least $35/hr", "Flexible, no minimum") as a minimum per hour, or 0. */
   function minHourlyOf(text) { if (/no minimum|flexible|open|negotiable/i.test(text || '') && !/\d/.test(text || '')) return 0; const p = parsePay(text); return p ? p.hourlyLo : 0; }
 
-  return { WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  /* "Less than two years of experience" is a ceiling, not a minimum, whatever number the reading put in the field. */
+  function yearsMin(au) {
+    const y = (au || {}).yearsExperience;
+    if (typeof y !== 'number' || y <= 0) return null;
+    return /\b(less than|fewer than|under|no more than|not more than|at most|up to|maximum(?: of)?)\s+(?:\w+\s+){0,2}?(?:\d+|one|two|three|four|five)\b[^.;]{0,20}\byears?\b/i.test(au.evidence || '') ? null : y;
+  }
+  /* The posting's deadline. One that falls after the job starts is a typing error in the posting: shown with a note, never scheduled. */
+  function deadlineOf(a) {
+    const t = (a || {}).timing || {}, d = /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : '';
+    const s = /^\d{4}-\d{2}/.test(t.start || '') ? t.start : '', y = /\b(20\d\d)\b/.exec(t.term || '');
+    const doubt = !!d && (s ? d.slice(0, s.length) > s : !!y && d.slice(0, 4) > y[1]);
+    return { date: doubt ? '' : d, stated: d, doubt };
+  }
+  return { ROLE_NAME, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
+    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
 });

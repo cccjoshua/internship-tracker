@@ -27,13 +27,15 @@ function syncApp(app, a) {
   if ((app.sponsor === 'unknown' || app.sponsorFrom === 'analysis') && app.sponsor !== want && (want !== 'unknown' || app.sponsorFrom === 'analysis')) { app.sponsor = want; app.sponsorFrom = 'analysis'; ch = true; }
   // Set to "no" by the old misreading of the plain authorization sentence (before the analysis value was tracked).
   if (app.sponsor === 'no' && !app.sponsorFrom && sp === 'auth_required') { app.sponsor = 'unknown'; app.sponsorFrom = 'analysis'; ch = true; }
-  if (!app.deadline && a.timing && /^\d{4}-\d{2}-\d{2}$/.test(a.timing.deadline || '')) { app.deadline = a.timing.deadline; ch = true; }
+  const dl = C.deadlineOf(a);
+  if (dl.doubt && app.deadline === dl.stated) { app.deadline = ''; ch = true; }
+  if (!app.deadline && dl.date) { app.deadline = dl.date; ch = true; }
   if (ch) I.save();
 }
 /* What the server did to the posting before writing (fresh_posting), for the toast: " · posting changed, re-analyzed". */
 function postingNote(p) {
   if (!p) return '';
-  if (p.note) return ' · ' + p.note;
+  if (p.note) return ''; // shown on the page until the next update, not in a message that disappears
   return p.changed ? ' · the posting changed: re-read and re-analyzed' : p.analyzed ? ' · posting analyzed first' : p.reread ? ' · posting re-read, unchanged' : '';
 }
 /* One Claude call that writes or revises the resume for job J. revise: apply one request to the current draft and keep the rest. */
@@ -62,15 +64,16 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const kws = (st.job && st.job.analysis && st.job.analysis.keywords) || [];
     model.bold = boldTerms(model, kws, r.result.keywordsUsed, (st.job && st.job.analysis && st.job.analysis.requiredSkills) || []);
     const trimmed = await fitOnePage(model, kws);
-    const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track };
+    const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track, posting: r.result.posting && r.result.posting.note ? { note: r.result.posting.note, at: String(r.result.posting.textAt || '').slice(0, 10) } : null };
     if (revise) notes.request = instructions.trim();
     await saveVersion(`Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' + (instructions ? ': ' + instructions.slice(0, 32) : '') : fresh && cur ? ' · rebuilt from Profile' : instructions ? ' · ' + instructions.slice(0, 40) : ''}`, 'ai', J, model, notes);
     const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
-    let ats = ''; try { ats = ' · ' + atsSummary(atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J)); } catch (_) { ats = ''; }
+    let look = unv + (notes.questions || []).length; try { look += atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J).filter((x) => !x.ok).length; } catch (_) { /* the Review tab checks again */ }
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${ats}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
-  } catch (e) { I.toast(e.message); }
+    if (!PREP.run) I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst}${look ? ` · ${plural(look, 'thing')} to review` : ' · nothing flagged'}`, false, here ? null : [jobHref(J.id, 'resume'), 'Open']);
+    return true;
+  } catch (e) { if (!PREP.run) I.toast(e.message); return e.message; }
   finally { ST.busy = ''; ST.busyKey = null; busyDone('tailor:'); busyDone('revise:'); I.render(); }
 }
 /* Ask Claude for a change in your own words, applied to the current draft. Sits under the resume header once there is a draft. */
@@ -90,11 +93,11 @@ function revisePanel(J, a, canTailor, why) {
 }
 async function tailor() {
   const J = JOB, st = JOBS.get(J.key);
-  const trackOpts = TRACKS.map((t) => `<option value="${t}" ${t === J.track ? 'selected' : ''}>${t} · ${I.TRACK_NAME[t]}</option>`).join('');
+  const trackOpts = TRACKS.map((t) => `<option value="${t}" ${t === J.track ? 'selected' : ''}>${I.TRACK_NAME[t]}</option>`).join('');
   const cfg = AI.status.config, page = hasPage(J, J.track), mine = !!ST.model;
   I.openDialog(`<form class="mbody" id="tlForm" method="dialog"><h2 id="dlgTitle">${page ? 'Update' : 'Tailor'} the resume for ${esc(J.company)}</h2>
-    <p class="empty">${page ? `Claude edits ${mine ? 'the page you have now' : `your ${esc(J.track)} base resume`}: it keeps the sections, entries and wording, and changes only what makes it fit this posting better (true keywords, a stronger point, skill order). Every change is listed afterwards.` : 'Claude writes from your Profile only (confirmed points), targets this posting’s keywords and follows your resume rules.'} ${mine ? 'Your current page is kept as a version.' : ''}</p>
-    <div class="grid2"><label class="field"><span>Track</span><select id="tlTrack">${trackOpts}</select><span class="hint">sets the lead-with order from your Profile</span></label>
+    <p class="empty">${page ? `Claude edits ${mine ? 'the page you have now' : `your ${esc(I.TRACK_NAME[J.track] || J.track)} starting resume`}: it keeps the sections, entries and wording, and changes only what makes it fit this posting better (true keywords, a stronger point, skill order). Every change is listed afterwards.` : 'Claude writes from your Profile only (confirmed points), targets this posting’s keywords and follows your resume rules.'} ${mine ? 'Your current page is kept as a version.' : ''}</p>
+    <div class="grid2"><label class="field"><span>Role type</span><select id="tlTrack">${trackOpts}</select><span class="hint">sets the lead-with order from your Profile</span></label>
       <label class="field"><span>Model</span><input type="text" readonly value="${esc(modelName('tailor'))}"><span class="hint">change in Settings › Claude</span></label></div>
     <label class="field"><span>Instructions for this version <span class="hint">optional</span></span><textarea id="tlIns" rows="3" placeholder="e.g. Lead with the tracker project; keep the TrailUp project off"></textarea></label>
     <label class="switch"><input type="checkbox" id="tlPost" ${cfg.includePosting ? 'checked' : ''}> Include a trimmed posting excerpt (better wording, about 1.5K more input tokens)</label>
@@ -232,6 +235,7 @@ async function jobAction(k) {
   const J = JOB, st = JOBS.get(J.key);
   if (k === 'analyze') return analyze();
   if (k === 'reanalyze') return analyze(null, true);
+  if (k === 'quotes') { I.UI.jbQuotes = !I.UI.jbQuotes; I.render(); const b = $('[data-jb="quotes"]'); if (b) b.focus(); return; }
   if (k === 'paste') { ST.paste = true; I.render(); const t = $('#jbPaste'); if (t) t.focus(); return; }
   if (k === 'paste-cancel') { ST.paste = false; ST.pasteText = ''; return I.render(); }
   if (k === 'analyze-paste') { const t = ($('#jbPaste') || {}).value || ''; if (t.trim().length < 200) return I.toast('Paste the full job description (at least a few paragraphs).'); return analyze(t); }
@@ -245,8 +249,8 @@ async function jobAction(k) {
   if (k === 'base') {
     if (!P.data || !P.data.basics.name) return I.toast('Fill in your Profile first.');
     if (ST.model) await saveVersion('Before reset to master', 'you');
-    const tb = tbTailored(J.track), m = masterFor(J.track), A = st.job && st.job.analysis; if (A) m.bold = boldTerms(m, A.keywords, [], A.requiredSkills); const h = await fitOnePage(m, A && A.keywords); ST.model = m; ST.notes = null; ST.trimmed = h; await saveVersion(tb ? `${J.track} base resume` : 'Master resume', 'base'); I.render();
-    return I.toast(`Started from your ${tb ? J.track + ' base' : 'master'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
+    const tb = tbTailored(J.track), m = masterFor(J.track), A = st.job && st.job.analysis; if (A) m.bold = boldTerms(m, A.keywords, [], A.requiredSkills); const h = await fitOnePage(m, A && A.keywords); ST.model = m; ST.notes = null; ST.trimmed = h; await saveVersion(tb ? `${I.TRACK_NAME[J.track] || J.track} starting resume` : 'Master resume', 'base'); I.render();
+    return I.toast(`Started from your ${tb ? (I.TRACK_NAME[J.track] || J.track) + ' starting' : 'master'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
   }
   if (k === 'version') { await saveVersion('Saved by you', 'you'); I.render(); return I.toast('Version saved'); }
   if (k === 'compare') {

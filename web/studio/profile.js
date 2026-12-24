@@ -43,8 +43,9 @@ const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed 
 function usedText(u) {
   if (!u) return '';
   if (u.provider === 'stub') return 'stub answer · no Claude call';
-  if (u.provider === 'pro') return `via Claude Pro · no API cost (≈ ${money(u.apiEquivalent)} on the API)`;
-  return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}`;
+  const old = u.olderModel ? ` · ${u.olderModel} answered, the newer model was not available` : '';
+  if (u.provider === 'pro') return `via Claude Pro · no API cost (≈ ${money(u.apiEquivalent)} on the API)${old}`;
+  return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}${old}`;
 }
 function est(task, inTok, outTok) {
   const st = AI.status; if (!st) return null;
@@ -128,7 +129,7 @@ const ENTRY = {
 const entryName = (k, e) => (k === 'projects' ? e.name : k === 'education' ? e.org : [e.title, e.org].filter(Boolean).join(' · ')) || 'Untitled';
 function completeness(p) {
   const b = p.basics, pr = p.preferences, S = I.S.settings;
-  const checks = [['Name', b.name], ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['Graduation date', pr.graduation], ['Target tracks', S.targets.length],
+  const checks = [['Name', b.name], ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['Graduation date', pr.graduation], ['Roles you want', S.targets.length],
     ['Preferred places', S.places.length], ['Education', p.education.length], ['Experience or projects', p.experience.length + p.projects.length], ['Skills (3+ lines)', p.skills.filter((s) => s.value).length >= 3],
     ['Resume bullets', [...p.experience, ...p.projects].some((e) => e.points.some((x) => x.kind === 'bullet'))], ['Track playbook', TRACKS.some((t) => (p.tracks[t] || {}).leadWith)]];
   const missing = checks.filter(([, ok]) => !ok).map(([l]) => l);
@@ -167,7 +168,7 @@ function entryCard(k, e, i, n) {
       <span class="cnt">${plural(nb, 'bullet')}${e.points.length - nb ? ` · ${plural(e.points.length - nb, 'fact')}` : ''}${nc ? ` · <span class="warn-t">${nc} to confirm</span>` : ''}</span>${e.hidden ? '<span class="chip tag">Hidden from Claude</span>' : e.master === false ? '<span class="chip tag">Not on master</span>' : ''}</summary>
     <div class="pf-ebody"><div class="dgrid">${d.fields.map(([f, l, cls]) => fld(`${k}.${i}.${f}`, l, { cls })).join('')}
       ${k === 'education' ? `<label class="field"><span>Level</span><select data-pf="${k}.${i}.level">${['Bachelor', 'Master', 'PhD', 'Associate', 'Other'].map((x) => `<option ${e.level === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}</div>
-      ${k !== 'education' ? `<div class="field"><span>Best for tracks <span class="hint">used to order entries on a base resume</span></span>${(() => { const cur = e.bestFor || []; return `<div class="checks sm">${TRACKS.map((t) => `<label><input type="checkbox" data-pf-in="${k}.${i}.bestFor" value="${t}" ${cur.includes(t) ? 'checked' : ''}> ${t}</label>`).join('')}</div>`; })()}</div>` : ''}
+      ${k !== 'education' ? `<div class="field"><span>Best for roles <span class="hint">used to order entries on a starting resume</span></span>${(() => { const cur = e.bestFor || []; return `<div class="checks sm">${TRACKS.map((t) => `<label><input type="checkbox" data-pf-in="${k}.${i}.bestFor" value="${t}" ${cur.includes(t) ? 'checked' : ''}> ${t}</label>`).join('')}</div>`; })()}</div>` : ''}
       <div class="field"><span>${d.pointName}s <span class="hint">Bullets go on resumes as written; facts are details Claude may use to write new bullets.</span></span>
         <ul class="pts">${e.points.map((x, j) => pointRow(k, i, j, x, e.points.length)).join('')}</ul>
         <div class="row"><button class="btn sm" type="button" data-pfa="addp:${k}:${i}:bullet">+ Bullet</button><button class="btn sm ghost" type="button" data-pfa="addp:${k}:${i}:fact">+ Fact</button></div></div>
@@ -310,4 +311,4 @@ function toConfirm(p) {
   return out;
 }
 const MISSING_GOTO = { 'Name': 'fld:basics.name', 'Email': 'fld:basics.email', 'Phone': 'fld:basics.phone', 'LinkedIn': 'fld:basics.linkedin', 'Graduation date': 'fld:preferences.graduation',
-  'Target tracks': 'sec:prefs', 'Preferred places': 'el:#p-places', 'Education': 'sec:education', 'Experience or projects': 'sec:experience', 'Skills (3+ lines)': 'sec:skills', 'Resume bullets': 'sec:experience', 'Track playbook': 'sec:rules' };
+  'Roles you want': 'sec:prefs', 'Preferred places': 'el:#p-places', 'Education': 'sec:education', 'Experience or projects': 'sec:experience', 'Skills (3+ lines)': 'sec:skills', 'Resume bullets': 'sec:experience', 'Track playbook': 'sec:rules' };

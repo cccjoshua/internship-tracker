@@ -15,9 +15,14 @@ const settle = (p, ms = 500) => p.waitForTimeout(ms);
 async function open(p, hash) {
   await p.goto(base + '/' + hash, { waitUntil: 'networkidle' });
   if (await p.locator('dialog#dlg[open]').count()) await p.keyboard.press('Escape'); // first-run guide
-  await p.addStyleTag({ content: '.stub-banner,#toast{display:none!important}body .rail{top:0!important}' }).catch(() => {}); // demo-mode notice and toasts
+  await p.addStyleTag({ content: '#toast{display:none!important}' }).catch(() => {}); // demo-mode notice and toasts
   await settle(p);
+  await p.evaluate(() => { const b = document.getElementById('stubBanner'); if (b) b.remove(); window.scrollTo(0, 0); }); // the page moves up with it
+  await p.mouse.move(0, 0);
 }
+
+/* Re-rendering puts the demo banner back, so it is taken out again right before each capture. */
+const shoot = async (p, name) => { await p.evaluate(() => { const b = document.getElementById('stubBanner'); if (b) b.remove(); }); await p.waitForTimeout(100); await p.screenshot({ path: out(name) }); };
 
 (async () => {
   const b = await chromium.launch();
@@ -27,28 +32,28 @@ async function open(p, hash) {
     const p = await ctx.newPage();
 
     await open(p, '#dashboard');
-    await p.screenshot({ path: out('dashboard.png') }); shots.push('dashboard.png');
+    await shoot(p, 'dashboard.png'); shots.push('dashboard.png');
 
     await open(p, '#inbox');
     const row = p.locator('.lrow .lmain').first();
     if (await row.count()) { await row.click(); await settle(p); }
-    await p.screenshot({ path: out('listings.png') }); shots.push('listings.png');
+    await shoot(p, 'listings.png'); shots.push('listings.png');
     await p.keyboard.press('Escape');
 
     await open(p, '#board');
-    await p.screenshot({ path: out('applications-board.png') }); shots.push('applications-board.png');
+    await shoot(p, 'applications-board.png'); shots.push('applications-board.png');
 
     await open(p, '#profile');
-    await p.screenshot({ path: out('profile.png') }); shots.push('profile.png');
+    await shoot(p, 'profile.png'); shots.push('profile.png');
 
     await open(p, '#insights');
-    await p.screenshot({ path: out('insights.png') }); shots.push('insights.png');
+    await shoot(p, 'insights.png'); shots.push('insights.png');
 
     // One job with eligibility and fit (Bayou Grid Energy), and one that fails a requirement (Cobalt Payments).
     await open(p, '#job/sx-demo1');
-    await p.screenshot({ path: out('job-fit.png') }); shots.push('job-fit.png');
+    await shoot(p, 'job-fit.png'); shots.push('job-fit.png');
     await open(p, '#job/sx-demo6');
-    await p.screenshot({ path: out('job-not-eligible.png') }); shots.push('job-not-eligible.png');
+    await shoot(p, 'job-not-eligible.png'); shots.push('job-not-eligible.png');
 
     // Resume editor and review, from a stubbed tailoring of the analyzed demo listing.
     await open(p, '#job/sx-demo1/resume');
@@ -58,11 +63,11 @@ async function open(p, hash) {
       await p.locator('#tlForm button[type="submit"]').click();
       await p.locator('[data-rs$=".text"]').first().waitFor({ timeout: 15000 });
       await settle(p, 800);
-      await p.screenshot({ path: out('resume-editor.png') }); shots.push('resume-editor.png');
+      await shoot(p, 'resume-editor.png'); shots.push('resume-editor.png');
       await p.click('[data-rspane="review"]');
       await p.locator('#rsScore .rscore').waitFor({ timeout: 15000 });
       await settle(p, 800);
-      await p.screenshot({ path: out('resume-review.png') }); shots.push('resume-review.png');
+      await shoot(p, 'resume-review.png'); shots.push('resume-review.png');
     }
     await ctx.close();
   }
@@ -70,13 +75,13 @@ async function open(p, hash) {
   const dark = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
   const d = await dark.newPage();
   await open(d, '#job/sx-demo6');
-  await d.screenshot({ path: out('job-not-eligible-dark.png') }); shots.push('job-not-eligible-dark.png');
+  await shoot(d, 'job-not-eligible-dark.png'); shots.push('job-not-eligible-dark.png');
   await dark.close();
 
   const phone = await b.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const q = await phone.newPage();
   await open(q, '#inbox');
-  await q.screenshot({ path: out('phone-listings.png') }); shots.push('phone-listings.png');
+  await shoot(q, 'phone-listings.png'); shots.push('phone-listings.png');
   await phone.close();
 
   await b.close();

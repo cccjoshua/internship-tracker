@@ -14,14 +14,14 @@ import fetcher  # noqa: E402
 
 NODE = shutil.which("node")
 
-TITLES = [
-    "Software Engineer Intern", "Data Engineer Intern", "Business Intelligence Engineer Intern", "Data Analyst Intern",
+TITLES = ["Marketing Technology Software Engineer Intern", "Salesforce Software Engineer Intern", "Embedded Software Engineer Intern", "Data Governance Intern", "Data Entry Clerk", "Product Marketing Data Analyst Intern", "Machine Learning Software Engineer Intern", "Application Development Intern",
+          "Software Engineer Intern", "Data Engineer Intern", "Business Intelligence Engineer Intern", "Data Analyst Intern",
     "Machine Learning Intern (PhD)", "Quantitative Research Intern", "Product Manager Intern", "Hardware Engineer Intern",
     "Financial Analyst Intern", "Data Science Intern, MS", "Senior Software Engineer", "AI Research Scientist Intern",
     "Analytics Engineer Intern", "Mechanical Engineering Intern", "iOS Developer Intern", "Site Reliability Engineer Intern",
     "Supply Chain Analyst", "Credit Risk Data Analyst", "Firmware Engineer Intern", "Full-Stack Developer Intern",
     "Marketing Analytics Intern", "Trader Intern", "Applied Scientist Intern", "ETL Developer Intern", "UX Designer Intern",
-    "BI Developer", "Computer Vision Engineer Intern", "Test Engineer Intern", "Platform Engineer Intern", "Office Assistant",
+    "BI Developer", "Engineering Intern - Storage Product Analysis", "UI Engineer Intern", "Computer Vision Engineer Intern", "Test Engineer Intern", "Platform Engineer Intern", "Office Assistant",
 ]
 
 
@@ -34,7 +34,7 @@ def random_listing(r, today):
     posted = today - dt.timedelta(days=r.randint(-2, 40))
     l = {
         "id": f"x{r.randint(0, 10**9)}", "company": "Acme", "role": r.choice(TITLES),
-        "category": r.choice(["", "", "Quant", "Software"]),
+        "category": r.choice(["", "", "Quant", "Software", "Hardware", "AI/ML/Data"]),
         "posted": posted.isoformat() if r.random() > 0.05 else "",
         "h1b": r.choice([None, 0, 1, 7, 150, 2400, 90000]),
         "lca": r.choice([None, None, 0, 3, 40, 5000]),

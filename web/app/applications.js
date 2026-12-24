@@ -50,7 +50,7 @@ function card(a) {
   return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
     <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${cardScore(a)}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
-    <div class="chips">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
+    <div class="chips">${a.track ? `<span class="chip tag">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
     <div class="meta">${meta}</div>
     ${a.status === 'saved' ? `<div class="qacts">${primaryFor('a:' + a.id, 'btn sm').replace('btn sm tint', 'btn sm plain')}${moreBtn('a:' + a.id, a.company)}</div>` : ''}
     <select class="move" data-status-for="${a.id}" aria-label="Move ${esc(a.company)} to stage">${opts(STAGES, a.status)}</select></li>`;
@@ -63,7 +63,9 @@ function colSort(s) {
   const nxt = (a) => [a.nextDate, ...upcomingRounds(a).map((r) => r.date)].filter(Boolean).sort()[0] || '9';
   return (x, y) => nxt(x).localeCompare(nxt(y)) || (lastDate(y) || '').localeCompare(lastDate(x) || '') || y.priority - x.priority;
 }
-const appsView = () => (S.ui.layout === 'board' ? 'board' : 'table');
+/* A phone opens the list: a board of six columns cuts every name there. Choosing Board on the phone is remembered apart. */
+const onPhone = () => matchMedia('(max-width:720px)').matches;
+const appsView = () => ((onPhone() ? S.ui.layoutPhone : S.ui.layout) === 'board' ? 'board' : 'table');
 const layoutCtl = (v) => `<div class="segctl" role="group" aria-label="Layout"><a href="#board" data-layout="board" ${v === 'board' ? 'aria-current="true"' : ''}>Board</a><a href="#table" data-layout="table" ${v === 'table' ? 'aria-current="true"' : ''}>List</a></div>`;
 R.board = () => {
   const A = filtered(); const cols = ['saved', 'applied', 'oa', 'interview', 'offer', 'closed'];
@@ -107,13 +109,13 @@ function nextAction(a) {
 /* Applications › List: separate sections, because Saved and Applied rows need different columns. */
 const TSEC = {
   todo: { title: 'To apply', hint: 'saved, not submitted yet', filter: (a) => a.status === 'saved', def: { key: 'deadline', dir: 1 },
-    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['resume', 'Resume'], ['', ' ']],
+    cols: [['company', 'Company · Role'], ['score', 'Match'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['resume', 'Resume'], ['', ' ']],
     empty: 'Nothing saved. Press Save on a listing in New listings or the dashboard queue.' },
-  active: { title: 'In progress', hint: 'applied, waiting or interviewing', filter: (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), def: { key: 'action', dir: 1 },
-    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['status', 'Status'], ['applied', 'Applied'], ['action', 'Next action'], ['resume', 'Resume'], ['sponsor', 'Visa']],
+  active: { title: 'In progress', hint: 'Applied, Assessment, Interview or Offer', filter: (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), def: { key: 'action', dir: 1 },
+    cols: [['company', 'Company · Role'], ['score', 'Match'], ['status', 'Status'], ['applied', 'Applied'], ['action', 'Next action'], ['resume', 'Resume'], ['sponsor', 'Visa']],
     empty: 'No applications in progress yet.' },
   closed: { title: 'Closed', hint: 'rejected, withdrawn, no response, posting closed', filter: (a) => CLOSED.includes(a.status), def: { key: 'closed', dir: -1 },
-    cols: [['company', 'Company · Role'], ['score', 'Fit'], ['status', 'Status'], ['applied', 'Applied'], ['closed', 'Closed on'], ['resume', 'Resume']],
+    cols: [['company', 'Company · Role'], ['score', 'Match'], ['status', 'Status'], ['applied', 'Applied'], ['closed', 'Closed on'], ['resume', 'Resume']],
     empty: 'Nothing closed.' } };
 const STAGE_SECS = { open: ['todo', 'active'], todo: ['todo'], active: ['active'], closed: ['closed'], all: ['todo', 'active', 'closed'] };
 function sortVal(a, key) {
@@ -129,13 +131,13 @@ function sortRows(rows, { key, dir }) {
     const c = (a > b ? 1 : a < b ? -1 : 0) * dir; return c || ((typeof y.score === 'number' ? y.score : -1) - (typeof x.score === 'number' ? x.score : -1)) || savedOn(x).localeCompare(savedOn(y));
   });
 }
-const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return `${fmt(d)}<span class="na-s">${n <= 0 ? 'today' : n + 'd ago'}</span>`; };
+const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeCell = (a) => {
   const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
-  return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' base resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
+  return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' starting resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${a.track}</span>` : ''}${esc(a.role)}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${esc(a.role)}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -149,7 +151,7 @@ const scoreCell = (a) => { const sc = appScore(a); return `<td class="sc-c">${sc
 function cardScore(a) {
   const v = eligOf(a); if (v && v.verdict === 'blocked') return '<span class="cscore blocked" title="Not eligible as your Profile stands"><span class="cs-x" aria-hidden="true">✕</span><small>Not eligible</small></span>';
   const sc = appScore(a); if (!sc) return '';
-  return `<span class="cscore">${ring(sc.n, sc.kind)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Fit' : 'Est.'}</small></span>`;
+  return `<span class="cscore">${ring(sc.n, sc.kind)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Match' : 'Estimated'}</small></span>`;
 }
 function rowFor(k, a) {
   if (k === 'todo') {
@@ -157,7 +159,7 @@ function rowFor(k, a) {
     return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}
       ${scoreCell(a)}
       <td class="dt" title="${esc(fullDate(a.deadline))}">${n === null ? '<span class="na-s no-dl" title="The posting lists no deadline">—</span>' : `<span class="${n <= 0 ? 'due hot' : n <= 7 ? 'due soon' : ''}">${fmt(a.deadline)}</span><span class="na-s">${n < 0 ? 'passed' : dueText(n).toLowerCase()}</span>`}</td>
-      <td class="dt" title="${esc(fullDate(savedOn(a)))}">${fmt(savedOn(a))}<span class="na-s ${old ? 'due soon' : ''}">${d === 0 ? 'today' : d + 'd ago'}</span></td>
+      <td class="dt" title="${esc(fullDate(savedOn(a)))}">${`<span class="${old ? 'due soon' : ''}">${d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago'}</span>`}</td>
       ${resumeCell(a)}
       <td class="acts-c"><div class="lacts">${primaryFor('a:' + a.id)}${moreBtn('a:' + a.id, a.company)}</div></td></tr>`;
   }
@@ -169,7 +171,7 @@ function rowFor(k, a) {
   return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }
 /* Columns: right-click a column header to show or hide columns, as in Finder's list view (Company · Role always shows). */
-const HIDEABLE = [['score', 'Score'], ['status', 'Status'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['applied', 'Applied'], ['action', 'Next action'], ['closed', 'Closed on'], ['resume', 'Resume'], ['sponsor', 'Visa']];
+const HIDEABLE = [['score', 'Match'], ['status', 'Status'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['applied', 'Applied'], ['action', 'Next action'], ['closed', 'Closed on'], ['resume', 'Resume'], ['sponsor', 'Visa']];
 function applyColHide() {
   let st = document.getElementById('colHide');
   if (!st) { st = document.createElement('style'); st.id = 'colHide'; document.head.appendChild(st); }
@@ -213,14 +215,14 @@ const h1bLabel = () => (F.fetch && F.fetch.h1b) || 'FY2023';
 /* Employer sponsorship records, newest first: DOL filings in the last 12 months, then USCIS approvals. */
 function sponsorRecords(l) {
   const out = [], has = (v) => typeof v === 'number';
-  if (has(l.lca)) out.push(`${Number(l.lca).toLocaleString('en-US')} tech H-1B filing${l.lca === 1 ? '' : 's'}${has(l.lcaAll) && l.lcaAll !== l.lca ? ` (${Number(l.lcaAll).toLocaleString('en-US')} in all jobs)` : ''} · DOL ${(F.fetch && F.fetch.lca) || 'last 12 months'}${l.lcaApprox ? ' · approximate name match' : ''}`);
-  if (has(l.h1b)) out.push(`${Number(l.h1b).toLocaleString('en-US')} H-1B approvals · USCIS ${h1bLabel()}${l.h1bApprox ? ' · approximate name match' : ''}`);
+  if (has(l.lca)) out.push(`${Number(l.lca).toLocaleString('en-US')} H-1B work-visa filing${l.lca === 1 ? '' : 's'} for tech jobs${has(l.lcaAll) && l.lcaAll !== l.lca ? ` (${Number(l.lcaAll).toLocaleString('en-US')} in all jobs)` : ''} · DOL ${(F.fetch && F.fetch.lca) || 'last 12 months'}${l.lcaApprox ? ' · approximate name match' : ''}`);
+  if (has(l.h1b)) out.push(`${Number(l.h1b).toLocaleString('en-US')} H-1B work visas approved · USCIS ${h1bLabel()}${l.h1bApprox ? ' · approximate name match' : ''}`);
   if (out.length && l.legalName) out.push(`as ${l.legalName}`);
   return out;
 }
 function evidence(l) {
   const rec = sponsorRecords(l);
-  const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No H-1B record found for this employer' : '');
+  const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No sponsorship history found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
   const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
   const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Sponsorship data imports the Department of Labor’s newer H-1B filings."' : '';

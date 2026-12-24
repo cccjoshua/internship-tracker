@@ -41,10 +41,23 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('#jbPaste').waitFor();
   await p.locator('#jbPaste').fill('Backend Software Engineer Intern at Mesa Verde Software. You will build services in Java with SQL databases, ' +
     'ship them with Docker and Kubernetes, and write tests. Pursuing a BS or MS in Computer Science. International students on CPT or OPT are welcome to apply. '.repeat(3));
+  /* A background redraw while the box is in use keeps the text, the focus and the cursor. */
+  const kept = await p.evaluate(() => { const t = document.querySelector('#jbPaste'), n = t.value.length; t.focus(); t.setSelectionRange(5, 5); window.IAT.render(); const u = document.querySelector('#jbPaste'); return [t !== u, document.activeElement === u, u.value.length === n, u.selectionStart]; });
+  assert.deepEqual(kept, [true, true, true, 5], 'typing survives a redraw');
   await p.locator('[data-jb="analyze-paste"]').click();
   await p.locator('.verdict').waitFor();
   assert.ok(await p.locator('.elig .el').count() >= 3, 'eligibility rows are listed');
   step('analysis shows a verdict and eligibility rows');
+  // About the job: facts first, the posting's own words on request, the rest folded
+  assert.ok(await p.locator('.fgrid .fc').count() >= 2, 'facts are in the grid');
+  if (await p.locator('[data-jb="quotes"]').count()) {
+    assert.equal(await p.locator('.fgrid .ev-q:visible').count(), 0, 'quotes are out of the way at first');
+    await p.locator('[data-jb="quotes"]').click(); await p.waitForTimeout(200);
+    assert.ok(await p.locator('.fgrid .ev-q:visible').count(), 'Show quotes shows the evidence');
+    await p.locator('[data-jb="quotes"]').click(); await p.waitForTimeout(200);
+  }
+  assert.equal(await p.locator('.jf-folds details[open]').count(), 0, 'details start closed');
+  step('about the job: facts, quotes on request, details folded');
 
   // 4. resume: tailor (stub), edit a bullet, autosave
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
@@ -119,7 +132,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#docs', { waitUntil: 'networkidle' });
   await p.locator('[data-tb="tailor:DE"]').click();
   await p.locator('dialog#dlg.tbd .tb-paper .paper').waitFor({ timeout: 15000 });
-  assert.match(await p.textContent('dialog#dlg .tb-head'), /DE base resume.*Tailored by Claude/s, 'opens for review once tailored');
+  assert.match(await p.textContent('dialog#dlg .tb-head'), /Data Engineering starting resume.*Tailored by Claude/s, 'opens for review once tailored');
   await p.fill('#tbIns', 'Lead Skills with SQL');
   await p.press('#tbIns', 'Control+Enter');
   await p.locator('[data-tb="undo:DE"]').waitFor({ timeout: 15000 });
@@ -132,13 +145,23 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(deApp, 'demo data has a DE application');
   await p.goto(base + '/#job/' + encodeURIComponent(deApp.id) + '/resume', { waitUntil: 'networkidle' });
   await p.locator('[data-jb="base"]').first().click();
-  await p.locator('#toast', { hasText: 'Started from your DE base resume' }).waitFor({ timeout: 5000 });
+  await p.locator('#toast', { hasText: 'Started from your Data Engineering starting resume' }).waitFor({ timeout: 5000 });
   step('DE base resume tailored, revised, and used as the starting point');
 
-  // 7. export resume (.docx, .pdf) and mark reviewed
+  // 7a. mark reviewed while an autosave is still on its way (a slow disk or a busy Mac): both must land
   await p.goto(base + '/#job/' + encodeURIComponent(appId) + '/resume', { waitUntil: 'networkidle' });
+  await p.route('**/api/resume', async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue(); });
+  { const f = p.locator('[data-rs$=".text"]').first(); await f.fill((await f.inputValue()) + ' again'); }
+  await p.waitForRequest((r) => r.method() === 'PUT' && /api\/resume$/.test(r.url()));
   await p.locator('[data-jb="review"]').click();
-  await p.waitForTimeout(500);
+  await p.locator('#toast', { hasText: 'Marked reviewed' }).waitFor({ timeout: 8000 });
+  await p.unroute('**/api/resume');
+  const raced = (await api(p, 'api/job?key=' + encodeURIComponent(await keyOf(appId)))).resume;
+  assert.equal(raced.state.reviewed, true, 'reviewed is kept when an autosave was in flight');
+  assert.match(JSON.stringify(raced.current), / again"/, 'and so is the edit');
+  step('marking reviewed during an autosave keeps both');
+
+  // 7. export the reviewed resume (.docx, .pdf)
   for (const fmt of ['docx', 'pdf']) {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator(`[data-jb="${fmt}"]`).click()]);
     assert.ok(dl.suggestedFilename().endsWith('.' + fmt), dl.suggestedFilename());
@@ -273,6 +296,9 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.click('[data-tour="next"]');
   await p.waitForTimeout(300);
   assert.match(await p.evaluate(() => location.hash), /inbox/, 'the tour opened New listings');
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(600); }
+  assert.match(await p.locator('.tour-n').textContent(), /^5 of 6$/); assert.match(await p.evaluate(() => location.hash), /^#job\//, 'the step about one job opens a real one');
+  assert.ok(await p.locator('.tour-ring').isVisible(), 'its four steps are highlighted');
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.tour').count(), 0, 'Esc ends the tour');
   step('guided tour walks across pages and closes with Esc');
@@ -292,29 +318,51 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.peeking').count(), 0, 'closing the preview clears the selection');
   step('selection: the previewed row is filled, follows j, clears on close');
 
-  // Freshness: a saved job never sent, posted 60 days ago, is closed once a day on load, and Undo brings it back
+  // Freshness: a saved job never sent, posted 60 days ago, never leads the queue; it is closed only if you asked for that
   await p.evaluate(() => {
     const d = new Date(); d.setDate(d.getDate() - 60); const old = d.toISOString().slice(0, 10);
     window.IAT.S.apps.push({ id: 'oldsaved1', company: 'Fictional Stale Co', role: 'Data Intern', track: 'DA', status: 'saved', priority: 2, sponsor: 'unknown', location: '', url: '', posted: old, deadline: '', applied: '', resume: '', notes: '', nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], history: [{ s: 'saved', d: old }] });
     window.IAT.S.settings.tidyRan = ''; window.IAT.save();
   });
   await p.waitForTimeout(800);
-  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' });
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1800);
+  assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'off by default: nothing is closed without asking');
+  assert.doesNotMatch(await p.locator('.a-top').innerText(), /Fictional Stale Co/, 'the queue never recommends what the tidy-up offers to close');
+  assert.match(await p.locator('#attn').textContent(), /1 saved job posted over 30 days ago/, 'it waits under To tidy up');
+  await p.evaluate(() => { window.IAT.S.settings.autoCloseOld = true; window.IAT.S.settings.tidyRan = ''; window.IAT.save(); }); await p.waitForTimeout(800);
+  await p.reload({ waitUntil: 'networkidle' });
   await p.waitForFunction(() => (window.IAT.S.apps.find((a) => a.id === 'oldsaved1') || {}).status === 'missed', null, { timeout: 8000 });
   assert.match(await p.locator('#toast').innerText(), /Closed 1 saved job posted over 30 days ago/);
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'Undo reopens it');
-  step('freshness: an old saved job is closed once a day, with Undo');
+  assert.match(await p.locator('.notice').first().innerText(), /Fictional Stale Co/, 'and the Dashboard keeps saying which ones');
+  await p.evaluate(() => { window.IAT.S.settings.autoCloseOld = false; window.IAT.save(); });
+  step('freshness: an old saved job never leads the queue; closing it by itself is a choice, with Undo');
 
   // Insights: results count decided applications; this week's application is "too early", and the cohort chart draws
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const ins = await p.locator('main').innerText();
   assert.match(ins, /Where you stand/); assert.match(ins, /Waiting/); assert.match(ins, /Weekly pace/);
   assert.doesNotMatch(ins, /\breplied\b/, 'progress, not "replied", is the headline');
-  // The four summary numbers add up to the applications sent
+  // The four outcomes add up to the applications sent
   const sum = await p.evaluate(() => [...document.querySelectorAll('.ins-sum .sm-c b')].map((b) => +b.textContent));
-  assert.equal(sum[1] + sum[2] + sum[3], sum[0], 'Moved forward + Did not move on + Waiting = Sent');
+  assert.equal(sum.length, 5); assert.equal(sum[1] + sum[2] + sum[3] + sum[4], sum[0], 'Moved forward + Rejected + No reply + Waiting = Sent');
   assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
+  // The chart covers the period above it, so its bars add up to at least the applications counted there
+  for (const [k, w] of [['30', 5], ['90', 13]]) {
+    await p.locator(`[data-insp="${k}"]`).click(); await p.waitForTimeout(250);
+    assert.match(await p.locator('.panel.chart h2').innerText(), new RegExp(`last ${w} weeks`));
+    const [sent, bars] = await p.evaluate(() => [+document.querySelector('.ins-sum .sm-c b').textContent, [...document.querySelectorAll('#weekChart text.val')].reduce((t, x) => t + +x.textContent, 0)]);
+    assert.ok(bars >= sent, `${k} days: ${bars} on the chart, ${sent} counted`);
+  }
+  await p.locator('[data-insp="all"]').click();
+  // One vocabulary: the Dashboard, the board and the list name and count a status the same way
+  const words = {};
+  for (const h of ['dashboard', 'board', 'inbox', 'docs', 'insights']) { await p.goto(base + '/#' + h, { waitUntil: 'networkidle' }); await p.waitForTimeout(500); words[h] = await p.locator('#view').innerText();
+    assert.doesNotMatch(words[h], /\b(Fit|Listing priority|[Tt]op priority|Interviewing|Base resumes?|H-1B filings|SWE|BIE)\b/, `${h}: one name for each thing`); }
+  const nOf = await p.evaluate(() => Object.fromEntries(['saved', 'applied', 'oa', 'interview'].map((k) => [k, window.IAT.S.apps.filter((a) => a.status === k).length])));
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
+  assert.deepEqual(await p.$$eval('.pg-st dl>div', (L) => L.slice(0, 4).map((x) => [x.querySelector('dt').textContent, +x.querySelector('dd').textContent])), [['To apply', nOf.saved], ['Applied', nOf.applied], ['Assessment', nOf.oa], ['Interview', nOf.interview]]);
   step('insights: the summary adds up; waiting applications are kept out of the rates');
 
   // Profile holds facts about you: the old Settings › Work authorization link opens Profile › Work authorization
@@ -328,6 +376,46 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.a-more').count(), 0, 'no Results panel on the Dashboard');
   assert.ok(await p.locator('.a-top').count(), 'Today’s queue is shown');
   step('profile and settings: facts in Profile, app behaviour in Settings; Dashboard shows today only');
+
+  // Coming up: a fixed date is listed before follow-ups that can move; a day opens its jobs; focus stays on the day
+  const keepD = await p.evaluate(() => { const I = window.IAT, day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return I.iso(d); }, a = I.S.apps.find((x) => !I.CLOSED.includes(x.status));
+    const was = [a.id, a.nextText, a.nextDate]; a.nextText = 'Send the transcript'; a.nextDate = day(3); I.save(); I.render(); return was; });
+  await p.locator('.ag-l', { hasText: 'Send the transcript' }).waitFor({ timeout: 5000 });
+  assert.match(await p.locator('.ag-l').innerText(), /Send the transcript/, 'a next step in three days is under Coming up');
+  assert.equal(await p.locator('#attn .todo:has-text("Send the transcript")').count(), 0, 'and not under Needs attention as well');
+  const in3 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return window.IAT.iso(d); });
+  await p.locator(`.ag-g [data-ag-day="${in3}"]`).click(); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true', 'the chosen day keeps the focus');
+  assert.match(await p.locator('.ag-l').innerText(), /Send the transcript/);
+  await p.locator('.ag .panel-foot [data-ag-day=""]').click(); await p.waitForTimeout(200);
+  assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
+  await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
+  // The daily goal is edited where it is shown
+  await p.locator('.pg-day [data-goal="daily"]').click(); await p.locator('.pg-day form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
+  step('dashboard: Coming up lists fixed dates first, a day opens its jobs, the goal is edited in place');
+
+  // Back: one button on every page, to the page and the place you left; it survives a reload
+  const y = () => p.evaluate(() => Math.round(window.scrollY)), backTo = () => p.locator('#viewBack').getAttribute('title');
+  await p.setViewportSize({ width: 1280, height: 420 });
+  await p.locator('[data-nav="inbox"]').click(); await p.waitForTimeout(300); assert.equal(await backTo(), 'Back to Dashboard');
+  await p.mouse.move(700, 300); await p.evaluate(() => window.scrollTo(0, 240)); await p.waitForTimeout(150); const y0 = await y(); assert.ok(y0 > 0);
+  await p.evaluate(() => { location.hash = 'job/' + window.IAT.S.apps[0].id; }); await p.waitForTimeout(500);
+  assert.equal(await backTo(), 'Back to New listings'); assert.equal(await y(), 0, 'a new page starts at the top');
+  await p.locator('#viewBack').click(); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page');
+  await p.reload({ waitUntil: 'networkidle' }); assert.equal(await backTo(), 'Back to Dashboard', 'Back still works after a reload');
+  await p.locator('.skip').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');
+  await p.evaluate(() => { location.hash = 'no-such-page'; }); await p.locator('#toast', { hasText: 'No page at that address' }).waitFor({ timeout: 3000 });
+  assert.equal(await p.evaluate(() => location.hash), '#dashboard');
+  const own = [];
+  for (const h of ['dashboard', 'inbox', 'table', 'contacts', 'insights', 'profile', 'docs', 'settings/sponsor', 'job/' + await p.evaluate(() => window.IAT.S.apps[0].id)]) {
+    await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300);
+    own.push(...await p.$$eval('a[href^="http"]', (L) => L.filter((a) => a.target !== '_blank' || !/noopener/.test(a.rel)).map((a) => a.outerHTML.slice(0, 120))));
+  }
+  assert.deepEqual(own, [], 'a link to another site opens its own tab, so the tracker stays where it is');
+  await p.setViewportSize({ width: 1280, height: 800 });
+  step('back: same button on every page, returns to the same place, survives a reload; outside links never replace the page');
 
   // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);
@@ -357,7 +445,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // J moves to the next row, Escape closes; Edit details still opens the full form; the board opens the same preview
   await p.evaluate(() => { window.IAT.S.ui.stage = 'open'; window.IAT.render(); });
   const row = p.locator('.tsec.s-active tbody tr').first(), rid = await row.getAttribute('data-open');
-  await row.locator('td').nth(2).click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
+  await row.locator('td').nth(3).click(); await p.locator('#peek:not([hidden])').waitFor({ timeout: 3000 });
   assert.equal(await p.locator('#drawer:not([hidden])').count(), 0, 'no modal form');
   assert.match(await row.getAttribute('class'), /peeking/, 'the row shows it is selected');
   await p.fill('#pkf-nextText', 'Email the recruiter'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);

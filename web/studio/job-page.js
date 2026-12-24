@@ -7,12 +7,13 @@ function rJob() {
   let st = JOBS.get(J.key);
   if (!st) { loadJob(J); st = JOBS.get(J.key); }
   if (ST.key !== J.key) { ST.key = J.key; ST.model = null; ST.notes = null; ST.fit = null; ST.rw = null; ST.paste = false; ST.pasteText = ""; ST.sec = {}; ST.trimmed = null; }
-  if (location.hash.split('/')[2] === 'paste') { ST.paste = true; history.replaceState(null, '', '#job/' + encodeURIComponent(id)); setTimeout(() => { const t = $('#jbPaste'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 60); }
-  if (!ST.model && st.resume && st.resume.current) { ST.model = I.clone(st.resume.current); ST.notes = st.resume.notes || null; if (normResume(ST.model)) scheduleSave(); scheduleFit(); }
+  if (location.hash.split('/')[2] === 'paste') { ST.paste = true; history.replaceState(history.state, '', '#job/' + encodeURIComponent(id)); setTimeout(() => { const t = $('#jbPaste'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 60); }
+  if (!ST.model && st.resume && st.resume.current) { ST.model = I.clone(st.resume.current); ST.notes = st.resume.notes || null; if (normResume(ST.model) && !submittedOf(st.resume)) scheduleSave(); scheduleFit(); }
   const a = st.job && st.job.analysis, app = J.app;
   const appliedOn = app ? ((app.history || []).find((h) => h.s === 'applied') || {}).d || '' : '';
-  const head = `<div class="jb-head"><div class="jb-info">${J.track ? `<span class="chip tag">${esc(J.track)}</span>` : ''}${J.location ? `<span>${esc(J.location.split('; ').slice(0, 3).join('; '))}</span>` : ''}${J.posted ? `<span>Posted ${I.ago(J.posted)}</span>` : ''}${J.deadline ? `<span>Deadline ${I.fmt(J.deadline)}</span>` : ''}${app ? I.stChip(app.status) : ''}</div>
+  const head = `<div class="jb-head"><div class="jb-info">${J.track ? `<span class="chip tag">${esc(I.TRACK_NAME[J.track] || J.track)}</span>` : ''}${J.location ? `<span>${esc(J.location.split('; ').slice(0, 3).join('; '))}</span>` : ''}${J.posted ? `<span>Posted ${I.ago(J.posted)}</span>` : ''}${J.deadline ? `<span>Deadline ${I.fmt(J.deadline)}</span>` : ''}${app ? I.stChip(app.status) : ''}</div>
     <div class="row">${I.link(J.url, 'Posting ↗', 'btn sm ghost')}${app ? `<button class="btn sm" type="button" data-open="${app.id}">Edit application</button>` : `<button class="btn sm" type="button" data-trackl="${esc(J.l.id)}" title="Save to Applications">Save</button><button class="btn sm" type="button" data-appliedl="${esc(J.l.id)}" title="Add to Applications as applied today">Applied ✓</button>`}</div></div>`;
+  const down = siteDown(app), downNote = down ? `<div class="notice warn"><span><b>The job site is not answering</b> (${esc(down.host)}, since ${I.fmt(down.since)}). That says nothing about the job itself: keep it, get your documents ready and apply when the site is back. It is checked again at every refresh.</span></div>` : '';
   if (st.loading) return `<div class="jb">${head}<div class="panel"><p class="empty">Loading…</p></div></div>`;
   if (LT.key !== J.key) { LT.key = J.key; LT.model = null; LT.notes = null; LT.fit = null; LT.rw = null; LT.showForm = false; }
   if (!LT.model && st.letter && st.letter.current) { LT.model = I.clone(st.letter.current); LT.notes = st.letter.notes || null; letterFit(); }
@@ -26,15 +27,15 @@ function rJob() {
   const rState = !ST.model ? '' : isTailored() || exported(st.resume) ? 'done' : 'part';
   const lState = !LT.model ? '' : (LT.notes && LT.notes.model) || exported(st.letter) ? 'done' : 'part';
   const steps = [
-    ['overview', 'Analyze', a ? (st.job.analysisState === 'stale' ? 'part' : 'done') : '', a ? (st.job.analysisState === 'stale' ? 'Posting changed · re-analyze' : f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Fit: not enough info' : `Fit ${f.total}`) : J.l ? `Priority ${J.l.total}` : 'Not analyzed'],
-    ['resume', 'Resume', rState, ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Master · exported' : 'Master draft · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · score ${r.total}` : ks !== null ? ` · ${ks}% keywords` : ''; })()}` : 'Not started'],
-    ['letter', 'Cover letter', lState, LT.model ? (LT.notes && LT.notes.model ? 'Written with Claude' : 'Draft') : 'Optional'],
+    ['overview', 'Analyze', a ? (st.job.analysisState === 'stale' ? 'part' : 'done') : '', a ? (st.job.analysisState === 'stale' ? 'Posting changed · re-analyze' : f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Match: not enough info' : `Match ${f.total}`) : J.l ? `Estimated match ${J.l.total}` : 'Not analyzed'],
+    ['resume', 'Resume', rState, lockedSent(st.resume, ST.model, 'resume') ? `Sent ${when(submittedOf(st.resume).at)}` : ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Master · exported' : 'Master draft · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · check ${r.total}` : r && r.wait ? '' : ks !== null ? ` · ${ks}% keywords` : ''; })()}` : 'Not started'],
+    ['letter', 'Cover letter', lState, lockedSent(st.letter, LT.model, 'letter') ? `Sent ${when(submittedOf(st.letter).at)}` : LT.model ? (LT.notes && LT.notes.model ? 'Written with Claude' : 'Draft') : 'Optional'],
     ['apply', 'Apply', appliedOn ? 'done' : '', appliedOn ? `Applied ${I.fmt(appliedOn)}` : ST.model ? 'Ready when you are' : 'After the resume']];
   const SR = { done: ', done', part: ', in progress', '': '' };
   const nav = `<nav class="jsteps" aria-label="Application steps"><ol>${steps.map(([k, l, s, sub], i) => `<li><a href="#job/${esc(encodeURIComponent(J.id))}${k === 'overview' ? '' : '/' + k}" class="${s}" ${tab === k ? 'aria-current="step"' : ''}><span class="sn" aria-hidden="true">${s === 'done' ? '✓' : i + 1}</span><span class="stx"><b>${l}</b><small>${esc(sub)}</small></span><span class="sr">${SR[s]}</span></a></li>`).join('')}</ol></nav>`;
   const body = tab === 'resume' ? studioPanel(J, st) : tab === 'letter' ? letterPanel(J, st) : tab === 'apply' ? applyPanel(J, st, appliedOn)
     : `${changeBanner(st.job)}${staleBanner(st.job)}${pasteBox()}${a ? verdict(J, a, f) : stepHero(J)}${(() => { const m = matchPanel(J, a); return `<div class="jb-grid${m ? '' : ' one'}">${m}${factsPanel(J, a, st.job || {})}</div>`; })()}`;
-  return `<div class="jb">${head}${nav}${st.error ? `<div class="err">${esc(st.error)}</div>` : ''}${body}</div>`;
+  return `<div class="jb">${head}${nav}${downNote}${st.error ? `<div class="err">${esc(st.error)}</div>` : ''}${body}</div>`;
 }
 /* Step 4: everything needed to submit, in one place. */
 const fileBase = (tpl, J) => (tpl || 'Resume_[Company]').replace('[Company]', J.company.replace(/[^A-Za-z0-9]+/g, ''));
@@ -47,11 +48,11 @@ function applyPanel(J, st, appliedOn) {
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
   const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>') : EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')) : ''}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
-    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn sm" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
+    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn ${edit === 'resume' && !appliedOn ? 'primary' : 'sm'}" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
-    rIssues ? `Resume score ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} would raise it <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
-    a && !isTailored() ? `Not tailored to this posting yet: tailoring usually raises the keyword match <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
+    rIssues ? `Resume check ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} suggested <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
+    a && ST.model && !isTailored() ? `Not tailored to this posting yet. <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   /* The questions application forms actually ask, in their order: four short work-authorization answers, the longer
      explanations for free-text boxes, then school and contact details. Each copies exactly what goes in the box. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
@@ -73,8 +74,8 @@ function applyPanel(J, st, appliedOn) {
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
     ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
-    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one when the posting asks for it, or to explain a specific interest.', [], 'lt', 'letter', 'Write one')}</section>`;
+    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume check ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one if the posting asks.', [], 'lt', 'letter', 'Write one')}</section>`;
   const copyRow = (k, v, multi) => `<dt>${esc(k)}</dt><dd${multi ? ' class="multi"' : ''}><span>${esc(v)}</span><button class="btn sm ghost" type="button" data-jcopy="${esc(v)}" aria-label="Copy ${esc(k)}">Copy</button></dd>`;
   /* One line per answer: question, answer (with a quiet note that is not copied), copy. Long answers wrap under the question. */
   const qaRow = ([k, v, note]) => `<div class="qa2-r${k.length + v.length > 58 ? ' long' : ''}"><span class="qa2-k">${esc(k)}</span><span class="qa2-v">${esc(v)}${note ? ` <small>${esc(note)}</small>` : ''}</span><button class="qa2-c" type="button" data-jcopy="${esc(v)}" aria-label="Copy: ${esc(k)}">Copy</button></div>`;
@@ -90,9 +91,9 @@ function applyPanel(J, st, appliedOn) {
       : `<p class="empty">${ST.model ? 'This resume has no Professional Experience entries.' : 'Build the resume first: this section copies its latest Professional Experience.'}</p>`}</section>`;
   const submit = appliedOn
     ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
-    : `<section class="panel submit"><div><b>Submit</b><span class="sub">Open the posting, apply with the files above, then mark it here so reminders and your daily goal count it.</span></div><span class="grow"></span>
-      ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn primary" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn primary" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
-  return `<div class="apply"><div class="apply-main">${kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
+    : `<section class="panel submit"><div><b>Submit</b><span class="sub">Apply on the company’s site, then mark it here.</span></div><span class="grow"></span>
+      ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
+  return `<div class="apply"><div class="apply-main">${appliedOn ? kit + contactStep(J, appliedOn) : contactStep(J, appliedOn) + kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
 /* The latest resume's Professional Experience, ready for application forms: structured fields from the Profile
    entry it was written from, and the bullets exactly as they are on the current page. */
@@ -123,7 +124,7 @@ function changeBanner(job) {
 }
 const jobTab = () => { const t = location.hash.split('/')[2]; return ['resume', 'letter', 'apply'].includes(t) ? t : 'overview'; };
 
-/* ---------- free checklists from the Rice CCD guides ---------- */
+/* ---------- free checklists: the rules university career centers and employers publish (docs/WRITING.md has the sources) ---------- */
 const WEAK_START = /^(responsible|duties|tasks?|was|were|i|my|the|a|an|worked on|helped with|in charge)\b/i;
 function resumeChecks(m, f) {
   const out = [], bullets = [], entries = [];
@@ -150,8 +151,11 @@ function resumeChecks(m, f) {
   out.push({ ok: !weak.length, k: 'verb', t: weak.length ? `${plural(weak.length, 'bullet')} don’t start with an action verb` : 'Bullets start with action verbs', tip: 'Action verb + core content + result, purpose or impact.' });
   const nums = bullets.filter((x) => /\d/.test(x.b.text)).length;
   out.push({ ok: !bullets.length || nums / bullets.length >= 0.4, k: 'nums', t: `${nums} of ${bullets.length} bullets have a number`, tip: 'Quantify results where your profile has the numbers (never estimate).' });
-  const tense = bullets.filter((x) => x.present && /ed$/.test(x.w));
-  out.push({ ok: !tense.length, k: 'tense', t: tense.length ? `${plural(tense.length, 'bullet')} in current roles use past tense` : 'Tense matches each role’s dates', tip: 'Present tense for current roles, past tense for finished ones.' });
+  const tense = bullets.filter((x) => !x.present && C.PRESENT_OPENER.test(x.b.text.trim())); // a finished piece of a current project is past tense too
+  out.push({ ok: !tense.length, k: 'tense', t: tense.length ? `${plural(tense.length, 'bullet')} on finished work in the present tense` : 'Finished work is in the past tense', tip: 'Past tense for what is done; present tense only for a duty that is still going on.' });
+  const shownE = m.sections.filter((x) => !x.hidden && x.kind === 'entries' && x.key !== 'education').flatMap((x) => (x.entries || []).filter((e) => !e.hidden));
+  const people = C.WITH_PEOPLE.test(shownE.map((e) => `${e.subtitle || ''} ${(e.bullets || []).filter((b) => !b.hidden).map((b) => b.text).join(' ')}`).join(' '));
+  out.push({ ok: people, k: 'people', t: people ? 'Shows work with other people' : 'Nothing shows work with other people', tip: 'Name a team size, a code review, a presentation or documentation you wrote, if your Profile has one.' });
   const long = bullets.filter((x) => x.b.text.length > 220);
   out.push({ ok: !long.length, k: 'long', t: long.length ? `${plural(long.length, 'bullet')} longer than two lines` : 'Bullets are concise', tip: 'Short, concise phrases; at most two lines.' });
   out.push({ ok: /linkedin/i.test(m.header.contact || ''), k: 'li', t: /linkedin/i.test(m.header.contact || '') ? 'LinkedIn in the header' : 'No LinkedIn in the header', tip: 'Name, city/state, phone, email and LinkedIn on one line.' });
@@ -159,7 +163,7 @@ function resumeChecks(m, f) {
 }
 function checksBox(items, title, source) {
   const bad = items.filter((x) => !x.ok).length;
-  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">${source || 'Rice CCD guide · free'}</span></summary>
+  return `<details class="checks-box" ${bad ? 'open' : ''}><summary><b>${title}</b> <span class="${bad ? 'warn-t' : 'pos'}">${bad ? plural(bad, 'item') + ' to look at' : 'All checks pass'}</span> <span class="sub">${source || 'From Harvard, MIT, CMU, Berkeley and Rice guides · free'}</span></summary>
     <ul class="ck">${items.map((x) => `<li class="${x.ok ? 'ok' : 'no'}"><span class="ck-i" aria-hidden="true">${x.ok ? EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>') : EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>')}</span><span>${esc(x.t)}${x.ok ? '' : `<span class="sub">${esc(x.tip)}</span>`}</span></li>`).join('')}</ul></details>`;
 }
 /* Stock phrases recruiters skim past, and wording that reads as machine-written. Mirrors the list in ai.COVER_RULES. */
@@ -168,7 +172,8 @@ function letterChecks(m, f, company) {
   const paras = (m.paragraphs || []).filter((x) => !x.hidden).map((x) => (typeof x === 'string' ? x : x.text) || '').filter((x) => x.trim()), all = paras.join(' ');
   const words = all.split(/\s+/).filter(Boolean).length;
   const sents = all.split(/(?<=[.!?])\s+/).filter((x) => x.trim());
-  const last = paras.slice(-2).join(' ');
+  const last = paras.slice(-2).join(' '), iStart = sents.filter((x) => /^I\b(?!-)/.test(x)).length;
+  const blanks = (all + ' ' + [m.date, ...(m.recipient || []), m.re, m.salutation].join(' ')).match(/\[[^\]]{2,}\]/g) || [];
   return [
     { ok: f ? f.pages === 1 : false, t: f ? (f.pages === 1 ? `One page at ${f.size} pt` : `${f.pages} pages: shorten a paragraph`) : 'Checking page length…', tip: 'No more than one page.' },
     { ok: true, t: 'Same header and font as your resume', tip: '' },
@@ -177,7 +182,7 @@ function letterChecks(m, f, company) {
     { ok: !!company && new RegExp(company.split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all), t: `Mentions ${company}${new RegExp((company || '-').split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(all) ? '' : ': not yet'}`, tip: 'Say specifically why this organization and role, not just that it is “excellent”.' },
     { ok: /\d/.test(all), t: /\d/.test(all) ? 'Gives specific, quantified examples' : 'No numbers in the examples', tip: 'Give specific examples of past accomplishments.' },
     ...(() => {
-      const per = paras.map((x) => letterStyle(x)), flat = per.flat(), c = letterCtx(), has = (re) => flat.filter((x) => re.test(x));
+      const per = paras.map((x, i) => letterStyle(x, i === 0)), flat = per.flat(), c = letterCtx(), has = (re) => flat.filter((x) => re.test(x));
       const lens = sents.map((x) => x.split(/\s+/).filter(Boolean).length), long = lens.filter((n) => n > 25).length, max = Math.max(0, ...lens);
       const opener = per.filter((x) => x.some((y) => /^First sentence/.test(y))).length, copied = has(/^Copied/), maxim = has(/^Maxim/), names = has(/^Call it/);
       const head = [...(m.recipient || []), m.re || '', m.salutation || ''].join(' '), urlBad = c.urlBad.filter((t) => new RegExp('\\b' + t + '\\b', 'i').test(all + ' ' + head));
@@ -185,13 +190,16 @@ function letterChecks(m, f, company) {
         { ok: !opener, t: opener ? `${opener} paragraph${opener > 1 ? 's open' : ' opens'} without “I” or your project as the subject` : 'Every paragraph opens with “I” or your project', tip: 'Start each paragraph with what you did, not with “your team” or the role.' },
         { ok: max <= 30 && (!lens.length || long / lens.length <= 0.4), t: max > 30 ? `Longest sentence: ${max} words` : `${lens.length - long} of ${lens.length} sentences at 25 words or fewer`, tip: 'Short, direct sentences you could say in an interview: most under 25 words, none over 30.' },
         { ok: !copied.length, t: copied.length ? copied[0] : c.grams.size ? 'Nothing copied from the posting' : 'Posting text not saved: copy check skipped', tip: 'Describe the team’s work in your own words instead of repeating the job description.' },
+        { ok: !(sents.length >= 6 && iStart / sents.length > 0.6), t: `${iStart} of ${sents.length} sentences start with “I”`, tip: 'Open some sentences with the project, the problem or the time.' },
         { ok: !maxim.length, t: maxim.length ? maxim[0] : 'No maxims: every sentence is specific', tip: 'Replace general statements with something you did or found.' },
         { ok: !names.length, t: names.length ? names[0] : 'Each project keeps one name', tip: 'Set a fixed name in Profile › Projects › Name in cover letters.' },
         { ok: !urlBad.length, t: urlBad.length ? `“${urlBad[0]}” comes from the URL, not the posting` : 'Company named as the posting writes it', tip: 'Use the company name from the job page (e.g. “Forward”), not the one in its web address.' },
       ];
     })(),
     { ok: /interview|discuss|conversation|speak with|talk with|meet/i.test(last), t: /interview|discuss|conversation|speak with|talk with|meet/i.test(last) ? 'Asks for a conversation or interview' : 'Closing doesn’t mention an interview', tip: 'Indicate your desire and availability for an interview.' },
-    { ok: words >= 200 && words <= 420, t: `${words} words`, tip: 'About 250–380 words fits one page comfortably.' },
+    { ok: /\bthank/i.test(last), t: /\bthank/i.test(last) ? 'Thanks the reader' : 'Closing does not thank the reader', tip: 'One plain sentence is enough: “Thank you for your time and consideration.”' },
+    { ok: !blanks.length, t: blanks.length ? `${plural(blanks.length, 'blank')} still to fill: ${blanks[0].slice(0, 40)}` : 'No blanks left to fill', tip: 'Replace every [bracket] before you send it.' },
+    { ok: words >= 170 && words <= 350, t: `${words} words`, tip: '200–300 words is enough: a dense letter gets skimmed.' },
     { ok: !CLICHE.test(all + ' ' + (m.salutation || '')), t: CLICHE.test(all) ? `Stock or machine-sounding phrase: “${(CLICHE.exec(all) || [''])[0]}”` : 'No stock phrases', tip: 'Replace it with something specific to this team or a fact from your experience.' },
   ];
 }
@@ -245,11 +253,11 @@ function letterForm(J) {
   const ents = ['experience', 'projects', 'leadership'].flatMap((k) => P.data[k].filter((e) => !e.hidden).map((e) => entryName(k, e)));
   const e = est('cover', (JSON.stringify(P.data).length * 0.55 + (cl.samples || []).join('').length) / 3.6 + 3200, 900);
   return `<div class="lt-form">
-    <div class="dgrid"><label class="field"><span>Address it to <span class="hint">a name and title if you know it</span></span><input type="text" id="ltTo" value="${esc(fm.to || '')}" placeholder="e.g. Ms. Jane Lee, University Recruiter — or leave blank"></label>
+    <label class="field"><span>Why ${esc(J.company || 'this company')}? <span class="hint">one honest sentence; Claude will not make one up</span></span><textarea id="ltWhy" class="auto" rows="2" placeholder="e.g. I use Pinterest for project ideas and want to work on its recommendation experiments">${esc(fm.why !== undefined ? fm.why : myWhy(J))}</textarea></label>
+    ${more('lt-more', 'More options', 'recipient, dates, what to emphasize', `<div class="dgrid"><label class="field"><span>Address it to <span class="hint">a name and title if you know it</span></span><input type="text" id="ltTo" value="${esc(fm.to || '')}" placeholder="e.g. Ms. Jane Lee, University Recruiter"></label>
       <label class="field"><span>Availability</span><input type="text" id="ltAvail" value="${esc(fm.avail !== undefined ? fm.avail : cl.availability || '')}" placeholder="e.g. May 18 – Aug 14, 2027; can relocate"></label></div>
-    <label class="field"><span>Why this company or team, in your words <span class="hint">the most persuasive part — Claude won’t invent it · shared with your Why ${esc(J.company || 'this company')} answer</span></span><textarea id="ltWhy" class="auto" rows="2" placeholder="e.g. I use Pinterest for project ideas and want to work on its recommendation experiments">${esc(fm.why !== undefined ? fm.why : myWhy(J))}</textarea></label>
-    <details class="why lt-emph" ${(fm.emph || []).length ? 'open' : ''}><summary>Experiences to emphasize <span class="hint">optional · otherwise Claude picks the best fit${(fm.emph || []).length ? ` · ${fm.emph.length} chosen` : ''}</span></summary><div class="checks sm">${ents.map((n) => `<label><input type="checkbox" data-lt-emph value="${esc(n)}" ${(fm.emph || []).includes(n) ? 'checked' : ''}> ${esc(n.length > 48 ? n.slice(0, 46) + '…' : n)}</label>`).join('')}</div></details>
-    <label class="field"><span>Other instructions <span class="hint">optional</span></span><input type="text" id="ltIns" value="${esc(fm.ins || '')}" placeholder="e.g. Keep it under 300 words; mention I can work on-site in Sunnyvale"></label>
+<details class="why lt-emph" ${(fm.emph || []).length ? 'open' : ''}><summary>Experiences to emphasize <span class="hint">optional · otherwise Claude picks the best fit${(fm.emph || []).length ? ` · ${fm.emph.length} chosen` : ''}</span></summary><div class="checks sm">${ents.map((n) => `<label><input type="checkbox" data-lt-emph value="${esc(n)}" ${(fm.emph || []).includes(n) ? 'checked' : ''}> ${esc(n.length > 48 ? n.slice(0, 46) + '…' : n)}</label>`).join('')}</div></details>
+    <label class="field"><span>Other instructions <span class="hint">optional</span></span><input type="text" id="ltIns" value="${esc(fm.ins || '')}" placeholder="e.g. Keep it under 300 words; mention I can work on-site in Sunnyvale"></label>`)}
     <div class="row"><button class="btn primary" type="button" data-lt="write" ${ready('cover') && !LT.busy ? '' : 'disabled'}>${LT.busy ? `Writing… (about ${usesPro('cover') ? '1 min' : '20–40 s'})` : `${LT.model ? 'Rewrite the letter' : 'Write with Claude'}`}</button>
       <span class="sub">${costLabel('cover', e)} · uses your Profile${(cl.samples || []).length ? ` and the style of ${plural(cl.samples.length, 'past letter')}` : ''}${ST.model ? ' and this job’s resume' : ''}</span>
       <span class="grow"></span>${LT.model ? '' : '<button class="btn ghost" type="button" data-lt="blank">Start from a template · free</button>'}</div>
@@ -260,9 +268,9 @@ function letterEditor(m) {
   const t = (path, val, cls = '', ph = '') => `<textarea class="auto one ${cls}" rows="1" data-lt-p="${path}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(val)}</textarea>`;
   return `<div class="rs-ed">
     <div class="rs-hd">${t('date', m.date, '', 'Date')}<textarea class="auto" rows="2" data-lt-p="recipient" data-lt-t="lines" aria-label="Recipient lines" placeholder="Recipient lines">${esc((m.recipient || []).join('\n'))}</textarea>${t('re', m.re, 'b', 'Re: position')}${t('salutation', m.salutation, '', 'Dear …,')}</div>
-    <ul class="rbs lt-ps">${m.paragraphs.map((p, i) => { const srcs = (p.src || '').split(',').map((x) => x.trim()).filter(Boolean), ok = srcs.every((x) => pointText(x) !== null), open = LT.rw && LT.rw.id === p.id;
+    <ul class="rbs lt-ps">${m.paragraphs.map((p, i) => { const srcs = (p.src || '').split(',').map((x) => x.trim()).filter(Boolean), ok = srcs.every((x) => pointText(x) !== null), open = LT.rw && LT.rw.id === p.id, iss = paraIssues(p).concat(letterStyle(p, !i));
       return `<li class="rb${p.hidden ? ' off' : ''}"><textarea class="auto" rows="3" data-lt-p="paragraphs.${i}.text" aria-label="Paragraph ${i + 1}">${esc(p.text)}</textarea>
-        <div class="rb-acts"><span class="src ${ok ? 'ok' : 'no'}" title="${srcs.length ? esc(srcs.map((x) => x + ': ' + (pointText(x) || 'not in your Profile')).join('\n')) : 'No profile facts cited'}">${srcs.length ? (ok ? '✓ ' : '⚠ ') + esc(srcs.join(', ')) : 'no facts cited'}</span>${(() => { const iss = paraIssues(p).concat(letterStyle(p)); return iss.length ? `<span class="src no fc" title="${esc(iss.join('\n'))}">⚠ ${esc(iss[0])}${iss.length > 1 ? ` +${iss.length - 1}` : ''}</span>` : ''; })()}<span class="grow"></span>
+        <div class="rb-acts"><span class="src ${!ok ? 'no' : iss.length ? 'mut' : 'ok'}" title="${srcs.length ? esc(srcs.map((x) => x + ': ' + (pointText(x) || 'not in your Profile')).join('\n')) : 'No profile facts cited'}">${srcs.length ? (!ok ? '⚠ ' : iss.length ? '' : '✓ ') + (srcs.length > 1 ? 'From your Profile · ' + srcs.length : 'From your Profile') : 'Not from your Profile'}</span>${(() => { return iss.length ? `<span class="src no fc" title="${esc(iss.join('\n'))}">⚠ ${esc(iss[0])}${iss.length > 1 ? ` +${iss.length - 1}` : ''}</span>` : ''; })()}<span class="grow"></span>
           <button class="btn sm ghost${open ? ' on' : ''}" type="button" data-lt="rw:${p.id}">Rewrite</button>
           <button class="btn icon sm ghost" type="button" data-lt="mv:${i}:-1" aria-label="Move up" ${i ? '' : 'disabled'}>${IC.up}</button><button class="btn icon sm ghost" type="button" data-lt="mv:${i}:1" aria-label="Move down" ${i < m.paragraphs.length - 1 ? '' : 'disabled'}>${IC.down}</button>
           <button class="btn icon sm ghost danger" type="button" data-lt="del:${i}" aria-label="Delete paragraph">${IC.x}</button></div>
@@ -283,14 +291,19 @@ function letterPanel(J, st) {
   const a = st.job && st.job.analysis, doc = st.letter;
   const id = esc(encodeURIComponent(J.id));
   if (!a && !ready('analyze')) return `<section class="panel rs-start"><h2>Cover letter <small>optional</small></h2><p class="sub">Analyze the posting first so the letter can speak to its requirements.</p><div class="row"><a class="btn primary" href="#job/${id}">Go to step 1</a><a class="btn ghost" href="#job/${id}/apply">Skip to Apply</a></div></section>`;
-  if (!LT.model) return `<section class="panel rs-start"><h2>Write the cover letter <small>optional</small></h2><p class="sub">One page, same header and font as your resume. Many internship applications don’t ask for one; skip this step if this one doesn’t.</p>
+  if (!LT.model) return `<section class="panel rs-start"><h2>Write the cover letter <small>optional</small></h2><p class="sub">Many internships do not ask for one. Skip it if this one does not.</p>
     ${ST.model ? '' : `<div class="notice"><span>Tip: build the resume first. The letter then reuses its strongest points, so both tell the same story. <a href="#job/${id}/resume">Go to the resume ›</a></span></div>`}${letterForm(J)}</section>${stepNav(J, 'resume', [['apply', false, 'Skip to Apply']])}`;
+  const sent = LT.busy ? null : lockedSent(doc, LT.model, 'letter');
+  if (sent) return `<section class="panel rs v3 sent">${sentHead(sent, 'letter')}
+    <div class="sent-b"><div class="rs-ptool"><span id="ltFit"></span><span class="grow"></span><div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-lt="docx">.docx</button><button type="button" data-lt="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-lt="copy">Copy text</button></div>
+      <div class="rs-canvas"><div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div></div></div></section>${stepNav(J, 'resume', [['apply', false]])}`;
   const n = LT.notes;
   const lorigin = n && n.model ? `<span class="chip v-yes">Written with Claude</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : '<span class="chip tag">Draft</span>';
   return `<section class="panel rs"><div class="rs-top"><div class="rs-origin"><div class="row">${lorigin}<span id="ltState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${lifecycle(doc, 'letter', J)}</div>
     <div class="row rs-bar">${doc && (doc.versions || []).length ? `<select id="ltVer" aria-label="Versions"><option value="">Versions (${doc.versions.length})…</option>${doc.versions.slice().reverse().map((v) => `<option value="${v.id}">${esc(new Date(v.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(v.label)}</option>`).join('')}</select>` : ''}<button class="btn sm ghost" type="button" data-lt="version">Save version</button><button class="btn sm${LT.showForm ? ' on' : ''}" type="button" data-lt="form" aria-expanded="${!!LT.showForm}">${LT.showForm ? 'Close' : 'Rewrite with Claude…'}</button></div></div>
+    ${openCheck(n, J)}
     ${LT.showForm ? `<div class="panel inset">${letterForm(J)}</div>` : ''}
-    ${n && ((n.notes || []).length || (n.questions || []).length || (n.jdMatches || []).length) ? `<details class="why rs-notes"><summary>Notes from Claude${n.model ? ` · ${esc(n.model)} · ${money(n.cost)}` : ''}${n.repaired ? ' · rules fixed in a second pass' : ''}</summary><ul class="jb-ul">${(n.notes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${(n.jdMatches || []).length ? `<p class="sub"><b>Posting points → where the letter answers them</b></p><ul class="jb-ul">${n.jdMatches.map((j) => `<li><b>${esc(j.point)}</b>${j.section ? ` <span class="sub">(${esc(j.section)})</span>` : ''}: ${j.evidence ? `“${esc(j.evidence)}”` : '<span class="sub">skipped, no matching experience in your Profile</span>'}</li>`).join('')}</ul>` : ''}${(n.questions || []).length ? `<div class="notice"><span><b>Could make it stronger:</b> ${n.questions.map(esc).join(' · ')}</span></div>` : ''}</details>` : ''}
+    ${n && ((n.notes || []).length || (n.questions || []).length || (n.jdMatches || []).length) ? `<details class="why rs-notes"><summary>Notes from Claude${n.model ? ` · ${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}` : ''}${n.repaired ? ' · rules fixed in a second pass' : ''}</summary><ul class="jb-ul">${(n.notes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${(n.jdMatches || []).length ? `<p class="sub"><b>Posting points → where the letter answers them</b></p><ul class="jb-ul">${n.jdMatches.map((j) => `<li><b>${esc(j.point)}</b>${j.section ? ` <span class="sub">(${esc(j.section)})</span>` : ''}: ${j.evidence ? `“${esc(j.evidence)}”` : '<span class="sub">skipped, no matching experience in your Profile</span>'}</li>`).join('')}</ul>` : ''}${(n.questions || []).length ? `<div class="notice"><span><b>Could make it stronger:</b> ${n.questions.map(esc).join(' · ')}</span></div>` : ''}</details>` : ''}
     <div class="rs-grid"><div class="rs-left">${letterEditor(LT.model)}</div>
       <div class="rs-right"><div class="rs-sticky"><div class="row rs-exp"><span id="ltFit"></span><span class="grow"></span><div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-lt="docx">.docx</button><button type="button" data-lt="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-lt="copy">Copy text</button></div>
         <div class="rs-canvas"><div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div></div><div id="ltChecks">${checksBox(letterChecks(LT.model, LT.fit, J.company), 'Cover letter checklist')}</div></div></div></div></section>
@@ -431,7 +444,7 @@ function waBlock(J, x, i) {
       ${showWhy ? `<label class="field"><span>Your own reason <span class="hint">optional · it becomes the core of the answer${x.id === 'why' ? ' · shared with your cover letter' : ''}</span></span><input data-wa-r="${esc(x.id)}" type="text" value="${esc(x.reason || '')}" maxlength="600" placeholder="What draws you here, in your own words"></label>`
         : `<button class="linkbtn wa-add-r" type="button" data-wa-act="why" data-id="${esc(x.id)}">+ Add your own reason</button>`}
       <div class="wa-act"><div class="stagef sm" role="group" aria-label="Length">${[100, 150, 250].map((v) => `<button type="button" data-wa-len="${esc(x.id)}:${v}" aria-pressed="${(x.len || 150) === v}">${v}</button>`).join('')}<span class="wa-unit" aria-hidden="true">words</span></div>
-        <button class="btn primary" type="button" data-wa-act="write" data-id="${esc(x.id)}" ${can ? '' : 'disabled'}>${busy ? 'Writing…' : has ? 'Write again' : 'Write with Claude'}</button>${has ? `<button class="btn ghost" type="button" data-wa-act="close" data-id="${esc(x.id)}">Cancel</button>` : ''}</div>
+        <button class="btn" type="button" data-wa-act="write" data-id="${esc(x.id)}" ${can ? '' : 'disabled'}>${busy ? 'Writing…' : has ? 'Write again' : 'Write with Claude'}</button>${has ? `<button class="btn ghost" type="button" data-wa-act="close" data-id="${esc(x.id)}">Cancel</button>` : ''}</div>
       <p class="sub wa-cost">${tip ? esc(tip) : costLabel('cover', est('cover', 9000, 700))}</p></div>` : ''}
     ${busy ? busyCard('wa:' + x.id, ['Reading the posting and your resume', 'Writing the answer', 'Checking facts and length'], usesPro('cover') ? 40 : 20, 3) : ''}
     ${has && !busy ? `<div class="wa-out"><label class="sr" for="waT-${esc(x.id)}">Answer to ${esc(x.q)}</label><textarea id="waT-${esc(x.id)}" data-wa-t="${esc(x.id)}" rows="${Math.max(4, Math.ceil(n / 13))}">${esc(x.text)}</textarea>
@@ -486,10 +499,10 @@ async function writeLetter() {
     const letter = Object.assign(blankLetter(J), { font: (ST.model && ST.model.font) || 'serif', recipient: x.recipientLines, re: x.reLine, salutation: x.salutation, closing: x.closing || 'Sincerely,',
       paragraphs: (x.paragraphs || []).map((p) => ({ id: sid(), text: p.text, src: p.source, unverified: p.unverified, issues: p.issues || [], generic: !!p.generic })) });
     const model = (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : '');
-    const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost, companyName: x.companyName || '', jdMatches: x.jdMatches || [], styleIssues: x.styleIssues || [], repaired: !!r.usage.repaired };
+    const notes = { notes: x.notes, questions: x.questions, keywordsUsed: x.keywordsUsed, model, cost: r.usage.cost, companyName: x.companyName || '', jdMatches: x.jdMatches || [], styleIssues: x.styleIssues || [], repaired: !!r.usage.repaired, posting: x.posting && x.posting.note ? { at: String(x.posting.textAt || '').slice(0, 10) } : null };
     await letterVersion(`Claude · ${model}`, 'ai', J, letter, notes);
     if ((JOB && JOB.key === J.key)) { LT.model = letter; LT.notes = notes; LT.showForm = false; letterFit(); }
-    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)} · ${usedText(r.usage)}`);
+    I.toast(`${(JOB && JOB.key === J.key) ? 'Cover letter written' : `Cover letter for ${J.company} written`}${postingNote(x.posting)}`);
   } catch (e) { I.toast(e.message); } finally { LT.busy = false; busyDone('letter:'); I.render(); }
 }
 async function letterAction(k, el) {

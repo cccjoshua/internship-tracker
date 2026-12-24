@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from unittest import mock
 
 os.environ["IAT_KEYCHAIN"] = "0"  # tests never touch the real macOS Keychain
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -203,6 +204,36 @@ class StudioTest(unittest.TestCase):
         self.assertIn("cut off", r["error"])
         self.assertFalse((self.j("GET", "/api/job?key=" + urllib.parse.quote(self.job()["key"]))[1]["job"] or {}).get("analysis"))
 
+    def test_saved_settings_move_to_the_new_model_once_and_your_choice_is_kept(self):
+        ai._write(ai._p("ai", "config.json"), {"models": {"tailor": "claude-sonnet-5-5", "cover": "claude-opus-5-5"}, "monthlyBudget": 10})
+        self.assertEqual((ai.config()["models"]["tailor"], ai.config()["models"]["cover"], ai.config()["monthlyBudget"]), ("claude-sonnet-5-6", "claude-opus-5-5", 10.0))
+        ai.set_config({"models": {"tailor": "claude-sonnet-5-5"}})
+        self.assertEqual(ai.config()["models"]["tailor"], "claude-sonnet-5-5")
+
+    def test_a_model_this_key_cannot_use_falls_back_to_the_one_before(self):
+        self.req("POST", "/api/ai/key", {"key": KEY})
+        real, seen = ai.call_api, []
+
+        def no_new(body, key, timeout=180):
+            seen.append((body["model"], body["max_tokens"]))
+            if body["model"] == "claude-sonnet-5-6":
+                raise ai.AIError("Unknown model. Check the model names in Settings → Claude API. (model: claude-sonnet-5-6)", 502)
+            return {"content": [{"type": "thinking", "thinking": "..."}, {"type": "text", "text": '{"ok": 1}'}], "stop_reason": "end_turn", "usage": {"input_tokens": 9, "output_tokens": 9}}
+        ai.call_api = no_new
+        try:
+            ai.set_config({"providers": {"cover": "api"}})
+            res, row = ai.run("cover", ["s"], "u", {}, "t")
+        finally:
+            ai.call_api = real
+        self.assertEqual(res, {"ok": 1})
+        self.assertEqual(row["olderModel"], "Sonnet 5.5")
+        # 5.6 thinks before it answers, and thinking counts toward the limit: twice the room
+        self.assertEqual(seen, [("claude-sonnet-5-6", ai.MAX_TOKENS["cover"] * 2), ("claude-sonnet-5-5", ai.MAX_TOKENS["cover"])])
+        for msg in ("There's an issue with the selected model (claude-sonnet-5-6). It may not exist or you may not have access to it.", "This API key is not allowed to use that model."):
+            self.assertTrue(ai.NO_MODEL.search(msg), msg)
+        for msg in ("Rate limited by the API. Wait a minute and try again.", "Claude Pro usage limit reached (resets at 5pm).", "Could not reach the Claude API: timed out"):
+            self.assertFalse(ai.NO_MODEL.search(msg), msg)
+
     def test_contact_details_are_never_sent_to_claude(self):
         contact = {"name": "Test Person", "email": "private.person@example.edu", "phone": "+1 555 010 0199",
                    "linkedin": "linkedin.com/in/private-person-x", "github": "github.com/private-person-x", "website": "private-person.example", "location": "Houston, TX"}
@@ -345,7 +376,7 @@ class StudioTest(unittest.TestCase):
         self.assertIn("I use Acme every day", user)
         self.assertIn("RESUME TEXT HERE", user)
         self.assertIn("May 2027", user)  # default availability from the profile
-        self.assertEqual(body["model"], "claude-sonnet-5-5")
+        self.assertEqual(body["model"], "claude-sonnet-5-6")
         self.assertEqual([p["unverified"] for p in r["result"]["paragraphs"]], [False, False, True, False])
         # The stub letter breaks a letter rule (a paragraph whose first sentence has no "I"), so each letter gets one fixing pass.
         self.assertIn("broke these letter rules", user)
@@ -366,7 +397,7 @@ class StudioTest(unittest.TestCase):
         for part in ("I use Acme every day", "RESUME TEXT HERE", "Why Acme?", "about 100 words", "<posting>"):
             self.assertIn(part, user)
         self.assertNotIn("SECRET UNCONFIRMED CLAIM", " ".join(b["text"] for b in body["system"]))
-        self.assertEqual(body["model"], "claude-sonnet-5-5")  # the cover-letter model and provider
+        self.assertEqual(body["model"], "claude-sonnet-5-6")  # the cover-letter model and provider
 
     def test_letter_rule_checks(self):
         posting = "Forward Networks builds a digital twin. Our agents answer questions against a precise model of the network."
@@ -377,7 +408,9 @@ class StudioTest(unittest.TestCase):
                                  {"text": "The Bloom Filter Memory work was negative. " + "I ran it again " * 8 + "."},
                                  {"text": "I can start in May 2027. Thank you for your time."}]}
         per, whole = ai.letter_style_issues(letter, posting, prof, "https://jobs.forwardnetworks.com/role/1")
-        self.assertTrue(any(x.startswith("First sentence") for x in per[0]))
+        self.assertFalse(any(x.startswith("First sentence") for x in per[0]))  # the opening paragraph may start with the company
+        moved, _ = ai.letter_style_issues(dict(letter, paragraphs=[{"text": "I am a student."}, letter["paragraphs"][0]]), posting, prof, "")
+        self.assertTrue(any(x.startswith("First sentence") for x in moved[1]))
         self.assertTrue(any(x.startswith("Copied from the posting") for x in per[0]))
         self.assertTrue(any(x.startswith("Maxim") for x in per[1]))
         self.assertTrue(any("not “Bloom Filter Memory”" in x for x in per[2]))
@@ -789,6 +822,20 @@ class FreshPosting(unittest.TestCase):
         rec, info = self.ai.fresh_posting({"key": "k1"})
         self.assertIn("Could not read the posting again", info["note"])
         self.assertFalse(info["analyzed"])
+
+    def test_a_failed_name_lookup_is_tried_twice(self):
+        self.job("Python and SQL required. " * 30, "2026-11-01T09:00:00+08:00")
+        tries = []
+
+        def flaky(url):
+            tries.append(url)
+            if len(tries) == 1:
+                raise RuntimeError("cannot resolve jobs.example.com")
+            return "Python and SQL required for this internship program. " * 30
+        self.ai.fetcher.posting_text = flaky
+        with mock.patch.object(self.ai.time, "sleep"):
+            rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertEqual((len(tries), info["reread"], info["note"]), (2, True, ""))
 
 
 class PayInPosting(unittest.TestCase):

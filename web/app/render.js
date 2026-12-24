@@ -3,34 +3,53 @@
 'use strict';
 /* ---------- render ---------- */
 function route() { const h = location.hash.slice(1).split('/')[0]; return h === 'prefs' ? 'settings' : VIEWS[h] ? h : 'dashboard'; }
+/* A background update (a finished check, a save) redraws the page. The field you are typing or pasting in keeps the
+   focus, the selection and what it holds, so the next keystroke is never lost. Returns the function that restores it. */
+function heldField() {
+  const el = document.activeElement;
+  if (!el || !el.id || !$('#view').contains(el) || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return null;
+  const id = el.id, text = 'selectionStart' in el && el.selectionStart !== null, val = el.value, sel = text ? [el.selectionStart, el.selectionEnd] : null;
+  return () => {
+    const n = document.getElementById(id); if (!n || document.activeElement === n) return;
+    if (text && n.value === '' && val) n.value = val;
+    n.focus({ preventScroll: true });
+    if (sel) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) { /* not a text field */ }
+  };
+}
 let lastView = null;
 let lastHash = null;
+let navLast = null;
 function render() {
+  /* An address that names no page (an old link, a typing error) says so instead of showing the Dashboard under it. */
+  { const p = location.hash.slice(1).split('/')[0]; if (p && p !== 'prefs' && !VIEWS[p]) { swapHash('#dashboard'); toast('No page at that address, so this is the Dashboard'); } }
+  navSync();
   const v = route();
-  if (!['settings', 'profile', 'docs'].includes(v)) { UI.backTo = location.hash || '#dashboard'; try { UI.backName = VIEWS[v][0]; } catch (_) { UI.backName = ''; } }
   const navKey = (v === 'board' || v === 'table') ? 'apps' : v === 'job' ? (HOOKS.jobNav ? HOOKS.jobNav() : 'inbox') : v;
   /* Applications opens the List by default; the Board/List switch (not every visit) sets your preference. */
   $$('[data-nav]').forEach((a) => a.dataset.nav === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#navApps').setAttribute('href', '#' + appsView());
   $('#viewTitle').textContent = VIEWS[v][0];
-  const crumb = VIEWS[v][2] ? VIEWS[v][2]() : null, ce = $('#viewCrumb');
-  if (ce) { ce.hidden = !crumb; if (crumb) { ce.href = crumb[0]; ce.textContent = '‹ ' + crumb[1]; } }
-  document.title = VIEWS[v][0] + ' · Internship Tracker';
+  const pageName = VIEWS[v].tab ? VIEWS[v].tab() : VIEWS[v][0];
+  navButton(pageName, VIEWS[v][2] ? VIEWS[v][2]() : null);
+  document.title = pageName + ' · Internship Tracker';
   $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
-  /* Badges count only what needs you: items due soon, open applications (To apply + In progress), and top-priority listings. */
-  const nAtt = attentionItems().filter((i) => i.n <= 3).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
+  /* Badges count only what needs you: items due today or overdue, open applications (To apply + In progress), and top-priority listings. */
+  const nAtt = attentionItems().filter((i) => i.n < 1).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
   { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
   if ('setAppBadge' in navigator) { try { (nAtt ? navigator.setAppBadge(nAtt) : navigator.clearAppBadge()).catch(() => {}); } catch (err) { /* no badge here */ } } // the Dock icon, once installed
-  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due within 3 days or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
+  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due today, overdue or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} best match${nNow === 1 ? '' : 'es'} in New listings`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
+  const held = v === lastView && h === lastHash ? heldField() : null;
   $('#view').innerHTML = R[v]();
+  if (v !== lastView && lastView !== null) { const el = $('#view'); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
+  if (held) held();
   /* Same page re-rendered: keep the scroll. A new address (another job, step or pane): start at the top,
      before the after-render hooks so a jump to a field (GOTO) can still scroll to it. */
-  if (v === lastView && h === lastHash) window.scrollTo(0, y);
+  if (v === lastView && h === lastHash) { if (!navScroll()) window.scrollTo(0, y); }
   else if (lastHash !== null) window.scrollTo(0, 0);
   lastHash = h;
   if (v === 'settings' && Store.mode === 'file') loadBackups();
@@ -43,6 +62,7 @@ function render() {
   $('#q').placeholder = v === 'inbox' ? 'Search listings' : 'Search applications';
   if (v !== 'settings') UI.baseline = null;
   if (v !== lastView && lastView !== null) window.scrollTo(0, 0);
+  if (h !== navLast) { navLast = h; navScroll(); }
   if (v !== lastView && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rail')) $('#view').focus({ preventScroll: true });
   lastView = v;
 }
@@ -51,11 +71,11 @@ function render() {
 const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
 const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
 /* Shown in Profile › Work authorization (moved from Settings, DESIGN.md §21). */
-function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>`; }
+function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Best matches. They stay in New listings.</span></label>`; }
 function resumeVersionsField() {
   const st = S.settings;
-  return `<div class="field"><span>Base resume per track ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one base resume per track and tailor it per posting</span></span>
-    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${k} · ${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
+  return `<div class="field"><span>Starting resume per role ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one per role and tailor it per posting</span></span>
+    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
 }
 function workAuthPane() {
   const wa = waOf(), pl = waPlan(), f1 = wa.status === 'F-1';
@@ -97,9 +117,14 @@ function spyToc() {
 }
 function focusCard(id) { const el = $(`.card[data-id="${CSS.escape(id)}"]`); if (el) el.focus(); }
 /* Every change you can take back shows Undo for 10 seconds (the timer pauses while the pointer or focus is on it); ⌘Z / Ctrl+Z works any time. */
+const TOAST_BAD = /could not|can[’']t|cannot|failed|not saved|not readable|did not|needs a|no longer|is not running|error/i;
+const TOAST_IC = { ok: '<path d="M3.5 8.5l3 3 6-7"/>', bad: '<path d="M8 4v5M8 11.6v.2"/>' };
+/* A result in words, with a sign a glance can read: a tick when it worked, a mark when it did not. A problem stays longer. */
 function toast(msg, undoable, link) {
-  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${link ? `<a class="tbtn" href="${esc(link[0])}">${esc(link[1])}</a>` : ''}${undoable ? `<button type="button" class="tbtn" data-action="undo">Undo</button><span class="tkey">${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘Z' : 'Ctrl+Z'}</span>` : ''}`;
-  t.hidden = false; toast.ms = undoable ? 10000 : 3500; toastTimer();
+  const t = $('#toast'), tone = TOAST_BAD.test(msg) ? 'bad' : 'ok'; t.dataset.tone = tone;
+  t.innerHTML = `<svg class="tic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOAST_IC[tone]}</svg><span>${esc(msg)}</span>${link ? `<a class="tbtn" href="${esc(link[0])}">${esc(link[1])}</a>` : ''}${undoable ? `<button type="button" class="tbtn" data-action="undo">Undo</button><span class="tkey">${IS_MAC ? '⌘Z' : 'Ctrl+Z'}</span>` : ''}`;
+  t.hidden = false; t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; // a second message slides in too, so it is not mistaken for the first
+  toast.ms = undoable ? 10000 : tone === 'bad' ? 9000 : Math.max(3500, Math.min(8000, msg.length * 60)); toastTimer();
 }
 function toastTimer() { clearTimeout(toast.t); toast.t = setTimeout(() => { $('#toast').hidden = true; }, toast.ms); }
 $('#toast').addEventListener('pointerenter', () => clearTimeout(toast.t)); $('#toast').addEventListener('pointerleave', toastTimer);

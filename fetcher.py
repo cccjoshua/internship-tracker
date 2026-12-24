@@ -8,7 +8,7 @@ Pipeline
   1. Download the SimplifyJobs listings feed (ETag-cached, so unchanged data is
      not downloaded again).
   2. Gates (a listing is dropped and counted under a reason):
-     not Summer 2027, older than the window, outside the US, PhD/MBA-only,
+     not your term, older than the window, outside the US, PhD/MBA-only,
      not a target field, U.S. citizenship or security clearance required,
      posting closed (rechecked daily), deadline passed, already tracked, dismissed.
   3. Read each new posting's text once (Workday, Greenhouse and Lever APIs,
@@ -48,14 +48,24 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ROOT, "data", "cache")  # server.py points this at its data folder
-FEEDS = [
-    "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json",
-    "https://raw.githubusercontent.com/SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json",
-]
+
+
+def season_year(today=None):
+    """The summer people apply for: next year's from August on (when postings for it open), else this year's."""
+    today = today or dt.date.today()
+    return today.year + (today.month >= 8)
+
+
+def feeds_for(year):
+    """This season's feed, then last season's while the new repository does not exist yet."""
+    return [f"https://raw.githubusercontent.com/SimplifyJobs/Summer{y}-Internships/dev/.github/scripts/listings.json" for y in (year, year - 1)]
+
+
+FEEDS = feeds_for(season_year())
 H1B_URL = "https://www.uscis.gov/sites/default/files/document/data/h1b_datahubexport-2023.csv"
 H1B_LABEL = "FY2023"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) internship-tracker/1.0 (personal use)"
-TERM = "Summer 2027"
+TERM = f"Summer {season_year()}"  # until Profile names one
 # Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
 DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
@@ -100,9 +110,28 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
 CASE_SENSITIVE = {"R", "Go"}
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
 
-CITIZEN = re.compile(r"(must|required to)\s+be\s+(a\s+)?(u\.?s\.?|united states)\s+citizen|(u\.?s\.?|united states)\s+citizenship\s+(is\s+)?(required|needed|mandatory)|only\s+(u\.?s\.?|united states)\s+citizens|requires?\s+(u\.?s\.?|united states)\s+citizenship|\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b", re.I)
-CLEARANCE = re.compile(r"(active|current|obtain|maintain|eligib\w*\s+(for|to obtain))\W+(\w+\W+){0,3}(security|secret|top secret|ts/sci)\s+clearance|(secret|top secret|ts/sci|security)\s+clearance\s+(is\s+)?required", re.I)
-NO_SPONSOR = re.compile(r"(not|unable to|cannot|can't|won't|will not|does not|do not|is not able to)\s+(be able to\s+)?(offer|provide|support|sponsor|consider)\w*[^.]{0,60}(sponsorship|visa)|without\s+(the\s+)?(need\s+for\s+)?(current\s+or\s+future\s+)?(employer\s+|visa\s+)?sponsorship|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)|not\s+eligible\s+for\s+(\w+\s+){0,2}sponsorship|\bdo(es)?\s+not\s+(currently\s+)?sponsor\b|\bno\s+(visa\s+)?sponsorship|authorized\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\s+(employer\s+|visa\s+|immigration\s+)?sponsorship", re.I)
+US = r"(u\.?s\.?a?\.?|united states|american)"
+CITIZEN = re.compile(r"(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+(citizen|national)|(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+persons?\b.{0,90}\b(export|ITAR|EAR|government|classified)"
+                     r"|" + US + r"\s+citizenship\s+(or\s+(lawful\s+)?permanent\s+residen\w+\s+)?(is\s+|are\s+)?(required|needed|mandatory)|only\s+" + US + r"\s+citizens|requires?\s+" + US + r"\s+citizenship"
+                     r"|\bU\.?S\.?\s+persons?\b[^.]{0,80}\b(ITAR|EAR|export)|\b(ITAR|export[- ]control\w*)\b[^.]{0,120}\bU\.?S\.?\s+persons?\b", re.I)
+CLEARANCE = re.compile(r"(active|current|obtain|maintain|eligib\w*\s+(for|to obtain))\W+(\w+\W+){0,4}(security|secret|top secret|ts/sci|dod|doe|government)\s+clearance|(secret|top secret|ts/sci|security|dod)\s+clearance\s+(is\s+)?required"
+                       r"|\b(obtain|maintain|hold)\b[^.]{0,30}\bclearance\b[^.]{0,40}\b(government|federal|defense)", re.I)
+# "Will not sponsor", in the wordings employers use. extension/extract.js and web/core.js carry the same pattern
+# (tests/test_sponsorship.py compares the three).
+NO_SPONSOR = re.compile(
+    r"(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|sponsor|consider)\w*[^.;]{0,60}\b(visa|immigration)\b"
+    r"|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(offer|provide|support|consider)\w*[^.;]{0,30}\b(work|employment|h-?1b)\s+(\w+\s+)?sponsorship"
+    r"|(not|unable to|cannot|can't|won't|don't|doesn't)\s+(be able to\s+|currently\s+)?(sponsor|offer sponsorship|provide sponsorship)\b"
+    r"|(not|never)\s+be\s+sponsored\b"
+    r"|without\s+(\w+\s+){0,6}sponsorship"
+    r"|sponsorship\s+(is|will)\s+not\s+(be\s+)?(available|provided|offered)"
+    r"|not\s+(be\s+)?eligible\s+for\s+(\w+\s+){0,4}sponsorship"
+    r"|\bno\s+(visa\s+|immigration\s+)?sponsorship"
+    r"|(not|never)\s+(now\s+or\s+in\s+the\s+future\s+)?require\b[^.;]{0,40}\b(visa|immigration|employer|employment|future)\b[^.;]{0,20}sponsorship"
+    r"|(not|never)\s+require,?\s+(now\s+or\s+in\s+the\s+future,?\s+)?sponsorship"
+    r"|(requir\w+|need\w*)\s+(\w+\s+){0,3}sponsorship[^.;]{0,50}\b(not|cannot|unable|ineligible)\b"
+    r"|\b(permanent|unrestricted)\s+(u\.?s\.?\s+)?(work\s+)?authori[sz]ation"
+    r"|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future", re.I)
 FRIENDLY = re.compile(r"\b(CPT|OPT)\b|\bF-1\b|(?i:international students\s+(are\s+)?(welcome|eligible|encouraged))|(?i:(will|can|able to)\s+sponsor\b)|(?i:sponsorship\s+(is\s+)?available)")
 # "Candidates on CPT or OPT are not eligible", "This role does not accept OPT candidates". Mirrors OPT_EXCLUDED in core.js.
 OPT_EXCLUDED = re.compile(r"\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b", re.I)
@@ -743,6 +772,11 @@ DATE_PAT = (r"(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)[a-z]*,
             r"|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d{2}-\d{2})")
 DEADLINE = re.compile(
     r"(?:application\s+deadline|deadline\s+(?:to|for)\s+(?:apply|applications?|submission)|apply\s+(?:no\s+later\s+than|by|before)"
+    # "Applications for this job will be accepted at least until December 6": the first day it may close, so the day to beat.
+    r"|applications?\s+(?:for\s+(?:this|the)\s+[\w ]{2,30}?\s+)?(?:will\s+be\s+|are\s+|must\s+be\s+)?(?!(?:open|accepted|received|submitted)\s+on)(?:accepted|received|open|submitted|due|close[sd]?|closing)(?:\s+(?:at\s+least|on\s+a\s+rolling\s+basis))?\s+(?:until|through|thru|till|by|before|on|no\s+later\s+than)"
+    r"|accept(?:ing)?\s+applications?\b[^.;\n]{0,45}?\s(?:until|through|by)"
+    r"|(?:submit|complete|send)\s+(?:your|an|the|a)\s+(?:[\w ]{0,20}\s)?application\s+(?:by|before|no\s+later\s+than)"
+    r"|(?:posting|position|job|requisition|role|application\s+window|applications?)\s+(?:will|is\s+expected\s+to)\s+(?:close(?:\s+on)?(?:\s+or\s+about)?|(?:be|remain|stay)\s+open\s+(?:until|through))"
     r"|applications?\s+(?:will\s+be\s+|are\s+)?(?:accepted|received|open)\s+(?:until|through|thru|till)|accepting\s+applications\s+(?:until|through)"
     r"|(?:closing|posting\s+(?:close|end)|expiration)\s+date|(?:posting|position|job|requisition|role|application\s+window)\s+(?:will\s+)?(?:close|closes|end|ends|expire|expires)(?:\s+on)?"
     r"|(?:must|should)\s+(?:be\s+)?(?:submit\w*|apply|received)\s+(?:by|before|no\s+later\s+than)|deadline)"
@@ -777,11 +811,14 @@ def parse_date(s, today):
 def find_deadline(text, today=None):
     """Application deadline stated in a posting, as ISO date, or None. Only dates within a sane range count."""
     today = today or now_local().date()
+    earliest = None
     for m in DEADLINE.finditer(text or ""):
         d = parse_date(m.group("date"), today)
         if d and today - dt.timedelta(days=120) <= d <= today + dt.timedelta(days=400):
-            return d.isoformat()
-    return None
+            if not re.search(r"\bat\s+least\b", m.group(0), re.I):
+                return d.isoformat()
+            earliest = earliest or d.isoformat()  # "at least until": only when no firm deadline is stated
+    return earliest
 
 
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
@@ -944,6 +981,10 @@ def posting_junk(text, code_only=False):
     return ""
 
 
+# The site did not answer at all. That says nothing about the job: a hosting outage takes thousands of career sites down.
+SITE_DOWN = re.compile(r"cannot resolve|timed out|refused|unreachable|reset by peer|HTTP Error 5\d\d|HTTP 5\d\d", re.I)
+
+
 def analyze_text(url):
     today = now_local().date().isoformat()
     try:
@@ -962,11 +1003,15 @@ def analyze_text(url):
         **sponsorship_signals(text),
         "skills": sorted(k for k, r in SKILL_RE.items() if r.search(text)),
         "deadline": find_deadline(text),
+        "yearRound": bool(YEAR_ROUND.search(text)),
         "at": now_local().date().isoformat(),
     }
 
 
 # ---------------------------------------------------------------- classification
+HANDS_ON_HW = r"hardware|firmware|embedded|fpga|asic|silicon|electronic|high[- ]voltage"
+
+
 def infer_track(title, category=""):
     t = title or ""
     if re.search(r"business intelligence|\bBI\b", t, re.I):
@@ -975,7 +1020,11 @@ def infer_track(title, category=""):
         return "DE"
     if re.search(r"\bquant(itative)?\b", t, re.I) or category == "Quant":
         return "Quant"
-    if re.search(r"product manag|program manag|project manag|product owner|\bdesign(er)?\b|marketing", t, re.I):
+    if re.search(r"\bdata (?:science )?analy(?:st|tics)", t, re.I):
+        return "DA"  # "Product Marketing Data Analyst": the job named last decides, not the department
+    if re.search(r"product manag|program manag|project manag|product owner|\bdesign(er)?\b|\bUX\b", t, re.I):
+        return "Other"
+    if re.search(r"marketing", t, re.I) and not re.search(r"software (?:engineer|develop)", t, re.I):
         return "Other"
     if re.search(r"hardware|electrical|electronic|mechanical|manufactur|sensor|firmware|asic|fpga|silicon|analog|\bRF\b", t, re.I) and not re.search(r"software|data|machine learning|\bML\b", t, re.I):
         return "Other"
@@ -983,12 +1032,16 @@ def infer_track(title, category=""):
         return "Other"
     if re.search(r"analyst|analytics|insights", t, re.I):
         return "DA"
-    if re.search(r"data scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
+    if re.search(r"data scien|decision scien|machine learning|reinforcement learning|\bML\b|\bAI\b|artificial intelligence|applied scien|research scien|deep learning|\bNLP\b|computer vision|\bLLM", t, re.I):
         return "DS"
-    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|sales|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
+    if re.search(r"software (?:engineer|develop)|application develop", t, re.I) and not re.search(HANDS_ON_HW, t, re.I):
+        return "SWE"  # "Software Engineer, Manufacturing Systems": software, whatever the industry
+    if re.search(r"data cent(?:er|re) (?:infrastructure|facilit|operations|technician)|critical facilit|facilities engineer|failure analysis|reliability (?:stress|test|lab)|stress lab|test integration|hardware|electrical|electronic|mechanical|manufactur|civil|chemical|firmware|\bRF\b|asic|fpga|verification|silicon|analog|power systems|\bsales\b|trader|trading|\bUX\b|supply chain|human resources|legal|nurs|clinical|biomedical|process engineer|quality engineer|test engineer|optic(?:al|s) engineer|photonic|device engineer|component engineer|\bLV architecture|low[- ]voltage|high[- ]voltage|special projects engineer", t, re.I):
         return "Other"
     if re.search(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|engineer", t, re.I):
         return "SWE"
+    if re.search(r"\bdata\b", t, re.I) and not re.search(r"data cent|data entry", t, re.I):
+        return "DA"  # "Data Intern", "Data Governance Intern"
     return "Other"
 
 
@@ -1027,7 +1080,49 @@ def filters_of(settings):
     terms = [t for t in (terms if isinstance(terms, list) else [terms] if isinstance(terms, str) else []) if t] or [TERM]
     levels = settings.get("degreeLevels")
     levels = set(levels) if isinstance(levels, list) and levels else {"Bachelor's", "Master's"}
-    return {"terms": terms, "regions": settings.get("regions") or [], "degrees": levels}
+    return {"terms": terms, "regions": settings.get("regions") or [], "degrees": levels, "citizen": settings.get("usCitizen") is True}
+
+
+_MON = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+MONTH_RANGE = re.compile(rf"\b({_MON})\b\W*(?:20\d\d)?\W*(?:to|through|until)?\W*\b(?:{_MON})\b", re.I)
+_SEASON = "spring|summer|fall|autumn|winter"
+SEASON_YEAR = re.compile(rf"\b(?:{_SEASON})\b\W*20\d\d|\b20\d\d\W*(?:{_SEASON})\b", re.I)
+SEASON_WORD = re.compile(rf"\b({_SEASON})\b", re.I)
+SEASON_STARTS = {"spring": (1, 2, 3), "summer": (4, 5, 6, 7), "fall": (8, 9, 10), "winter": (11, 12, 1, 2)}
+MONTHS_LONG = re.compile(r"(?<!\d)(\d{1,2})(?:\W{1,3}(?:to\W)?(\d{1,2}))?\W{0,3}months?\b", re.I)
+YEAR_ROUND = re.compile(r"\byear[- ]round\s+(?:internship|intern\b|co-?op|program)|\bwork\s+year[- ]round\s+until\s+graduation|\bjr\.?\s+developer\s+program|\bjunior\s+developer\s+program", re.I)
+
+
+def title_words(it):
+    """The title and the last part of the link, as words: a career site often puts the dates only in the link."""
+    path = urllib.parse.unquote(urllib.parse.urlsplit(it.get("url") or "").path)
+    return (it.get("title") or it.get("role") or "") + " | " + re.sub(r"[-_/+]+", " ", path)
+
+
+def wrong_dates(it, terms):
+    """True when the title or link names dates that fit none of your terms ("Jan - June 2027" for Summer 2027).
+    The feed tags one job with several terms, so its own label is not enough. Says nothing when no dates are named."""
+    want = {("fall" if w.lower() == "autumn" else w.lower()) for t in terms for w in SEASON_WORD.findall(t)}
+    if not want:
+        return False
+    text = title_words(it)
+    named = {("fall" if w.lower() == "autumn" else w.lower()) for w in SEASON_WORD.findall(text)}
+    if named & want:
+        return False
+    m = MONTH_RANGE.search(text)
+    if m:
+        start = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].index(m.group(1)[:3].lower()) + 1
+        return not any(start in SEASON_STARTS[w] for w in want)
+    return bool(SEASON_YEAR.search(text))  # a season with a year ("Winter 2027"): "Spring Boot" and "Silver Spring" are not dates
+
+
+def months_long(it):
+    """[shortest, longest] months the title or link states ("4-8 Months"), else None."""
+    m = MONTHS_LONG.search(title_words(it))
+    if not m:
+        return None
+    lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+    return [min(lo, hi), max(lo, hi)] if 1 <= lo <= 24 and 1 <= hi <= 24 else None
 
 
 def is_us(locations):
@@ -1160,13 +1255,22 @@ def listing_is_internship(l):
     return l.get("source") == "simplify" or bool(re.search(r"\bintern(ship)?s?\b|\bco-?op\b", str(l.get("role") or ""), re.I))
 
 
+NAMED_SOFTWARE = re.compile(r"software|developer|\bSWE\b|back-?end|front-?end|full[- ]?stack|platform|cloud|devops|\bSRE\b|site reliability|mobile|\biOS\b|android|\bweb\b|\bUI\b|infrastructure|automation|\bdata\b", re.I)
+
+
+def vague_role(l):
+    """Only the word "engineer" points to software. Mirrors core.js vagueRole."""
+    role = l.get("role") or ""
+    return l.get("source") == "simplify" and l.get("category") != "Software" and not NAMED_SOFTWARE.search(role) and infer_track(role, l.get("category") or "") == "SWE"
+
+
 def components(l, settings=None, today=None):
     """Component values in [0, 1]. Same rules as components() in core.js."""
     s = settings_of(settings)
     today = today or now_local().date()
     track = infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"]  # as core.js trackOf
     fit = 0.4 if track == "Quant" else 0.1 if track == "Other" else (1.0 if track in s["targets"] else 0.4)
-    if SENIOR.search(l.get("role") or ""):
+    if SENIOR.search(l.get("role") or "") or vague_role(l):
         fit *= 0.5
     found = l.get("skillsFound") if isinstance(l.get("skillsFound"), list) else []
     mine = set(s["mySkills"])
@@ -1229,7 +1333,7 @@ def score(l, settings=None, today=None):
     return score_parts(l, settings, today)["total"]
 
 
-def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
+def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
     """The listing as stored in listings.json: raw facts only, scored by core.js."""
     locs = list(it.get("locations") or [])
     friendly = bool((ana or {}).get("friendly")) or it.get("sponsorship") == "Offers Sponsorship"
@@ -1240,7 +1344,8 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None):
         "track": infer_track(it.get("title", ""), it.get("category", "")),
         "locations": locs, "location": "; ".join(locs[:3]) + (f" +{len(locs) - 3} more" if len(locs) > 3 else ""),
         "url": it.get("url", ""), "altUrls": list(it.get("altUrls") or []), "posted": posted.date().isoformat(),
-        "term": next((t for t in (it.get("terms") or []) if t), TERM),
+        "term": next((t for t in (it.get("terms") or []) if t and (not terms or t in terms)), TERM),
+        "months": months_long(it),
         "degrees": list(it.get("degrees") or []),
         "degree": "/".join(d.replace("'s", "") for d in (it.get("degrees") or [])) or "Any",
         "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
@@ -1302,6 +1407,12 @@ def refresh(user, listings_state=None, log=print, progress=None):
         if not set(flt["terms"]) & set(it.get("terms") or []):
             drop("Not " + " / ".join(flt["terms"]))
             continue
+        if wrong_dates(it, flt["terms"]):
+            drop("Dates outside " + " / ".join(flt["terms"]))
+            continue
+        if YEAR_ROUND.search(title_words(it)):
+            drop("Year-round program")
+            continue
         posted = dt.datetime.fromtimestamp(it.get("date_posted") or 0).astimezone()
         if (now - posted).days > window:
             continue  # outside the window: not counted as excluded
@@ -1317,7 +1428,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
                                   "posted": posted.date().isoformat(), "location": (it.get("locations") or [""])[0]})
             drop("Bachelor's only" if set(degrees) <= {"Bachelor's", "Associate"} else "PhD/MBA only" if set(degrees) <= {"PhD", "MBA"} else "Degree level not yours")
             continue
-        if it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I):
+        if not flt["citizen"] and (it.get("sponsorship") == "U.S. Citizenship is Required" or re.search(r"clearance|u\.?s\.? citizen", it.get("title", ""), re.I)):
             drop("Citizenship or clearance required")
             continue
         if infer_track(it.get("title", ""), it.get("category", "")) == "Other":
@@ -1381,10 +1492,13 @@ def refresh(user, listings_state=None, log=print, progress=None):
             continue
         if ana and ana.get("read"):
             read += 1
-            if ana.get("citizen") or ana.get("clearance"):
+            if ana.get("yearRound"):
+                drop("Year-round program")
+                continue
+            if not flt["citizen"] and (ana.get("citizen") or ana.get("clearance")):
                 drop("Citizenship or clearance required")
                 continue
-        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")))
+        rec = record(it, posted, ana, h1b.lookup(it.get("company_name")), lca.lookup_both(it.get("company_name")), lca.lookup_levels(it.get("company_name")), flt["terms"])
         if getattr(h1b, "last_how", None) == "approx":
             rec["h1bApprox"] = True  # matched on a shortened name: shown as approximate
         if rec["lca"] is not None and lca.last_how == "approx":
@@ -1404,10 +1518,15 @@ def refresh(user, listings_state=None, log=print, progress=None):
         elif (live.get(a["id"]) or "") < today:
             to_check.append(a)
     deadlines = dict(listings_state.get("savedDeadlines") or {})
+    was_down, down = listings_state.get("linkDown") or {}, {}
+    online = not feed_meta.get("usingCache")  # the lists were read, so a site that does not answer is that site's problem
     if to_check:
         progress("Checking saved applications", 0, len(to_check))
         with ThreadPoolExecutor(max_workers=8) as ex:
             for a, res in zip(to_check, ex.map(lambda x: analyze_text(x["url"]), to_check)):
+                if online and SITE_DOWN.search(res.get("error") or ""):
+                    down[a["id"]] = {"since": (was_down.get(a["id"]) or {}).get("since") or today, "host": urllib.parse.urlsplit(a["url"]).hostname or ""}
+                    continue  # not checked: try again at the next refresh, so it is noticed when the site is back
                 live[a["id"]] = today
                 if res.get("closed"):
                     closures.append({"id": a["id"], "company": a.get("company", ""), "why": res.get("why") or "Posting closed", "day": today})
@@ -1426,7 +1545,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
             "usingCache": bool(feed_meta.get("usingCache"))}
     info["deadlines"] = sum(1 for l in out if l["deadline"])
     degree_hidden.sort(key=lambda x: x["posted"], reverse=True)
-    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "degreeHidden": degree_hidden[:200]}
+    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "linkDown": down, "degreeHidden": degree_hidden[:200]}
 
 
 def tracked_keys(user):
@@ -1480,6 +1599,7 @@ def apply(user, listings_state, result):
         "liveChecked": result.get("liveChecked") or {},
         # Deadlines found in the postings of saved applications; the page fills an empty deadline, never overwrites yours.
         "savedDeadlines": result.get("savedDeadlines") or {},
+        "linkDown": result.get("linkDown") or {},
         "degreeHidden": result.get("degreeHidden") or [],  # left out for degree level; shown on request for a spot check
     }
 

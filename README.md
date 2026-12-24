@@ -1,59 +1,55 @@
 # Internship Tracker
 
-**A local internship search assistant I built for my own Summer 2027 search. It ranks postings by rules I can explain, checks whether I am eligible before I spend time on a posting, and tailors a one-page resume from facts I have confirmed.**
+**Before an international student spends an evening on an application, four things decide whether it is worth it: is the job open to your degree, does your graduation date fit, can you work it, and could you stay? Job boards answer none of them. This app does, and shows the sentence it read.**
 
 [![tests](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml)
-Python standard library · vanilla JavaScript · Chrome extension (Manifest V3) · optional Claude API · no build step, no account, no cloud database
 
-![A short tour: today's queue, ranked listings, eligibility and fit for one job, the resume editor, insights](docs/demo.gif)
+![One job: a fit score, then Right degree, Right year, Can I work it and Could I stay, each with an answer](docs/screenshots/job-fit.png)
 
-**Try it in 30 seconds** (Python 3.9+, nothing to install, no API key):
+I am an international MS student at Rice. I built it for my own Summer 2027 search and use it every day. It runs on your own computer, with the Python standard library, plain JavaScript and a Chrome extension. The Claude API is optional.
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git && cd internship-tracker
-python3 server.py --demo        # synthetic data in a temporary folder, Claude answers stubbed, opens http://127.0.0.1:8766
+python3 server.py --demo        # synthetic data, no API key, opens http://127.0.0.1:8766
 ```
 
-## Why I built it
+## Four decisions behind it
 
-I am an international MS student. Every application took the same four detours: find postings that fit my degree and dates, check whether the employer would ever sponsor a visa, read what the role asks for, and rewrite my resume for it. Job boards sort by date and my Notion tracker got messy. I wanted one place that answers "what should I apply to today, and what do I send?" without guessing about me.
+**1. Rules rank, the model reads.** Every 2 hours the server filters the public [SimplifyJobs](https://github.com/SimplifyJobs) feed (18,000+ listings) down to about 100 and orders them with a formula I chose: skill overlap 35, recency 25, role 20, location 10, sponsorship record 10. It is free, repeatable and explained on every row. Claude is used where reading is the hard part: turning one messy posting into requirements with quotes.
 
-I use it every day: 99 applications tracked, 66 sent (Dec 17, 2026).
+**2. Eligibility is never averaged into fit.** A 90% skills match means nothing if the posting requires citizenship, so one failed requirement shows "Not eligible" whatever the score. What a posting does not say reads "Not stated". It is never counted as a yes or a no.
 
-## Four ideas
+**3. The model that reads postings does not know who I am.** It extracts; the app compares the result with my Profile. The same reading therefore works for a citizen, a sophomore or a PhD student, and the prompt carries no personal data.
 
-**1. Find.** Every 2 hours the server pulls the public [SimplifyJobs](https://github.com/SimplifyJobs) feed (18,000+ listings) and keeps the ones that fit my Profile: Summer 2027, U.S., my degree level, my target fields, no citizenship-only roles. That leaves about 100. A Chrome extension adds a posting from any other career site in one click.
+**4. A resume line has to point at a fact.** Claude writes only from Profile points I have confirmed and cites one for each bullet. The app then looks for what the fact does not say: a new number, a number moved to another noun, a result turned around, a tool, a bigger verb, a wider scope.
 
-**2. Rank without AI.** A 0–100 listing priority with weights I chose: skill overlap 35, recency 25, role fit 20, location 10, sponsorship evidence 10. Each listing shows its breakdown. My first weights (Oct 2026) gave role fit 30 and degree 5, but after the feed's filters those two were nearly the same on every listing, so in December I moved the weight to skills and recency. The formula runs the same in the browser and the terminal, and a parity test checks that.
+## How well the checks work
 
-**3. Eligibility ≠ fit.** Claude reads a posting once and returns its requirements with quotes. The app then judges eligibility (degree, graduation window, CPT/OPT, sponsorship, citizenship) apart from fit, so a 90% skills match cannot hide a citizenship requirement. A requirement the posting does not state is left out of the fit score, not counted as a gap.
+I tested the rules that decide things for me, and kept the misses in the table.
 
-**4. Truthful tailoring.** The resume writer sees only facts I have confirmed in my Profile. Every bullet cites the fact behind it, and the app flags numbers, tools or "led" claims those facts do not contain. Before export, an ATS check reads the PDF's text layer the way a parser does.
+| Check | Measured on | Before v1.6 | v1.6 |
+|---|---|---|---|
+| Finds postings that will not sponsor, or take only citizens or cleared candidates (free rules, no Claude) | 105 real postings I had analyzed, 17 of them closed to an international student | 8 of 17 | 17 of 17, with none of the other 88 blocked |
+| Flags a resume bullet that overstates its fact | 40 labelled pairs, 20 overstated | 3 of 20 | 17 of 20, no false alarm on the 20 faithful ones |
 
-Everything else (work authorization checks for F-1 students, contacts, follow-ups, Insights) is listed in [docs/FEATURES.md](docs/FEATURES.md).
+Read these as regression numbers, not as accuracy on new data. The posting labels are Claude's reading of the same text, and I wrote the new rules after seeing the misses. The three overstatements still missed are ones where every word is plausible and only the meaning is wrong ("launched a program" for "drafted a proposal"). That is why the page says *read every line* before it lets you mark a resume reviewed. `node tests/claims.test.js --report` prints the current result.
+
+## What I took out
+
+Before 1.0 I removed three features I could not defend in an interview: an expected-salary formula built on my own rules of thumb, a monthly salary-site check that cost three quarters of my API spend, and significance tests on a few dozen applications. In 1.6 the "resume score" became a *check*, because three nonsense bullets with numbers in them also scored 100.
+
+[The case study](docs/CASE_STUDY.md) has the trade-offs, [the writing standard](docs/WRITING.md) says which career guides the resume and letter rules come from, [the feature list](docs/FEATURES.md) everything else, and [the changelog](CHANGELOG.md) the milestones.
 
 | | |
 |---|---|
-| ![New listings with the priority breakdown](docs/screenshots/listings.png) | ![Eligibility and fit for one job](docs/screenshots/job-fit.png) |
-| ![Not eligible, dark mode](docs/screenshots/job-not-eligible-dark.png) | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) |
+| ![New listings with the match breakdown](docs/screenshots/listings.png) | ![A job that is not open to this student](docs/screenshots/job-not-eligible-dark.png) |
+| ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Insights: where applications stand and where they stop](docs/screenshots/insights.png) |
 
-*Screenshots use the synthetic demo data in `scripts/make_demo_data.py`. Every person, company and link in them is fictional.*
-
-## How it evolved
-
-| Version | What it was | Why it changed |
-|---|---|---|
-| v1 · Sep 2026 | A Python scraper of the SimplifyJobs feed writing into Notion | I still filtered every posting by hand |
-| v2 · Sep–Oct 2026 | A scheduled AI agent with MCP connectors filtering listings into Notion | Notion got too cluttered to decide quickly, and every run cost tokens |
-| v3 · Oct 27, 2026 → | This app: rules rank, Claude reads and drafts | Ranking is free and repeatable; Claude is used only where it adds something |
-
-In v1.0 I also removed features I could not defend: an expected-salary formula, a monthly salary-site check that was three quarters of my API spend, and small-sample statistics in Insights. [CHANGELOG.md](CHANGELOG.md) has the milestones and [docs/CASE_STUDY.md](docs/CASE_STUDY.md) the decisions and trade-offs.
+*Synthetic demo data. Every person, company and link is fictional.*
 
 ## How it was built
 
-I designed the product, wrote the requirements, chose the filter rules and scoring weights, and test every change in daily use. Claude Code wrote much of the code with me as an AI pair programmer; I reviewed each change. Design notes: [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/DESIGN.md](docs/DESIGN.md).
-
-**Cost.** Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Through Dec 17, 2026: 175 calls for about $0.78 in API fees; resume tailoring and cover letters (59 calls) ran on my Claude Pro plan at no API cost.
+The product, the requirements, the filter rules, the scoring weights and the decisions above are mine, and I test every change in daily use. Claude Code wrote much of the code as an AI pair programmer.
 
 ## Use it for your own search
 
@@ -110,20 +106,21 @@ With the server running, install the page as an app: in **Safari**, *File › Ad
 
 ## Claude (optional)
 
-Without Claude, everything except the four Claude buttons still works: listings, priority, tracking, the master resume, editing, export and checklists.
+Without Claude, everything except the four Claude buttons still works: listings, estimated match, tracking, the starting resumes, editing, export and checklists.
 
 | Button | Default model | Sent to Claude | Typical cost |
 |---|---|---|---|
 | Analyze posting | Haiku 5.5 | posting text with EEO/benefits boilerplate removed (≤ 14K characters) | ≈ $0.001 |
-| Tailor resume | Sonnet 5.5 | confirmed Profile facts (no contact details), resume rules, the job analysis, optional 6K-character excerpt | ≈ $0.04 |
-| Cover letter | Sonnet 5.5 | the same Profile block, letter rules and your past letters (style only), the job analysis | ≈ $0.03 |
-| Rewrite one bullet or paragraph | Haiku 5.5 | that text, its source facts, the job keywords | < $0.001 |
+| Tailor resume | Sonnet 5.6 | confirmed Profile facts (no name or contact details), resume rules, the job analysis, optional 6K-character excerpt | ≈ $0.04 |
+| Cover letter | Sonnet 5.6 | the same Profile block, letter rules and your past letters (style only, with name, email, phone, links and address removed), the job analysis | ≈ $0.03 |
+| Rewrite one bullet or paragraph | Haiku 5.5 | that text, the Profile points behind it, the job keywords | < $0.001 |
 
-- **Prices.** Per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to 100K tokens), Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20. Source: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-10-31. Costs shown in the app are **estimates** from token counts and this table, not invoices.
+- **Prices.** Per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to 100K tokens), Sonnet 5.6 and 5.5 $2 / $10, Opus 5.5 $4 / $20. Source: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-23. Costs shown in the app are **estimates** from token counts and this table, not invoices.
+- **Model.** Sonnet 5.6 thinks before it answers, and that counts as output, so a draft can cost more than the typical figure above. If your key or plan cannot use it, the app asks Sonnet 5.5 instead and says so. The model is a choice in *Settings › Claude*.
 - **Budget.** The monthly budget is this app's own limit, not an Anthropic billing cap. Before every API call, recorded spend plus calls in progress plus the new call's worst case (the full output limit) must fit, so parallel calls can't overshoot. `0` means no limit.
 - **Claude Pro via Claude Code** can run tailoring and letters on your plan instead of the API. It runs `claude -p --safe-mode --tools "" --no-session-persistence` in an empty temporary folder, without `ANTHROPIC_API_KEY`. **Falling back to the API is off by default**, because it bills per token. Turn it on in Settings if you want it.
 - **Outputs are checked on the server.** Answers are reshaped to the expected structure, cited fact IDs must exist, and sentences are fact-checked. Posting text is treated as data, never as instructions.
-- **Not verified.** These changes were tested with a stubbed Claude, not with a paid call.
+- **Tested without spending.** The automated tests use a stubbed Claude. Changes to a prompt are tried by hand on a real posting before a release.
 
 ## Your data
 
@@ -150,7 +147,7 @@ Safety measures:
 
 ```bash
 python3 -m unittest discover -s tests          # server, fetcher, Claude endpoints (stubbed), exports, regressions, JS/Python parity
-node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js
+node --test tests/*.test.js                    # scoring, eligibility, pay, claim checks, search
 npm ci && npx playwright install chromium      # once, for the browser tests
 tests/e2e/run.sh                               # full flow in Chromium on throwaway demo data with stubbed Claude
 npm run test:a11y                              # axe-core WCAG 2.2 AA scan of 12 views in Light, Dark and Increase Contrast
@@ -168,15 +165,17 @@ fetcher.py         feed download, Profile-driven filters, sponsorship wording an
 ai.py              Claude calls (API, Claude Code or stub), prompts, output validation, budget, documents and export records
 resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
 clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
+mailread.py        what an email you open says about an application (rules only, nothing stored)
+fullbackup.py      the full backup .zip and its restore (never the API key)
 search.py, safeio.py  hidden-listings search; atomic file writes
 
 web/               the page: plain scripts in load order, no framework, no build step
   internship-tracker.html   shell; styles.css   one stylesheet, design tokens on :root (light and dark)
   core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
-  app/              base (state, storage, helpers), dashboard, contacts, insights, applications, listings, settings,
+  app/              base (state, storage, helpers), dashboard, agenda, back navigation, contacts, insights, applications, listings, settings,
                     render, dialogs, events, boot
   studio/           profile, profile-page, jobs, job-panels, job-page (analyze, resume, cover letter, apply),
-                    actions, settings, events, documents, register
+                    actions, prepare (several drafts in one go), settings, events, documents, register
   search.js, palette.js, tour.js   ⌘K search and the guided tour
 
 extension/         Tracker Clipper (Chrome, Manifest V3)
@@ -188,7 +187,7 @@ docs/              case study, features, design system, product brief, release n
 ## Limitations
 
 - **PDF fonts.** The PDF export uses the standard Times/Helvetica fonts. It refuses text they can't show (Chinese, Japanese, emoji) rather than printing "?". Use `.docx` for those. Accented Latin letters work in both formats.
-- **Layout.** Line breaks match between the preview, `.docx` and `.pdf` because they share font metrics, but Word, Pages and other viewers may still differ slightly. Text in the PDF is selectable. No ATS compatibility is guaranteed.
+- **Layout.** Line breaks match between the preview, `.docx` and `.pdf` because they share font metrics, but Word, Pages and other viewers may still differ slightly. Text in the PDF is selectable. ATS compatibility is not guaranteed.
 - **Accessibility.** axe-core reports no WCAG 2.2 A/AA violations on the main pages at 1440, 768 and 390 px in light and dark mode. Keyboard paths were spot-checked. This is not a full WCAG audit, and Safari/WebKit was not tested in this review.
 - **Data sources.** Listing data depends on the public SimplifyJobs feed and on each employer's page. Eligibility is only as good as the posting's wording and your Profile answers.
 - **Outcome stats.** "Score vs. outcomes" is descriptive and doesn't predict interviews or offers.
