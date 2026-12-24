@@ -23,7 +23,7 @@ const FIT = (() => {
     for (const [p, top] of boxes) p.scrollTop = top;
     sc.scrollTop = y;
   }
-  const ro = 'ResizeObserver' in window ? new ResizeObserver((es) => { for (const e of es) { const t = e.target, w = Math.round(e.contentRect.width); if (t._fitW !== w) { t._fitW = w; if (w) fit(t); } } }) : null;
+  const ro = 'ResizeObserver' in window ? new ResizeObserver((es) => requestAnimationFrame(() => { for (const e of es) { const t = e.target, w = Math.round(e.contentRect.width); if (t._fitW !== w) { t._fitW = w; if (w) fit(t); } } })) : null;
   function watch(root) {
     for (const t of (root || document).querySelectorAll('textarea')) { if (ro && !t._fitOn) { t._fitOn = 1; ro.observe(t); } fit(t); }
   }

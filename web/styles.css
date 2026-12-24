@@ -3910,3 +3910,6 @@ ul.ag-l button,ul.ag-l a{appearance:none;border:0;background:none;font:inherit;c
 }
 body:has(#stubBanner){height:auto;min-height:100%} /* else the banner stops sticking after one screen */
 @media (max-width:480px){.cl-co .sub{white-space:normal;overflow:visible}}
+/* A wide table inside a closed fold must not widen the page (WebKit counts it); it scrolls inside its own box */
+.fold{overflow:clip}.fold-b>.field{min-width:0;overflow-x:auto}
+@media (max-width:480px){.fold>summary{flex-wrap:wrap;column-gap:8px;row-gap:0;padding:8px 24px 8px 0;position:relative}.fold>summary::after{position:absolute;right:0;top:calc(50% - 4px)}}
