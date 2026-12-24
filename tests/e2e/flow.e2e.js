@@ -376,8 +376,31 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
   await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
   // The daily goal is edited where it is shown
-  await p.locator('.td-goal [data-goal="daily"]').click(); await p.locator('.td-h form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
+  await p.locator('.pg-day [data-goal="daily"]').click(); await p.locator('.pg-day form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
   step('dashboard: Coming up lists fixed dates first, a day opens its jobs, the goal is edited in place');
+
+  // Back: one button on every page, to the page and the place you left; it survives a reload
+  const y = () => p.evaluate(() => Math.round(window.scrollY)), backTo = () => p.locator('#viewBack').getAttribute('title');
+  await p.setViewportSize({ width: 1280, height: 420 });
+  await p.locator('[data-nav="inbox"]').click(); await p.waitForTimeout(300); assert.equal(await backTo(), 'Back to Dashboard');
+  await p.mouse.move(700, 300); await p.evaluate(() => window.scrollTo(0, 240)); await p.waitForTimeout(150); const y0 = await y(); assert.ok(y0 > 0);
+  await p.evaluate(() => { location.hash = 'job/' + window.IAT.S.apps[0].id; }); await p.waitForTimeout(500);
+  assert.equal(await backTo(), 'Back to New listings'); assert.equal(await y(), 0, 'a new page starts at the top');
+  await p.locator('#viewBack').click(); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page');
+  await p.reload({ waitUntil: 'networkidle' }); assert.equal(await backTo(), 'Back to Dashboard', 'Back still works after a reload');
+  await p.locator('.skip').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');
+  await p.evaluate(() => { location.hash = 'no-such-page'; }); await p.locator('#toast', { hasText: 'No page at that address' }).waitFor({ timeout: 3000 });
+  assert.equal(await p.evaluate(() => location.hash), '#dashboard');
+  const own = [];
+  for (const h of ['dashboard', 'inbox', 'table', 'contacts', 'insights', 'profile', 'docs', 'settings/sponsor', 'job/' + await p.evaluate(() => window.IAT.S.apps[0].id)]) {
+    await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300);
+    own.push(...await p.$$eval('a[href^="http"]', (L) => L.filter((a) => a.target !== '_blank' || !/noopener/.test(a.rel)).map((a) => a.outerHTML.slice(0, 120))));
+  }
+  assert.deepEqual(own, [], 'a link to another site opens its own tab, so the tracker stays where it is');
+  await p.setViewportSize({ width: 1280, height: 800 });
+  step('back: same button on every page, returns to the same place, survives a reload; outside links never replace the page');
 
   // Insights: a week's bar opens its applications (mouse and keyboard), Done and Escape close it; Export PDF is offered
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(500);

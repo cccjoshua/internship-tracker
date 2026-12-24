@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from unittest import mock
 
 os.environ["IAT_KEYCHAIN"] = "0"  # tests never touch the real macOS Keychain
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -821,6 +822,20 @@ class FreshPosting(unittest.TestCase):
         rec, info = self.ai.fresh_posting({"key": "k1"})
         self.assertIn("Could not read the posting again", info["note"])
         self.assertFalse(info["analyzed"])
+
+    def test_a_failed_name_lookup_is_tried_twice(self):
+        self.job("Python and SQL required. " * 30, "2026-11-01T09:00:00+08:00")
+        tries = []
+
+        def flaky(url):
+            tries.append(url)
+            if len(tries) == 1:
+                raise RuntimeError("cannot resolve jobs.example.com")
+            return "Python and SQL required for this internship program. " * 30
+        self.ai.fetcher.posting_text = flaky
+        with mock.patch.object(self.ai.time, "sleep"):
+            rec, info = self.ai.fresh_posting({"key": "k1"})
+        self.assertEqual((len(tries), info["reread"], info["note"]), (2, True, ""))
 
 
 class PayInPosting(unittest.TestCase):

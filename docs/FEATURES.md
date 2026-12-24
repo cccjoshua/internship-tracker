@@ -10,7 +10,7 @@ The README keeps the four ideas that matter most. This page lists everything els
 | **Decide** | Per job: **eligibility** (meets / does not meet / to confirm / not applicable, each with a quote from the posting) kept separate from **candidate fit** (your Profile against the posting). A failed requirement shows "Not eligible", whatever the other scores are. |
 | **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
 | **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
-| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard with today's next job, a three-week calendar and this week's pace, a Data check, backups and undo. |
+| **Track** | Board and list views, deadlines, interview rounds, follow-ups, contacts, a company watchlist, pay and offers, a calendar feed (`/calendar.ics`), a dashboard with your progress, today's next job and a three-week calendar, a Data check, backups and undo. |
 | **Learn** | Insights: where you stand, your weekly pace, where applications stop, the pay you apply to and what is waiting for a reply. |
 
 
@@ -55,7 +55,7 @@ Simplify publishes how its resume score and keyword matching work in general ter
 - Board and list views; an application opens in a preview beside the list, where status, next step, dates and notes are edited in place.
 - The extension can update an application from the email you have open: a suggested stage with the sentence it came from, confirmed by you, and Undo.
 - Apply starts with one person at the company: alumni and recruiter searches and a short message to copy, or *Apply without one*.
-- Prepare several: up to ten tailored drafts from one dialog, with the cost first and every draft left for you to review.
+- Write several resumes: up to ten tailored drafts from one dialog, with the cost first and every draft left for you to review.
 - Contacts and referrals, follow-up emails grouped by company, interview rounds with a debrief reminder, offers side by side.
 - A company watchlist (at the bottom of New listings): the Dashboard says when the feed has a new internship from one.
 - A saved job you never sent leaves the queue once its posting is a month old, and the Dashboard asks whether to close it (or closes it for you, if you turn that on in Settings › Goals). It also asks for a Profile review each month.

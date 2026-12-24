@@ -163,11 +163,17 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 
 **Content.**
 
-- **Dashboard**: one question per panel. *Today* (what do I do now): today's goal as one mark per application, one job
-  with the only filled button, then as many rows as the goal still asks for. *Coming up* (what is next): three weeks of
-  dates and the four that matter most, fixed dates before follow-ups. *This week* (am I on pace): a column per day
-  against the daily goal line. *Needs attention* exists only when something is due today or overdue; an empty panel is
-  never drawn. A date is shown in one panel only. On a phone the order is Today, Needs attention, Coming up, This week.
+- **Dashboard**: progress first, as one line (sent today, this week, open applications), then the work. One outlined mark
+  is one application still to send, one filled mark is one sent, in both the day and the week. One pace is named, the
+  daily goal the user set; never a second, higher number. Below it *Do this next* holds the only filled button, *Then*
+  lists as many jobs as the goal still asks for, and *Coming up* shows three weeks of dates. *Needs attention* exists only
+  when something is due today or overdue. A date is shown in one panel only.
+- **Steps** are a joined, numbered path with a check for what is done. Separate rings are not used for steps: they read
+  as options to choose from.
+- **Back** sits left of the title on every page that has a page before it, says where it leads in its tooltip, and
+  returns to the same scroll position, after a reload too. A link to another site always opens its own tab and ends in ↗.
+- **Messages** that fade say the result and how many things to review, in one line. Anything the user must act on later
+  is written on the page instead.
 - **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing
   that closes and is not saved, ring next step, dot follow-up.
 - **About the job**: what the reader decides on is on screen (summary, warnings, facts, three duties); evidence and

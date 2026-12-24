@@ -174,7 +174,7 @@ document.addEventListener('click', (e) => {
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('#view').focus({ preventScroll: true }); return;
   }
   const lay = t.closest('[data-layout]'); if (lay) { S.ui[onPhone() ? 'layoutPhone' : 'layout'] = lay.dataset.layout; save(); }
-  const stoc = t.closest('[data-stoc]'); if (stoc && route() === 'settings') { e.preventDefault(); history.replaceState(null, '', '#settings/' + stoc.dataset.stoc); applySettingsPane(stoc.dataset.stoc); window.scrollTo(0, 0); return; }
+  const stoc = t.closest('[data-stoc]'); if (stoc && route() === 'settings') { e.preventDefault(); history.replaceState(history.state, '', '#settings/' + stoc.dataset.stoc); applySettingsPane(stoc.dataset.stoc); window.scrollTo(0, 0); return; }
   const add = t.closest('[data-add]');
   if (add) { const ul = add.dataset.add === 'round' ? $('#rounds') : $('#contacts'); ul.insertAdjacentHTML('beforeend', add.dataset.add === 'round' ? roundRow({ id: uid(), date: '', time: '', kind: 'Technical', with: '', notes: '' }) : contactRow({ id: uid(), name: '', title: '', email: '', link: '', note: '' })); ul.lastElementChild.querySelector('input').focus(); return; }
   const rm = t.closest('[data-rm]'); if (rm) { const li = rm.closest('li'); const ul = li.parentElement; li.remove(); const nb = ul.parentElement.querySelector('[data-add]'); if (nb) nb.focus(); return; }
@@ -502,7 +502,7 @@ document.addEventListener('drop', (e) => {
 });
 window.addEventListener('hashchange', (e) => {
   /* A page change with unsaved edits in the sheet goes back and asks first */
-  if (drawerDirty()) { history.replaceState(null, '', e.oldURL); askDiscard(); return; }
+  if (drawerDirty()) { history.replaceState(null, '', e.oldURL); navSync(); askDiscard(); return; }
   closeDrawer(true); render();
 });
 let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'insights') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });

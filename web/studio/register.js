@@ -2,11 +2,12 @@
    Loaded after app/; shares its scope (window.IAT is the same interface, for older call sites). */
 'use strict';
 /* ---------- register ---------- */
-I.VIEWS.profile = ['Profile', () => 'The facts behind every resume and letter', () => I.backCrumb()];
-I.VIEWS.docs = ['Documents', () => 'Your resumes and cover letters', () => I.backCrumb()];
+I.VIEWS.profile = ['Profile', () => 'The facts behind every resume and letter'];
+I.VIEWS.docs = ['Documents', () => 'Your resumes and cover letters'];
 I.R.docs = rDocs;
 I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 'Job'; }, 1: () => { const J = resolveJob(curId()); return J ? J.role : ''; },
-  2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Back to Applications'] : ['#inbox', 'Back to New listings']; } };
+  2: () => { const J = resolveJob(curId()); return J && J.app ? ['#' + (I.S.ui.layout === 'board' ? 'board' : 'table'), 'Applications'] : ['#inbox', 'New listings']; },
+  tab: () => { const J = resolveJob(curId()), k = location.hash.split('/')[2]; return `${J ? J.company : 'Job'}${k && k !== 'overview' ? ' ' + ({ analyze: 'analysis', resume: 'resume', letter: 'cover letter', apply: 'application' }[k] || '') : ''}`.trim(); } };
 I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;

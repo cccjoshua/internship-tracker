@@ -21,14 +21,15 @@ function prepDialog() {
   const L = prepCandidates(), n0 = prepSuggest(L.length), one = (est('analyze', 6000, 1500) || 0) + (est('tailor', 9000, 2600) || 0);
   const cost = (n) => usesPro('tailor') ? `Claude Pro for the resumes · about $${(n * (usesPro('analyze') ? 0 : est('analyze', 6000, 1500) || 0)).toFixed(2)} for reading the postings` : `about $${(n * one).toFixed(2)} in API fees`;
   const can = ready('tailor') && ready('analyze');
-  openDialog(`<form class="mbody" id="prepForm" method="dialog"><h2 id="dlgTitle">Prepare several resumes</h2>
-    <p class="sub">Claude reads each posting and writes a draft tailored to it, from your Profile’s facts only. A job you are not eligible for is skipped before its resume is written. You review every draft before you apply.</p>
+  openDialog(`<form class="mbody" id="prepForm" method="dialog"><h2 id="dlgTitle">Write several resumes</h2>
+    <ol class="prep-how"><li><b>You choose</b><span>the jobs below</span></li><li><b>Claude drafts</b><span>one tailored resume each, from your Profile only</span></li><li><b>You review</b><span>every draft, then apply yourself</span></li></ol>
+    <p class="sub">Nothing is sent. A job you are not eligible for is skipped before its resume is written.</p>
     ${L.length ? `<ul class="prep-l">${L.map((x, i) => { const y = x.a || x.l; return `<li><label><input type="checkbox" data-prep="${i}" ${i < n0 ? 'checked' : ''}><span><b>${esc(y.company)}</b><span class="sub">${esc(y.role)}${x.saved ? '' : ' · new listing, will be saved'}</span></span></label></li>`; }).join('')}</ul>`
       : '<p class="empty">Every saved job already has a resume, and no new listing stands out today.</p>'}
     ${can ? '' : `<div class="notice warn"><span>${esc(notReadyTip(ready('tailor') ? 'analyze' : 'tailor'))}</span><a class="btn sm" href="#settings/claude" data-close>Open Settings</a></div>`}
     <div class="mfoot"><span class="sub" id="prepCost"></span><span class="spacer"></span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="prepGo" ${can && L.length ? '' : 'disabled'}></button></div></form>`);
   const f = $('#prepForm'), sync = () => { const n = f.querySelectorAll('[data-prep]:checked').length, m = usesPro('tailor') ? 2 : 1;
-    $('#prepGo').textContent = n ? `Prepare ${n}` : 'Prepare'; $('#prepGo').disabled = !n || !can; $('#prepCost').textContent = n ? `${cost(n)} · ${n * m}–${n * (m + 1)} min` : 'Choose at least one job'; };
+    $('#prepGo').textContent = n ? `Write ${plural(n, 'resume')}` : 'Write resumes'; $('#prepGo').disabled = !n || !can; $('#prepCost').textContent = n ? `${cost(n)} · ${n * m}–${n * (m + 1)} min` : 'Choose at least one job'; };
   f.addEventListener('change', sync); sync();
   f.addEventListener('submit', (e) => { e.preventDefault(); const pick = [...f.querySelectorAll('[data-prep]:checked')].map((x) => L[+x.dataset.prep]); dlg.close(); prepRun(pick); });
 }
@@ -75,7 +76,7 @@ const PREP_T = { wait: 'Waiting', now: '', ok: 'Ready to read', skip: 'Skipped',
 function prepPanel() {
   const L = PREP.list; if (!L) return '';
   const done = L.filter((x) => !['wait', 'now'].includes(x.st)).length, ok = L.filter((x) => x.st === 'ok').length;
-  return `<section class="panel prep" aria-labelledby="prepH" aria-busy="${PREP.run}"><h2 id="prepH">${PREP.run ? 'Preparing resumes' : ok ? `${plural(ok, 'draft')} to read` : 'No drafts written'} <small>${done} of ${L.length} done</small><span class="grow"></span>${PREP.run ? `<button class="btn sm" type="button" data-prep-stop ${PREP.stop ? 'disabled' : ''}>${PREP.stop ? 'Stopping after this one…' : 'Stop'}</button>` : '<button class="btn sm ghost" type="button" data-prep-close>Done</button>'}</h2>
+  return `<section class="panel prep" aria-labelledby="prepH" aria-busy="${PREP.run}"><h2 id="prepH">${PREP.run ? 'Writing resumes' : ok ? `${plural(ok, 'draft')} to read` : 'No drafts written'} <small>${done} of ${L.length} done</small><span class="grow"></span>${PREP.run ? `<button class="btn sm" type="button" data-prep-stop ${PREP.stop ? 'disabled' : ''}>${PREP.stop ? 'Stopping after this one…' : 'Stop'}</button>` : '<button class="btn sm ghost" type="button" data-prep-close>Done</button>'}</h2>
     <span class="meter" aria-hidden="true"><i style="width:${done / L.length * 100}%"></i></span>
     <ul class="prep-s">${L.map((x) => `<li class="p-${x.st}"><span class="p-ic" aria-hidden="true">${x.st === 'now' ? '<span class="an-spin"></span>' : x.st === 'ok' ? '✓' : ''}</span><span class="p-w"><b>${esc(x.company)}</b><span class="sub">${esc(x.role)}</span></span><span class="p-t">${esc([PREP_T[x.st], x.why].filter(Boolean).join(' · '))}</span>${x.st === 'ok' ? `<a class="btn sm" href="${jobHref(x.id, 'resume')}">Read it</a>` : x.id && x.st !== 'now' && x.st !== 'wait' ? `<a class="btn sm ghost" href="${jobHref(x.id, 'overview')}">Open</a>` : ''}</li>`).join('')}</ul>
     ${PREP.run ? '<p class="sub">Keep this tab open. You can use the rest of the app meanwhile.</p>' : ''}</section>`;

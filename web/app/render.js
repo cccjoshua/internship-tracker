@@ -18,17 +18,20 @@ function heldField() {
 }
 let lastView = null;
 let lastHash = null;
+let navLast = null;
 function render() {
+  /* An address that names no page (an old link, a typing error) says so instead of showing the Dashboard under it. */
+  { const p = location.hash.slice(1).split('/')[0]; if (p && p !== 'prefs' && !VIEWS[p]) { swapHash('#dashboard'); toast('No page at that address, so this is the Dashboard'); } }
+  navSync();
   const v = route();
-  if (!['settings', 'profile', 'docs'].includes(v)) { UI.backTo = location.hash || '#dashboard'; try { UI.backName = VIEWS[v][0]; } catch (_) { UI.backName = ''; } }
   const navKey = (v === 'board' || v === 'table') ? 'apps' : v === 'job' ? (HOOKS.jobNav ? HOOKS.jobNav() : 'inbox') : v;
   /* Applications opens the List by default; the Board/List switch (not every visit) sets your preference. */
   $$('[data-nav]').forEach((a) => a.dataset.nav === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#navApps').setAttribute('href', '#' + appsView());
   $('#viewTitle').textContent = VIEWS[v][0];
-  const crumb = VIEWS[v][2] ? VIEWS[v][2]() : null, ce = $('#viewCrumb');
-  if (ce) { ce.hidden = !crumb; if (crumb) { ce.href = crumb[0]; ce.textContent = '‹ ' + crumb[1]; } }
-  document.title = VIEWS[v][0] + ' · Internship Tracker';
+  const pageName = VIEWS[v].tab ? VIEWS[v].tab() : VIEWS[v][0];
+  navButton(pageName, VIEWS[v][2] ? VIEWS[v][2]() : null);
+  document.title = pageName + ' · Internship Tracker';
   $('#viewSub').textContent = (filtersOn() && (v === 'board' || v === 'table')) ? `Showing ${filtered().length} of ${S.apps.length} applications · filters on` : VIEWS[v][1]();
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
@@ -46,7 +49,7 @@ function render() {
   if (held) held();
   /* Same page re-rendered: keep the scroll. A new address (another job, step or pane): start at the top,
      before the after-render hooks so a jump to a field (GOTO) can still scroll to it. */
-  if (v === lastView && h === lastHash) window.scrollTo(0, y);
+  if (v === lastView && h === lastHash) { if (!navScroll()) window.scrollTo(0, y); }
   else if (lastHash !== null) window.scrollTo(0, 0);
   lastHash = h;
   if (v === 'settings' && Store.mode === 'file') loadBackups();
@@ -59,6 +62,7 @@ function render() {
   $('#q').placeholder = v === 'inbox' ? 'Search listings' : 'Search applications';
   if (v !== 'settings') UI.baseline = null;
   if (v !== lastView && lastView !== null) window.scrollTo(0, 0);
+  if (h !== navLast) { navLast = h; navScroll(); }
   if (v !== lastView && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rail')) $('#view').focus({ preventScroll: true });
   lastView = v;
 }

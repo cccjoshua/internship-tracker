@@ -277,7 +277,7 @@ function migrate(d) {
   if (ds.onboarded === undefined && (s.apps.length || legacy.length)) s.settings.onboarded = true;
   return s;
 }
-function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {},
+function normFeed(d) { d = d || {}; return { lrev: +d.lrev || 0, listings: (Array.isArray(d.listings) ? d.listings : []).filter((l) => l && l.company).map(upgradeListing).map((l) => Object.assign({}, l, { url: safeUrl(l.url) })), fetch: d.fetch || null, notice: d.notice || '', closures: Array.isArray(d.closures) ? d.closures : [], savedDeadlines: d.savedDeadlines || {}, linkDown: d.linkDown || {},
   degreeHidden: (Array.isArray(d.degreeHidden) ? d.degreeHidden : []).filter((x) => x && x.company).map((x) => Object.assign({}, x, { url: safeUrl(x.url) })) }; }
 const userData = () => ({ v: SCHEMA, apps: S.apps, manualListings: S.manualListings, dismissed: S.dismissed, dismissLog: S.dismissLog, people: S.people || [], settings: S.settings, ui: Object.assign({}, S.ui, { q: '' }) });
 const listingKey = (l) => urlKey(l.url) || ('k:' + norm(l.company) + '|' + norm(l.role));
@@ -729,11 +729,16 @@ function onePerEmployer(L) {
   return [...at.values()];
 }
 /* Today's queue: saved applications before new picks; anything due within 7 days first of all. */
+/* A saved job whose site did not answer at the last check. The job may well be open, so it is never closed for this. */
+const siteDown = (a) => (a && a.status === 'saved' && (F.linkDown || {})[a.id]) || null;
 function queueList() {
   const lim = Math.max(5, (+S.settings.dailyGoal || 3) + 2);
   const sv = savedQueue().map((a) => ({ kind: 'app', id: a.id, a, soon: soonDl(a) })), at = new Set(sv.map((x) => companyKey(x.a.company))), // a saved job at an employer comes before its other openings
     ls = onePerEmployer(listingPicks()).filter((l) => !at.has(companyKey(l.company))).map((l) => ({ kind: 'listing', id: l.id, l, soon: soonDl(l) }));
-  return [...sv.filter((x) => !x.soon), ...ls.filter((x) => !x.soon), ...sv.filter((x) => x.soon), ...ls.filter((x) => x.soon)].sort((x, y) => x.soon - y.soon).slice(0, lim);
+  /* Ready to send, but its site is down: nothing to do there now, so it steps back one place and says why. */
+  const stuck = (x) => siteDown(x.a) && !!(kitOf(x.a) || {}).resume, up = sv.filter((x) => !stuck(x)), wait = sv.filter(stuck);
+  const Q = [...up.filter((x) => !x.soon), ...ls.filter((x) => !x.soon), ...up.filter((x) => x.soon), ...ls.filter((x) => x.soon)].sort((x, y) => x.soon - y.soon);
+  return [...Q.slice(0, 1), ...wait, ...Q.slice(1)].slice(0, lim);
 }
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
 /* Applications › List stage filter. */
@@ -771,15 +776,8 @@ const VIEWS = {
   insights: ['Insights', () => 'What is working so far'],
   inbox: ['New listings', () => 'Best matches first'],
   contacts: ['Contacts', () => 'People who can help you get in'],
-  settings: ['Settings', () => 'Changes save right away. Undo with ' + (IS_MAC ? '⌘Z' : 'Ctrl+Z') + '.', () => backCrumb()],
+  settings: ['Settings', () => 'Changes save right away. Undo with ' + (IS_MAC ? '⌘Z' : 'Ctrl+Z') + '.'],
 };
-/* Settings, Profile and Documents remember the page you came from, so a "← Back to …" link returns you there. */
-function backCrumb() {
-  return null; // Settings, Profile and Documents are top-level pages: the sidebar is the way back (DESIGN.md §6).
-  const h = UI.backTo; if (!h) return null; // eslint-disable-line no-unreachable
-  const v = h.slice(1).split('/')[0], name = UI.backName || (VIEWS[v] || [''])[0];
-  return name ? [h, 'Back to ' + name] : null;
-}
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
 const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };

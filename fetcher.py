@@ -981,6 +981,10 @@ def posting_junk(text, code_only=False):
     return ""
 
 
+# The site did not answer at all. That says nothing about the job: a hosting outage takes thousands of career sites down.
+SITE_DOWN = re.compile(r"cannot resolve|timed out|refused|unreachable|reset by peer|HTTP Error 5\d\d|HTTP 5\d\d", re.I)
+
+
 def analyze_text(url):
     today = now_local().date().isoformat()
     try:
@@ -1514,10 +1518,15 @@ def refresh(user, listings_state=None, log=print, progress=None):
         elif (live.get(a["id"]) or "") < today:
             to_check.append(a)
     deadlines = dict(listings_state.get("savedDeadlines") or {})
+    was_down, down = listings_state.get("linkDown") or {}, {}
+    online = not feed_meta.get("usingCache")  # the lists were read, so a site that does not answer is that site's problem
     if to_check:
         progress("Checking saved applications", 0, len(to_check))
         with ThreadPoolExecutor(max_workers=8) as ex:
             for a, res in zip(to_check, ex.map(lambda x: analyze_text(x["url"]), to_check)):
+                if online and SITE_DOWN.search(res.get("error") or ""):
+                    down[a["id"]] = {"since": (was_down.get(a["id"]) or {}).get("since") or today, "host": urllib.parse.urlsplit(a["url"]).hostname or ""}
+                    continue  # not checked: try again at the next refresh, so it is noticed when the site is back
                 live[a["id"]] = today
                 if res.get("closed"):
                     closures.append({"id": a["id"], "company": a.get("company", ""), "why": res.get("why") or "Posting closed", "day": today})
@@ -1536,7 +1545,7 @@ def refresh(user, listings_state=None, log=print, progress=None):
             "usingCache": bool(feed_meta.get("usingCache"))}
     info["deadlines"] = sum(1 for l in out if l["deadline"])
     degree_hidden.sort(key=lambda x: x["posted"], reverse=True)
-    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "degreeHidden": degree_hidden[:200]}
+    return {"listings": out, "fetch": info, "closures": closures, "liveChecked": live, "savedDeadlines": deadlines, "linkDown": down, "degreeHidden": degree_hidden[:200]}
 
 
 def tracked_keys(user):
@@ -1590,6 +1599,7 @@ def apply(user, listings_state, result):
         "liveChecked": result.get("liveChecked") or {},
         # Deadlines found in the postings of saved applications; the page fills an empty deadline, never overwrites yours.
         "savedDeadlines": result.get("savedDeadlines") or {},
+        "linkDown": result.get("linkDown") or {},
         "degreeHidden": result.get("degreeHidden") or [],  # left out for degree level; shown on request for a spot check
     }
 

@@ -298,6 +298,15 @@ class Refresh(unittest.TestCase):
         res2 = self.run_refresh([], user=user, listings={"liveChecked": res["liveChecked"]}, texts={})
         self.assertEqual(res2["closures"], [])
 
+    def test_a_site_that_is_down_is_not_a_closed_job(self):
+        user = {"apps": [{"id": "a1", "status": "saved", "company": "Toll", "url": "https://jobs-toll.icims.com/jobs/1"}]}
+        dead = {"read": False, "error": "cannot resolve jobs-toll.icims.com", "at": "x"}
+        res = self.run_refresh([feed_item(1)], user=user, listings={"linkDown": {"a1": {"since": "2026-12-17"}}}, texts={user["apps"][0]["url"]: dead})
+        self.assertEqual((res["closures"], res["liveChecked"]), ([], {}))  # and it is tried again at the next refresh
+        self.assertEqual(res["linkDown"], {"a1": {"since": "2026-12-17", "host": "jobs-toll.icims.com"}})
+        res = self.run_refresh([feed_item(1)], user=user, listings=res)
+        self.assertEqual(res["linkDown"], {})  # back
+
     def test_deadlines(self):
         today = dt.date.today()
         past, soon = (today - dt.timedelta(days=2)).isoformat(), (today + dt.timedelta(days=9)).isoformat()

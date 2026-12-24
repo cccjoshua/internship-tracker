@@ -376,7 +376,7 @@
     mssql: 'sql server', 'ab testing': 'a/b testing', 'a/b tests': 'a/b testing', 'data viz': 'data visualization', 'visualization': 'data visualization',
     'natural language processing': 'nlp', 'large language models': 'llms', llm: 'llms', 'prompting': 'prompt engineering', 'cplusplus': 'c++',
     'version control': 'git', 'object oriented programming': 'oop', 'object-oriented': 'oop', 'object oriented': 'oop', 'convolutional neural network': 'cnn', 'convolutional neural networks': 'cnn', cnns: 'cnn', 'object-oriented programming': 'oop', 'object-oriented design': 'oop',
-    'rest': 'rest apis', 'restful apis': 'rest apis', 'rest api': 'rest apis', 'etl/elt': 'etl', 'elt': 'etl', 'ms excel': 'excel', 'microsoft excel': 'excel',
+    'rest': 'rest apis', 'restful apis': 'rest apis', 'rest api': 'rest apis', 'api': 'apis', 'llm api': 'llm apis', 'etl/elt': 'etl', 'elt': 'etl', 'ms excel': 'excel', 'microsoft excel': 'excel',
     'golang': 'go', 'html5': 'html', 'css3': 'css', 'reactjs': 'react', 'react.js': 'react', 'powerbi': 'power bi', 'statistical analysis': 'statistics',
   };
   /* A combined claim is a direct claim of each part. */
@@ -822,7 +822,9 @@
   }
   /* Numbers that are in the facts but say something else there: a result turned around, a count moved to another noun,
      a count written as a percentage. */
+  const sameLLM = (x) => String(x || '').replace(/\b(?:large )?language models?\b(?:\s*\(LLMs?\))?/gi, 'LLMs'); // "2 large language models (LLMs)" counts the same thing as "2 LLMs"
   function numberMeaning(t, src) {
+    t = sameLLM(t); src = sameLLM(src);
     const out = [], have = fromTo(src).map((x) => x.join('>'));
     for (const [a, b] of fromTo(t)) if (have.includes(b + '>' + a) && !have.includes(a + '>' + b)) out.push(`The facts say from ${b} to ${a}, not from ${a} to ${b}`);
     const A = numNouns(t), B = numNouns(src);
@@ -933,6 +935,8 @@
     const bullets = [];
     for (const x of secs) if (x.kind === 'entries' && x.key !== 'education') for (const e of x.entries || []) if (!e.hidden) for (const b of e.bullets || []) if (!b.hidden && String(b.text || '').trim()) bullets.push({ b, e, t: ' ' + String(b.text).toLowerCase().replace(/[ \t]+/g, ' ') + ' ' });
     const skillT = ' ' + secs.filter((x) => x.kind === 'skills').flatMap((x) => (x.lines || []).filter((l) => !l.hidden).map((l) => `${l.label}: ${l.value}`)).join('\n').toLowerCase() + ' ';
+    /* The rest of the page: coursework lines, headings and the summary. A course is on the page, it just proves less than a bullet. */
+    const restT = ' ' + secs.filter((x) => x.kind !== 'skills').flatMap((x) => [x.text || '', ...(x.entries || []).filter((e) => !e.hidden).flatMap((e) => [e.title, e.subtitle, ...(e.lines || []), ...(x.key === 'education' ? (e.bullets || []).filter((b) => !b.hidden).map((b) => b.text) : [])])]).filter(Boolean).join('\n').toLowerCase().replace(/[ \t]+/g, ' ') + ' ';
     const forms = (term) => { const k = nk(term); return [...new Set([k, String(term || '').toLowerCase().trim(), ...Object.keys(ALIAS).filter((x) => ALIAS[x] === k)])].filter(Boolean); };
     const says = (ops, t) => ops.some((o) => forms(o).some((f) => affirmed(f, t) === 'yes'));
     const items = [], seen = new Set();
@@ -947,6 +951,7 @@
       const label = it.ops.length > 1 ? it.ops.join(' or ') : it.term;
       if (i >= 0) return { term: label, req: it.req, status: 'proven', bullet: bullets[i].b.id, text: bullets[i].b.text, entry: String(bullets[i].e.title || '').split(',')[0], low: i >= half && bullets.length > 3 };
       if (says(it.ops, skillT)) return { term: label, req: it.req, status: 'listed' };
+      if (says(it.ops, restT)) return { term: label, req: it.req, status: 'course' };
       return { term: label, req: it.req, status: mine.length ? 'add' : 'gap', have: mine[0] || '' };
     });
     const req = rows.filter((r) => r.req);
@@ -1466,6 +1471,6 @@
   }
   return { yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
-    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, OPT_EXCLUDED, saveFailure, retryDelay,
+    resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
 });

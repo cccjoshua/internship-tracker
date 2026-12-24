@@ -1237,7 +1237,13 @@ def fresh_posting(meta, max_age_hours=FRESH_HOURS):
     if rec.get("text") and rec.get("textSource") != "pasted" and url and (age is None or age >= max_age_hours):
         before = text_hash(rec.get("text"))
         try:
-            rec = ensure_text(meta, refetch=True)
+            try:
+                rec = ensure_text(meta, refetch=True)
+            except AIError as e:
+                if "cannot resolve" not in str(e):
+                    raise
+                time.sleep(1.5)  # a Mac that just woke up has no name lookup for a moment
+                rec = ensure_text(meta, refetch=True)
             info["reread"], info["changed"] = True, text_hash(rec.get("text")) != before
         except AIError as e:
             info["note"] = f"Could not read the posting again ({str(e).split('. Paste')[0]}); used the text read {str(rec.get('textAt') or '')[:10]}."

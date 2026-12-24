@@ -7,7 +7,12 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 **The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
 
 **Today at a glance (Dec 24).**
-- The Dashboard answers three questions: what to do now (*Today*), what is next (*Coming up*, a three-week calendar of interviews, deadlines, next steps and follow-ups), and whether you are on pace (*This week*, a column per day against your goal). *Needs attention* appears only when something is due.
+- The Dashboard opens with your progress on one line (sent today, this week, open applications), then *Do this next*, then *Coming up*, a three-week calendar of interviews, deadlines, next steps and follow-ups. *Needs attention* appears only when something is due.
+- *Write several resumes* (was *Prepare several*) sits with the list it works on, and its dialog says who does what. The steps of a job are a numbered path instead of rings that looked like choices.
+- A Back button on every page returns to the page and the scroll position you left, also after a reload. *Skip to content* used to jump to the Dashboard, and an unknown address showed it without a word; both fixed.
+- A job site that does not answer is not a closed job: the job stays, says "Job site is down", steps back one place in the queue and is checked again at every refresh. A failed name lookup is tried twice before a resume or letter falls back to the saved text.
+- The message after writing a resume or letter is one short line; what needs your attention stays on the page.
+- Fix: "2 large language models" was flagged as unsupported by a fact that says "2 LLMs", and skills named in coursework were reported as not on the page.
 - *About the job* replaces *Job facts*: a grid of facts, the posting's quotes on request, keywords split into yours and not yours, and everything else folded. What the posting leaves out is one line.
 - Fix: "Less than two years of experience" was read as a two-year minimum.
 - Fix: a deadline that falls after the job starts (a typing error in the posting) was scheduled as real. It is shown with a note and no longer set as your deadline.

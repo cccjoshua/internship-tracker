@@ -97,7 +97,7 @@ async function aiConfig(patch, msg) { try { AI.status = await api('POST', 'api/a
 document.addEventListener('click', async (e) => {
   const t = e.target;
   const pfa = t.closest('[data-pfa]'); if (pfa) { e.preventDefault(); return profileAction(pfa.dataset.pfa, pfa); }
-  const toc = t.closest('[data-pftoc]'); if (toc) { e.preventDefault(); history.replaceState(null, '', '#profile/' + toc.dataset.pftoc); rProfile.scrolled = true; I.render(); window.scrollTo(0, 0); const h = document.querySelector('#s-' + toc.dataset.pftoc + ' h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
+  const toc = t.closest('[data-pftoc]'); if (toc) { e.preventDefault(); history.replaceState(history.state, '', '#profile/' + toc.dataset.pftoc); rProfile.scrolled = true; I.render(); window.scrollTo(0, 0); const h = document.querySelector('#s-' + toc.dataset.pftoc + ' h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
   const jb = t.closest('[data-jb]'); if (jb) { e.preventDefault(); return jobAction(jb.dataset.jb); }
   const wl = t.closest('[data-wa-len]'); if (wl && JOB) { e.preventDefault(); const [id, v] = wl.dataset.waLen.split(':'), x = waList(JOB).find((y) => y.id === id); if (x) { x.len = +v; waSave(JOB); } return I.render(); }
   const wa = t.closest('[data-wa-act]'); if (wa && JOB) { e.preventDefault(); return waAction(JOB, wa.dataset.waAct, wa.dataset.id); }

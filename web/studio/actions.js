@@ -35,7 +35,7 @@ function syncApp(app, a) {
 /* What the server did to the posting before writing (fresh_posting), for the toast: " · posting changed, re-analyzed". */
 function postingNote(p) {
   if (!p) return '';
-  if (p.note) return ' · ' + p.note;
+  if (p.note) return ''; // shown on the page until the next update, not in a message that disappears
   return p.changed ? ' · the posting changed: re-read and re-analyzed' : p.analyzed ? ' · posting analyzed first' : p.reread ? ' · posting re-read, unchanged' : '';
 }
 /* One Claude call that writes or revises the resume for job J. revise: apply one request to the current draft and keep the rest. */
@@ -64,14 +64,14 @@ async function runTailor(J, track, instructions, revise, fresh) {
     const kws = (st.job && st.job.analysis && st.job.analysis.keywords) || [];
     model.bold = boldTerms(model, kws, r.result.keywordsUsed, (st.job && st.job.analysis && st.job.analysis.requiredSkills) || []);
     const trimmed = await fitOnePage(model, kws);
-    const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track };
+    const notes = { changes: r.result.changes, questions: r.result.questions, keywordsSkipped: r.result.keywordsSkipped, keywordsUsed: r.result.keywordsUsed, model: (AI.status.modelLabels[r.usage.model] || r.usage.model) + (r.usage.provider === 'pro' ? ' via Claude Pro' : ''), cost: r.usage.cost, track, posting: r.result.posting && r.result.posting.note ? { note: r.result.posting.note, at: String(r.result.posting.textAt || '').slice(0, 10) } : null };
     if (revise) notes.request = instructions.trim();
     await saveVersion(`Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' + (instructions ? ': ' + instructions.slice(0, 32) : '') : fresh && cur ? ' · rebuilt from Profile' : instructions ? ' · ' + instructions.slice(0, 40) : ''}`, 'ai', J, model, notes);
     const unv = checkCount(model);
     const here = JOB && JOB.key === J.key;
-    let ats = ''; try { ats = ' · ' + atsSummary(atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J)); } catch (_) { ats = ''; }
+    let look = unv + (notes.questions || []).length; try { look += atsItems(await api('POST', 'api/resume/fit', { resume: model }), model, J).filter((x) => !x.ok).length; } catch (_) { /* the Review tab checks again */ }
     if (here) { ST.model = model; ST.notes = notes; ST.trimmed = trimmed; ST.undo = before ? Object.assign(before, { key: J.key }) : null; ST.revText = revise ? '' : ST.revText; scheduleFit(); }
-    if (!PREP.run) I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst} · ${usedText(r.usage)}${trimmed.length ? ' · trimmed to one page' : ''}${ats}${unv ? ` · ${unv} item${unv > 1 ? 's' : ''} to check` : ''}`);
+    if (!PREP.run) I.toast(`${here ? (revise ? 'Revised' : update ? 'Updated for this posting' : 'Tailored') : `Resume for ${J.company} ${revise ? 'revised' : update ? 'updated' : 'tailored'}`}${pst}${look ? ` · ${plural(look, 'thing')} to review` : ' · nothing flagged'}`, false, here ? null : [jobHref(J.id, 'resume'), 'Open']);
     return true;
   } catch (e) { if (!PREP.run) I.toast(e.message); return e.message; }
   finally { ST.busy = ''; ST.busyKey = null; busyDone('tailor:'); busyDone('revise:'); I.render(); }

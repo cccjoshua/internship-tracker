@@ -211,7 +211,7 @@ R.dashboard = () => {
   const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
   const side = (bits) => `<span class="q-side">${bits.filter(Boolean).slice(0, 2).join('')}</span>`;
   const qli = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
-    const bits = x.a ? [x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
+    const bits = x.a ? [siteDown(x.a) ? '<span class="q-warn">Job site is down</span>' : x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
       : [x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : x.l.deadline ? `<span class="due ${dueCls(daysFrom(x.l.deadline))}">Closes ${fmt(x.l.deadline)}</span>` : `<span>${esc(firstLoc(x.l.location) || '')}</span>`,
         x.l.alsoAt ? `<button class="linkbtn q-also" type="button" data-watch-show="${esc(x.l.company)}" aria-label="${x.l.alsoAt} more at ${esc(x.l.company)}">${x.l.alsoAt} more here ›</button>` : ''];
     return `<li class="${x.a ? 'qsaved' : ''}${peekCls(ref)}" data-ref="${esc(ref)}">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}${x.a ? '<span class="sr">, saved</span>' : x.l.isNew ? ' <span class="new-t">New</span>' : ''}</b><span title="${esc(y.role)}">${esc(y.role)}</span></button>${side(bits)}${acts(primaryFor(ref), ref, y.company)}</li>`; };
@@ -223,26 +223,26 @@ R.dashboard = () => {
      page's one filled button: "what do I do now?" answered without reading the list. */
   const why = (x) => {
     const y = x.a || x.l, n = daysFrom(y.deadline);
+    if (siteDown(x.a)) return 'Its job site is not answering. Get the rest ready and apply when it is back.';
     if (!x.soon) return `First because it closes ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}.`;
     if (x.a) { const s = appScore(x.a), nSv = savedQueue().length;
       return s && nSv > 1 ? `First because it scores highest of your ${nSv} current saved jobs.` : nSv > 1 ? `First because it has waited longest of your ${nSv} current saved jobs (${savedDays(x.a)} days).` : 'First because you saved it. Finish this one before saving more.'; }
     return x.l.kind === 'fit' ? 'First because it is the best measured fit among new listings.' : 'First because it is the best estimate among new listings. Save it to analyze the posting.';
   };
   const what = (x) => { if (x.l) return ''; const k = kitOf(x.a) || {}; const st = [['Analyze', !!k.analyzed], ['Resume', !!k.resume], ['Contact', !needsPerson(x.a)], ['Apply', false]], at = st.findIndex(([, d]) => !d);
-    return `<ol class="nx-steps" aria-label="Steps for this job">${st.map(([l, d], i) => `<li class="${d ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}>${l}${d ? '<span class="sr"> done</span>' : ''}</li>`).join('')}</ol>`; };
+    /* A numbered path, joined up and with a check for what is done: separate rings read as choices to pick from. */
+    return `<ol class="nx-steps" aria-label="Steps for this job">${st.map(([l, d], i) => `<li class="${d ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><a href="${jobHref(x.a.id, ['analyze', 'resume', 'apply', 'apply'][i])}"><span class="nx-n" aria-hidden="true">${d ? '✓' : i + 1}</span><span class="nx-l">${l}</span>${d ? '<span class="sr"> done</span>' : ''}</a></li>`).join('')}</ol>`; };
   const nextUp = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
     return `<div class="nx-wrap"><span class="nx-tab">Do this next</span><div class="nextup${peekCls(ref)}" data-ref="${esc(ref)}"><div class="nx-top">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>
       <p class="nx-why">${esc(why(x))} ${x.a ? fitWarn(x.a) : ''}</p>${what(x)}
-      <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}${HOOKS.prepare && !HOOKS.prepare.running() && picks.length > 1 ? '<span class="grow"></span><button class="btn ghost" type="button" data-prep-open title="Claude writes a tailored draft for each job you choose; you review every one">Prepare several…</button>' : ''}</div></div></div>`; };
-  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>a dashed score is an estimate until you analyze the job</small>' : ''}</h3><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
+      <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}</div></div></div>`; };
+  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<div class="then-h"><h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>dashed score = estimate</small>' : ''}</h3>${HOOKS.prepare && !HOOKS.prepare.running() ? '<button class="btn sm" type="button" data-prep-open title="Choose jobs; Claude drafts a tailored resume for each. You read every draft before you apply">Write several resumes…</button>' : ''}</div><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
     <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
     : !F.listings.length ? `<p class="empty">No listings yet. The first load reads public internship lists and takes a minute or two; you can keep working.</p><div class="row"><button class="btn primary" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Loading listings…' : 'Load new listings'}</button><span class="empty fetch-line">${refreshing ? fetchSummary() : ''}</span></div>`
     : `<p class="empty">You are caught up: nothing saved is waiting, and no new listing stands out today.</p><div class="row"><a class="btn" href="#inbox">Browse all listings</a></div>`;
   const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono">${k === 'weekly' ? `<span aria-hidden="true">–</span><label class="sr" for="g-weeklyMax">Up to (optional)</label><input id="g-weeklyMax" type="number" min="0" max="80" value="${goalTop() > v ? goalTop() : ''}" placeholder="up to" class="mono">` : ''}<button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;
   const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${k === 'weekly' ? goalText() : g}, edit your ${k} goal">${n}<span> of ${k === 'weekly' ? goalText() : g}</span></button>`;
-  /* Today's goal as one mark per application: how many are left is counted, not read. */
-  const goalRow = UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `<span class="td-goal">${dG <= 10 ? `<span class="td-u" aria-hidden="true">${Array.from({ length: Math.max(dG, Math.min(dDone, 10)) }, (_, i) => `<i class="${i < dDone ? 'on' : ''}"></i>`).join('')}</span>` : ''}${goalBtn('daily', dDone, dG)}<span class="sub">${dDone >= dG ? 'sent, goal met' : 'sent'}</span></span>`;
   const notices = `${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.tidied ? `<div class="notice"><span class="grow">Closed today because the posting is over ${maxPostAge()} days old: <b>${UI.tidied.slice(0, 4).map(esc).join(', ')}${UI.tidied.length > 4 ? ` and ${UI.tidied.length - 4} more` : ''}</b>. Reopen one from Applications › Closed, or change this in Settings › Goals.</span><button class="btn sm ghost" type="button" data-action="tidied-ok">OK</button></div>` : ''}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
   const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
@@ -265,18 +265,18 @@ R.dashboard = () => {
   const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad');
   const tidyList = tidy.length ? `<details class="tidy"${tidyOpen ? ' open' : ''}><summary>To tidy up <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';
   const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn">${items.length ? `<h2>Needs attention <small>today</small></h2>${todo}` : ''}${tidyList}</section>` : '';
-  const head = `<div class="td-h"><h2>Today</h2>${goalRow}</div>`, urgent = items.length > 0 || tidy.some((t) => t.tone === 'bad');
+  const head = '<h2 class="sr">Today</h2>', urgent = items.length > 0 || tidy.some((t) => t.tone === 'bad');
   /* Until the first application is sent: a checklist read from what is really there, so a finished step ticks itself. */
   if (!applied) return `<div class="dashwrap">${notices}<div class="dash v3">
     <section class="panel a-top">${head}${topPanel}</section>
     <div class="dash-r">${startList()}${attPanel}${agendaItems(20).length ? agendaPanel() : ''}</div></div></div>`;
   return `<div class="dashwrap">
   ${notices}
+  ${progressBand(goalBtn, goalForm)}
   ${HOOKS.prepare ? HOOKS.prepare.panel() : ''}
   <div class="dash v3">
     <section class="panel a-top">${head}${topPanel}</section>
     <div class="dash-r">${urgent ? attPanel : ''}${agendaPanel()}${urgent ? '' : attPanel}</div>
-    ${weekPanel(goalBtn, goalForm)}
   </div></div>`;
 };
 /* Insights: the charts and analysis that used to sit under the dashboard, so the dashboard is only "what to do today". */

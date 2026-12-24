@@ -16,7 +16,7 @@
     { view: 'inbox', sel: '[data-nav="inbox"]', title: 'New listings',
       body: 'Refreshed every two hours and ranked for your roles, skills and visa situation. Select a row to see why, then Save it or skip it. Jobs that need another country’s work permit are under Abroad.' },
     { view: 'dashboard', sel: '.nx-wrap', alt: { sel: '.a-top' }, title: 'Today',
-      body: 'Start here each day. Do this next picks one job and says why; the rest of today’s goal is under it. Coming up shows follow-ups, deadlines and interviews on a calendar: select a day to see them.' },
+      body: 'Start here each day. Your progress is on top. Do this next picks one job and says why. Write several resumes drafts a few at once. Coming up is a calendar: select a day to see its jobs.' },
     { view: 'board', sel: '[data-nav="apps"]', title: 'Applications',
       body: 'Every job you saved or sent. The Chrome extension adds jobs from any site, and suggests the new stage from a reply you have open in Gmail or Outlook. The first time, press Allow here.' },
     { view: 'board', job: true, sel: '.jsteps', title: 'One job, four steps',

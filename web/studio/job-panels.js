@@ -120,6 +120,11 @@ function wholePoints(ps, maxes) { // maxes: no row may show more points than it 
 /* Where this draft stands: written by Claude or you, reviewed by you, exported (this exact content), applied. */
 /* Where this resume stands, in one line: Draft → Ready to send → Submitted (the version the employer has). */
 function submittedOf(doc) { const s = doc && doc.submitted; return s ? (doc.versions || []).find((v) => v.id === s.id) || null : null; }
+/* The posting could not be read again when this was written: said on the page until the next update. */
+function openCheck(n, J) {
+  if (!n || !n.posting || siteDown(J.app)) return '';
+  return `<div class="notice warn"><span><b>Check that this job is still open.</b> Its page did not load when this was written, so the text saved${n.posting.at ? ' on ' + esc(I.fmt(n.posting.at)) : ' earlier'} was used.</span>${I.link(J.url, 'Open posting ↗', 'btn sm')}</div>`;
+}
 function readiness(doc, J) {
   const st = (doc && doc.state) || {}, sv = submittedOf(doc);
   if (sv) {
@@ -172,11 +177,12 @@ async function subDownload(fmt) {
 }
 function lifecycle(doc, kind, J) {
   const st = (doc && doc.state) || {}, app = J.app, applied = app && (app.history || []).some((h) => h.s === 'applied');
-  const step = (on, label, hint) => `<li class="${on ? 'on' : ''}" title="${esc(hint)}"><span aria-hidden="true">${on ? '●' : '○'}</span>${label}<span class="sr">${on ? ', done' : ', not yet'}</span></li>`;
+  const step = (on, label, hint) => on ? `<li class="on" title="${esc(hint)}"><span aria-hidden="true">✓</span>${label}</li>` : '';
   const rev = st.reviewed ? '' : `<button class="btn xs" type="button" data-${kind === 'letter' ? 'lt' : 'jb'}="review" ${doc ? '' : 'disabled'}>Mark reviewed</button>`;
-  return `<div class="lc"><ol class="lc-steps" aria-label="Document status">
+  const none = !st.reviewed && !st.exported && !applied;
+  return `<div class="lc">${none ? '<span class="chip tag">Draft</span><span class="sub">Read every line, then mark it reviewed</span>' : ''}<ol class="lc-steps" aria-label="Document status">
     ${step(st.reviewed, 'Reviewed', st.reviewed ? 'You reviewed this exact content' : 'Read every line, then mark it reviewed')}
-    ${step(st.exported, st.exported ? `Exported ${(st.exportedFormats || []).map((x) => '.' + x).join(' ')}` : st.exportedBefore ? 'Edited since export' : 'Exported', st.exported ? 'This content was exported' : st.exportedBefore ? 'An earlier draft was exported; export again before you send it' : 'Not exported yet')}
+    ${step(st.exported, st.exported ? `Exported ${(st.exportedFormats || []).map((x) => '.' + x).join(' ')}` : 'Exported', st.exported ? 'This content was exported' : st.exportedBefore ? 'An earlier draft was exported; export again before you send it' : 'Not exported yet')}
     ${step(applied, 'Applied', applied ? 'Marked applied' : 'Not marked applied')}</ol>${rev}</div>`;
 }
 async function markReviewed(kind) {
@@ -412,16 +418,17 @@ function reviewOptions(bid) {
 function reqPanel() {
   const st = JOBS.get((JOB || {}).key) || {}, a = st.job && st.job.analysis; if (!a || !ST.model) return '';
   const R = C.requirementMap(ST.model, { analysis: a, skills: P.data ? C.skillSet(P.data, I.S.settings) : null }); if (!R || !R.rows.length) return '';
-  const icon = { proven: EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), listed: EG('<path d="M3.2 6h5.6"/>'), add: EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), gap: EG('<path d="M3.2 6h5.6"/>') };
-  const word = { proven: 'Proven', listed: 'Only in Skills', add: 'Not on the page', gap: 'Not in your Profile' };
+  const icon = { proven: EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), listed: EG('<path d="M3.2 6h5.6"/>'), course: EG('<path d="M3.2 6h5.6"/>'), add: EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>'), gap: EG('<path d="M3.2 6h5.6"/>') };
+  const word = { proven: 'Proven', listed: 'Only in Skills', course: 'In your education', add: 'Not on the page', gap: 'Not in your Profile' };
   const row = (r) => `<li class="rq rq-${r.status}"><span class="rq-i" aria-hidden="true">${icon[r.status]}</span><span class="rq-t"><b>${esc(r.term)}</b>${r.req ? '' : ' <small class="sub">preferred</small>'}</span>
     <span class="rq-s">${esc(word[r.status])}${r.low ? '<small class="sub"> · lower half of the page</small>' : ''}</span>
     <span class="rq-e">${r.status === 'proven' ? `<span class="sub">${esc(r.entry)}: “${esc(r.text.length > 70 ? r.text.slice(0, 68) + '…' : r.text)}”</span> <button type="button" class="linkbtn" data-goto="bul:${esc(r.bullet)}">Go ›</button>`
       : r.status === 'listed' ? '<span class="sub">Listed, but no bullet shows you using it. Add it to the bullet where you did.</span>'
+      : r.status === 'course' ? '<span class="sub">Named in your coursework. If a project used it, say so in that bullet: it counts for more there.</span>'
       : r.status === 'add' ? `<span class="sub">You have ${esc(r.have)}: name it in the bullet where you used it, or in Technical Skills.</span> <button type="button" class="linkbtn" data-goto="rskills">Skills ›</button>`
       : '<span class="sub">Left out: nothing in your Profile backs it. Have it? Add the fact to your Profile, then update.</span>'}</span></li>`;
   const missReq = R.rows.filter((r) => r.req && r.status !== 'proven' && r.status !== 'gap').length;
-  return `<details class="rs-req" open><summary><b>Key requirements</b> <span class="sub">${R.provenRequired} of ${R.required} required proven by a bullet${missReq ? ` · ${missReq} you could still show` : ''}</span></summary>
+  return `<details class="rs-req" open><summary><b>Key requirements</b> <span class="sub">${R.provenRequired} of ${R.required} required proven by a bullet${missReq ? ` · ${missReq} could be shown better` : ''}</span></summary>
     <ul class="rq-list">${R.rows.map(row).join('')}</ul></details>`;
 }
 /* ATS check (DESIGN.md §35): the server reads the PDF this resume exports the way a parser does (text layer, order,
@@ -539,6 +546,7 @@ function studioPanel(J, st) {
     ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your master resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
       <div class="tn-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>` : ''}
     ${busy || (ST.busy === 'revise' && ST.busyKey === J.key) ? busyCard((busy ? 'tailor:' : 'revise:') + J.key, busy ? ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'] : ['Reading your request and this draft', 'Rewriting the bullets it touches', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 3) : ''}
+    ${openCheck(n, J)}
     <div class="rs-split" data-pane="${pane}">
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>

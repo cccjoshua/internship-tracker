@@ -264,3 +264,15 @@ test('the Claude API suggests LLM APIs, and AWS suggests cloud platforms, both a
   for (const k of ['LLM APIs', 'APIs', 'Cloud platforms']) assert.equal(C.hasSkill(k, S), 'implied', k);
   assert.ok(!C.hasSkill('Agent frameworks', S), 'a framework is not suggested by an API');
 });
+
+test('"2 large language models (LLMs)" is the same count as "2 LLMs"', () => {
+  const src = 'Ran a 2,080-run evaluation of 5 agent harnesses on 2 LLMs with a teammate for $10.17. memory notes 0 on the default model';
+  assert.deepEqual(C.numberMeaning('Ran a 2,080-run evaluation of 5 agent harnesses on 2 large language models (LLMs) for $10.17', src), []);
+  assert.ok(C.numberMeaning('Compared 3 large language models (LLMs)', src).length, 'a different count is still flagged');
+});
+test('key requirements: a course on the page is on the page', () => {
+  const m = { sections: [{ kind: 'entries', key: 'education', entries: [{ title: 'Tamkang University', lines: ['Relevant Coursework: Data Structures; Algorithms'], bullets: [] }] },
+    { kind: 'skills', lines: [{ label: 'AI', value: 'Claude API' }] }] };
+  const R = C.requirementMap(m, { analysis: { requiredSkills: ['Data structures', 'APIs', 'Rust'], preferredSkills: [], keywords: [] }, skills: null });
+  assert.deepEqual(R.rows.map((r) => r.status), ['course', 'listed', 'gap']);
+});

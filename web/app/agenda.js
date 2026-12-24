@@ -1,4 +1,4 @@
-/* Internship Tracker page · Coming up (three weeks of dates) and This week (what you sent, day by day), for the Dashboard.
+/* Internship Tracker page · Coming up (three weeks of dates) and Progress (today, this week, open applications), for the Dashboard.
    Plain scripts loaded in order (see internship-tracker.html) that share one scope; no build step. */
 'use strict';
 /* Every date the tracker already knows, from tomorrow on; today's and overdue items are under Needs attention.
@@ -54,14 +54,24 @@ function agendaPanel() {
     ${rows.length ? `<ul class="ag-l">${shown.map(row).join('')}</ul>${sel ? '<div class="panel-foot"><button class="btn sm plain" type="button" data-ag-day="">All dates</button></div>' : rows.length > AG_ROWS ? `<div class="panel-foot"><button class="btn sm plain" type="button" data-action="ag-all" aria-expanded="${!!UI.agAll}">${UI.agAll ? 'Show fewer' : `${plural(rows.length - AG_ROWS, 'more date')}`}</button></div>` : ''}`
       : '<p class="empty">No dates yet. Deadlines, interviews and follow-ups land here by themselves.</p>'}</section>`;
 }
-/* This week: a column per day against your daily goal, and the pace the weekly goal needs from today. */
-function weekPanel(goalBtn, goalForm) {
-  const from = weekStart(), dG = Math.max(1, +S.settings.dailyGoal || 3), wG = Math.max(0, +S.settings.weeklyGoal || 0) || 10, done = appliedThisWeek(), today = iso(TODAY);
+/* Progress, first thing on the page: today, this week, and where the open applications are. One mark is one application
+   in both of the first two, so an empty mark always means "still to send". */
+const PG_CELLS = 8; // above this many a day, marks are too small to count and a column is drawn instead
+function progressBand(goalBtn, goalForm) {
+  const from = weekStart(), dG = Math.max(1, +S.settings.dailyGoal || 3), wG = Math.max(1, +S.settings.weeklyGoal || 10), done = appliedThisWeek(), today = iso(TODAY), sent = appliedOn(today);
   const D = Array.from({ length: 7 }, (_, i) => { const d = new Date(from); d.setDate(d.getDate() + i); return { d, k: iso(d), c: appliedOn(iso(d)) }; });
-  const prev = (() => { const a = new Date(from), b = new Date(from); a.setDate(a.getDate() - 7); const lo = iso(a), hi = iso(b); return S.apps.filter((x) => x.history.some((h) => h.s === 'applied' && h.d >= lo && h.d < hi)).length; })();
-  const left = wG - done, daysLeft = D.filter((x) => x.k >= today).length, per = Math.ceil(left / daysLeft), top = Math.max(dG, ...D.map((x) => x.c));
-  /* A pace over twice your daily goal is not a plan, so it is not offered as one. */
-  const pace = left <= 0 ? 'Weekly goal met' : daysLeft === 1 ? `${left} to go, and today is the last day` : per > dG * 2 ? `${left} to go` : `${left} to go: ${per} a day through Sunday`;
-  return `<section class="panel wkp"><div class="wk-h"><h2>This week <small>${pace} <span aria-hidden="true">·</span> ${prev} last week</small></h2>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : goalBtn('weekly', done, wG)}</div>
-    <div class="wk-b" style="--goal:${(dG / top).toFixed(3)}"><span class="wk-gl" aria-hidden="true"><span>${dG} a day</span></span><div class="wk-cs" role="img" aria-label="Applications sent each day this week: ${D.filter((x) => x.k <= today).map((x) => `${x.d.toLocaleDateString('en-US', { weekday: 'long' })} ${x.c}`).join(', ')}. Daily goal ${dG}.">${D.map((x) => `<span class="wk-c${x.k === today ? ' wk-now' : x.k > today ? ' wk-next' : ''}" title="${x.d.toLocaleDateString('en-US', { weekday: 'long' })}: ${x.k > today ? 'ahead' : x.c + ' sent'}"><span class="wk-p">${x.k <= today ? `<b>${x.c}</b>` : ''}${x.c ? `<i style="--v:${(x.c / top).toFixed(3)}"></i>` : ''}</span><small>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>`).join('')}</div></div></section>`;
+  const ahead = D.filter((x) => x.k > today).length, reach = done + Math.max(0, dG - sent) + dG * ahead;
+  /* One pace, the daily goal you set: where it takes you by Sunday. Never a second, higher number to chase. */
+  const pace = done >= wG ? 'Weekly goal met' : reach >= wG ? `On pace at ${dG} a day` : `${dG} a day reaches ${reach} by Sunday`;
+  const cells = (c, n, cls = '') => Array.from({ length: n }, (_, i) => `<i class="${i < c ? 'on' : ''}${cls}"></i>`).join('');
+  const long = (d) => d.toLocaleDateString('en-US', { weekday: 'long' }), top = Math.max(dG, ...D.map((x) => x.c));
+  const col = (x) => top <= PG_CELLS ? `<span class="pg-u">${cells(x.c, Math.max(dG, x.c))}</span>` : `<span class="pg-u solid"><i style="--v:${(x.c / top).toFixed(3)}"></i></span>`;
+  const week = `<div class="pg-wk" role="img" aria-label="Sent each day this week: ${D.filter((x) => x.k <= today).map((x) => `${long(x.d)} ${x.c}`).join(', ')}. Daily goal ${dG}.">${D.map((x) => `<span class="pg-d${x.k === today ? ' now' : x.k > today ? ' next' : ''}" title="${long(x.d)}: ${x.k > today ? 'ahead' : x.c + ' sent'}">${col(x)}<small>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>`).join('')}</div>`;
+  /* Where open applications stand. "Waiting" is the plain word for sent with no news; Offer shows once there is one. */
+  const n = (k) => S.apps.filter((a) => a.status === k).length, st = [['To apply', n('saved')], ['Waiting', n('applied')], ['Assessment', n('oa')], ['Interview', n('interview')]]; if (n('offer')) st.push(['Offer', n('offer')]);
+  return `<section class="panel pg" aria-label="Progress">
+    <div class="pg-c pg-day"><h2>Sent today</h2>${UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `<div class="pg-n">${goalBtn('daily', sent, dG)}</div>${dG <= 10 ? `<span class="pg-row" aria-hidden="true">${cells(sent, Math.max(dG, Math.min(sent, 10)))}</span>` : ''}`}</div>
+    <div class="pg-c pg-week"><div class="pg-t"><h2>This week</h2>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `<div class="pg-n">${goalBtn('weekly', done, wG)}</div><p>${pace}</p>`}</div>${UI.editGoal === 'weekly' ? '' : week}</div>
+    <div class="pg-c pg-st"><h2><a href="#board">Open applications <span aria-hidden="true">›</span></a></h2><dl>${st.map(([l, c]) => `<div class="${c ? '' : 'zero'}"><dd>${c}</dd><dt>${l}</dt></div>`).join('')}</dl></div>
+  </section>`;
 }
