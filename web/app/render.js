@@ -129,3 +129,4 @@ function toast(msg, undoable, link) {
 function toastTimer() { clearTimeout(toast.t); toast.t = setTimeout(() => { $('#toast').hidden = true; }, toast.ms); }
 $('#toast').addEventListener('pointerenter', () => clearTimeout(toast.t)); $('#toast').addEventListener('pointerleave', toastTimer);
 $('#toast').addEventListener('focusin', () => clearTimeout(toast.t)); $('#toast').addEventListener('focusout', toastTimer);
+$('#reloadNew').addEventListener('click', async (e) => { e.currentTarget.textContent = 'Reloading…'; try { await Store.settled(); } catch (_) { /* reload anyway: a failed save says so itself */ } location.reload(); });

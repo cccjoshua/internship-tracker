@@ -6,7 +6,7 @@
    Everything goes to your own tracker on this computer and nowhere else. */
 import { extractJob } from './extract.js';
 import { readEmail } from './email.js';
-import { APPLY_SITES, DEF_BASE, JOB_SITES, MAIL_SITES, STAGE, authShort, call, clipBody, day, isIntern, isOffline, isPosting, visaShort } from './clip.js';
+import { APPLY_SITES, DEF_BASE, JOB_SITES, MAIL_SITES, STAGE, call, clipBody, day, deciding, isIntern, isOffline, isPosting, payText } from './clip.js';
 
 const MENU_LINK = 'iat-add-link', MENU_PAGE = 'iat-add-page';
 const getSync = (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } });
@@ -36,19 +36,21 @@ async function seen(kind, key, add) {
 }
 
 /* ---------- a posting you opened ---------- */
+/* Reading takes a moment. If you moved on meanwhile, the answer is about a page you no longer see. */
+const still = async (tab) => { const t = await chrome.tabs.get(tab.id).catch(() => null); return !!t && t.url === tab.url; };
 async function readTab(tab, func) { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func }); return r && r.result; }
 async function seePosting(tab) {
   const j = await readTab(tab, extractJob);
   if (j) j.pageUrl = tab.url;
   if (!isPosting(j)) { badge(tab.id, ''); return false; }
-  const url = j.url || tab.url, r = await post('/api/clip/check', { url, company: j.company, role: j.role });
+  const url = j.url || tab.url, r = await post('/api/clip/check', { url, company: j.company, role: j.role, location: j.location });
+  if (!await still(tab)) return false;
   if (r.match) { badge(tab.id, '✓', `In your tracker: ${r.match.status === 'applied' ? 'Applied' : STAGE[r.match.status] || 'Saved'}`); return true; }
   badge(tab.id, '+', 'Add this job to Internship Tracker');
   if (!isIntern(j) || await seen('job', r.url || url)) return true;
   await session.set('job:' + tab.id, { job: Object.assign({}, j, { pageText: '' }), url, track: r.track, key: r.url || url });
-  const g = j.signals || {}, a = authShort(g.auth), v = visaShort(r.h1b, r.lca);
-  await show(tab.id, { title: j.role, sub: [j.company, (j.location || '').split(';')[0]].filter(Boolean).join(' · '), stay: true,
-    facts: [['Work authorization', ...a], v && ['Visa history', ...v], g.term && ['Term', '', g.term], j.deadline && ['Deadline', '', day(j.deadline)]].filter(Boolean),
+  await show(tab.id, { title: j.role, sub: [j.company, (j.location || '').split(';')[0]].filter(Boolean).join(' · '), stay: true, about: 1,
+    facts: deciding(j.signals || {}, r, { deadline: j.deadline && ['Deadline', '', day(j.deadline)], pay: payText(j.pay) }),
     acts: [['add', 'Add to tracker', true], ['applied', 'Already applied']] });
   return true;
 }
@@ -78,17 +80,18 @@ async function seeEmail(tab) {
   if (o && r.stage && !o.change) { badge(tab.id, '✓', `${o.company}: ${STAGE[o.status]}`); return true; }
   if (!r.stage || !(r.sure || r.options.some((x) => x.change))) { badge(tab.id, ''); return true; }
   if (await seen('mail', key)) return true;
+  if (!await still(tab)) return false;
   if (r.sure) {
     const c = await post('/api/clip/stage', { appId: o.id, stage: r.stage, date: r.date, due: r.due, auto: true });
     await seen('mail', key, true); badge(tab.id, '✓', `${o.company}: ${STAGE[r.stage]}`);
     await session.set('stage:' + tab.id, { id: c.clip.id, appId: o.id, stage: r.stage, date: c.clip.date, was: o.status, company: o.company, role: o.role });
-    await show(tab.id, { kind: 'ok', title: `Marked as ${STAGE[r.stage]}`, sub: `${o.company} · ${o.role}`, quote: r.because, open: c.open, stay: true, acts: [['undo', 'Undo']],
+    await show(tab.id, { kind: 'ok', title: `Marked as ${STAGE[r.stage]}`, sub: `${o.company} · ${o.role}`, quote: r.because, open: c.open, stay: 20, acts: [['undo', 'Undo']],
       facts: r.due ? [['Assessment due', '', day(r.due)]] : [] });
     return true;
   }
   badge(tab.id, '?', 'Choose which application this email is about');
   await session.set('ask:' + tab.id, key);
-  await show(tab.id, { title: `${STAGE[r.stage]}: which application?`, sub: (o || r.options[0]).company, quote: r.because, stay: true, acts: [['choose', 'Choose…', true]] });
+  await show(tab.id, { title: `${STAGE[r.stage]}: which application?`, sub: (o || r.options[0]).company, quote: r.because, stay: true, about: 1, acts: [['choose', 'Choose…', true]] });
   return true;
 }
 async function undoStage(tab) {
@@ -109,8 +112,11 @@ async function syncSites() {
     if (on) for (const o of s.sites) if (await chrome.permissions.contains({ origins: [o] }).catch(() => false)) ok.push(o);
     const have = (await chrome.scripting.getRegisteredContentScripts({ ids: [s.id] }).catch(() => []))[0];
     if (have && (have.matches || []).slice().sort().join() !== ok.slice().sort().join()) await chrome.scripting.unregisterContentScripts({ ids: [s.id] }).catch(() => {});
-    if (ok.length && (!have || (have.matches || []).slice().sort().join() !== ok.slice().sort().join())) await chrome.scripting.registerContentScripts([{ id: s.id, matches: ok, js: s.js, runAt: 'document_idle', allFrames: !!s.allFrames, persistAcrossSessions: true }]).catch(() => {});
-    out[s.pref] = ok.length > 0;
+    if (ok.length && (!have || (have.matches || []).slice().sort().join() !== ok.slice().sort().join())) await chrome.scripting.registerContentScripts([{ id: s.id, matches: ok, js: s.js, runAt: 'document_idle', allFrames: !!s.allFrames, persistAcrossSessions: true }]).then(async () => {
+      /* Pages already open get it now, so a switch works without reloading them. */
+      for (const t of await chrome.tabs.query({ url: ok })) chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: !!s.allFrames }, files: s.js }).catch(() => {});
+    }).catch(() => {});
+    out[s.pref] = ok.length > 0; if (s.id !== 'iat-submitted') out[s.pref + 'Left'] = on ? s.sites.length - ok.length : 0;
   }
   return out;
 }
@@ -130,6 +136,7 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || sender.id !== chrome.runtime.id) return;
   if (msg.type === 'iat-sync') { syncSites().then(reply); return true; }
+  if (msg.type === 'iat-saved' && msg.tab) { badge(msg.tab, '✓', 'In your tracker'); chrome.scripting.executeScript({ target: { tabId: msg.tab }, func: () => { const c = document.getElementById('iat-toast'); if (c) c.remove(); } }).catch(() => {}); return; }
   const tab = sender.tab; if (!tab || !tab.id) return;
   if (msg.type === 'iat-page') { seePosting(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
   if (msg.type === 'iat-mail') { seeEmail(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
@@ -137,7 +144,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'iat-act') {
     if (msg.act === 'add') addFromCard(tab, 'saved'); else if (msg.act === 'applied') addFromCard(tab, 'applied');
     else if (msg.act === 'undo') undoStage(tab); else if (msg.act === 'choose') openPopup(null, tab);
-    else if (msg.act === 'close') (async () => { const s = await session.get('job:' + tab.id), k = await session.get('ask:' + tab.id); if (s && !msg.kind) await seen('job', s.key, true); if (k) await seen('mail', k, true); })();
+    else if (msg.act === 'close') (async () => { if (msg.kind) return; const s = await session.get('job:' + tab.id), k = await session.get('ask:' + tab.id); if (s) await seen('job', s.key, true); if (k) await seen('mail', k, true); })();
   }
 });
 
@@ -276,6 +283,7 @@ function drawCard(c) {
     box.append(a);
   }
   x.addEventListener('click', (e) => { if (e.isTrusted) say('close'); host.remove(); });
+  if (c.about) host.dataset.about = '1';
   root.append(box); document.documentElement.append(host);
-  if (!c.stay) { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(() => host.remove(), 7000); }; box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('focusin', () => clearTimeout(t)); box.addEventListener('pointerleave', go); go(); }
+  if (c.stay !== true) { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(() => host.remove(), (c.stay || 7) * 1000); }; box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('focusin', () => clearTimeout(t)); box.addEventListener('pointerleave', go); go(); }
 }

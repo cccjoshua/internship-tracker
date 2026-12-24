@@ -3845,7 +3845,8 @@ ul.ag-l button,ul.ag-l a{appearance:none;border:0;background:none;font:inherit;c
   .titlebar:has(.back:not([hidden])) .back{grid-row:1/3}
   .titlebar:has(.back:not([hidden])) h1,.titlebar:has(.back:not([hidden])) .sub{grid-column:2}
 }
-.back{gap:5px;padding-inline:8px 12px;text-decoration:none;justify-self:start;align-self:center;margin-left:-8px}
+.back{gap:5px;padding-inline:8px 10px;text-decoration:none;justify-self:start;align-self:center;margin-left:-8px;max-width:220px;color:var(--tint-text)}
+.back svg{flex:none}.back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){.titlebar .back{align-self:flex-start;margin:0 0 2px -8px}}
 /* Full role names: a chip in a narrow board card wraps instead of leaving the card; definitions stack on a phone. */
 .card .chips .chip{min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;line-height:1.3;border-radius:10px}
@@ -3913,3 +3914,4 @@ body:has(#stubBanner){height:auto;min-height:100%} /* else the banner stops stic
 /* A wide table inside a closed fold must not widen the page (WebKit counts it); it scrolls inside its own box */
 .fold{overflow:clip}.fold-b>.field{min-width:0;overflow-x:auto}
 @media (max-width:480px){.fold>summary{flex-wrap:wrap;column-gap:8px;row-gap:0;padding:8px 24px 8px 0;position:relative}.fold>summary::after{position:absolute;right:0;top:calc(50% - 4px)}}
+.rail-foot:has(#reloadNew:not([hidden])){flex-wrap:wrap}.rail-foot #reloadNew{flex:1 1 100%;justify-content:center;margin-bottom:6px}

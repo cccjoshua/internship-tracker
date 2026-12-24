@@ -17,7 +17,7 @@ export function extractJob() {
   const set = (k, v, how) => { v = typeof v === 'string' ? (k === 'description' ? v.trim() : one(v)) : v; if (v && !out[k]) { out[k] = v; out.from[k] = how; } };
   /* innerText drops text hidden by "Show more" clamps; for a description, keep the longer of the visible and full text. */
   const fullText = (el) => { if (!el) return ''; const vis = T(el), all = htmlText(el.innerHTML); return all.length > vis.length * 1.15 ? all : vis; };
-  const htmlText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<(br|\/p|\/li|\/h\d|\/div)>/gi, '\n$&'); return T(d) || one(d.textContent); };
+  const htmlText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, '').replace(/<(br|\/p|\/li|\/h\d|\/div)>/gi, '\n$&'); return T(d) || one(d.textContent); };
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const toDate = (s) => {
     s = one(s); if (!s) return '';
@@ -39,10 +39,10 @@ export function extractJob() {
   const walk = (x) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) return x.forEach(walk); nodes.push(x); if (x['@graph']) walk(x['@graph']); };
   document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => { try { walk(JSON.parse(s.textContent)); } catch (_) { /* invalid JSON on the page */ } });
   const jp = nodes.find((n) => [].concat(n['@type'] || []).some((t) => /JobPosting/i.test(t)));
-  if (jp) {
+  if (jp) try { // one odd field must not stop the rest
     set('role', htmlText(jp.title), 'page data');
     const org = [].concat(jp.hiringOrganization || [])[0]; set('company', typeof org === 'string' ? org : org && org.name, 'page data');
-    const locs = [].concat(jp.jobLocation || []).map((l) => { const a = (l && l.address) || l || {}; if (typeof a === 'string') return a; const c = typeof a.addressCountry === 'object' ? a.addressCountry.name : a.addressCountry;
+    const locs = [].concat(jp.jobLocation || []).map((l) => { const a = (l && l.address) || l || {}; if (typeof a === 'string') return a; const c = a.addressCountry && typeof a.addressCountry === 'object' ? a.addressCountry.name : a.addressCountry;
       return [a.addressLocality, a.addressRegion, a.addressRegion && /^(US|USA|United States)$/i.test(c || '') ? '' : c].filter(Boolean).join(', '); }).filter(Boolean);
     if (/TELECOMMUTE/i.test(jp.jobLocationType || '')) { locs.push('Remote'); set('workMode', 'Remote', 'page data'); }
     set('location', [...new Set(locs)].slice(0, 4).join('; '), 'page data');
@@ -54,7 +54,7 @@ export function extractJob() {
     if (jp.url && /^https?:/.test(jp.url)) out.canonical = jp.url;
     const idv = [].concat(jp.identifier || [])[0]; if (idv) out.jobId = one(typeof idv === 'object' ? String(idv.value || idv.name || '') : String(idv)).slice(0, 40);
     out.employmentType = [].concat(jp.employmentType || []).join(', ');
-  }
+  } catch (_) { /* read from the page instead */ }
 
   /* 1b) schema.org microdata (itemtype=".../JobPosting"), used by some older career sites */
   const md = document.querySelector('[itemtype*="schema.org/JobPosting" i]');
@@ -62,7 +62,7 @@ export function extractJob() {
     const ip = (n) => { const e = md.querySelector(`[itemprop="${n}"]`); return e ? (e.getAttribute('content') || e.getAttribute('datetime') || T(e)) : ''; };
     set('role', ip('title'), 'page data');
     const org = md.querySelector('[itemprop="hiringOrganization"]'); if (org) set('company', (org.querySelector('[itemprop="name"]') && T(org.querySelector('[itemprop="name"]'))) || org.getAttribute('content') || T(org), 'page data');
-    const jl = md.querySelector('[itemprop="jobLocation"]'); if (jl) set('location', T(jl).split('\n').map(one).filter(Boolean).slice(0, 3).join(', '), 'page data');
+    const jl = md.querySelector('[itemprop="jobLocation"]'); if (jl) set('location', ['addressLocality', 'addressRegion', 'addressCountry'].map((n) => { const e = jl.querySelector(`[itemprop="${n}"]`); return e ? one(e.getAttribute('content') || T(e)) : ''; }).filter((v) => v && !/^(US|USA|United States)$/i.test(v)).join(', ') || T(jl).split('\n').map(one).filter(Boolean).slice(0, 3).join(', '), 'page data');
     set('posted', toDate(ip('datePosted')), 'page data');
     const de = md.querySelector('[itemprop="description"]'); if (de) set('description', fullText(de), 'page data');
     if (!out.employmentType) out.employmentType = ip('employmentType');
@@ -109,12 +109,18 @@ export function extractJob() {
     if (r.description) set('description', fullText(q(r.description)), 'page');
   }
   if (/linkedin\.com$/.test(host)) { const id = new URLSearchParams(location.search).get('currentJobId') || (location.pathname.match(/\/jobs\/view\/(?:[^/]*?-)?(\d{6,})/) || [])[1]; if (id) out.url = `https://www.linkedin.com/jobs/view/${id}/`; }
+  /* Two job systems name the employer only in the tab's title: "Job Application for X at Acme" (Greenhouse) and
+     "X Job Details | Acme" (SuccessFactors, on hundreds of company career sites). */
+  { const dt = one(document.title), g = dt.match(/^Job Application for (.+) at (.+)$/i), s = dt.match(/^(.+?)\s+Job Details\s+\|\s+(.+)$/i), m = g || s;
+    if (m) { set('role', m[1], 'page'); set('company', m[2].replace(/^[a-z]/, (c) => c.toUpperCase()), 'page'); if (s) out.source = 'SuccessFactors'; } }
   if (/lever\.co$/.test(host) && !out.company) set('company', (location.pathname.split('/')[1] || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 'address');
   if (/myworkdayjobs\.com$/.test(host) && !out.company) set('company', meta('og:site_name') || host.split('.')[0].replace(/\b\w/g, (c) => c.toUpperCase()), 'address');
 
   /* 3) general heuristics */
-  const title = one(meta('og:title') || document.title);
-  const pat = title.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/i) || title.match(/^(.+?)\s+[|\-–—]\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/);
+  /* "Role - 20153 - Acme", "Role - Summer 2027 | Acme | Careers": parts that name neither the role nor the employer go first. */
+  const tidy = (t) => { const p = one(t).split(/\s+[|\-–—]\s+/); return p.length < 2 ? one(t) : p.filter((x, i) => !i || !(/^[\d\W]+$|^(jobs?|careers?|job details?|job search|apply|home)$|^(summer|fall|autumn|winter|spring)\b.*\b20\d\d$|^(remote|hybrid|on-?site)$/i.test(x))).join(' | '); };
+  const titled = (t) => { t = tidy(t); return t.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/i) || t.match(/^(.+?)\s+\|\s+(.+?)(?:\s+\|\s+.*)?$/) || t.match(/^(.+?)\s+[|\-–—]\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/); };
+  const pat = titled(meta('og:title')) || titled(document.title);
   if (pat) {
     const [a, b] = [one(pat[1]), one(pat[2])], jobish = (s) => /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|インターン|エンジニア|採用/i.test(s);
     if (jobish(a) && !jobish(b)) { set('role', a, 'title'); set('company', b.replace(/\b(careers?|jobs?)\b.*$/i, ''), 'title'); }
@@ -124,29 +130,40 @@ export function extractJob() {
   const LABELS = { company: /^(company|employer|organi[sz]ation|hiring company|company name)$/i, location: /^(location|locations|job location|city|office|work location)$/i,
     posted: /^(posted|date posted|posted on|posting date|published)$/i, deadline: /^(deadline|application deadline|apply by|closing date|expires|expiration date)$/i,
     pay: /^(salary|pay|compensation|wage|hourly rate|pay rate|salary range)$/i, jobId: /^(job id|job number|req(uisition)? (id|number)|requisition|reference( number)?)$/i,
-    employmentType: /^(position|job type|employment type|type)$/i };
+    employmentType: /^(position|job type|employment type|type)$/i, visa: /^(visa|visa sponsorship|sponsorship|(u\.?s\.? )?work authori[sz]ation)$/i };
   const isNoise = (e) => !!e.closest('nav,header,footer,aside,[role="dialog"],[role="navigation"],[role="banner"],[aria-modal="true"],[class*="notification" i],[class*="cookie" i],[class*="modal" i]');
+  let visa = '';
   document.querySelectorAll('dt,th,label,strong,b,span,div,p,li').forEach((e) => {
     if (e.children.length > 1 || isNoise(e)) return;
     const lab = one(T(e)).replace(/[:：]\s*$/, ''); if (!lab || lab.length > 30) return;
-    const k = Object.keys(LABELS).find((x) => LABELS[x].test(lab)); if (!k || out[k]) return;
+    const k = Object.keys(LABELS).find((x) => LABELS[x].test(lab)); if (!k || out[k] || (k === 'visa' && visa)) return;
     let v = e.tagName === 'DT' ? T(e.nextElementSibling) : e.tagName === 'TH' ? T(e.nextElementSibling) : T(e.nextElementSibling);
     if (!v && e.parentElement) v = one(T(e.parentElement).replace(T(e), '')).replace(/^[:：]\s*/, '');
     v = one(v).split('\n')[0]; if (!v || v.length > 120 || LABELS[k].test(v)) return;
     if (k === 'posted' || k === 'deadline') { const d = toDate(v) || agoDate(v); if (d) set(k, d, 'page label'); }
     else if (k === 'employmentType') { if (!out.employmentType) out.employmentType = v; }
     else if (k === 'jobId') { if (!out.jobId) out.jobId = v.slice(0, 40); }
+    else if (k === 'visa') visa = v;
     else set(k, v, 'page label');
   });
   /* The job title: the heading that reads like a job, not "New notifications" or a site banner. Bigger and earlier wins. */
   const JOBISH = /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|designer|manager|associate|specialist|consultant|working student|インターン|エンジニア|實習|实习/i;
   const heads = [...document.querySelectorAll('h1,h2,[class*="job-title" i],[class*="jobTitle"],[data-testid*="title" i]')].filter((e) => !isNoise(e)).map((e, i) => {
-    const t = one(T(e)); let fs = 0; try { fs = parseFloat(getComputedStyle(e).fontSize) || 0; } catch (_) { /* no layout */ }
+    const t = one(T(e)).replace(/^job title:\s*/i, ''); let fs = 0; try { fs = parseFloat(getComputedStyle(e).fontSize) || 0; } catch (_) { /* no layout */ }
     return { t, sc: (JOBISH.test(t) ? 100 : 0) + fs - i * 2 + (e.tagName === 'H1' ? 10 : 0) - (t.length > 140 ? 100 : 0) };
   }).filter((x) => x.t && x.t.length >= 4).sort((a, b) => b.sc - a.sc);
+  /* A title taken from the tab's name is no longer a guess when a heading, or the line next to it, says the same. */
+  const same = (a, b) => one(a).toLowerCase() === one(b).toLowerCase();
+  if (out.from.role === 'title' && heads.some((h) => same(h.t, out.role))) out.from.role = 'page';
+  if (out.from.company === 'title' && [...document.querySelectorAll('a,span,div,p,h2,h3,img[alt]')].some((e) => !e.children.length && !isNoise(e) && same((e.alt || e.textContent || '').split(/\s[·|•(]/)[0], out.company))) out.from.company = 'page';
   if (heads[0]) set('role', heads[0].t, JOBISH.test(heads[0].t) ? 'heading' : 'weak heading');
   set('company', meta('og:site_name').replace(/\b(careers?|jobs?)\b.*$/i, ''), 'site name');
-  set('location', T(q('[class*="job-location"] || [class*="jobLocation"] || [data-testid*="location"] || [class*="location"]')).split('\n')[0], 'page');
+  /* Last clues to the employer: its logo's name, then the site's own address ("careers.acme.com"). */
+  if (!out.company) { const lg = [...document.querySelectorAll('img[alt]')].map((i) => one(i.alt).match(/^(.{2,40}?)\s+logo$/i)).find((m) => m && !/linkedin|twitter|facebook|instagram|youtube|glassdoor|indeed|firefox|chrome|application|company|site|our|lever|greenhouse/i.test(m[1])); if (lg) set('company', lg[1], 'site name'); }
+  if (!out.company && !site) { const h = host.split('.'), n = (h.length > 2 && !/^(co|com)$/.test(h[h.length - 2]) ? h[h.length - 2] : h[0]).replace(/^(careers?|jobs?|lifeat|workat|join)-?|-?(careers?|jobs?)$/g, ''); if (n.length > 1) set('company', n.replace(/^[a-z]/, (c) => c.toUpperCase()), 'address'); }
+  /* The place of the job, never the page's own search box or menu. */
+  { const bad = /^(all|any|locations?|search.*|select.*|find .*|filter.*|share|apply.*)$/i, e = [...document.querySelectorAll('[class*="job-location" i],[class*="jobLocation"],[data-testid*="location"],[class*="location" i]')].find((x) => { if (x === document.documentElement || x === document.body || x.closest('form,select,label,button,[class*="search" i],[class*="filter" i]') || isNoise(x)) return false; const v = one(T(x).split('\n')[0]).replace(/^locations?:\s*/i, ''); return v.length > 1 && v.length < 90 && !bad.test(v); });
+    if (e) set('location', one(T(e).split('\n')[0]).replace(/^locations?:\s*/i, ''), 'page'); }
   if (!out.description) {
     /* Also look inside open shadow roots: some career sites render the posting in web components. */
     const roots = [document], seen = new Set();
@@ -209,7 +226,15 @@ export function extractJob() {
           : has(NOSP) ? ['warn', 'No future sponsorship · workable on CPT, return-offer risk']
             : has(/\b(CPT|OPT|F-1)\b|international students|(will|can)\s+sponsor|sponsorship\s+(is\s+)?available/i, /\b(not|no|never|unable|cannot|ineligible)\b/i) ? ['yes', 'CPT/OPT or sponsorship mentioned']
               : /authori[sz]ed\s+to\s+work\s+in\s+the\s+(united states|u\.?s)/i.test(text) ? ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'] : ['', 'Not stated'];
+  /* The page's own field ("Visa: US citizenship/visa not required") answers when the text does not. */
+  if (visa && !auth[0]) { const v = /not required|no visa (needed|required)/i.test(visa) ? ['yes', 'No citizenship or visa required (stated by the site)'] : /\bnot?\b|unavailable/i.test(visa) ? ['warn', 'No future sponsorship · workable on CPT, return-offer risk']
+    : /sponsor|yes|available|provided/i.test(visa) ? ['yes', 'Visa sponsorship offered'] : /citizen|visa|authori[sz]/i.test(visa) ? ['yes', 'Asks for U.S. work authorization · CPT/OPT counts'] : null; if (v) { auth[0] = v[0]; auth[1] = v[1]; } }
   out.signals.auth = auth;
+  /* A working language other than English, required (not a plus). */
+  const TONGUE = '(French|German|Spanish|Italian|Portuguese|Dutch|Japanese|Korean|Polish|Swedish|Danish|Norwegian|Finnish|Hebrew|Arabic|Russian|Turkish|Czech|Hungarian|Thai|Vietnamese)';
+  const tg = sents.filter((x) => !/\b(a|big|strong) plus\b|preferred|nice to have|bonus|\basset\b|advantage|desirable|not required|optional|\bor English\b/i.test(x)).map((x) => x.match(new RegExp(`\\b(?:fluent|fluency|native|proficien\\w+|business[- ]level|full professional|[BC][12])\\b[^.\\n]{0,40}\\b${TONGUE}\\b`, 'i')) || x.match(new RegExp(`\\b${TONGUE}\\b[^.\\n]{0,30}\\b(?:required|fluen\\w+|native|mandatory|proficien\\w+|speak(?:er|ing))\\b`, 'i'))).find(Boolean);
+  if (tg) out.signals.language = tg[1][0].toUpperCase() + tg[1].slice(1).toLowerCase();
+  if (/\bfinal[- ]year\b[^.\n]{0,40}\b(only|students?|internships?)\b/i.test(text)) out.signals.year = 'Final-year students';
   const tm = (out.role + ' ' + text.slice(0, 3000)).match(/\b(Summer|Fall|Autumn|Winter|Spring)\s*(?:of\s+)?(20\d\d)\b/i);
   if (tm) out.signals.term = tm[1][0].toUpperCase() + tm[1].slice(1).toLowerCase() + ' ' + tm[2];
   const OFFICE = '(?!\\s+(?:Office|Excel|Word|PowerPoint|Access|SQL|Teams|Azure|Project|Visio|Outlook|Dynamics|Windows|Power BI)\\b)';
@@ -218,8 +243,10 @@ export function extractJob() {
   if (deg.length) out.signals.degree = deg.join(' / ');
   const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
   if (out.role && !intern && /FULL_TIME|full[- ]time/i.test(out.employmentType + ' ' + out.role)) out.signals.notIntern = true;
+  /* "Bengaluru, KA, IN" is India, not Indiana: a country code at the end of "city, region, code" is written out. */
+  out.location = out.location.split('; ').map((l) => { const m = l.match(/^(.+,.+), ?([A-Z]{2})$/); if (!m || m[2] === 'US') return l; try { const n = new Intl.DisplayNames(['en'], { type: 'region' }).of(m[2]); return n && n !== m[2] ? `${m[1]}, ${n}` : l; } catch (_) { return l; } }).join('; ');
   out.role = out.role.replace(/\s*\((?:m|f|w|d|x)\/(?:m|f|w|d|x)(?:\/(?:m|f|w|d|x))?\)\s*$/i, '').slice(0, 200);
-  out.company = out.company.replace(/\s*[|·•].*$/, '').slice(0, 120);
+  out.company = out.company.replace(/\s*[|·•].*$/, '').replace(/\s+(external|careers?)$/i, '').slice(0, 120);
   out.description = out.description.slice(0, 60000);
   out.canonicalUrl = out.canonical || '';
   /* The page's readable text without navigation, banners and pop-ups, for Claude to read when the rules are unsure. */

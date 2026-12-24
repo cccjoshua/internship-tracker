@@ -35,7 +35,7 @@ const CASES = [
     { company: 'Acme Ai', role: 'Machine Learning Intern', location: 'Berlin, Germany', source: 'Lever' }],
   ['https://www.tokyodev.com/companies/mercari/jobs/backend-intern', `<html lang="ja"><head><title>Backend Engineer Intern at Mercari | TokyoDev</title><meta property="og:site_name" content="TokyoDev">${ld({ '@context': 'https://schema.org', '@type': 'JobPosting', title: 'バックエンドエンジニア インターン', hiringOrganization: 'Mercari, Inc.',
     jobLocation: { address: { addressLocality: '港区', addressRegion: '東京都', addressCountry: 'JP' } }, datePosted: '2026-10-25T09:00:00+09:00', description: '<p>Go と Kubernetes を使ったバックエンド開発。応募締切 2026年11月30日</p>' + '<p>詳細</p>'.repeat(60) })}</head><body><h1>Backend Engineer Intern</h1></body></html>`,
-    { company: 'Mercari, Inc.', role: 'バックエンドエンジニア インターン', location: '港区, 東京都, JP', posted: '2026-10-25', deadline: '2026-11-30', source: 'TokyoDev' }],
+    { company: 'Mercari, Inc.', role: 'バックエンドエンジニア インターン', location: '港区, 東京都, Japan', posted: '2026-10-25', deadline: '2026-11-30', source: 'TokyoDev' }],
   ['https://careers.example-bank.de/stellen/working-student-data-analytics', `<html><head><title>Working Student Data Analytics (m/w/d) - Example Bank Careers</title></head><body><main><h1>Working Student Data Analytics (m/w/d)</h1>
     <div class="job-location">Frankfurt am Main, Germany</div><section class="description">${'<p>Analyse data with SQL and Power BI. Apply by 2026-12-01.</p>'.repeat(8)}</section></main></body></html>`,
     { company: 'Example Bank', role: 'Working Student Data Analytics', location: 'Frankfurt am Main, Germany', deadline: '2026-12-01' }],

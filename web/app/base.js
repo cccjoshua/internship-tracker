@@ -461,6 +461,7 @@ async function ingestClips() {
   try {
     const r = await fetch('api/clips?look=' + (document.documentElement.getAttribute('data-theme') || 'system'), { cache: 'no-store' }); if (!r.ok) return;
     const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
+    if (d.build) { ingestClips.build = ingestClips.build || d.build; if (d.build !== ingestClips.build) { const b = $('#reloadNew'); if (b.hidden) { b.hidden = false; toast('The tracker was updated. Reload this page to use the new version', false); } } }
     if (!list.length) return;
     const added = [], skipped = [], marked = [], mailed = new Map(), undone = new Set();
     for (const c of list) {
