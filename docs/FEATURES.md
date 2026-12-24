@@ -6,7 +6,7 @@ The README keeps the four ideas that matter most. This page lists everything els
 
 | Step | What you get |
 |---|---|
-| **Find** | A scheduled refresh of the public [SimplifyJobs](https://github.com/SimplifyJobs) listings feed, filtered by your Profile (term, regions, degree level) and ranked by a transparent **listing priority**. The Chrome extension adds jobs from any other site. |
+| **Find** | A scheduled refresh of the public [SimplifyJobs](https://github.com/SimplifyJobs) listings feed, filtered by your Profile (term, regions, degree level) and ranked by a transparent **estimated match**. The Chrome extension adds jobs from any other site. |
 | **Decide** | Per job: **eligibility** (meets / does not meet / to confirm / not applicable, each with a quote from the posting) kept separate from **candidate fit** (your Profile against the posting). A failed requirement shows "Not eligible", whatever the other scores are. |
 | **Prepare** | A resume editor next to the exact export layout, the Profile fact behind every bullet, automatic fact checks, before/after versions, and a one-page fit you can undo. Cover letters are checked sentence by sentence against their sources. |
 | **Send** | `.docx` and `.pdf` export. Each document records whether *this exact content* was reviewed and exported, and the version you sent is kept. |
@@ -20,8 +20,8 @@ Different questions get different numbers, and none of them claims to be an empl
 
 | Score | Answers | Where it comes from |
 |---|---|---|
-| **A. Listing priority** | Which posting should I look at first? | Freshness, your target tracks and places, skills the posting names, sponsorship signals (`core.js` `score()`; the terminal mirrors it exactly, checked by `tests/test_parity.py`) |
-| **B. Candidate fit** | How well does my real background match? | Your Profile against Claude's reading of the posting: skills, education, experience level, role, location, work authorization (`core.js` `fit()`) |
+| **A. Estimated match** | Which posting should I look at first? | Freshness, the roles and places you want, skills the posting names, sponsorship signals (`core.js` `score()`; the terminal mirrors it exactly, checked by `tests/test_parity.py`) |
+| **B. Match** | How well does my real background match? | Your Profile against Claude's reading of the posting: skills, education, experience level, role, location, work authorization (`core.js` `fit()`) |
 | **C. Keyword coverage** | Does the resume *text* use the posting's words? | Weighted literal coverage that ignores negated mentions ("no Python experience"). Rewording can raise it, but it never changes B. |
 | **D. Resume check** | Is the page clean, sourced and well built? It cannot judge whether a line persuades. | Checklists from the Rice Center for Career Development resume and cover letter guides: one page, ≥ 10 pt, action verbs, quantified bullets and so on |
 

@@ -142,5 +142,5 @@ function postingChecksField() {
 /* Scoring › Fit score weights (the job page’s match breakdown) */
 function fitWeightsField() {
   const fw = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {});
-  return `<div class="field"><span>What counts in your Fit</span><div class="weights" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr) 70px);max-width:720px">${C.FIT_KEYS.map((k) => `<label for="fw-${k}">${C.FIT_LABEL[k]}</label><input id="fw-${k}" type="number" min="0" max="100" step="5" data-fitw="${k}" value="${fw[k]}">`).join('')}</div></div>`;
+  return `<div class="field"><span>What counts in your match</span><div class="weights" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr) 70px);max-width:720px">${C.FIT_KEYS.map((k) => `<label for="fw-${k}">${C.FIT_LABEL[k]}</label><input id="fw-${k}" type="number" min="0" max="100" step="5" data-fitw="${k}" value="${fw[k]}">`).join('')}</div></div>`;
 }

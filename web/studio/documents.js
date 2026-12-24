@@ -20,7 +20,7 @@ function rDocs() {
     /* State as one quiet text line (no chips): what it is, then facts joined by middots via CSS. */
     const tag = `<span class="dc-k">${kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : (d.tailored ? 'Written with Claude' : 'Draft')}</span>`;
     const subd = d.submittedAt ? `<span class="dc-k">Submitted ${esc(when(d.submittedAt))}</span>${d.editedSinceSubmit ? '<span>new draft since</span>' : ''}` : '';
-    const sc = kind === 'resume' && !d.submittedAt && d.current && r.fit ? C.resumeScore(d.current, { analysis: r.fit, skills: P.data ? C.skillSet(P.data, I.S.settings) : null, flagged: staleIds(d.current), unbackedSkills: skillIssues(d.current).length }) : null;
+    const sc = kind === 'resume' && !d.submittedAt && d.current && r.fit ? rsCheck(d.current, r.fit) : null;
     const scs = sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">resume check ${sc.total}</span>` : '';
     if (subd) return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${subd}</div><div class="dc-dl">${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
     return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-st">${tag}${scs}${kind === 'resume' ? staleTag(d.current, false) : ''}${d.exported ? `<span>exported ${when(d.exportedAt)}</span>` : d.exportedBefore ? `<span class="warn-t">edited since export</span><span>${when(d.updatedAt)}</span>` : `<span>not exported</span><span>edited ${when(d.updatedAt)}</span>`}${d.reviewed ? '<span>reviewed</span>' : ''}</div>
@@ -35,7 +35,7 @@ function rDocs() {
   const groups = {}; rows.forEach((r) => { const t = trackOf(r); (groups[t] = groups[t] || []).push(r); });
   const order = [...I.TRACKS, 'Other'].filter((t) => groups[t]);
   const head = '<colgroup><col class="c-co"><col class="c-app"><col class="c-doc"><col class="c-doc"><col class="c-open"></colgroup><thead><tr><th scope="col">Company · Role</th><th scope="col">Application</th><th scope="col">Resume</th><th scope="col">Cover letter</th><th scope="col"><span class="sr">Open</span></th></tr></thead>';
-  const tables = order.map((t) => `<section class="dgrp" aria-label="${esc(t)} documents"><h2 class="dgrp-h"><span class="chip tag">${esc(t)}</span>${esc(I.TRACK_NAME[t] || t)}<span class="cnt">${plural(groups[t].length, 'job')}</span></h2>
+  const tables = order.map((t) => `<section class="dgrp" aria-label="${esc(t)} documents"><h2 class="dgrp-h">${esc(I.TRACK_NAME[t] || t)}<span class="cnt">${plural(groups[t].length, 'job')}</span></h2>
     <div class="tablewrap"><table class="docs-t">${head}<tbody>${groups[t].map(row).join('')}</tbody></table></div></section>`).join('');
   const targets = (I.S.settings.targets || []).filter((t) => I.TRACKS.includes(t));
   /* Base resumes as one grouped list: each row shows the full ordering, so nothing is cut off. */
@@ -46,12 +46,12 @@ function rDocs() {
     const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Updated ${esc(when(d.updatedAt))}</b></span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
-        : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${t}</button>`;
-    return `<li><span class="dbase-t"><b>${esc(t)}</b><span class="sub">${esc(I.TRACK_NAME[t] || t)}</span></span><span class="dbase-o">${st}</span><span class="dbase-a">${act}</span>${dlPair(`base:%:${t}`, t + ' base resume')}</li>`;
+        : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${esc(I.TRACK_NAME[t] || t)}</button>`;
+    return `<li><span class="dbase-t"><b>${esc(I.TRACK_NAME[t] || t)}</b></span><span class="dbase-o">${st}</span><span class="dbase-a">${act}</span>${dlPair(`base:%:${t}`, (I.TRACK_NAME[t] || t) + ' starting resume')}</li>`;
   };
-  const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Base resumes <small>the starting point for every job resume in a track</small></h2>
+  const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Starting resumes <small>one per role; every job resume starts from one</small></h2>
     <ul class="dbase-l">${targets.map(tbRow).join('')}</ul>
-    <details class="why tb-why"><summary>How base resumes work</summary><p class="sub">Without tailoring, a base resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume in the track then starts from it.</p></details></section>` : '';
+    <details class="why tb-why"><summary>How starting resumes work</summary><p class="sub">Without tailoring, a starting resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume of that role then starts from it.</p></details></section>` : '';
   const nN = DOCS.list.filter(needs).length;
   const seg = [['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`], ...(nN ? [['needs', `Needs you ${nN}`]] : [])];
   return `${base}${DOCS.list.length ? '' : `<div style="height:${base ? 16 : 0}px"></div>`}${!DOCS.list.length ? '' : `<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
@@ -80,14 +80,14 @@ function masterFor(track) {
 function tbPaper(m) { const keep = ST.fit; ST.fit = null; try { return paper(m); } finally { ST.fit = keep; } }
 function tbDialog(t) {
   const d = tbDoc(t), n = (d && d.notes) || {}, busy = TB.busy === t, m = masterFor(t), undo = TB.undo && TB.undo.t === t;
-  return `<div class="mbody tb-dlg"><div class="tb-head"><h2 id="dlgTitle">${esc(t)} base resume</h2><span class="sub">${tbTailored(t) ? `Tailored by Claude${n.model ? ' · ' + esc(n.model) : ''} · ${esc(when(d.updatedAt))}` : 'Your Profile in lead-with order'}</span><span class="grow"></span>${dlPair(`base:%:${t}`, t + ' base resume')}</div>
+  return `<div class="mbody tb-dlg"><div class="tb-head"><h2 id="dlgTitle">${esc(I.TRACK_NAME[t] || t)} starting resume</h2><span class="sub">${tbTailored(t) ? `Tailored by Claude${n.model ? ' · ' + esc(n.model) : ''} · ${esc(when(d.updatedAt))}` : 'Your Profile in lead-with order'}</span><span class="grow"></span>${dlPair(`base:%:${t}`, (I.TRACK_NAME[t] || t) + ' starting resume')}</div>
     <div class="tb-grid"><div class="tb-paper rs-paper">${tbPaper(m)}</div>
       <div class="tb-side">
-        ${(n.changes || []).length ? `<details class="why" open><summary>What Claude did for ${esc(t)}</summary><ul class="jb-ul">${n.changes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+        ${(n.changes || []).length ? `<details class="why" open><summary>What Claude did for ${esc(I.TRACK_NAME[t] || t)}</summary><ul class="jb-ul">${n.changes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
         ${(n.questions || []).length ? questionList(n.questions, true) : ''}
         ${(n.keywordsSkipped || []).length ? `<p class="sub">Left out (not supported by your Profile): ${n.keywordsSkipped.map(esc).join(', ')}</p>` : ''}
-        <form class="revise" id="tbForm" aria-label="Ask Claude to revise the ${esc(t)} base resume">
-          <label for="tbIns" class="rv-l"><b>Ask Claude to revise</b><span class="sub">Claude edits this base and keeps the rest.</span></label>
+        <form class="revise" id="tbForm" aria-label="Ask Claude to revise the ${esc(I.TRACK_NAME[t] || t)} starting resume">
+          <label for="tbIns" class="rv-l"><b>Ask Claude to revise</b><span class="sub">Claude edits this resume and keeps the rest.</span></label>
           <div class="rv-box"><textarea id="tbIns" rows="3" maxlength="1500" placeholder="e.g. Put the databases course in Education and lead Skills with SQL" ${busy ? 'disabled' : ''}>${esc(TB.rev)}</textarea>
             <button class="btn primary" type="submit" ${busy || !ready('tailor') ? 'disabled' : ''}>${busy ? 'Working…' : 'Revise'}</button></div>
           <span class="sub">${busy ? `Claude is writing. About ${usesPro('tailor') ? '1–2 min' : '30–60 s'}; you can close this and keep working.` : `${usesPro('tailor') ? 'Claude Pro · no API cost' : 'about the cost of a tailor'} · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}↵ to send`}</span>
@@ -122,7 +122,7 @@ async function tbRun(t, instructions, revise, fresh) {
     if (before) await tbSave(t, before.model, revise ? 'Before revising' : 'Before re-tailoring', 'you', before.notes);
     await tbSave(t, model, `Claude · ${notes.model}${revise ? ' · revise: ' + instructions.slice(0, 40) : update ? ' · update' : ''}`, 'ai', notes);
     TB.undo = before ? Object.assign(before, { t }) : null; if (revise) TB.rev = '';
-    I.toast(`${t} base resume ${revise ? 'revised' : 'tailored'} · ${usedText(r.usage)}${TB.open !== t ? ' · open Documents to review it' : ''}`);
+    I.toast(`${I.TRACK_NAME[t] || t} starting resume ${revise ? 'revised' : 'tailored'} · ${usedText(r.usage)}${TB.open !== t ? ' · open Documents to review it' : ''}`);
     if (!TB.open && !revise) tbOpen(t);
   } catch (e) { I.toast(e.message); }
   finally { TB.busy = ''; tbRefresh(); }
@@ -134,7 +134,7 @@ async function tbAction(act, t) {
   if (act === 'reset') {
     const m = baseResume(P.data, t), keep = ST.fit; await fitOnePage(m, []); ST.fit = keep;
     TB.undo = { t, model: I.clone(tbDoc(t).current), notes: I.clone(tbDoc(t).notes || {}) };
-    try { await tbSave(t, m, 'Back to Profile order', 'base', {}); I.toast(`${t} base is your Profile order again · the Claude version is kept`); } catch (e) { I.toast(e.message); }
+    try { await tbSave(t, m, 'Back to Profile order', 'base', {}); I.toast(`${I.TRACK_NAME[t] || t} starting resume is your Profile order again · the Claude version is kept`); } catch (e) { I.toast(e.message); }
     return tbRefresh();
   }
   if (act === 'undo') {

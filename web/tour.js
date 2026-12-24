@@ -20,7 +20,7 @@
     { view: 'board', sel: '[data-nav="apps"]', title: 'Applications',
       body: 'Every job you saved or sent. The Chrome extension adds jobs from any site, and suggests the new stage from a reply you have open in Gmail or Outlook. The first time, press Allow here.' },
     { view: 'board', job: true, sel: '.jsteps', title: 'One job, four steps',
-      body: 'Analyze checks fit and eligibility. Resume is tailored from your Profile. The cover letter is optional. Apply starts with one person to write to, then gives the answers forms ask for.' },
+      body: 'Analyze checks your match and eligibility. Resume is tailored from your Profile. The cover letter is optional. Apply starts with one person to write to, then gives the answers forms ask for.' },
     { view: 'dashboard', sel: '.rail-search', title: 'Find anything, keep a copy',
       body: `${MOD} K searches jobs, contacts and settings; ? lists every shortcut. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.`, last: true,
       alt: { sel: '.top-acts [data-action="palette"]', title: 'Find anything, keep a copy', body: 'Search finds jobs, contacts and settings. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.' } },

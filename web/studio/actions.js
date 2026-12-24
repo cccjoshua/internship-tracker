@@ -93,11 +93,11 @@ function revisePanel(J, a, canTailor, why) {
 }
 async function tailor() {
   const J = JOB, st = JOBS.get(J.key);
-  const trackOpts = TRACKS.map((t) => `<option value="${t}" ${t === J.track ? 'selected' : ''}>${t} · ${I.TRACK_NAME[t]}</option>`).join('');
+  const trackOpts = TRACKS.map((t) => `<option value="${t}" ${t === J.track ? 'selected' : ''}>${I.TRACK_NAME[t]}</option>`).join('');
   const cfg = AI.status.config, page = hasPage(J, J.track), mine = !!ST.model;
   I.openDialog(`<form class="mbody" id="tlForm" method="dialog"><h2 id="dlgTitle">${page ? 'Update' : 'Tailor'} the resume for ${esc(J.company)}</h2>
-    <p class="empty">${page ? `Claude edits ${mine ? 'the page you have now' : `your ${esc(J.track)} base resume`}: it keeps the sections, entries and wording, and changes only what makes it fit this posting better (true keywords, a stronger point, skill order). Every change is listed afterwards.` : 'Claude writes from your Profile only (confirmed points), targets this posting’s keywords and follows your resume rules.'} ${mine ? 'Your current page is kept as a version.' : ''}</p>
-    <div class="grid2"><label class="field"><span>Track</span><select id="tlTrack">${trackOpts}</select><span class="hint">sets the lead-with order from your Profile</span></label>
+    <p class="empty">${page ? `Claude edits ${mine ? 'the page you have now' : `your ${esc(I.TRACK_NAME[J.track] || J.track)} starting resume`}: it keeps the sections, entries and wording, and changes only what makes it fit this posting better (true keywords, a stronger point, skill order). Every change is listed afterwards.` : 'Claude writes from your Profile only (confirmed points), targets this posting’s keywords and follows your resume rules.'} ${mine ? 'Your current page is kept as a version.' : ''}</p>
+    <div class="grid2"><label class="field"><span>Role type</span><select id="tlTrack">${trackOpts}</select><span class="hint">sets the lead-with order from your Profile</span></label>
       <label class="field"><span>Model</span><input type="text" readonly value="${esc(modelName('tailor'))}"><span class="hint">change in Settings › Claude</span></label></div>
     <label class="field"><span>Instructions for this version <span class="hint">optional</span></span><textarea id="tlIns" rows="3" placeholder="e.g. Lead with the tracker project; keep the TrailUp project off"></textarea></label>
     <label class="switch"><input type="checkbox" id="tlPost" ${cfg.includePosting ? 'checked' : ''}> Include a trimmed posting excerpt (better wording, about 1.5K more input tokens)</label>
@@ -249,8 +249,8 @@ async function jobAction(k) {
   if (k === 'base') {
     if (!P.data || !P.data.basics.name) return I.toast('Fill in your Profile first.');
     if (ST.model) await saveVersion('Before reset to master', 'you');
-    const tb = tbTailored(J.track), m = masterFor(J.track), A = st.job && st.job.analysis; if (A) m.bold = boldTerms(m, A.keywords, [], A.requiredSkills); const h = await fitOnePage(m, A && A.keywords); ST.model = m; ST.notes = null; ST.trimmed = h; await saveVersion(tb ? `${J.track} base resume` : 'Master resume', 'base'); I.render();
-    return I.toast(`Started from your ${tb ? J.track + ' base' : 'master'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
+    const tb = tbTailored(J.track), m = masterFor(J.track), A = st.job && st.job.analysis; if (A) m.bold = boldTerms(m, A.keywords, [], A.requiredSkills); const h = await fitOnePage(m, A && A.keywords); ST.model = m; ST.notes = null; ST.trimmed = h; await saveVersion(tb ? `${I.TRACK_NAME[J.track] || J.track} starting resume` : 'Master resume', 'base'); I.render();
+    return I.toast(`Started from your ${tb ? (I.TRACK_NAME[J.track] || J.track) + ' starting' : 'master'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
   }
   if (k === 'version') { await saveVersion('Saved by you', 'you'); I.render(); return I.toast('Version saved'); }
   if (k === 'compare') {

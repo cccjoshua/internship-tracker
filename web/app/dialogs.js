@@ -53,19 +53,22 @@ function showHelp() {
 
 /* Glossary: every term the app uses that a new user may not know, in one place (? › Glossary, or search "glossary"). */
 const GLOSSARY = [
-  ['Listing priority', 'A 0–100 rank for a listing from what the listing alone says, using your Scoring weights: role fit, skills, sponsorship evidence, recency and location. Shown as a plain number in a dashed ring.'],
-  ['Fit', 'A 0–100 score after you Analyze a job: your Profile against Claude’s reading of the full posting. Shown in a solid ring. It replaces the listing priority for that job.'],
-  ['Top priority', 'The top 15% of today’s eligible listings, or a job whose Fit is at or above your Top score (Settings › Scoring).'],
+  ['Match', 'A 0–100 score for how your Profile compares with the full posting, after you Analyze it. Shown in a solid ring.'],
+  ['Estimated match', 'The same scale before you Analyze: from the listing alone, with your Scoring weights (role, skills, sponsorship, how new it is, location). Shown in a dashed ring.'],
+  ['Best matches', 'The top 15% of today’s eligible listings, or an analyzed job with a strong match (Settings › Scoring).'],
   ['Abroad', 'Jobs whose every location is outside the U.S. CPT and OPT do not cover them: you need that country’s work permit. Countries where you can already work are set in Profile › Work authorization.'],
   ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not stated, or what is missing.'],
-  ['Track', 'The kind of role: SWE (software engineering), DE (data engineering), DA (data analyst), DS (data science), BIE (business intelligence). Each track has its own base resume.'],
+  ['Role', 'The kind of job: software engineering, data engineering, data analysis, data science or business intelligence. Each has its own starting resume.'],
+  ['To apply · Applied · Assessment · Interview · Offer', 'The status of an application, with the same names on every page. In progress = Applied, Assessment, Interview and Offer together. Open = To apply and In progress.'],
   ['Sponsorship', 'What the posting text says: yes (it sponsors or welcomes CPT/OPT), not stated, or no. An employer’s H-1B history alone never counts as yes.'],
   ['CPT / OPT', 'Work permission for F-1 students: CPT during your studies, OPT after (or during). Most internships for international students use one of them.'],
   ['H-1B approvals', 'How many H-1B petitions USCIS approved for this employer in one fiscal year (USCIS H-1B Employer Data Hub). Past sponsorship, not a promise.'],
   ['H-1B filings · LCA', 'Labor Condition Applications: the Department of Labor filing an employer makes before an H-1B petition. Counted over the last 12 months when you import DOL data (Settings › Sponsorship data).'],
   ['Confirmed fact', 'A Profile point you pressed Confirm on, because you can defend it in an interview. Only confirmed facts reach a tailored resume or letter.'],
-  ['Base resume', 'The starting resume for a track, built from your Profile. Every job resume in that track starts from it.'],
-  ['Moved forward · No reply · Waiting', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: quiet past your close mark. Waiting: still inside it.'],
+  ['Starting resume', 'One per role, built from your Profile. Every resume for a job of that role starts from it.'],
+  ['From your Profile', 'The Profile points a resume line was written from. Select it to read them.'],
+  ['Likely, please confirm', 'A skill suggested by a related one you have. It earns part of the points and is never claimed for you.'],
+  ['Moved forward · No reply, 30+ days · Waiting, under 30 days', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: nothing 30 days after you applied, or closed without an answer. Waiting: applied less than 30 days ago.'],
 ];
 function showGlossary() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Glossary</h2><dl class="keys gloss">${GLOSSARY.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>
@@ -216,7 +219,7 @@ function openDrawer(id, prefill) {
       ${f('company', 'Company *', 'text', '', 'required autocomplete="off"')}${f('role', 'Role *', 'text', '', 'required autocomplete="off"')}
       <label class="field"><span>Status</span><select id="f-status">${opts(STAGES, a.status)}</select></label>
       <label class="field" id="stdateWrap" hidden><span>Date of this change</span><input id="f-stdate" type="date" value="${iso(TODAY)}"></label>
-      <label class="field"><span>Track</span><select id="f-track">${opts([['', '—'], ...TRACKS.map((t) => [t, t + ' · ' + TRACK_NAME[t]])], a.track)}</select></label>
+      <label class="field"><span>Role type</span><select id="f-track">${opts([['', '—'], ...TRACKS.map((t) => [t, TRACK_NAME[t]])], a.track)}</select></label>
       <label class="field"><span>Priority</span><select id="f-priority">${opts([['3', 'High'], ['2', 'Medium'], ['1', 'Low']], String(a.priority))}</select></label>
       <label class="field"><span>Visa sponsorship</span><select id="f-sponsor">${opts([['unknown', 'Unknown'], ['yes', 'Sponsors'], ['no', 'Does not sponsor']], a.sponsor)}</select></label>
       ${f('location', 'Location')}${f('pay', 'Pay', 'text', '', `placeholder="${esc((kitOf(a) || {}).pay || 'e.g. $40/hr')}" autocomplete="off"`)}

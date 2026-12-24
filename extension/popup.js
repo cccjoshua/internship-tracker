@@ -219,7 +219,7 @@ async function readEmbed() {
    The tracker reads the open message with fixed rules and answers with a suggestion and the sentence it came from.
    An application is ticked for you only when it clearly fits; you confirm, and the tracker page can undo it. */
 const MSTAGE = [['applied', 'Received'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer'], ['rejected', 'Rejected']];
-const NAMES = { saved: 'Saved', applied: 'Applied', oa: 'Assessment', interview: 'Interviewing', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', missed: 'Missed deadline', ghosted: 'No response', expired: 'Expired' };
+const NAMES = { saved: 'To apply', applied: 'Applied', oa: 'Assessment', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', missed: 'Missed deadline', ghosted: 'No response', expired: 'Expired' };
 const M = { r: null, apps: new Map() };
 function formView() { $('#mail').hidden = true; $('#f').hidden = false; document.querySelector('.top h1').textContent = 'Add to Internship Tracker'; ($('#company').value ? $('#role') : $('#company')).focus(); }
 async function showMail() {

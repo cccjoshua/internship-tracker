@@ -22,7 +22,7 @@ R.settings = () => {
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l, gap]) => `${gap ? `<span class="stoc-g" aria-hidden="true">${gap}</span>` : ''}<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
   <section class="panel" id="s-search"><h2>Listings feed</h2>
-    <div class="notice"><span><b>Looking for:</b> ${st.targets.length ? st.targets.join(', ') : 'no target tracks'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return `${plural((ps || st.mySkills).length, 'skill')} ${ps ? 'from your Profile' : 'ticked at setup'}`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
+    <div class="notice"><span><b>Looking for:</b> ${st.targets.length ? st.targets.map((t) => TRACK_NAME[t] || t).join(', ') : 'no roles chosen'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return `${plural((ps || st.mySkills).length, 'skill')} ${ps ? 'from your Profile' : 'ticked at setup'}`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
@@ -34,14 +34,14 @@ R.settings = () => {
     <div class="field"><span>What matters most to you <span class="hint">higher number, more influence on the ranking</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
     ${more('score-cut', 'Cut-offs and penalties', '', `<div class="grid2">
-      ${numField('p-tshare', '“Apply now”: top share of listings (%)', 'topShare', 1, 50, '')}
-      ${numField('p-lshare', '“Low priority”: bottom share (%)', 'lowShare', 0, 50, 'Grouped under “Lower priority”, never hidden.')}
-      ${numField('p-top', 'Strong fit from (analyzed jobs)', 'topScore', 1, 100, '')}
-      ${numField('p-min', 'Weak fit below (analyzed jobs)', 'minScore', 0, 99, '')}
+      ${numField('p-tshare', 'Best matches: top share of listings (%)', 'topShare', 1, 50, '')}
+      ${numField('p-lshare', 'Weaker matches: bottom share (%)', 'lowShare', 0, 50, 'Grouped together, never hidden.')}
+      ${numField('p-top', 'Strong match from (analyzed jobs)', 'topScore', 1, 100, '')}
+      ${numField('p-min', 'Weak match below (analyzed jobs)', 'minScore', 0, 99, '')}
       ${numField('p-pen', 'No-sponsorship penalty (points)', 'noSponsorPenalty', 0, 100, '')}
       ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'After this many days a posting’s recency points are half.')}
     </div>`)}
-    ${more('score-fit', 'Fit on the job page', 'after Claude has read the posting', HOOKS.fitWeights ? HOOKS.fitWeights() : '')}
+    ${more('score-fit', 'Match on the job page', 'after Claude has read the posting', HOOKS.fitWeights ? HOOKS.fitWeights() : '')}
     ${more('score-out', 'Scores compared with results', '', calibration())}
     <div class="row"><button class="btn sm plain" type="button" data-action="scoring-reset" title="Undo is available">Reset scoring to defaults</button></div>
     <div class="field"><span>Your ranking now <span class="hint">arrows show what your changes moved</span></span>${previewList()}</div></section>

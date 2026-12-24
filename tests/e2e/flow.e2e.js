@@ -132,7 +132,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#docs', { waitUntil: 'networkidle' });
   await p.locator('[data-tb="tailor:DE"]').click();
   await p.locator('dialog#dlg.tbd .tb-paper .paper').waitFor({ timeout: 15000 });
-  assert.match(await p.textContent('dialog#dlg .tb-head'), /DE base resume.*Tailored by Claude/s, 'opens for review once tailored');
+  assert.match(await p.textContent('dialog#dlg .tb-head'), /Data Engineering starting resume.*Tailored by Claude/s, 'opens for review once tailored');
   await p.fill('#tbIns', 'Lead Skills with SQL');
   await p.press('#tbIns', 'Control+Enter');
   await p.locator('[data-tb="undo:DE"]').waitFor({ timeout: 15000 });
@@ -145,7 +145,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(deApp, 'demo data has a DE application');
   await p.goto(base + '/#job/' + encodeURIComponent(deApp.id) + '/resume', { waitUntil: 'networkidle' });
   await p.locator('[data-jb="base"]').first().click();
-  await p.locator('#toast', { hasText: 'Started from your DE base resume' }).waitFor({ timeout: 5000 });
+  await p.locator('#toast', { hasText: 'Started from your Data Engineering starting resume' }).waitFor({ timeout: 5000 });
   step('DE base resume tailored, revised, and used as the starting point');
 
   // 7a. mark reviewed while an autosave is still on its way (a slow disk or a busy Mac): both must land
@@ -348,6 +348,21 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   const sum = await p.evaluate(() => [...document.querySelectorAll('.ins-sum .sm-c b')].map((b) => +b.textContent));
   assert.equal(sum.length, 5); assert.equal(sum[1] + sum[2] + sum[3] + sum[4], sum[0], 'Moved forward + Rejected + No reply + Waiting = Sent');
   assert.ok(await p.locator('#weekChart svg').count(), 'the weekly chart is drawn');
+  // The chart covers the period above it, so its bars add up to at least the applications counted there
+  for (const [k, w] of [['30', 5], ['90', 13]]) {
+    await p.locator(`[data-insp="${k}"]`).click(); await p.waitForTimeout(250);
+    assert.match(await p.locator('.panel.chart h2').innerText(), new RegExp(`last ${w} weeks`));
+    const [sent, bars] = await p.evaluate(() => [+document.querySelector('.ins-sum .sm-c b').textContent, [...document.querySelectorAll('#weekChart text.val')].reduce((t, x) => t + +x.textContent, 0)]);
+    assert.ok(bars >= sent, `${k} days: ${bars} on the chart, ${sent} counted`);
+  }
+  await p.locator('[data-insp="all"]').click();
+  // One vocabulary: the Dashboard, the board and the list name and count a status the same way
+  const words = {};
+  for (const h of ['dashboard', 'board', 'inbox', 'docs', 'insights']) { await p.goto(base + '/#' + h, { waitUntil: 'networkidle' }); await p.waitForTimeout(500); words[h] = await p.locator('#view').innerText();
+    assert.doesNotMatch(words[h], /\b(Fit|Listing priority|[Tt]op priority|Interviewing|Base resumes?|H-1B filings|SWE|BIE)\b/, `${h}: one name for each thing`); }
+  const nOf = await p.evaluate(() => Object.fromEntries(['saved', 'applied', 'oa', 'interview'].map((k) => [k, window.IAT.S.apps.filter((a) => a.status === k).length])));
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
+  assert.deepEqual(await p.$$eval('.pg-st dl>div', (L) => L.slice(0, 4).map((x) => [x.querySelector('dt').textContent, +x.querySelector('dd').textContent])), [['To apply', nOf.saved], ['Applied', nOf.applied], ['Assessment', nOf.oa], ['Interview', nOf.interview]]);
   step('insights: the summary adds up; waiting applications are kept out of the rates');
 
   // Profile holds facts about you: the old Settings › Work authorization link opens Profile › Work authorization

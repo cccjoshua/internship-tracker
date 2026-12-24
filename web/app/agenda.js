@@ -67,8 +67,8 @@ function progressBand(goalBtn, goalForm) {
   const long = (d) => d.toLocaleDateString('en-US', { weekday: 'long' }), top = Math.max(dG, ...D.map((x) => x.c));
   const col = (x) => top <= PG_CELLS ? `<span class="pg-u">${cells(x.c, Math.max(dG, x.c))}</span>` : `<span class="pg-u solid"><i style="--v:${(x.c / top).toFixed(3)}"></i></span>`;
   const week = `<div class="pg-wk" role="img" aria-label="Sent each day this week: ${D.filter((x) => x.k <= today).map((x) => `${long(x.d)} ${x.c}`).join(', ')}. Daily goal ${dG}.">${D.map((x) => `<span class="pg-d${x.k === today ? ' now' : x.k > today ? ' next' : ''}" title="${long(x.d)}: ${x.k > today ? 'ahead' : x.c + ' sent'}">${col(x)}<small>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>`).join('')}</div>`;
-  /* Where open applications stand. "Waiting" is the plain word for sent with no news; Offer shows once there is one. */
-  const n = (k) => S.apps.filter((a) => a.status === k).length, st = [['To apply', n('saved')], ['Waiting', n('applied')], ['Assessment', n('oa')], ['Interview', n('interview')]]; if (n('offer')) st.push(['Offer', n('offer')]);
+  /* Where open applications stand. The names are the board’s; Offer shows once there is one. */
+  const n = (k) => S.apps.filter((a) => a.status === k).length, st = [['To apply', n('saved')], ['Applied', n('applied')], ['Assessment', n('oa')], ['Interview', n('interview')]]; if (n('offer')) st.push(['Offer', n('offer')]);
   return `<section class="panel pg" aria-label="Progress">
     <div class="pg-c pg-day"><h2>Sent today</h2>${UI.editGoal === 'daily' ? goalForm('daily', dG, 20) : `<div class="pg-n">${goalBtn('daily', sent, dG)}</div>${dG <= 10 ? `<span class="pg-row" aria-hidden="true">${cells(sent, Math.max(dG, Math.min(sent, 10)))}</span>` : ''}`}</div>
     <div class="pg-c pg-week"><div class="pg-t"><h2>This week</h2>${UI.editGoal === 'weekly' ? goalForm('weekly', wG, 60) : `<div class="pg-n">${goalBtn('weekly', done, wG)}</div><p>${pace}</p>`}</div>${UI.editGoal === 'weekly' ? '' : week}</div>

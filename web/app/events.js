@@ -8,7 +8,7 @@ function trackListings(ids, status) {
   for (const id of ids) {
     const l = L.find((x) => x.id === id); if (!l || l.dup) continue;
     const tr = TRACKS.includes(l.t) ? l.t : inferTrack(l.role);
-    const note = [`Listing priority ${l.total} when tracked.`, sponsorRecords(l).length ? `${sponsorRecords(l).join('; ')}.` : '', (l.flags || []).length ? `Flags: ${l.flags.join(', ')}.` : '',
+    const note = [`Estimated match ${l.total} when tracked.`, sponsorRecords(l).length ? `${sponsorRecords(l).join('; ')}.` : '', (l.flags || []).length ? `Flags: ${l.flags.join(', ')}.` : '',
       l.matched.length ? `Skills to highlight: ${l.matched.join(', ')}.` : '', l.missing.length ? `Not on resume: ${l.missing.join(', ')}.` : ''].filter(Boolean).join(' ');
     const a = blankApp({ company: l.company, role: l.role, track: tr, location: l.location, url: safeUrl(l.url), posted: l.posted, deadline: l.deadline || '', sponsor: l.sponsor, sample: l.sample, priority: l.total >= 80 ? 3 : l.total >= 65 ? 2 : 1, notes: note, score: l.total, listingId: l.id, history: [{ s: 'saved', d: iso(TODAY) }] });
     if (status === 'applied') setStatus(a, 'applied');
@@ -254,7 +254,7 @@ document.addEventListener('click', (e) => {
     if (k === 'view-menu') {
       const on = (b) => (b ? '✓ ' : '\u2003 ');
       return menuAt(t.closest('[data-action]'), 'View', [
-        { value: 'score', label: on(!['newest', 'deadline'].includes(S.ui.lsort)) + 'Highest priority first', hint: 'Fit, then estimates' }, { value: 'deadline', label: on(S.ui.lsort === 'deadline') + 'Deadline soonest', hint: 'nearest first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
+        { value: 'score', label: on(!['newest', 'deadline'].includes(S.ui.lsort)) + 'Best match first', hint: 'analyzed, then estimated' }, { value: 'deadline', label: on(S.ui.lsort === 'deadline') + 'Deadline soonest', hint: 'nearest first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
         { value: 'hide', label: on(S.settings.hideNoSponsor) + 'Hide listings without sponsorship', sep: true },
         { value: 'select', label: '\u2003 Select several…', hint: 'save or dismiss many at once', sep: true },
         { value: 'watch', label: '\u2003 Watch a company…', hint: 'know when it opens' }], (v) => {
@@ -403,7 +403,7 @@ document.addEventListener('change', (e) => {
     return settingChanged(k === 'windowDays' ? 'Saved. Applies from the next refresh.' : k === 'fetchHours' ? `Listings will refresh every ${plural(v, 'hour')}` : 'Saved');
   }
   if (t.dataset.resume) { S.settings.resumes = Object.assign({}, DEFAULTS.resumes, S.settings.resumes, { [t.dataset.resume]: t.value.trim() || DEFAULTS.resumes[t.dataset.resume] }); return settingChanged('Resume version saved', false); }
-  if (t.dataset.target) { const s = new Set(S.settings.targets); t.checked ? s.add(t.dataset.target) : s.delete(t.dataset.target); S.settings.targets = TRACKS.filter((x) => s.has(x)); return settingChanged('Target tracks saved · listings re-ranked'); }
+  if (t.dataset.target) { const s = new Set(S.settings.targets); t.checked ? s.add(t.dataset.target) : s.delete(t.dataset.target); S.settings.targets = TRACKS.filter((x) => s.has(x)); return settingChanged('Roles saved · listings re-ranked'); }
   if (t.dataset.weight) { S.settings.weights = Object.assign({}, S.settings.weights, { [t.dataset.weight]: Math.max(0, Math.min(100, +t.value || 0)) }); return settingChanged('Weights saved · listings re-ranked'); }
   if (t.id === 'p-places') { S.settings.places = t.value.split(',').map((x) => x.trim()).filter(Boolean); return settingChanged('Locations saved · listings re-ranked'); }
   if (t.id === 'p-theme') return setTheme(t.value);

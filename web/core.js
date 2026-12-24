@@ -257,7 +257,7 @@
      without (terminal, tests, under 10 listings), the absolute topScore / minScore. */
   function action(scored, settings, cut) {
     const top = cut ? cut.top : num((settings || {}).topScore, DEFAULTS.topScore), min = cut ? cut.low : num((settings || {}).minScore, DEFAULTS.minScore);
-    if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Low priority'];
+    if (scored.hardBlock || (scored.sponsor === 'no' && scored.hardBlock === undefined) || scored.total < min) return ['low', 'Weaker match'];
     /* A job abroad that needs a work permit you do not have is never "Apply now", even when relative mode's top-15% cut
        sits below its capped score. */
     if (scored.permit) return ['low', 'Needs a work permit'];
@@ -359,7 +359,8 @@
           "blocked" and caps the total, so no other strength can hide it.
        3. A synonym is a match; a related skill is partial credit, labelled "inferred", never chained. */
   const FIT_KEYS = ['skills', 'education', 'experience', 'role', 'location', 'auth'];
-  const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role fit', location: 'Location', auth: 'Work authorization' };
+  const ROLE_NAME = { SWE: 'Software Engineering', DE: 'Data Engineering', DA: 'Data Analysis', DS: 'Data Science', BIE: 'Business Intelligence' };
+  const FIT_LABEL = { skills: 'Skills', education: 'Education', experience: 'Experience level', role: 'Role', location: 'Location', auth: 'Work authorization' };
   /* Skills decide most of the Fit. Education and role are near-constant for listings that already passed the feed's
      degree and track filters (almost always 100%), so at 15 + 15 they handed a 1-of-4 skills match a passing score. */
   const FIT_WEIGHTS = { skills: 45, education: 10, experience: 10, role: 10, location: 10, auth: 15 };
@@ -442,7 +443,7 @@
     return { set, implied, no, depth };
   }
   const DEPTH_CREDIT = { work: 1, project: 0.9, course: 0.8, listed: 0.7 };
-  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed only' };
+  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed, no example yet' };
   /* Evidence level of a skill you have: 'work' | 'project' | 'listed' | 'implied' | null. */
   function skillDepth(term, S) {
     const h = credited(term, S);
@@ -597,7 +598,7 @@
     const thin = denom > 0 && denom <= 3;
     const flagged = [...req, ...opt].filter((x) => S.no.has(nk(x)));
     notes.skills = !denom ? 'The posting lists no concrete skills' : !haveSkills ? 'Your Profile lists no skills yet'
-      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} inferred` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed only (not shown in a job or project)` : ''; })()}${thin ? ' · few skills listed, so this counts for less' : ''}`;
+      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} likely, to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed, with no example yet` : ''; })()}${thin ? ' · few skills listed, so this counts for less' : ''}`;
     // education and graduation window
     const au = a.audience || {}, levels = au.degreeLevels || [];
     const pursuing = pref.degreePursuing || '', held = Array.isArray(pref.degreesHeld) ? pref.degreesHeld : [];
@@ -640,7 +641,7 @@
     // role: is this one of your target tracks
     const track = ctx.track || inferTrack(ctx.role || '');
     v.role = track === 'Other' ? 0.3 : track === 'Quant' ? 0.5 : s.targets.indexOf(track) >= 0 ? 1 : 0.5;
-    notes.role = `${track}${s.targets.indexOf(track) >= 0 ? ' is a target track' : ' is not one of your target tracks'}`;
+    notes.role = `${ROLE_NAME[track] || track}${s.targets.indexOf(track) >= 0 ? ' is a role you want' : ' is not one of the roles you want'}`;
     // location
     const L = a.location || {}, mode = L.workMode || 'unknown';
     const places = s.places.map((p) => String(p).toLowerCase()), locs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map((x) => String(x).toLowerCase());
@@ -914,7 +915,7 @@
      It reads patterns, not meaning: nonsense with numbers in it can pass. `required` says what no wording can fix. */
   const RS_WEIGHTS = { match: 35, impact: 25, clarity: 15, format: 15, truth: 10 };
   const UNBACKED_CAP = 84; // just under "Strong" (85)
-  const RS_LABEL = { match: 'Match', impact: 'Impact', clarity: 'Clarity', format: 'Format', truth: 'Truth' };
+  const RS_LABEL = { match: 'Keywords', impact: 'Impact', clarity: 'Clarity', format: 'Format', truth: 'Truth' };
   const WEAK_START = /^(responsible|duties|tasks?|was|were|is|are|i|my|the|a|an|worked on|helped|assisted|in charge|participated)\b/i;
   /* A bullet that says what changed (a percentage, "from 78% to 80%", "cut … by 3", accuracy, latency), not only how big
      the work was (team size, record counts). Recruiters read outcomes as impact; scale alone is context. */
@@ -1469,7 +1470,7 @@
     const doubt = !!d && (s ? d.slice(0, s.length) > s : !!y && d.slice(0, 4) > y[1]);
     return { date: doubt ? '' : d, stated: d, doubt };
   }
-  return { yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { ROLE_NAME, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

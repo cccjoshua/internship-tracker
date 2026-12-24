@@ -98,17 +98,17 @@ const safeUrl = (u) => { u = normUrl(u); return /^https?:\/\/[^\s"'<>]+$/i.test(
 const urlKey = (u) => safeUrl(u).toLowerCase().replace(/#.*$/, '').replace(/\/+$/, '');
 
 /* ---------- model ---------- */
-const STAGES = [['saved', 'Saved'], ['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interviewing'], ['offer', 'Offer'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn'], ['missed', 'Missed deadline'], ['ghosted', 'No response'], ['expired', 'Posting closed']];
+const STAGES = [['saved', 'To apply'], ['applied', 'Applied'], ['oa', 'Assessment'], ['interview', 'Interview'], ['offer', 'Offer'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn'], ['missed', 'Missed deadline'], ['ghosted', 'No response'], ['expired', 'Posting closed']];
 const LABEL = Object.fromEntries(STAGES);
 const ORDER = { saved: 0, applied: 1, oa: 2, interview: 3, offer: 4, rejected: 5, withdrawn: 6, missed: 7, ghosted: 8, expired: 9 };
 const CLOSED = ['rejected', 'withdrawn', 'missed', 'ghosted', 'expired'];
 const FLOW = ['saved', 'applied', 'oa', 'interview', 'offer'];
 const TRACKS = ['SWE', 'DE', 'DA', 'DS', 'BIE'];
-const TRACK_NAME = { SWE: 'Software Eng.', DE: 'Data Eng.', DA: 'Data Analyst', DS: 'Data Science', BIE: 'BI Engineer', Quant: 'Quant', Other: 'Other' };
+const TRACK_NAME = Object.assign({}, C.ROLE_NAME, { Quant: 'Quant', Other: 'Other' });
 const SPONSOR = { yes: 'Sponsorship: yes', no: 'Sponsorship: no', unknown: 'Sponsorship: not stated' };
 const DEFAULTS = C.DEFAULTS;
 const WEIGHT_LABEL = { fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship evidence', recency: 'Recency', degree: 'Degree', location: 'Preferred location' };
-const WEIGHT_HINT = { fit: 'title matches a target track', skills: 'posting skills on your resume', sponsor: 'H-1B history, CPT/OPT wording', recency: 'halves every few days', degree: 'Master’s listed', location: 'one of your preferred places' };
+const WEIGHT_HINT = { fit: 'title matches a role you want', skills: 'posting skills on your resume', sponsor: 'visa history and what the posting says', recency: 'halves every few days', degree: 'Master’s listed', location: 'one of your preferred places' };
 const ROUND_KINDS = ['Recruiter call', 'Technical', 'Behavioral', 'Case / take-home', 'Hiring manager', 'Final round', 'Other'];
 const DISMISS_REASONS = [['location', 'Location doesn’t work'], ['skills', 'Skills gap too big'], ['role', 'Role isn’t a fit'], ['company', 'Not interested in the company'], ['sponsor', 'Sponsorship concern'], ['timing', 'Dates or term don’t work'], ['other', 'Other']];
 const DISMISS_LABEL = Object.fromEntries(DISMISS_REASONS);
@@ -271,7 +271,7 @@ function migrate(d) {
     if (b.trackAuto) b.track = inferTrack(b.role);
     if (typeof b.score !== 'number' && typeof b.matchScore === 'number') b.score = b.matchScore;
     delete b.matchScore;
-    if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
+    if (typeof b.score !== 'number') { const m = /(?:Match score|Listing priority|Estimated match) (\d{1,3}) when tracked/.exec(b.notes || ''); if (m) b.score = +m[1]; }
     return b;
   });
   if (ds.onboarded === undefined && (s.apps.length || legacy.length)) s.settings.onboarded = true;
@@ -673,7 +673,7 @@ const eligOf = (x) => (HOOKS.verdictOf ? HOOKS.verdictOf(x) : null);
 /* Fit (analyzed) is judged on its absolute bands; listing priority relative to today's listings (top / bottom share). */
 const action = (l) => {
   const v = eligOf(l); if (v && v.verdict === 'blocked') return ['blocked', 'Not eligible'];
-  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Low priority'] : ['tailor', 'Tailor first'];
+  if (l.kind === 'fit') return l.total >= (+S.settings.topScore || 75) && l.verdict === 'ok' ? ['now', 'Apply now'] : l.total < (+S.settings.minScore || 55) ? ['low', 'Weaker match'] : ['tailor', 'Tailor first'];
   return C.action(l, S.settings, UI.cut);
 };
 /* Search: every word must appear somewhere in the item (any order), case and punctuation ignored, so
@@ -743,7 +743,7 @@ function queueList() {
 const qMoreSaved = (Q) => Math.max(0, savedQueue().length - Q.filter((x) => x.kind === 'app').length);
 /* Applications › List stage filter. */
 /* One vocabulary on every page: Open = To apply + In progress (the sidebar badge); Sent = ever submitted, closed ones included (Results, Insights). */
-const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Sent and still open'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
+const STAGE_F = { open: ['Open', (a) => !CLOSED.includes(a.status), 'To apply + In progress'], todo: ['To apply', (a) => a.status === 'saved', 'Saved, not sent yet'], active: ['In progress', (a) => ['applied', 'oa', 'interview', 'offer'].includes(a.status), 'Applied, Assessment, Interview or Offer'], closed: ['Closed', (a) => CLOSED.includes(a.status), 'Rejected, withdrawn, no response or posting closed'], all: ['All', () => true, 'Every application'] };
 const filtersOn = () => !!(S.ui.q || S.ui.track || S.ui.sponsor);
 const upcomingRounds = (a) => (a.rounds || []).filter((r) => parse(r.date) && daysFrom(r.date) >= 0).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 
@@ -763,8 +763,8 @@ const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect fro
 const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0))); return `<svg class="rg" viewBox="0 0 36 36" aria-hidden="true"><circle class="rg-t" cx="18" cy="18" r="15.5"/>${v ? `<circle class="rg-a" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${v} 100"/>` : ''}</svg>`; };
 const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
 const ring = (n, kind) => kind === 'fit'
-  ? ringH(n, 'sm fit', 'Fit').replace(/title="Fit (\d+) of 100 · (\w+)"/, 'title="Fit $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est" role="img" aria-label="Estimate ${n} of 100, not analyzed yet" title="Estimate ${n} of 100 from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to match the Fit of your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure the Fit"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
+  ? ringH(n, 'sm fit', 'Match').replace(/title="Match (\d+) of 100 · (\w+)"/, 'title="Match $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
+  : `<span class="est" role="img" aria-label="Estimated match ${n} of 100, not analyzed yet" title="Estimated match ${n} of 100, from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to line up with your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 

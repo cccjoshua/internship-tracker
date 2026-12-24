@@ -281,6 +281,11 @@ Grouped by the question the user has: where listings come from (Listings feed), 
 ## Writing
 
 - Say what a number is and what it covers, in the caption, once.
+- One name per thing, on every page. Status: To apply, Applied, Assessment, Interview, Offer ("In progress" is the last
+  four together, "Open" adds To apply). Score: Match, or Estimated match before analysis; "resume check" is about the page,
+  never about the person. Outcomes carry their cut-off in the name: "No reply, 30+ days", "Waiting, under 30 days".
+- Role names, visa records and Profile links are written for someone who has never seen the app: no SWE, DS or BIE, and
+  the technical term (H-1B, LCA, CPT) comes second, in the tooltip or the glossary.
 - Unknown is "not stated" or "—", never 0 and never a guess.
 - Buttons are verbs ("Analyze", "Save", "Mark applied"); links that leave the app end in ↗, links inside it in ›.
 - No emoji, no exclamation marks, no "AI-powered".

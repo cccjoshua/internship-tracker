@@ -61,7 +61,7 @@ document.addEventListener('change', (e) => {
   if (t.hasAttribute('data-auto-n')) { I.S.settings.autoAnalyzePerDay = Math.max(1, Math.min(20, Math.round(+t.value || 5))); I.save(); return; }
   if (t.hasAttribute('data-ai-fallback')) return aiConfig({ fallback: t.checked }, t.checked ? 'API fallback on' : 'API fallback off');
   if ((t.id === 'h1bFile' || t.id === 'lcaFile') && t.files && t.files[0]) return importData(t.id === 'lcaFile' ? 'lca' : 'h1b', t.files[0]);
-  if (t.dataset.fitw) { I.S.settings.fitWeights = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {}, { [t.dataset.fitw]: Math.max(0, Math.min(100, +t.value || 0)) }); I.settingChanged('Fit weights saved', false); }
+  if (t.dataset.fitw) { I.S.settings.fitWeights = Object.assign({}, C.FIT_WEIGHTS, I.S.settings.fitWeights || {}, { [t.dataset.fitw]: Math.max(0, Math.min(100, +t.value || 0)) }); I.settingChanged('Match weights saved', false); }
 });
 /* Importing a DOL quarter or a USCIS file takes up to a minute. While it runs, the field shows a disabled button with
    a running timer (and blocks a second import); the result or the error stays in the field until the next import. */

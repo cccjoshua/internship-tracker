@@ -6,6 +6,13 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 **The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
 
+**One name for each thing (Dec 25).**
+- A status has the same name on every page: To apply, Applied, Assessment, Interview, Offer. The Dashboard said "Waiting", the board "Saved" and "Interviewing".
+- One score name: *Match* (solid ring), or *Estimated match* (dashed ring) before a posting is analyzed. It was Fit, Estimate, Listing priority and Top priority.
+- Insights: the weekly chart covers the period you choose, its groups say their cut-off ("Waiting, under 30 days", "No reply, 30+ days"), and the open list says that it covers every date.
+- A resume has one check number on every page. The list and the job page could differ by a point, because one of them did not know the page layout.
+- Plain words: role names in full instead of SWE, DE, DA, DS and BIE; "Filed for visas before (66)" and "No sponsorship history found" instead of "66 H-1B filings" and "No H-1B record"; *Starting resume*; *From your Profile*; *Likely, please confirm*. The glossary explains each.
+
 **Today at a glance (Dec 24).**
 - The Dashboard opens with your progress on one line (sent today, this week, open applications), then *Do this next*, then *Coming up*, a three-week calendar of interviews, deadlines, next steps and follow-ups. *Needs attention* appears only when something is due.
 - *Write several resumes* (was *Prepare several*) sits with the list it works on, and its dialog says who does what. The steps of a job are a numbered path instead of rings that looked like choices.

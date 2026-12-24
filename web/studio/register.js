@@ -94,7 +94,7 @@ I.HOOKS.analyzeListings = async (ls, progress) => {
     if (progress) progress(done, failedIds.splice(0), why);
   }
   await I.loadKit();
-  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · their Fit now ranks them` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · ranked by measured match` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
 };
 
 /* ---------- housekeeping for the dashboard ----------
@@ -105,7 +105,7 @@ const TODO = { list: null, loading: false, at: 0 };
 I.HOOKS.changeEvents = () => {
   if (!TB.docs && !TB.loading && P.server) loadBases();
   const out = [];
-  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${t} base resume` });
+  for (const [t, d] of Object.entries(TB.docs || {})) for (const v of (d && d.versions) || []) if (v && v.at) out.push({ d: String(v.at).slice(0, 10), what: `${I.TRACK_NAME[t] || t} starting resume` });
   return out;
 };
 I.HOOKS.todo = () => {
@@ -127,7 +127,7 @@ I.HOOKS.todo = () => {
   /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
   const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
   const names = (rs) => rs.slice(0, 3).map((r) => shortCo(r.company)).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
-  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + bases[0] + ' base resume states' : bases.length + ' base resumes (' + bases.join(', ') + ') state'} something your Profile no longer backs. New resumes for that track start from it.`, href: '#docs', label: 'Fix in Documents' });
+  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + (I.TRACK_NAME[bases[0]] || bases[0]) + ' starting resume states' : bases.length + ' starting resumes (' + bases.map((t) => I.TRACK_NAME[t] || t).join(', ') + ') state'} something your Profile no longer backs. New resumes for that role start from it.`, href: '#docs', label: 'Fix in Documents' });
   if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
   /* Informational, so it can be put away: OK hides it until another sent resume falls behind your Profile. */
   const sig = String(sent.length) + ':' + sent.map((r) => r.key || r.company + '|' + r.role).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
@@ -182,7 +182,7 @@ async function autoAnalyze() {
   log.cost = +(((log.cost || 0) + cost).toFixed(4)); I.S.settings.autoAnalyzeLog = log; I.save();
   AUTO.running = false;
   if (n) { await I.loadKit(); I.render(); }
-  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). Their Fit now ranks them.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
+  if (n || stop) I.toast(`${n ? `Analyzed ${n} top listing${n > 1 ? 's' : ''} automatically (${money(cost)}). They are ranked by their measured match.` : ''}${stop ? ' Stopped: ' + stop : ''}`);
 }
 I.HOOKS.afterRender.push((v) => { if (['inbox', 'dashboard'].includes(v) && I.S && I.S.settings.autoAnalyze && !AUTO.triedThisVisit) setTimeout(autoAnalyze, 1500); });
 

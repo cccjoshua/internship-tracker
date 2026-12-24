@@ -1798,7 +1798,7 @@ p.sub,p.empty,.panel>.sub,.hint{text-wrap:pretty}
 .lmain .lc-job .l1{font-size:var(--t-body)}
 /* Columns only when the job column keeps room for company + role (an open preview pane folds the row to two lines). */
 @container (min-width: 900px){
-  .lrow .lmain{grid-template-columns:minmax(0,1.8fr) minmax(140px,.75fr) minmax(170px,.9fr);column-gap:24px}
+  .lrow .lmain{grid-template-columns:minmax(0,1.7fr) minmax(140px,.95fr) minmax(170px,.8fr);column-gap:24px}
 }
 @container (max-width: 899.98px){
   .lmain .lc-fit,.lmain .lc-visa{flex-direction:row;flex-wrap:nowrap;gap:0}
@@ -3782,7 +3782,7 @@ span.ag-c{color:var(--muted)}
 button.ag-c{cursor:pointer;background:var(--fill-3);font-weight:600}
 @media (hover:hover){button.ag-c:hover{background:var(--sel)}}
 button.ag-c.on{background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--accent)}
-.ag-c:focus-visible,.ag-l button:focus-visible,.ag-l a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ag-c:focus-visible,ul.ag-l button:focus-visible,ul.ag-l a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ag-ms{display:flex;gap:4px;height:9px;align-items:center}
 .ag-m{display:inline-block;width:7px;height:7px;flex:none;box-sizing:border-box}
 .m-follow{border-radius:50%;background:var(--accent)}
@@ -3793,9 +3793,9 @@ button.ag-c.on{background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .ag-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:var(--t-callout);color:var(--muted)}
 .ag-key.ag-key{margin:8px 0 0}
 .ag-key span{display:inline-flex;align-items:center;gap:6px}
-.ag-l{list-style:none;margin:10px 0 0;padding:6px 0 0;border-top:1px solid var(--line)}
-.ag-l button,.ag-l a{appearance:none;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer;width:100%;box-sizing:border-box;display:grid;grid-template-columns:86px 8px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:7px 6px;border-radius:8px}
-@media (hover:hover){.ag-l button:hover,.ag-l a:hover{background:var(--row-hover)}}
+ul.ag-l{list-style:none;margin:10px 0 0;padding:6px 0 0;border-top:1px solid var(--line)}
+ul.ag-l button,ul.ag-l a{appearance:none;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer;width:100%;box-sizing:border-box;display:grid;grid-template-columns:86px 8px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:7px 6px;border-radius:8px}
+@media (hover:hover){ul.ag-l button:hover,ul.ag-l a:hover{background:var(--row-hover)}}
 .ag-w{font-size:var(--t-callout);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ag-t{min-width:0;font-size:var(--t-body);line-height:1.4}
 .ag-t b{font-weight:600;overflow-wrap:anywhere}

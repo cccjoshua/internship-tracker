@@ -83,7 +83,7 @@ function empTags(company) {
   return t;
 }
 const empTagsHtml = (company) => empTags(company).map(([c, l, tip]) => `<span class="emp-tag ${c}" title="${esc(tip)}">${esc(l)}</span>`).join('');
-const legalRecords = (sp) => [typeof sp.h1b === 'number' ? `${sp.h1b.toLocaleString('en-US')} H-1B approvals` : 'no H-1B approvals found', typeof sp.lca === 'number' ? `${sp.lca.toLocaleString('en-US')} tech H-1B filings` : ''].filter(Boolean).join(' · ');
+const legalRecords = (sp) => [typeof sp.h1b === 'number' ? `${sp.h1b.toLocaleString('en-US')} H-1B work visas approved` : 'no H-1B visas approved', typeof sp.lca === 'number' ? `${sp.lca.toLocaleString('en-US')} H-1B work-visa filings for tech jobs` : ''].filter(Boolean).join(' · ');
 function setEmployer(company, patch) {
   const k = C.employerKey(company); if (!k) return;
   checkpoint(true);
@@ -208,7 +208,7 @@ R.dashboard = () => {
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
   /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
-  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to score your fit">Fit unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Fit below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
+  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to measure your match">Match unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Match below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
   const side = (bits) => `<span class="q-side">${bits.filter(Boolean).slice(0, 2).join('')}</span>`;
   const qli = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
     const bits = x.a ? [siteDown(x.a) ? '<span class="q-warn">Job site is down</span>' : x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
@@ -227,7 +227,7 @@ R.dashboard = () => {
     if (!x.soon) return `First because it closes ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}.`;
     if (x.a) { const s = appScore(x.a), nSv = savedQueue().length;
       return s && nSv > 1 ? `First because it scores highest of your ${nSv} current saved jobs.` : nSv > 1 ? `First because it has waited longest of your ${nSv} current saved jobs (${savedDays(x.a)} days).` : 'First because you saved it. Finish this one before saving more.'; }
-    return x.l.kind === 'fit' ? 'First because it is the best measured fit among new listings.' : 'First because it is the best estimate among new listings. Save it to analyze the posting.';
+    return x.l.kind === 'fit' ? 'First because it is the best measured fit among new listings.' : 'First because it is the best estimated match among new listings. Save it to analyze the posting.';
   };
   const what = (x) => { if (x.l) return ''; const k = kitOf(x.a) || {}; const st = [['Analyze', !!k.analyzed], ['Resume', !!k.resume], ['Contact', !needsPerson(x.a)], ['Apply', false]], at = st.findIndex(([, d]) => !d);
     /* A numbered path, joined up and with a check for what is done: separate rings read as choices to pick from. */
@@ -237,8 +237,8 @@ R.dashboard = () => {
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>
       <p class="nx-why">${esc(why(x))} ${x.a ? fitWarn(x.a) : ''}</p>${what(x)}
       <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}</div></div></div>`; };
-  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<div class="then-h"><h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>dashed score = estimate</small>' : ''}</h3>${HOOKS.prepare && !HOOKS.prepare.running() ? '<button class="btn sm" type="button" data-prep-open title="Choose jobs; Claude drafts a tailored resume for each. You read every draft before you apply">Write several resumes…</button>' : ''}</div><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
-    <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} top priority ›</a></div>`
+  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<div class="then-h"><h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>dashed ring = estimated match</small>' : ''}</h3>${HOOKS.prepare && !HOOKS.prepare.running() ? '<button class="btn sm" type="button" data-prep-open title="Choose jobs; Claude drafts a tailored resume for each. You read every draft before you apply">Write several resumes…</button>' : ''}</div><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
+    <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} best matches ›</a></div>`
     : !F.listings.length ? `<p class="empty">No listings yet. The first load reads public internship lists and takes a minute or two; you can keep working.</p><div class="row"><button class="btn primary" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Loading listings…' : 'Load new listings'}</button><span class="empty fetch-line">${refreshing ? fetchSummary() : ''}</span></div>`
     : `<p class="empty">You are caught up: nothing saved is waiting, and no new listing stands out today.</p><div class="row"><a class="btn" href="#inbox">Browse all listings</a></div>`;
   const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono">${k === 'weekly' ? `<span aria-hidden="true">–</span><label class="sr" for="g-weeklyMax">Up to (optional)</label><input id="g-weeklyMax" type="number" min="0" max="80" value="${goalTop() > v ? goalTop() : ''}" placeholder="up to" class="mono">` : ''}<button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;

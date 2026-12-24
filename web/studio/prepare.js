@@ -69,9 +69,9 @@ async function prepOne(it) {
   it.why = 'Writing the resume'; I.render();
   const done = await runTailor(J, J.track, '', false, false);
   if (done !== true) throw Object.assign(new Error(done || 'Claude did not finish this one.'), { stop: true }); // a budget or sign-in problem would stop the next one too
-  it.st = 'ok'; it.why = f && f.total !== null ? `Fit ${f.total}` : '';
+  it.st = 'ok'; it.why = f && f.total !== null ? `Match ${f.total}` : '';
 }
-const PREP_T = { wait: 'Waiting', now: '', ok: 'Ready to read', skip: 'Skipped', fail: 'Not finished', left: 'Not started' };
+const PREP_T = { wait: 'In line', now: '', ok: 'Ready to read', skip: 'Skipped', fail: 'Not finished', left: 'Not started' };
 /* On the Dashboard: what is being written now, then what to read. */
 function prepPanel() {
   const L = PREP.list; if (!L) return '';

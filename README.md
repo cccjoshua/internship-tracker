@@ -42,7 +42,7 @@ Before 1.0 I removed three features I could not defend in an interview: an expec
 
 | | |
 |---|---|
-| ![New listings with the priority breakdown](docs/screenshots/listings.png) | ![A job that is not open to this student](docs/screenshots/job-not-eligible-dark.png) |
+| ![New listings with the match breakdown](docs/screenshots/listings.png) | ![A job that is not open to this student](docs/screenshots/job-not-eligible-dark.png) |
 | ![Resume editor: edit on the left, the exact export on the right](docs/screenshots/resume-editor.png) | ![Insights: where applications stand and where they stop](docs/screenshots/insights.png) |
 
 *Synthetic demo data. Every person, company and link is fictional.*
@@ -106,14 +106,14 @@ With the server running, install the page as an app: in **Safari**, *File › Ad
 
 ## Claude (optional)
 
-Without Claude, everything except the four Claude buttons still works: listings, priority, tracking, the master resume, editing, export and checklists.
+Without Claude, everything except the four Claude buttons still works: listings, estimated match, tracking, the starting resumes, editing, export and checklists.
 
 | Button | Default model | Sent to Claude | Typical cost |
 |---|---|---|---|
 | Analyze posting | Haiku 5.5 | posting text with EEO/benefits boilerplate removed (≤ 14K characters) | ≈ $0.001 |
 | Tailor resume | Sonnet 5.6 | confirmed Profile facts (no name or contact details), resume rules, the job analysis, optional 6K-character excerpt | ≈ $0.04 |
 | Cover letter | Sonnet 5.6 | the same Profile block, letter rules and your past letters (style only, with name, email, phone, links and address removed), the job analysis | ≈ $0.03 |
-| Rewrite one bullet or paragraph | Haiku 5.5 | that text, its source facts, the job keywords | < $0.001 |
+| Rewrite one bullet or paragraph | Haiku 5.5 | that text, the Profile points behind it, the job keywords | < $0.001 |
 
 - **Prices.** Per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to 100K tokens), Sonnet 5.6 and 5.5 $2 / $10, Opus 5.5 $4 / $20. Source: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-23. Costs shown in the app are **estimates** from token counts and this table, not invoices.
 - **Model.** Sonnet 5.6 thinks before it answers, and that counts as output, so a draft can cost more than the typical figure above. If your key or plan cannot use it, the app asks Sonnet 5.5 instead and says so. The model is a choice in *Settings › Claude*.

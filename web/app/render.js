@@ -40,7 +40,7 @@ function render() {
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
   { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
   if ('setAppBadge' in navigator) { try { (nAtt ? navigator.setAppBadge(nAtt) : navigator.clearAppBadge()).catch(() => {}); } catch (err) { /* no badge here */ } } // the Dock icon, once installed
-  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due today, overdue or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} top-priority listing${nNow === 1 ? '' : 's'}`);
+  badge('#nDash', nAtt, `${plural(nAtt, 'item')} due today, overdue or waiting for a follow-up`); badge('#nApps', nAct, `${plural(nAct, 'open application')}: to apply + in progress`); badge('#nInbox', nNow, `${nNow} best match${nNow === 1 ? '' : 'es'} in New listings`);
   $('#banner').hidden = !(S.apps.some((a) => a.sample) || S.manualListings.some((l) => l.sample));
   const y = window.scrollY, h = location.hash;
   const held = v === lastView && h === lastHash ? heldField() : null;
@@ -71,11 +71,11 @@ function render() {
 const waOf = () => Object.assign({ status: 'F-1', programEnd: '', stem: false, optStart: '', cpt: [] }, S.settings.workAuth || {});
 const waPlan = () => C.workAuthPlan(waOf(), iso(TODAY));
 /* Shown in Profile › Work authorization (moved from Settings, DESIGN.md §21). */
-function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Top priority. They stay in New listings.</span></label>`; }
+function strategyField() { const st = S.settings; return `<label class="field"><span>What you are after ${eff(true)}</span><select id="p-strategy"><option value="experience"${st.strategy !== 'stay' ? ' selected' : ''}>Experience first: any internship I can do on CPT</option><option value="stay"${st.strategy === 'stay' ? ' selected' : ''}>A path to stay: OPT, STEM OPT and H-1B after graduation</option></select><span class="hint">With a path to stay, listings you could not stay after (no future sponsorship, not in E-Verify) leave today's queue and Best matches. They stay in New listings.</span></label>`; }
 function resumeVersionsField() {
   const st = S.settings;
-  return `<div class="field"><span>Base resume per track ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one base resume per track and tailor it per posting</span></span>
-    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${k} · ${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
+  return `<div class="field"><span>Starting resume per role ${eff(true)} <span class="hint">shown on each listing as “Resume: …”; keep one per role and tailor it per posting</span></span>
+    <div class="weights" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">${['DS', 'DA', 'BIE', 'DE', 'SWE'].map((k) => `<label for="rv-${k}">${TRACK_NAME[k]}</label><input id="rv-${k}" type="text" data-resume="${k}" value="${esc((st.resumes || DEFAULTS.resumes)[k] || '')}">`).join('')}</div></div>`;
 }
 function workAuthPane() {
   const wa = waOf(), pl = waPlan(), f1 = wa.status === 'F-1';

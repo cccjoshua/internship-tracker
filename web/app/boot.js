@@ -98,7 +98,7 @@ async function bootApp() {
   F = normFeed(feed);
   applyClosures();
   takeDailySnapshot();
-  $('#fTrack').insertAdjacentHTML('beforeend', TRACKS.map((t) => `<option value="${t}">${t} · ${TRACK_NAME[t]}</option>`).join(''));
+  $('#fTrack').insertAdjacentHTML('beforeend', TRACKS.map((t) => `<option value="${t}">${TRACK_NAME[t]}</option>`).join(''));
   S.ui.q = ''; $('#fTrack').value = S.ui.track || ''; $('#fSponsor').value = S.ui.sponsor || ''; $('#q').value = '';
   await Promise.all([window.IATStudio ? window.IATStudio.boot() : null, loadKit()]);
   render();

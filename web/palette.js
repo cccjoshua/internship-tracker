@@ -68,7 +68,7 @@ function actions() {
     ['export', 'Export JSON backup', 'download', null, 'backup download data', () => P.doExport()],
     ['ics', 'Download calendar (.ics)', 'calendar', null, 'ics calendar deadlines subscribe', () => { location.href = 'calendar.ics?download=1'; }],
     ['help', 'Keyboard shortcuts', 'keyboard', ['?'], 'help keys shortcuts', () => P.showHelp()],
-    ['glossary', 'Glossary', 'search', null, 'glossary terms meaning definitions fit priority h-1b lca cpt opt eligibility what is', () => { if (window.showGlossary) window.showGlossary(); }],
+    ['glossary', 'Glossary', 'search', null, 'glossary terms meaning definitions match fit priority h-1b lca cpt opt eligibility what is', () => { if (window.showGlossary) window.showGlossary(); }],
     ['tour', 'Take the tour', 'search', null, 'tour guide onboarding walkthrough help how to start getting started', () => { if (window.IATTour) window.IATTour.start(); }],
     ['watch', 'Watch a company', 'plus', null, 'watchlist opening open dates notify alert company', () => I.palette.watch()],
     ['theme', 'Toggle dark mode', 'moon', null, 'appearance theme light dark', () => P.cycleTheme()],
@@ -97,7 +97,7 @@ function settings() {
 function listingsDocs() {
   return I.visibleListings().filter((l) => !l.dup).map((l) => ({
     id: 'l:' + l.id, group: 'Listings', title: l.company, sub: l.role, extra: [l.location, l.t || l.track].filter(Boolean).join(' '),
-    meta: [l.isNew ? 'New' : '', scoreTxt(l.total) && 'Priority ' + scoreTxt(l.total)].filter(Boolean),
+    meta: [l.isNew ? 'New' : '', scoreTxt(l.total) && 'Match ' + scoreTxt(l.total)].filter(Boolean),
     url: I.safeUrl(l.url), boost: Math.min(10, Math.max(0, (+l.total || 0) - 60) / 4) + (l.isNew ? 3 : 0),
     run: () => I.palette.openListing(l.id),
   }));
