@@ -1,12 +1,12 @@
 /* From several saved jobs to one sent resume: prepare drafts in one go, find a person, apply, and the sent page stays as sent.
    Run by tests/e2e/run.sh, or:  node tests/e2e/apply.e2e.js http://127.0.0.1:8783   (demo data, stubbed Claude) */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const assert = require('node:assert/strict');
 const base = process.argv[2] || 'http://127.0.0.1:8783';
 const step = (m) => console.log('✓ apply: ' + m);
 
 (async () => {
-  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const b = await engine.launch(), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' });
   if (await p.locator('dialog#dlg[open]').count()) await p.keyboard.press('Escape');

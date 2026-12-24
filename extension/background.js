@@ -1,38 +1,173 @@
-/* Right-click menu: add a job from a link (search results, job lists, emails) without opening it.
-   Reads the job card around the link in the page you clicked on (activeTab, granted by the click), saves the clip
-   to your tracker and shows a short note in the page. When the card does not name the company or role, it opens the
-   usual form with what it found, so nothing is saved half-filled. */
-const DEF_BASE = 'http://127.0.0.1:8765';
-const MENU_LINK = 'iat-add-link', MENU_PAGE = 'iat-add-page';
+/* The background worker. It does four things, each only after you asked for it:
+     - right-click a job link: saves that job without opening it;
+     - "Job postings" on: reads a posting you open on the allowed job sites, marks the icon (+ new, ✓ tracked), and for
+       internships shows a card with Add; records an application when you submit it (submitted.js);
+     - "Email" on: reads the message you open in Gmail or Outlook. A clear result is applied, with Undo; an unclear one asks.
+   Everything goes to your own tracker on this computer and nowhere else. */
+import { extractJob } from './extract.js';
+import { readEmail } from './email.js';
+import { APPLY_SITES, DEF_BASE, JOB_SITES, MAIL_SITES, STAGE, authShort, call, clipBody, day, isIntern, isOffline, isPosting, visaShort } from './clip.js';
 
+const MENU_LINK = 'iat-add-link', MENU_PAGE = 'iat-add-page';
+const getSync = (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } });
+const session = { get: async (k) => (await chrome.storage.session.get(k))[k], set: (k, v) => chrome.storage.session.set({ [k]: v }) };
+const base = async () => String(await getSync('base', DEF_BASE)).replace(/\/+$/, '');
+const post = async (path, body) => call(await base(), path, body);
+const jobUrl = async (id) => `${await base()}/#job/${encodeURIComponent(id)}`;
+
+/* ---------- the note and the card, drawn in the page ---------- */
+async function look() {
+  try { const r = await call(await base(), '/api/clip/ping'); return r.look || 'system'; } catch (_) { return 'system'; }
+}
+async function show(tabId, card, frameId = 0) {
+  const args = [Object.assign({ look: await look() }, card)];
+  return chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: drawCard, args }).catch(() => {});
+}
+const badge = (tabId, text, title) => {
+  chrome.action.setBadgeBackgroundColor({ tabId, color: '#2B6CA3' }).catch(() => {}); chrome.action.setBadgeTextColor({ tabId, color: '#FFFFFF' }).catch(() => {});
+  chrome.action.setBadgeText({ tabId, text }).catch(() => {}); chrome.action.setTitle({ tabId, title: title || 'Internship Tracker' }).catch(() => {});
+};
+/* Shown or answered before? Only a short fingerprint is kept (the last 400), never the page or the email. */
+const print = (s) => { let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { h = (h * 33) ^ s.charCodeAt(i); g = (g * 31) ^ s.charCodeAt(i); } return (h >>> 0).toString(36) + (g >>> 0).toString(36); };
+async function seen(kind, key, add) {
+  const f = print(kind + key), { memo = [] } = await chrome.storage.local.get('memo');
+  if (add && !memo.includes(f)) await chrome.storage.local.set({ memo: memo.concat(f).slice(-400) });
+  return memo.includes(f);
+}
+
+/* ---------- a posting you opened ---------- */
+async function readTab(tab, func) { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func }); return r && r.result; }
+async function seePosting(tab) {
+  const j = await readTab(tab, extractJob);
+  if (j) j.pageUrl = tab.url;
+  if (!isPosting(j)) { badge(tab.id, ''); return false; }
+  const url = j.url || tab.url, r = await post('/api/clip/check', { url, company: j.company, role: j.role });
+  if (r.match) { badge(tab.id, '✓', `In your tracker: ${r.match.status === 'applied' ? 'Applied' : STAGE[r.match.status] || 'Saved'}`); return true; }
+  badge(tab.id, '+', 'Add this job to Internship Tracker');
+  if (!isIntern(j) || await seen('job', r.url || url)) return true;
+  await session.set('job:' + tab.id, { job: Object.assign({}, j, { pageText: '' }), url, track: r.track, key: r.url || url });
+  const g = j.signals || {}, a = authShort(g.auth), v = visaShort(r.h1b, r.lca);
+  await show(tab.id, { title: j.role, sub: [j.company, (j.location || '').split(';')[0]].filter(Boolean).join(' · '), stay: true,
+    facts: [['Work authorization', ...a], v && ['Visa history', ...v], g.term && ['Term', '', g.term], j.deadline && ['Deadline', '', day(j.deadline)]].filter(Boolean),
+    acts: [['add', 'Add to tracker', true], ['applied', 'Already applied']] });
+  return true;
+}
+async function addFromCard(tab, status) {
+  const s = await session.get('job:' + tab.id); if (!s) return;
+  const j = s.job;
+  try {
+    const analyze = await getSync('analyze', true);
+    const r = await post('/api/clip', clipBody(j, Object.assign({}, j, { url: s.url, track: s.track, status }), { analyze }));
+    await seen('job', s.key, true); badge(tab.id, '✓', 'In your tracker');
+    const id = r.status === 409 ? r.match && r.match.id : r.clip.id;
+    await show(tab.id, { kind: 'ok', title: r.status === 409 ? 'Already in your tracker' : status === 'applied' ? 'Added as Applied' : 'Added to your tracker', sub: `${j.company} · ${j.role}`, open: id ? await jobUrl(id) : '' });
+  } catch (e) { await show(tab.id, fail(e, 'Not added')); }
+}
+const fail = (e, title) => (isOffline(e) ? { kind: 'err', title: 'The tracker is not running', sub: 'Start it, then try again.' } : { kind: 'err', title, sub: e.message });
+
+/* ---------- an email you opened ---------- */
+const ABOUT_JOBS = /\b(appl(?:y|ied|ying|ication|icant)|candida(?:te|cy)|interview|assessment|hackerrank|codesignal|offer letter|recruit|position|internship)\b/i;
+async function seeEmail(tab) {
+  const m = await readTab(tab, readEmail);
+  if (!m || !m.open) { badge(tab.id, ''); return false; }
+  /* Mail that has nothing to do with applications goes nowhere, not even to your own tracker. */
+  if (!ABOUT_JOBS.test(`${m.subject} ${m.text.slice(0, 4000)}`)) { badge(tab.id, ''); return true; }
+  const key = [m.subject, m.from, m.date, m.text.length].join('|');
+  const r = await post('/api/clip/email', { subject: m.subject, from: m.from, fromName: m.fromName, date: m.date, text: m.text });
+  const o = r.options.find((x) => x.id === r.pick);
+  if (o && r.stage && !o.change) { badge(tab.id, '✓', `${o.company}: ${STAGE[o.status]}`); return true; }
+  if (!r.stage || !(r.sure || r.options.some((x) => x.change))) { badge(tab.id, ''); return true; }
+  if (await seen('mail', key)) return true;
+  if (r.sure) {
+    const c = await post('/api/clip/stage', { appId: o.id, stage: r.stage, date: r.date, due: r.due, auto: true });
+    await seen('mail', key, true); badge(tab.id, '✓', `${o.company}: ${STAGE[r.stage]}`);
+    await session.set('stage:' + tab.id, { id: c.clip.id, appId: o.id, stage: r.stage, date: c.clip.date, was: o.status, company: o.company, role: o.role });
+    await show(tab.id, { kind: 'ok', title: `Marked as ${STAGE[r.stage]}`, sub: `${o.company} · ${o.role}`, quote: r.because, open: c.open, stay: true, acts: [['undo', 'Undo']],
+      facts: r.due ? [['Assessment due', '', day(r.due)]] : [] });
+    return true;
+  }
+  badge(tab.id, '?', 'Choose which application this email is about');
+  await session.set('ask:' + tab.id, key);
+  await show(tab.id, { title: `${STAGE[r.stage]}: which application?`, sub: (o || r.options[0]).company, quote: r.because, stay: true, acts: [['choose', 'Choose…', true]] });
+  return true;
+}
+async function undoStage(tab) {
+  const s = await session.get('stage:' + tab.id); if (!s) return;
+  try { await post('/api/clip/unstage', s); badge(tab.id, ''); await show(tab.id, { kind: 'ok', title: 'Undone', sub: `${s.company} · ${s.role} is ${STAGE[s.was]} again` }); }
+  catch (e) { await show(tab.id, fail(e, 'Not undone')); }
+}
+
+/* ---------- the two switches ----------
+   Each registers its script on the sites Chrome says you allowed, and removes it when the switch or the permission goes. */
+const SCRIPTS = [{ id: 'iat-watch-jobs', pref: 'jobs', sites: JOB_SITES, js: ['watch.js'] }, { id: 'iat-submitted', pref: 'jobs', sites: APPLY_SITES, js: ['submitted.js'], allFrames: true }, { id: 'iat-watch-mail', pref: 'mail', sites: MAIL_SITES, js: ['watch.js'] }];
+async function syncSites() {
+  const old = await getSync('detectSubmit', null); // 1.x: "Record applications when I submit them"
+  if (old !== null) { if (old) await chrome.storage.sync.set({ jobs: true }); await chrome.storage.sync.remove('detectSubmit'); }
+  const out = {};
+  for (const s of SCRIPTS) {
+    const on = await getSync(s.pref, false), ok = [];
+    if (on) for (const o of s.sites) if (await chrome.permissions.contains({ origins: [o] }).catch(() => false)) ok.push(o);
+    const have = (await chrome.scripting.getRegisteredContentScripts({ ids: [s.id] }).catch(() => []))[0];
+    if (have && (have.matches || []).slice().sort().join() !== ok.slice().sort().join()) await chrome.scripting.unregisterContentScripts({ ids: [s.id] }).catch(() => {});
+    if (ok.length && (!have || (have.matches || []).slice().sort().join() !== ok.slice().sort().join())) await chrome.scripting.registerContentScripts([{ id: s.id, matches: ok, js: s.js, runAt: 'document_idle', allFrames: !!s.allFrames, persistAcrossSessions: true }]).catch(() => {});
+    out[s.pref] = ok.length > 0;
+  }
+  return out;
+}
+globalThis.syncSites = syncSites;
+chrome.runtime.onStartup.addListener(syncSites);
+chrome.permissions.onRemoved.addListener(syncSites);
+chrome.permissions.onAdded.addListener(syncSites); // Chrome may close the popup while it asks
 chrome.runtime.onInstalled.addListener(() => {
+  syncSites();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: MENU_LINK, title: 'Add this job to Internship Tracker', contexts: ['link'] });
     chrome.contextMenus.create({ id: MENU_PAGE, title: 'Add this page to Internship Tracker', contexts: ['page', 'selection'] });
   });
 });
 
-const getSync = (k, d) => new Promise((r) => { try { chrome.storage.sync.get({ [k]: d }, (v) => r(v[k])); } catch (_) { r(d); } });
+/* ---------- messages ---------- */
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || sender.id !== chrome.runtime.id) return;
+  if (msg.type === 'iat-sync') { syncSites().then(reply); return true; }
+  const tab = sender.tab; if (!tab || !tab.id) return;
+  if (msg.type === 'iat-page') { seePosting(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
+  if (msg.type === 'iat-mail') { seeEmail(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
+  if (msg.type === 'iat-submitted') { applicationSent(msg.job || {}, tab, sender.frameId || 0); return; }
+  if (msg.type === 'iat-act') {
+    if (msg.act === 'add') addFromCard(tab, 'saved'); else if (msg.act === 'applied') addFromCard(tab, 'applied');
+    else if (msg.act === 'undo') undoStage(tab); else if (msg.act === 'choose') openPopup(null, tab);
+    else if (msg.act === 'close') (async () => { const s = await session.get('job:' + tab.id), k = await session.get('ask:' + tab.id); if (s && !msg.kind) await seen('job', s.key, true); if (k) await seen('mail', k, true); })();
+  }
+});
 
-async function api(base, path, body) {
-  const r = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' }, body: JSON.stringify(body) });
-  let j = null; try { j = await r.json(); } catch (_) { /* not JSON */ }
-  if (!r.ok && r.status !== 409) throw new Error((j && j.error) || `Tracker answered ${r.status}`);
-  return Object.assign({ status: r.status }, j);
+/* A submit button, then a confirmation, in the same tab (submitted.js). */
+async function applicationSent(j, tab, frame) {
+  const note = (kind, title, sub, open) => show(tab.id, { kind, title, sub, open }, frame), b = await base();
+  const what = [j.company, j.role].filter(Boolean).join(' · ');
+  try {
+    const r = await post('/api/clip/submitted', { company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true) });
+    const m = r.match || {}, open = m.id ? await jobUrl(m.id) : r.open || b;
+    if (r.status === 422) { await session.set('prefill', Object.assign({ at: Date.now(), status: 'applied' }, j)); return note('ask', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); }
+    if (r.result === 'ambiguous') { const opts = (m.options || []).map((o) => o.role).slice(0, 3).join(' / '); return note('ask', 'Application sent: which one was it?', `You track more than one similar role at ${j.company || 'this company'}${opts ? ` (${opts})` : ''}. Open the tracker and move the right one to Applied.`, `${b}/#table`); }
+    if (r.result === 'already' || r.status === 409) return note('ok', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);
+    if (r.result === 'marked') return note('ok', 'Recorded as applied', `${m.company || j.company} · ${m.role || j.role} moved to Applied in your tracker.`, open);
+    return note('ok', 'Added as applied', `${what || 'This job'} is now in your tracker as Applied today.`, open);
+  } catch (e) {
+    return isOffline(e) ? note('err', 'Application sent, but the tracker is not running', 'Start it, then add this job with the extension icon.') : note('err', 'Not recorded', e.message);
+  }
 }
 
-/* Opens the extension's own popup under its toolbar icon (no new window). What the job card showed waits in session
-   storage for the popup to pick up. If Chrome refuses (older than 127), a note asks for one click on the icon. */
+/* ---------- right-click ---------- */
+/* Opens the popup under the toolbar icon (no new window). What the job card showed waits in session storage for it. */
 async function openPopup(prefill, tab) {
-  if (prefill) await chrome.storage.session.set({ prefill: Object.assign({ at: Date.now() }, prefill) });
-  try { await chrome.action.openPopup(); return; } catch (_) { /* not allowed here */ }
-  if (tab && tab.id) chrome.scripting.executeScript({ target: { tabId: tab.id }, func: toast, args: ['dup', 'One more click', 'Click the Internship Tracker icon in the toolbar (or press Alt+Shift+J) to finish adding this job.', ''] }).catch(() => {});
+  if (prefill) await session.set('prefill', Object.assign({ at: Date.now() }, prefill));
+  try { await chrome.action.openPopup(); return; } catch (_) { /* not allowed here (Chrome older than 127) */ }
+  if (tab && tab.id) show(tab.id, { kind: 'ask', title: 'One more click', sub: 'Click the Internship Tracker icon in the toolbar, or press Alt+Shift+J.' });
 }
-
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === MENU_PAGE) { await openPopup(null, tab); return; }
   if (info.menuItemId !== MENU_LINK || !info.linkUrl) return;
-  const base = String(await getSync('base', DEF_BASE)).replace(/\/+$/, '');
   let card = { url: info.linkUrl, role: (info.selectionText || '').trim() };
   if (tab && tab.id && /^https?:/.test(tab.url || '')) {
     try {
@@ -41,59 +176,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     } catch (_) { /* page blocked: the form asks */ }
   }
   if (!card.company || !card.role) { await openPopup(Object.assign({}, card, { from: tab && tab.url ? new URL(tab.url).hostname : '' }), tab); return; }
-  const note = (kind, title, sub, open) => tab && tab.id && chrome.scripting.executeScript({ target: { tabId: tab.id }, func: toast, args: [kind, title, sub, open || ''] }).catch(() => {});
+  const note = (c) => tab && tab.id && show(tab.id, c);
   try {
     const analyze = await getSync('analyze', true);
-    const r = await api(base, '/api/clip', { company: card.company, role: card.role, location: card.location || '', url: card.url, posted: card.posted || '', status: 'saved',
+    const r = await post('/api/clip', { company: card.company, role: card.role, location: card.location || '', url: card.url, posted: card.posted || '', status: 'saved',
       source: card.source || '', notes: 'Added from a link with the right-click menu.', description: '', analyze, fetchText: true });
-    if (r.status === 409) { const m = r.match || {}; note('dup', 'Already in your tracker', `${m.company || card.company} · ${m.role || card.role}`, m.id ? `${base}/#job/${encodeURIComponent(m.id)}` : base); return; }
-    note('ok', 'Saved to Internship Tracker', `${card.company} · ${card.role}${analyze ? ' · Claude will read and analyze it' : ''}`, r.open);
-  } catch (e) {
-    note('err', /fetch|network|Failed/i.test(e.message) ? 'The tracker is not running' : 'Not saved', /fetch|network|Failed/i.test(e.message) ? 'Start it, then try again.' : e.message, '');
-  }
-});
-
-/* ---- Record applications when you submit them (off until turned on in the popup) ----
-   The popup asks Chrome for these sites once; submitted.js then runs there and reports a submit-then-confirmation.
-   Turning it off removes the script and gives the sites back. */
-const SUBMIT_SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
-  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
-const SUBMIT_ID = 'iat-submitted';
-async function syncSubmitScript() {
-  const on = await getSync('detectSubmit', false);
-  let granted = false; try { granted = await chrome.permissions.contains({ origins: SUBMIT_SITES }); } catch (_) { /* old Chrome */ }
-  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: [SUBMIT_ID] }).catch(() => [])).length > 0;
-  if (on && granted && !have) await chrome.scripting.registerContentScripts([{ id: SUBMIT_ID, matches: SUBMIT_SITES, js: ['submitted.js'], runAt: 'document_idle', allFrames: true, persistAcrossSessions: true }]).catch(() => {});
-  if (!(on && granted) && have) await chrome.scripting.unregisterContentScripts({ ids: [SUBMIT_ID] }).catch(() => {});
-  return on && granted;
-}
-chrome.runtime.onStartup.addListener(syncSubmitScript);
-chrome.runtime.onInstalled.addListener(syncSubmitScript);
-chrome.permissions.onRemoved.addListener(syncSubmitScript);
-
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg && msg.type === 'iat-sync-submit') { syncSubmitScript().then((v) => reply({ on: v })); return true; }
-  if (!msg || msg.type !== 'iat-submitted' || !sender.tab || !sender.tab.id) return;
-  const tab = sender.tab, frame = sender.frameId || 0;
-  (async () => {
-    const note = (kind, title, sub, open) => chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frame] }, func: toast, args: [kind, title, sub, open || ''] }).catch(() => {});
-    const base = String(await getSync('base', DEF_BASE)).replace(/\/+$/, '');
-    const j = msg.job || {}, what = [j.company, j.role].filter(Boolean).join(' · ');
-    try {
-      const r = await fetch(base + '/api/clip/submitted', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-IAT-Client': 'extension' },
-        body: JSON.stringify({ company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true) }) });
-      const b = await r.json().catch(() => ({}));
-      const m = b.match || {}, open = m.id ? `${base}/#job/${encodeURIComponent(m.id)}` : b.open || base;
-      if (r.status === 422) { await chrome.storage.session.set({ prefill: Object.assign({ at: Date.now(), status: 'applied' }, j) }); note('dup', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); return; }
-      if (!r.ok && r.status !== 409) throw new Error(b.error || `Tracker answered ${r.status}`);
-      if (b.result === 'ambiguous') { const opts = ((m.options) || []).map((o) => o.role).slice(0, 3).join(' / '); note('dup', 'Application sent: which one was it?', `You track more than one similar role at ${j.company || 'this company'}${opts ? ` (${opts})` : ''}. Open the tracker and move the right one to Applied.`, `${base}/#table`); return; }
-      if (b.result === 'already' || r.status === 409) note('dup', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);
-      else if (b.result === 'marked') note('ok', 'Recorded as applied', `${m.company || j.company} · ${m.role || j.role} moved to Applied in your tracker.`, open);
-      else note('ok', 'Added as applied', `${what || 'This job'} is now in your tracker as Applied today.`, open);
-    } catch (e) {
-      note('err', /fetch|network|Failed/i.test(e.message) ? 'Application sent, but the tracker is not running' : 'Not recorded', /fetch|network|Failed/i.test(e.message) ? 'Start it, then add this job with the extension icon.' : e.message, '');
-    }
-  })();
+    if (r.status === 409) { const m = r.match || {}; note({ kind: 'ok', title: 'Already in your tracker', sub: `${m.company || card.company} · ${m.role || card.role}`, open: m.id ? await jobUrl(m.id) : await base() }); return; }
+    note({ kind: 'ok', title: 'Added to your tracker', sub: `${card.company} · ${card.role}`, open: r.open });
+  } catch (e) { note(fail(e, 'Not added')); }
 });
 
 /* Runs in the page. Finds the link you right-clicked and reads the job card around it. Self-contained. */
@@ -136,16 +226,56 @@ function readCard(linkUrl) {
   return out;
 }
 
-/* Runs in the page: a short note in the corner, removed after a few seconds. Self-contained. */
-function toast(kind, title, sub, open) {
-  const id = 'iat-toast'; const old = document.getElementById(id); if (old) old.remove();
-  const box = document.createElement('div'); box.id = id; box.setAttribute('role', 'status');
-  const c = { ok: '#1d7a35', dup: '#0066cc', err: '#b3261e' }[kind] || '#333';
-  box.style.cssText = `position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:340px;padding:12px 14px;border-radius:12px;background:#fff;color:#1d1d1f;box-shadow:0 6px 24px rgba(0,0,0,.18);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;border-left:4px solid ${c}`;
-  const b = document.createElement('b'); b.textContent = title; b.style.cssText = `display:block;color:${c};margin-bottom:2px`;
-  const s = document.createElement('div'); s.textContent = sub;
-  box.append(b, s);
-  if (open) { const l = document.createElement('a'); l.href = open; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Open in tracker →'; l.style.cssText = 'display:inline-block;margin-top:6px;color:#0066cc;text-decoration:none'; box.append(l); }
-  document.documentElement.append(box);
-  setTimeout(() => box.remove(), 5000);
+/* Runs in the page: one small card in the top right corner, in its own shadow root so the page's styles cannot reach
+   it. A note leaves after 7 seconds unless you point at it; a card with a question stays until you answer or close it.
+   Only a real press counts (isTrusted), so a page cannot press Add for you. Self-contained. */
+function drawCard(c) {
+  const id = 'iat-toast', old = document.getElementById(id); if (old) old.remove();
+  const host = document.createElement('div'); host.id = id; host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:72px;right:16px';
+  const root = host.attachShadow({ mode: 'open' }), el = (t, cls, text) => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const dark = c.look === 'dark' || (c.look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const css = new CSSStyleSheet(); css.replaceSync(`
+    :host{--bg:#FFFFFF;--ink:#14283A;--mut:#4C6478;--line:#DCE7F0;--acc:#2B6CA3;--on:#FFFFFF;--soft:#E3EFF9;--softink:#1F5A8C;--good:#17694F;--warn:#8A4B12;--bad:#B3261E}
+    .c.dark{--bg:#2A3C4B;--ink:#F2F8FC;--mut:#B9CCDA;--line:#435A6C;--acc:#A9D6FB;--on:#10202D;--soft:#3A5163;--softink:#E3F2FE;--good:#8CE1C6;--warn:#FFCA8A;--bad:#FF9A92}
+    .c{box-sizing:border-box;width:316px;max-width:calc(100vw - 32px);padding:14px;border-radius:14px;background:var(--bg);color:var(--ink);border:.5px solid var(--line);box-shadow:0 10px 30px rgba(20,40,58,.18);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+    .h{display:grid;grid-template-columns:28px minmax(0,1fr) 24px;gap:10px;align-items:start}
+    .i{display:block;width:28px;height:28px}
+    b{display:block;font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+    .s{display:block;color:var(--mut);overflow-wrap:anywhere}
+    .ok b{color:var(--good)}.err b{color:var(--bad)}
+    .x{all:unset;box-sizing:border-box;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--mut);cursor:pointer}
+    .x:hover{background:var(--soft)}
+    dl{margin:12px 0 0;border-top:.5px solid var(--line)}
+    dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:.5px solid var(--line)}
+    dl div:last-child{border-bottom:0;padding-bottom:0}
+    dt{color:var(--mut)}dd{margin:0;font-weight:500;text-align:right}.yes{color:var(--good)}.warn{color:var(--warn)}.no{color:var(--bad)}
+    q{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:10px 0 0;color:var(--mut);quotes:"“" "”"}
+    .a{display:flex;gap:8px;align-items:center;margin-top:12px}
+    .a button,.a a{all:unset;box-sizing:border-box;cursor:pointer;min-height:30px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:500;background:var(--soft);color:var(--softink)}
+    .a .p{background:var(--acc);color:var(--on);font-weight:600;flex:1}
+    .a [disabled]{opacity:.6;cursor:default}
+    button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+    @media (prefers-reduced-motion:no-preference){.c{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}`); root.adoptedStyleSheets = [css]; // works under any page's content rules
+  const box = el('div', `c ${c.kind || ''}${dark ? ' dark' : ''}`); box.setAttribute('role', c.acts && c.acts.length ? 'region' : 'status'); box.setAttribute('aria-label', 'Internship Tracker');
+  const h = el('div', 'h'), img = el('div', 'i');
+  img.innerHTML = '<svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#8BB7DB"/><path d="M6 9a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H8a2 2 0 01-2-2z" fill="#2F6594"/><path d="M9 8.5h8.5l2 2V17H9z" fill="#F7F9FB"/><path d="M6 13c5 3 11 3 16 0v6a2 2 0 01-2 2H8a2 2 0 01-2-2z" fill="#4E88B8"/></svg>';
+  const tx = el('div'); tx.append(el('b', '', c.title), el('span', 's', c.sub || ''));
+  const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
+  h.append(img, tx, x); box.append(h);
+  const say = (act) => { try { chrome.runtime.sendMessage({ type: 'iat-act', act, kind: c.kind || '' }); } catch (_) { /* extension reloaded */ } };
+  if ((c.facts || []).length) { const dl = el('dl'); for (const [k, tone, v] of c.facts) { const d = el('div'); d.append(el('dt', '', k), el('dd', tone, v)); dl.append(d); } box.append(dl); }
+  if (c.quote) box.append(el('q', '', c.quote));
+  if ((c.acts || []).length || c.open) {
+    const a = el('div', 'a');
+    for (const [act, label, main] of c.acts || []) {
+      const b = el('button', main ? 'p' : '', label); b.type = 'button';
+      b.addEventListener('click', (e) => { if (!e.isTrusted) return; a.querySelectorAll('button').forEach((y) => { y.disabled = true; }); b.textContent = { add: 'Adding…', applied: 'Adding…', undo: 'Undoing…' }[act] || label; say(act); if (act === 'choose') host.remove(); });
+      a.append(b);
+    }
+    if (c.open) { const l = el('a', '', 'Open in tracker'); l.href = c.open; l.target = '_blank'; l.rel = 'noopener'; a.append(l); }
+    box.append(a);
+  }
+  x.addEventListener('click', (e) => { if (e.isTrusted) say('close'); host.remove(); });
+  root.append(box); document.documentElement.append(host);
+  if (!c.stay) { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(() => host.remove(), 7000); }; box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('focusin', () => clearTimeout(t)); box.addEventListener('pointerleave', go); go(); }
 }

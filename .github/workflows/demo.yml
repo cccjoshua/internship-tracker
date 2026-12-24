@@ -1,0 +1,28 @@
+# Publishes the online demo (made-up data, no server) to GitHub Pages.
+# First: Settings > Pages > Source: "GitHub Actions". Then: Actions > demo > Run workflow. It also runs on each release.
+name: demo
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.DEMO == 'on'  # a release publishes it once you set the variable DEMO to on
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npm run build:demo
+      - run: npm run test:demo
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: pages
+        uses: actions/deploy-pages@v4

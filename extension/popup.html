@@ -2,112 +2,115 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Add to Internship Tracker</title>
+<title>Internship Tracker</title>
+<script src="look.js"></script>
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <header class="top">
-  <img src="icons/icon32.png" width="20" height="20" alt="">
-  <h1>Add to Internship Tracker</h1>
-  <span class="conn" id="conn" role="status"><i></i><span>Checking…</span></span>
+  <button class="ib" type="button" id="back" aria-label="Back" title="Back" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+  <img id="logo" src="icons/icon48.png" width="24" height="24" alt="">
+  <h1 id="ttl">Internship Tracker</h1>
+  <span class="conn" id="conn" role="status"><span>Checking…</span></span>
+  <button class="ib" type="button" id="openTracker" aria-label="Open the tracker" title="Open the tracker"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11.5 9.5V12a1 1 0 01-1 1H4a1 1 0 01-1-1V5.500a1 1 0 011-1h2.5"/></svg></button>
+  <button class="ib" type="button" id="toSet" aria-label="Settings" title="Settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h6M12 5h1.500M2.5 11H4M7.5 11h6"/><circle cx="10.2" cy="5" r="1.7"/><circle cx="5.8" cy="11" r="1.7"/></svg></button>
 </header>
 
 <main id="main">
-  <div class="notice" id="dup" hidden></div>
   <div class="notice warn" id="offline" hidden>
     <b>The tracker is not running.</b>
-    <span>It starts when your Mac logs in. Check that <a id="openTracker2" href="#">the tracker</a> opens, then try again.</span>
+    <span>It starts when your Mac logs in. Open <a id="openTracker2" href="#">the tracker</a>, then try again.</span>
   </div>
   <div class="notice warn" id="askOk" hidden>
     <b>Allow this extension once.</b>
-    <span>Open the tracker, check that the ID ends in <b id="extId"></b>, and press Allow. Then press this button again.</span>
-    <button class="btn sm" type="button" id="openTracker3">Open the tracker</button>
+    <span>In the tracker, check that the ID ends in <b id="extId"></b> and press Allow. Then come back here.</span>
+    <button class="btn" type="button" id="openTracker3">Open the tracker</button>
   </div>
-  <p class="hint" id="pageNote" hidden></p>
-  <div class="notice" id="embed" hidden><b>This page embeds a job board.</b><span id="embedTxt"></span><button class="btn sm" type="button" id="readEmbed">Read the embedded posting</button></div>
-  <div class="signals" id="signals" hidden></div>
-  <div class="ai-row"><p class="ai-state" id="aiState" role="status" hidden></p><button class="btn sm ghost" type="button" id="readAi" hidden title="Claude reads this page and fills in what is missing or only guessed (about $0.002)">Read with Claude</button></div>
 
+  <!-- Nothing to add or update here -->
+  <section class="none" id="none" hidden>
+    <h2 id="noneT">Open a job posting or an email</h2>
+    <p id="pageNote"></p>
+    <button class="btn" type="button" id="byHand">Add a job by hand</button>
+  </section>
+
+  <!-- An open email -->
   <form id="mail" novalidate hidden>
-    <div class="m-head"><b id="mSubj"></b><span class="hint" id="mFrom"></span></div>
-    <fieldset class="picks"><legend>What it says</legend>
-      <div class="stages" id="mStage"></div>
-      <p class="hint" id="mBecause"></p>
-    </fieldset>
-    <fieldset class="picks"><legend>Which application</legend>
-      <p class="notice warn" id="mWhy" hidden></p>
-      <div id="mApps"></div>
-      <label class="field" id="mOtherF" hidden><span>Another application</span><select id="mOther"><option value="">Choose…</option></select></label>
-    </fieldset>
-    <div class="row2">
-      <label class="field"><span>Date of the email</span><input id="mDate" type="date"></label>
-      <label class="field" id="mDueF" hidden><span>Assessment due</span><input id="mDue" type="date"></label>
+    <div class="sum"><h2 id="mT"></h2><p class="meta" id="mFrom"></p></div>
+    <blockquote id="mBecause"></blockquote>
+    <p class="notice warn" id="mWhy" hidden></p>
+    <div class="group">
+      <label class="row"><span>It says</span><select id="mStage"></select></label>
+      <label class="row"><span>Application</span><select id="mApp"></select></label>
+      <label class="row"><span>Date</span><input id="mDate" type="date"></label>
+      <label class="row" id="mDueF" hidden><span>Due</span><input id="mDue" type="date"></label>
     </div>
     <p class="err" id="mErr" role="alert" hidden></p>
-    <div class="acts">
-      <button type="submit" class="btn primary" id="mSave" disabled>Update tracker</button>
-      <button type="button" class="btn ghost" id="mNew">Add as a new job</button>
-    </div>
-    <p class="hint">Read on your Mac by fixed rules. The email is not stored and not sent to Claude.</p>
+    <button type="submit" class="btn primary" id="mSave" disabled>Update</button>
+    <button type="button" class="btn quiet" id="mNew">This is a job I don’t track yet</button>
   </form>
 
-  <form id="f" novalidate>
-    <div class="row2">
-      <label class="field"><span>Company <i class="from" data-from="company"></i></span><input id="company" required autocomplete="off"></label>
-      <label class="field"><span>Track</span>
-        <select id="track"><option value="">Auto</option><option value="SWE">SWE · Software</option><option value="DE">DE · Data Eng.</option><option value="DA">DA · Data Analyst</option><option value="DS">DS · Data Science</option><option value="BIE">BIE · BI Eng.</option></select></label>
-    </div>
-    <label class="field"><span>Role <i class="from" data-from="role"></i></span><input id="role" required autocomplete="off"></label>
-    <div class="row2">
-      <label class="field"><span>Location <i class="from" data-from="location"></i></span><input id="location" autocomplete="off"></label>
-      <label class="field"><span>Work mode</span><select id="workMode"><option value="">Not stated</option><option>Remote</option><option>Hybrid</option><option>On-site</option></select></label>
-    </div>
-    <div class="row2">
-      <label class="field"><span>Posted <i class="from" data-from="posted"></i></span><input id="posted" type="date"></label>
-      <label class="field"><span>Deadline <i class="from" data-from="deadline"></i></span><input id="deadline" type="date"></label>
-    </div>
-    <div class="row2">
-      <label class="field"><span>Pay <i class="from" data-from="pay"></i></span><input id="pay" autocomplete="off" placeholder="optional"></label>
-      <label class="field"><span>Job ID <i class="from" data-from="jobId"></i></span><input id="jobId" autocomplete="off" placeholder="optional"></label>
-    </div>
-    <label class="field"><span>Link <i class="from" data-from="url"></i></span><input id="url" type="url" autocomplete="off" placeholder="https://… the posting’s address"></label>
-
-    <fieldset class="seg" aria-label="Status">
-      <label><input type="radio" name="status" value="saved" checked><span>Save for later</span></label>
-      <label><input type="radio" name="status" value="applied"><span>I applied today</span></label>
-    </fieldset>
-
-    <details class="desc" id="descBox">
-      <summary><span id="descSum">Job description</span></summary>
-      <textarea id="description" rows="7" aria-label="Job description"></textarea>
-      <p class="hint">Tip: select the description on the page before opening this, if it was not found.</p>
-    </details>
-    <label class="check"><input type="checkbox" id="analyze"> <span>Analyze with Claude after saving <span class="hint" id="anHint">(≈ $0.001)</span></span></label>
-    <label class="field"><span>Notes</span><textarea id="notes" rows="2" placeholder="optional, e.g. referral from…"></textarea></label>
+  <!-- A job -->
+  <form id="f" novalidate hidden>
+    <div class="sum" id="sum"><h2 id="sRole"></h2><p class="meta" id="sMeta"></p></div>
+    <p class="notice" id="dup" hidden></p>
+    <div class="notice" id="embed" hidden><b>The posting is in a frame.</b><span id="embedTxt"></span><button class="btn" type="button" id="readEmbed">Read it</button></div>
+    <dl class="group facts" id="facts"></dl>
+    <div class="ai" id="aiRow" hidden><span id="aiState" role="status">Some details are guesses.</span><button class="btn" type="button" id="readAi" title="Claude reads this page and fills in what is missing (about $0.002)">Read with Claude</button></div>
 
     <p class="err" id="err" role="alert" hidden></p>
-    <div class="acts">
-      <button type="submit" class="btn primary" id="save">Save to tracker</button>
-      <button type="button" class="btn ghost" id="openTracker">Open tracker</button>
+    <div class="acts" id="acts">
+      <button type="submit" class="btn primary" id="save">Add to tracker</button>
+      <button type="button" class="btn" id="applied">Already applied</button>
     </div>
+
+    <details id="edit">
+      <summary>Edit details</summary>
+      <div class="group">
+        <label class="row"><span>Company</span><input id="company" required autocomplete="off"></label>
+        <label class="row"><span>Role</span><input id="role" required autocomplete="off"></label>
+        <label class="row"><span>Location</span><input id="location" autocomplete="off"></label>
+        <label class="row"><span>Work mode</span><select id="workMode"><option value="">Not stated</option><option>Remote</option><option>Hybrid</option><option>On-site</option></select></label>
+        <label class="row"><span>Field</span><select id="track"><option value="">Automatic</option><option value="SWE">Software Engineer</option><option value="DE">Data Engineer</option><option value="DA">Data Analyst</option><option value="DS">Data Scientist</option><option value="BIE">BI Engineer</option></select></label>
+        <label class="row"><span>Posted</span><input id="posted" type="date"></label>
+        <label class="row"><span>Deadline</span><input id="deadline" type="date"></label>
+        <label class="row"><span>Pay</span><input id="pay" autocomplete="off"></label>
+        <label class="row"><span>Job ID</span><input id="jobId" autocomplete="off"></label>
+        <label class="row"><span>Link</span><input id="url" type="url" autocomplete="off" placeholder="https://"></label>
+      </div>
+      <label class="stack"><span id="descSum">Job description</span><textarea id="description" rows="5"></textarea></label>
+      <label class="stack"><span>Notes</span><textarea id="notes" rows="2" placeholder="For example, who referred you"></textarea></label>
+    </details>
   </form>
+
+  <div class="tip" id="tip" hidden><span id="tipT"></span><button class="btn" type="button" id="tipOn">Turn on</button></div>
 </main>
 
-<section class="done" id="done" hidden>
-  <div class="ok" aria-hidden="true"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></div>
-  <h2 id="doneTitle">Saved</h2>
+<section class="done" id="done" role="status" hidden>
+  <svg class="ok" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20"/><path d="M12.5 20.500l5 5 10-11"/></svg>
+  <h2 id="doneTitle"></h2>
   <p id="doneSub"></p>
-  <div class="acts"><a class="btn primary" id="openJob" href="#" target="_blank">Open in tracker</a><button class="btn ghost" type="button" id="close">Done</button></div>
+  <div class="acts"><a class="btn primary" id="openJob" href="#" target="_blank" rel="noopener">Open in tracker</a><button class="btn" type="button" id="undo" hidden>Undo</button><button class="btn" type="button" id="close">Done</button></div>
 </section>
 
-<footer class="foot">
-  <details><summary>Tracker address</summary>
-    <div class="addr"><input id="base" aria-label="Tracker address"><button class="btn sm" type="button" id="saveBase">Save</button></div>
-    <p class="hint">Default http://127.0.0.1:8765. Shortcut: <kbd id="kbd">Alt+Shift+J</kbd></p>
-    <label class="check"><input type="checkbox" id="detectSubmit"> <span>Record applications when I submit them <span class="hint">(Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Handshake, LinkedIn. Chrome asks once to allow these sites. A saved job moves to Applied after you press Submit and the confirmation appears.)</span></span></label>
-    <label class="check"><input type="checkbox" id="autoRead"> <span>Send the page text to Claude automatically when the details are unclear <span class="hint">(≈ $0.002 a page; pages with structured job data are read for free)</span></span></label>
-  </details>
-</footer>
+<section class="set" id="set" hidden>
+  <h2>Automatic</h2>
+  <div class="group">
+    <label class="row sw"><span>Job postings<small>On job sites, shows a card for each internship and records an application when you submit it.</small></span><input type="checkbox" role="switch" id="jobs"></label>
+    <label class="row sw"><span>Email<small>When you open an email in Gmail or Outlook, updates its application, with Undo. Asks when unsure.</small></span><input type="checkbox" role="switch" id="mailOn"></label>
+  </div>
+  <p class="foot">Chrome asks you once which sites to allow. Pages and emails go to the tracker on this computer only. <a href="https://github.com/cccjoshua/internship-tracker/blob/main/extension/README.md#sites" target="_blank" rel="noopener">See the sites ↗</a></p>
+  <h2>Claude</h2>
+  <div class="group">
+    <label class="row sw"><span>Analyze jobs I add<small id="anHint">About $0.001 each</small></span><input type="checkbox" role="switch" id="analyze"></label>
+    <label class="row sw"><span>Read unclear pages<small>Sends the page text to Claude without asking. About $0.002 each</small></span><input type="checkbox" role="switch" id="autoRead"></label>
+  </div>
+  <h2>Tracker</h2>
+  <div class="group">
+    <div class="row"><label for="base">Address</label><input id="base"><button class="btn" type="button" id="saveBase">Save</button></div>
+    <div class="row"><span>Shortcut</span><kbd id="kbd">Alt+Shift+J</kbd></div>
+  </div>
+</section>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

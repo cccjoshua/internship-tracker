@@ -1,10 +1,10 @@
 /* First run on an empty data folder: setup asks what the eligibility checks need, saves it to the Profile, finds skills in
    pasted text, and hands over to a checklist that ticks itself. */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const assert = require('node:assert/strict');
 const base = process.argv[2];
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errs = [];
+  const b = await engine.launch(), p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + '/', { waitUntil: 'networkidle' });
   await p.fill('#ob-places', 'TX, Remote'); await p.click('[data-ob=next]');

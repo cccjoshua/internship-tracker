@@ -786,7 +786,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _clip(self, method, path):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
-               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/hello")}
+               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
@@ -802,8 +802,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(200, {"allowed": clips.allowed()}) or True
             if path == "/api/clip/ping":
                 st = ai.status()
-                return self._json(200, {"ok": True, "app": "Internship Tracker", "claude": bool(st.get("configured")), "tracks": ["SWE", "DE", "DA", "DS", "BIE"]}) or True
+                return self._json(200, {"ok": True, "app": "Internship Tracker", "claude": bool(st.get("configured")), "look": clips.LOOK["v"], "tracks": ["SWE", "DE", "DA", "DS", "BIE"]}) or True
             if path == "/api/clips":
+                look = re.search(r"[?&]look=(light|dark|system)\b", self.path)
+                if look:
+                    clips.LOOK["v"] = look[1]
                 return self._json(200, {"pending": clips.pending(), "asking": clips.asking()}) or True
             b = self._body(200 * 1024)
             if path == "/api/clip/hello":
@@ -833,7 +836,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clip/check":
                 url = clips.canonical_url(b.get("url") or "")
                 tr = fetcher.infer_track(str(b.get("role") or ""))
-                return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url,
+                h1b, lca = clips.employer_counts(str(b.get("company") or "")[:120])
+                return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url, "h1b": h1b, "lca": lca,
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
             if path == "/api/clip/email":
                 # The email you have open, read by rules on this computer. Not stored, never sent to Claude.
@@ -845,6 +849,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._json(400, {"error": str(e)}) or True
                 host = self.headers.get("Host") or "127.0.0.1:8765"
                 return self._json(200, {"ok": True, "clip": c, "open": f"http://{host}/#job/{c['appId']}"}) or True
+            if path == "/api/clip/unstage":
+                try:
+                    return self._json(200, dict({"ok": True}, **clips.unstage(b, state))) or True
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)}) or True
             if path == "/api/clip/submitted":
                 # The extension saw an application go out (a submit button, then a confirmation page). A saved job
                 # becomes Applied today; a job not in the tracker is added as Applied and its posting read in the background.
@@ -1005,8 +1014,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ai.AIError("Expected a JSON object.")
         for names, kind, word in BODY_TYPES:
             for k in names:
-                if data.get(k) is not None and not isinstance(data[k], kind):
-                    raise ai.AIError(f"“{k}” must be {word}.")
+                if k == "notes" and self._path().startswith("/api/clip"):
+                    want, say = str, "text"  # a clip's notes are your words; elsewhere "notes" is Claude's report on a draft
+                else:
+                    want, say = kind, word
+                if data.get(k) is not None and not isinstance(data[k], want):
+                    raise ai.AIError(f"“{k}” must be {say}.")
         return data
 
     def _studio(self, method, path):

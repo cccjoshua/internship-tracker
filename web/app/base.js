@@ -459,10 +459,10 @@ async function ingestClips() {
   if (Store.mode !== 'file' || clipping || !S) return;
   clipping = true;
   try {
-    const r = await fetch('api/clips', { cache: 'no-store' }); if (!r.ok) return;
+    const r = await fetch('api/clips?look=' + (document.documentElement.getAttribute('data-theme') || 'system'), { cache: 'no-store' }); if (!r.ok) return;
     const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
     if (!list.length) return;
-    const added = [], skipped = [], marked = [], mailed = new Set();
+    const added = [], skipped = [], marked = [], mailed = new Map(), undone = new Set();
     for (const c of list) {
       /* "You submitted this one": the extension saw a submit button, then a confirmation page. A saved application
          becomes Applied on that day (with the usual history entry, so ⌘Z undoes it); anything further along is left alone. */
@@ -471,14 +471,25 @@ async function ingestClips() {
         if (a && a.status === 'saved') { if (!added.length && !marked.length) checkpoint(); setStatus(a, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); a.submitSeen = c.at || ''; marked.push(a); }
         skipped.push(c.id); continue;
       }
-      /* A stage you confirmed from an email in the popup. */
+      /* Undo pressed on the extension's note: take that step back, only while it is still the latest one. */
+      if (c.kind === 'unstage') {
+        const a = S.apps.find((x) => x.id === c.appId), last = a && a.history[a.history.length - 1];
+        if (a && a.history.length > 1 && a.status === c.stage && last.s === c.stage && last.d === c.date) {
+          if (!added.length && !marked.length) checkpoint();
+          a.history.pop(); a.status = a.history[a.history.length - 1].s;
+          if (c.stage === 'oa' && a.nextText === 'Complete the assessment') { a.nextText = ''; a.nextDate = ''; }
+          syncApplied(a); marked.push(a); undone.add(a.id);
+        }
+        skipped.push(c.id); continue;
+      }
+      /* A stage from an email: one you confirmed in the popup, or a clear one applied when you opened it. */
       if (c.kind === 'stage') {
         const a = S.apps.find((x) => x.id === c.appId);
         if (a && a.status !== c.stage) {
           if (!added.length && !marked.length) checkpoint();
           setStatus(a, c.stage, c.date || iso(TODAY)); a.snoozeUntil = '';
           if (c.stage === 'oa') { a.nextText = 'Complete the assessment'; a.nextDate = c.due || ''; }
-          mailed.add(a.id); marked.push(a);
+          mailed.set(a.id, c.auto ? 'from the email you opened' : 'from the email you confirmed'); marked.push(a);
         }
         skipped.push(c.id); continue;
       }
@@ -496,7 +507,7 @@ async function ingestClips() {
     if (added.length || marked.length) {
       UI.scoredRev++; save(); render();
       const all = added.length + marked.length;
-      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? (mailed.has(marked[0].id) ? `${marked[0].company}: ${(STAGES.find(([k]) => k === marked[0].status) || ['', ''])[1]} · from the email you confirmed` : `${marked[0].company} moved to Applied · you submitted it in Chrome`) : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
+      toast(all > 1 ? `${all} applications updated from Chrome` : marked.length ? (undone.has(marked[0].id) ? `${marked[0].company}: back to ${(STAGES.find(([k]) => k === marked[0].status) || ['', ''])[1]}` : mailed.has(marked[0].id) ? `${marked[0].company}: ${(STAGES.find(([k]) => k === marked[0].status) || ['', ''])[1]} · ${mailed.get(marked[0].id)}` : `${marked[0].company} moved to Applied · you submitted it in Chrome`) : `${added[0].company} added from Chrome · ${added[0].status === 'applied' ? 'Applied' : 'Saved'}`, true);
       await Store.settled();
     }
     /* The server removes an added clip from its queue only after tracker.json contains it, so a failed save never loses it. */

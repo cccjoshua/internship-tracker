@@ -1,7 +1,8 @@
 """One email, read by rules: what it says about an application, and which application it is about.
 
-The Chrome extension sends the message you have open when you press its button. Nothing here is stored, sent to Claude
-or decided alone: the answer is a suggestion with the sentence it came from, and you confirm it in the popup.
+The Chrome extension sends the message you have open. Nothing here is stored or sent to Claude. The answer is a
+suggestion with the sentence it came from. "sure" is set only when the employer itself wrote, exactly one application
+fits, and the stage moves that application on; with "Update from email" on, the extension then applies it, with Undo.
 """
 import datetime as dt
 import re
@@ -95,6 +96,15 @@ def _company_in(company, hay, sender):
     return len(k) >= 5 and k in re.sub(r"[^a-z0-9]", "", sender.lower())
 
 
+FREEMAIL = re.compile(r"@(?:gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|aol|proton(?:mail)?|qq|163)\.|@[\w.-]*\.edu\b", re.I)
+
+
+def _wrote(a, body):
+    """The employer sent this: its name is in the sender's name or address, and the address is not a personal one."""
+    addr = str(body.get("from") or "")
+    return "@" in addr and not FREEMAIL.search(addr) and _company_in(a.get("company"), _words(body.get("fromName")), f"{body.get('fromName') or ''} {addr}")
+
+
 def _ids(s):
     return set(re.findall(r"\d{5,}", s or ""))
 
@@ -157,6 +167,10 @@ def read(state, body, today=None):
     else:
         why = "not-tracked"
     shown = {a.get("id") for a in rows}
+    chosen = next((a for a in rows if a.get("id") == pick), None)
+    row = chosen and _row(chosen, stage)
+    # An email older than the application itself is about an earlier one.
+    sure = bool(row and stage and row["change"] and _wrote(chosen, body) and sent >= (row["applied"] or "0"))
     rest = [_row(a, stage) for a in apps if a.get("status") in OPEN and a.get("id") not in shown]
     return {"stage": stage, "because": because, "role": role, "date": sent, "due": due_date(text, dt.date.fromisoformat(sent)) if stage == "oa" else "",
-            "pick": pick, "why": why, "options": [_row(a, stage) for a in rows], "others": sorted(rest, key=lambda r: (r["company"] or "").lower())}
+            "pick": pick, "sure": sure, "why": why, "options": [_row(a, stage) for a in rows], "others": sorted(rest, key=lambda r: (r["company"] or "").lower())}

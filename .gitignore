@@ -29,3 +29,6 @@ test-results/
 .github/skills/
 docs/reference/
 _to_delete/
+
+# The online demo, built by npm run build:demo
+_site/

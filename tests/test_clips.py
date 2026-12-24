@@ -46,6 +46,48 @@ class ClipTest(unittest.TestCase):
                               ("/api/ai/key", {"key": {"a": 1}}, None), ("/api/resume/fit", {"resume": "x"}, None), ("/api/job/text", {"key": "k", "text": 5}, None)):
             self.assertEqual(self.j("POST", path, body, h or {"Origin": self.base})[0], 400, path)
 
+    def test_a_clip_may_carry_notes(self):
+        # Clipper 1.8 was refused on every save because "notes" was checked as an object everywhere.
+        code, r, _ = self.j("POST", "/api/clip", {"company": "Umbra", "role": "Data Science Intern", "url": "https://jobs.example.com/umbra/1", "notes": "Term: Summer 2027"}, EXT)
+        self.assertEqual(code, 200, r)
+        self.assertEqual(clips.pending()[-1]["notes"], "Term: Summer 2027")
+        self.assertEqual(self.j("POST", "/api/clip", {"company": "Umbra", "role": "Other Intern", "notes": {"a": 1}}, EXT)[0], 400)
+
+    def test_an_email_is_sure_only_when_the_employer_wrote_about_the_one_role_that_fits(self):
+        import mailread
+        import datetime as dt
+        st = {"apps": [{"id": "a", "company": "Globex", "role": "Data Analyst Intern", "status": "applied", "history": [{"s": "applied", "d": "2026-12-01"}]},
+                       {"id": "b", "company": "Initech", "role": "Software Engineer Intern", "status": "interview", "history": []}]}
+        text = "Thank you for applying for the Data Analyst Intern position at Globex. Unfortunately, we have decided to move forward with other candidates."
+        sure = lambda **k: mailread.read(st, dict({"subject": "Your application", "text": text, "fromName": "Globex Careers", "from": "jobs@globex.com", "date": "2026-12-10"}, **k), dt.date(2026, 12, 23))["sure"]
+        self.assertTrue(sure())
+        self.assertTrue(sure(**{"from": "no-reply@us.greenhouse-mail.io"}), "a recruiting system writing in the employer's name")
+        self.assertFalse(sure(**{"from": "friend@gmail.com"}), "a personal address")
+        self.assertFalse(sure(**{"from": "cc1@rice.edu"}), "your own school address")
+        self.assertFalse(sure(fromName="Career News", **{"from": "news@jobletter.com"}), "a newsletter that names the employer")
+        self.assertFalse(sure(date="2026-11-01"), "older than the application")
+        self.assertFalse(sure(text="Thank you for applying for the Hardware Research Intern position at Globex. Unfortunately, we will not be moving forward."), "another role")
+        self.assertFalse(sure(text="Thank you for applying for the Data Analyst Intern position at Globex."), "no change")
+
+    def test_undo_drops_a_waiting_change_or_asks_the_page_to_take_it_back(self):
+        st = {"apps": [{"id": "a", "company": "Globex", "role": "Data Analyst Intern", "status": "applied"}]}
+        clips._write({"pending": []})
+        c = clips.stage({"appId": "a", "stage": "rejected", "date": "2026-12-10", "auto": True}, st)
+        self.assertTrue(c["auto"])
+        clips.unstage({"id": c["id"], "appId": "a", "stage": "rejected", "date": "2026-12-10"}, st)
+        self.assertEqual(clips.pending(), [])
+        clips.unstage({"id": c["id"], "appId": "a", "stage": "rejected", "date": "2026-12-10"}, st)
+        self.assertEqual([(x["kind"], x["stage"], x["date"]) for x in clips.pending()], [("unstage", "rejected", "2026-12-10")])
+        with self.assertRaises(ValueError):
+            clips.unstage({"id": "x", "appId": "gone", "stage": "rejected"}, st)
+
+    def test_the_extension_learns_the_appearance_and_the_visa_history(self):
+        self.j("GET", "/api/clips?look=light", headers={"Origin": self.base})
+        self.assertEqual(self.j("GET", "/api/clip/ping", headers=EXT)[1]["look"], "light")
+        self.j("GET", "/api/clips?look=<script>", headers={"Origin": self.base})
+        self.assertEqual(self.j("GET", "/api/clip/ping", headers=EXT)[1]["look"], "light", "anything else is ignored")
+        self.assertIn("h1b", self.j("POST", "/api/clip/check", {"company": "Globex", "role": "x"}, EXT)[1])
+
     def j(self, method, path, body=None, headers=None):
         data = json.dumps(body).encode() if body is not None else None
         r = urllib.request.Request(self.base + path, data=data, method=method, headers={"Content-Type": "application/json", **(headers or {})})

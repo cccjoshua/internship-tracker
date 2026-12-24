@@ -2,7 +2,23 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
-## 1.6 · Four questions, and checks that hold up (Dec 23, 2026)
+## 1.6 · Four questions, and checks that hold up (Dec 25, 2026)
+
+**The Chrome extension, redesigned (2.0). Reload it after the update.**
+- Fix: since Dec 24 every *Save to tracker* from the extension was refused ("notes must be an object"). A type check meant for another endpoint caught it. A test now saves a job the way the extension does.
+- The popup shows the job, the facts that decide, and one button. The 12-field form is under *Edit details*. It is brighter, and follows the tracker's light or dark setting.
+- *Job postings* switch: on 17 job sites the icon says whether you track the posting, and an internship gets a card with *Add to tracker*. A list of openings gets nothing.
+- *Email* switch: a clear email updates its application when you open it, with Undo; an unclear one asks. The employer must have written it, and exactly one application must fit.
+- *Undo* also works after the tracker took the change.
+
+**Simpler pages, and the last audit.**
+- *Form answers* are three short lists (Visa, Experience, About you); pressing an answer copies it.
+- The resume editor opens with its sections closed: select a line on the page, or *Open all*. Page format is one line.
+- *Documents* opens on what needs you. It counted rejected and withdrawn jobs (13 instead of 1 in my data). Each cell is two lines, and a role shows eight jobs before *Show more*.
+- Insights: *Rejected* and *No reply* were hard to tell apart; both now meet 3:1 on the panel and against each other. The selected part of a segmented control was darker than its track in dark mode.
+- Text stuck out or was cut at 320 px, and long names were cut at any width. The audit now runs at six widths, on real data too.
+- New checks: links and console errors, the online demo, and WebKit, the engine of Safari.
+- An online demo with made-up data can be built with `npm run build:demo`.
 
 **The four questions.** A job page now answers, in this order: Right degree? Right year? Can I work it? Could I stay? A posting that says nothing about sponsorship used to read "Not required"; it reads "Not stated".
 

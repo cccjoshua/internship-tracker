@@ -271,10 +271,11 @@ function setPane(k) {
   const left = $('.rs-left'); if (left && left.getBoundingClientRect().top < 0) left.scrollIntoView({ block: 'start' });
 }
 document.addEventListener('keydown', (e) => {
-  const t = e.target.closest && e.target.closest('.rs-tabs [data-rspane]'); if (!t || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-  const all = $$('.rs-tabs [data-rspane]').filter((b) => b.offsetParent !== null), i = all.indexOf(t);
+  const t = e.target.closest && e.target.closest('.rs-tabs [data-rspane],.ans-t [data-anstab]'); if (!t || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const all = $$(t.dataset.anstab ? '.ans-t [data-anstab]' : '.rs-tabs [data-rspane]').filter((b) => b.offsetParent !== null), i = all.indexOf(t);
   const n = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
-  e.preventDefault(); all[n].focus(); setPane(all[n].dataset.rspane);
+  e.preventDefault(); if (t.dataset.anstab) { all[n].click(); return; }
+  all[n].focus(); setPane(all[n].dataset.rspane);
 });
 /* Editor ↔ page: focusing a bullet marks its lines on the page and brings them into view. */
 document.addEventListener('focusin', (e) => {

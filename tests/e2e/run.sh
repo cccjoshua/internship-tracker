@@ -20,4 +20,4 @@ if [ -z "${SUBMIT_ONLY:-}" ]; then
   for _ in $(seq 50); do curl -sf "http://127.0.0.1:$((PORT + 1))/" >/dev/null && break; sleep 0.1; done
   node tests/e2e/setup.e2e.js "http://127.0.0.1:$((PORT + 1))"
 fi
-node tests/e2e/submit.e2e.js "http://127.0.0.1:$PORT"
+[ -n "${SKIP_EXTENSION:-}" ] || node tests/e2e/submit.e2e.js "http://127.0.0.1:$PORT"  # Chrome only

@@ -17,7 +17,7 @@ function attentionItems() {
   }
   const ssd = +S.settings.savedStaleDays || 7;
   for (const a of savedApps()) {
-    if (snoozed(a)) continue; const d = savedDays(a);
+    if (snoozed(a) || siteDown(a)) continue; /* nothing to decide while its site is down */ const d = savedDays(a);
     if (d >= ssd && !items.some((i) => i.a === a)) items.push({ a, kind: 'Saved', n: 0.6, text: `Saved ${d} days ago, not applied yet`, saved: true });
   }
   for (const p of S.people || []) { const n = p.followUp ? daysFrom(p.followUp) : null; if (n !== null && n <= 3) items.push({ p, a: null, kind: 'Contact', n, text: `Follow up with ${p.name || 'your contact'}${p.title ? ' (' + p.title + ')' : ''}` }); }

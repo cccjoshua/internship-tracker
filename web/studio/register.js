@@ -55,7 +55,7 @@ I.HOOKS.jobNav = () => { const J = resolveJob(curId()); return J && J.app ? 'app
 I.HOOKS.afterRender.push(() => {
   /* Stub mode (IAT_AI_STUB=1, for tests and the demo) must never be mistaken for real Claude output. */
   const on = !!(AI.status && AI.status.stub); let b = document.getElementById('stubBanner');
-  if (on && !b) { b = document.createElement('div'); b.id = 'stubBanner'; b.className = 'stub-banner'; b.setAttribute('role', 'status'); b.textContent = 'Demo mode: Claude replies are local stubs, no API cost.'; document.body.prepend(b); }
+  if (on && !b) { b = document.createElement('div'); b.id = 'stubBanner'; b.className = 'stub-banner'; b.setAttribute('role', 'status'); b.textContent = window.IAT_DEMO || 'Demo mode: Claude replies are local stubs, no API cost.'; document.body.prepend(b); }
   if (!on && b) b.remove();
 });
 I.HOOKS.afterRender.push((v) => {
