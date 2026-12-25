@@ -12,4 +12,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: npm ci && npx playwright install --with-deps webkit
-      - run: D=$(mktemp -d) && python3 scripts/make_demo_data.py $D/data && (IAT_AI_STUB=1 python3 server.py --data $D/data --no-fetch --no-browser --port 8767 & sleep 3; NODE_PATH=node_modules node tmp-debug/w.js)
+      - run: BROWSER=webkit SKIP_EXTENSION=1 tests/e2e/run.sh
