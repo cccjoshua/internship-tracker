@@ -26,6 +26,15 @@ const check = () => {
     const range = document.createRange(); range.selectNodeContents(e); const t = range.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (t.right > b.right + 1 || t.left < b.left - 1) say('sticks out', e);
   }
+  /* small print and small targets: 12 px text at least; controls 28 px high with a pointer, 44 px to touch on a phone */
+  const phone = innerWidth <= 760;
+  for (const e of root.querySelectorAll('*')) {
+    if (!e.getClientRects().length || !top && e.closest('dialog') || e.closest('.sr,.vh,.skip,.rs-paper,.paper,svg,.lbl-s,.stub-banner')) continue;
+    if ([...e.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) && ((f) => f > 0 && f < 11.9)(parseFloat(getComputedStyle(e).fontSize))) say(`text ${getComputedStyle(e).fontSize}`, e);
+    if (!e.matches('.btn,.dlpair button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])')) continue;
+    const h = e.getBoundingClientRect().height, a = getComputedStyle(e, '::after'), hit = a.content !== 'none' && a.position === 'absolute' ? Math.max(h, parseFloat(a.height) || 0) : h;
+    if (h > 1 && hit < (phone ? 43.5 : 23.5)) say(`${Math.round(hit)} px high`, e);
+  }
   /* a button lying on top of a text */
   const btns = [...root.querySelectorAll('.btn,.an-run')].filter((b) => b.getClientRects().length && (top || !b.closest('dialog,.toast,.selbar,.peek,header.top,.rail')) && !(() => { for (let x = b; x && x !== root; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') return true; })() && getComputedStyle(b).opacity > .1).map((b) => [b, b.getBoundingClientRect()]);
   for (const e of root.querySelectorAll('h2,h3,b,p,small,.cnt,.hint,.sub,.lrole,.co')) {
@@ -45,12 +54,17 @@ const check = () => {
   const browser = await engine.launch(); const bad = new Map(); let n = 0;
   const run = async (page, where) => { n++; for (const x of await page.evaluate(check)) { const k = `${where.replace(/ @\d+/, '')}  ${x}`; bad.set(k, [...(bad.get(k) || []), where.match(/@(\d+)/)[1]]); } };
   for (const w of WIDTHS) {
-    const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width: w, height: 1000 }, ...(w === 1100 && !process.env.BROWSER ? { hasTouch: true, isMobile: true } : {}) }) /* 1100: a tablet, so touch sizes on a wide screen are covered too */;
     await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'body{letter-spacing:.02em!important}'; document.head.appendChild(s); })); // as a wider font would be
     for (const v of VIEWS) {
       await page.goto(`${BASE}/#${v}`); await page.waitForTimeout(350);
       await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; })); await page.waitForTimeout(80);
       await run(page, `${v} @${w}`);
+      if (w === 390 || w === 1100) { // the middle of every button really is that button: nothing beside it reaches over it
+        const under = await page.evaluate(() => { document.querySelectorAll('.exl[open]').forEach((d) => { d.open = false; }); const o = []; for (const e of document.querySelectorAll('#view .btn,#view .dlpair button')) { if (e.disabled || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (t && r.width > 2 && !e.contains(t) && !t.contains(e) && !t.closest('header.top,.nav,.toast')) o.push(`${(e.innerText.trim() || e.getAttribute('aria-label') || '').slice(0, 24)} under ${t.className && t.className.baseVal === undefined ? t.className : t.tagName}`); } scrollTo(0, 0); return [...new Set(o)].slice(0, 5); });
+        for (const x of under) bad.set(`${v}  cannot be pressed: ${x}`, [w]);
+      }
+      await page.evaluate(() => document.querySelectorAll('.exl[open]').forEach((d) => { d.open = false; })); // a popover, not part of the page: it would lie over the menus below
       /* one of each kind of menu */
       const kinds = await page.evaluate(() => { const seen = new Set(), L = []; document.querySelectorAll('#view [aria-haspopup="menu"],#view [data-action="view-menu"]').forEach((b, i) => { const k = b.dataset.fu || b.dataset.action || (b.dataset.rowmenu || '')[0] + (b.closest('.lsec,.tsec,.col') ? [...document.querySelectorAll('.lsec,.tsec,.col')].indexOf(b.closest('.lsec,.tsec,.col')) : ''); if (b.getClientRects().length && !seen.has(k)) { seen.add(k); b.dataset.ov = i; L.push([i, k]); } }); return L; });
       for (const [i, k] of kinds) { const b = page.locator(`[data-ov="${i}"]`); if (!await b.count()) continue; await b.click(); await page.waitForTimeout(140); if (await page.locator('#menu[open]').count()) { await run(page, `${v} menu ${k} @${w}`); await page.keyboard.press('Escape'); } await page.waitForTimeout(60); }

@@ -3,7 +3,7 @@
 'use strict';
 const I = window.IAT;
 
-const money = (c) => c === null || c === undefined ? '—' : c < 0.01 ? '$' + c.toFixed(4) : '$' + c.toFixed(2);
+const money = (c) => c === null || c === undefined ? '—' : c > 0 && c < 0.01 ? '$' + c.toFixed(3) : '$' + c.toFixed(2);
 const sid = () => Math.random().toString(36).slice(2, 8);
 const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -37,14 +37,14 @@ const ccOK = () => { const c = AI.status && AI.status.claudeCode; return !!(c &&
 /* Can this task run? Claude Pro needs Claude Code signed in (or the API as fallback); the API needs a key. */
 const ready = (task) => !!(AI.status && AI.status.stub) || (prov(task) === 'pro' ? (ccOK() || (AI.status.config.fallback && aiReady())) : aiReady());
 const usesPro = (task) => prov(task) === 'pro' && ccOK();
-function costLabel(task, e) { return usesPro(task) ? `${esc(modelName(task))} · Claude Pro · no API cost` : `${esc(modelName(task))} · ≈ ${money(e)}`; }
+function costLabel(task, e) { return usesPro(task) ? `${esc(modelName(task))} · Claude Pro · no API cost` : `${esc(modelName(task))} · about ${money(e)}`; }
 const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed in with your Claude plan (Settings › Claude)' : 'Add an API key in Settings › Claude';
 /* Toast text for a finished call: what it cost, or that Claude Pro did it. */
 function usedText(u) {
   if (!u) return '';
   if (u.provider === 'stub') return 'stub answer · no Claude call';
   const old = u.olderModel ? ` · ${u.olderModel} answered, the newer model was not available` : '';
-  if (u.provider === 'pro') return `via Claude Pro · no API cost (≈ ${money(u.apiEquivalent)} on the API)${old}`;
+  if (u.provider === 'pro') return `via Claude Pro · no API cost (about ${money(u.apiEquivalent)} on the API)${old}`;
   return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}${old}`;
 }
 function est(task, inTok, outTok) {
@@ -173,7 +173,7 @@ function entryCard(k, e, i, n) {
         <ul class="pts">${e.points.map((x, j) => pointRow(k, i, j, x, e.points.length)).join('')}</ul>
         <div class="row"><button class="btn sm" type="button" data-pfa="addp:${k}:${i}:bullet">+ Bullet</button><button class="btn sm ghost" type="button" data-pfa="addp:${k}:${i}:fact">+ Fact</button></div></div>
       <div class="row pf-eacts"><span class="mono pt-id">id ${esc(e.id)}</span><span class="grow"></span>
-        <label class="switch" title="Include on the free master resume"><input type="checkbox" data-pf="${k}.${i}.master" data-pft="bool" ${e.master !== false ? 'checked' : ''}> On master resume</label>
+        <label class="switch" title="Include on the free starting resume"><input type="checkbox" data-pf="${k}.${i}.master" data-pft="bool" ${e.master !== false ? 'checked' : ''}> On starting resume</label>
         <button class="btn sm ghost" type="button" data-pfa="hide:${k}:${i}" title="Hidden entries are left off every resume and never sent to Claude">${e.hidden ? 'Show to Claude' : 'Hide from Claude'}</button>
         <button class="btn sm ghost" type="button" data-pfa="mve:${k}:${i}:-1" ${i ? '' : 'disabled'}>Move up</button><button class="btn sm ghost" type="button" data-pfa="mve:${k}:${i}:1" ${i < n - 1 ? '' : 'disabled'}>Move down</button>
         <button class="btn sm ghost danger" type="button" data-pfa="dele:${k}:${i}">Delete</button></div></div></details>`;

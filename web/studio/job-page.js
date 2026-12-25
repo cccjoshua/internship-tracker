@@ -13,7 +13,7 @@ function rJob() {
   const appliedOn = app ? ((app.history || []).find((h) => h.s === 'applied') || {}).d || '' : '';
   const head = `<div class="jb-head"><div class="jb-info">${J.track ? `<span class="chip tag">${esc(I.TRACK_NAME[J.track] || J.track)}</span>` : ''}${J.location ? `<span>${esc(J.location.split('; ').slice(0, 3).join('; '))}</span>` : ''}${J.posted ? `<span>Posted ${I.ago(J.posted)}</span>` : ''}${J.deadline ? `<span>Deadline ${I.fmt(J.deadline)}</span>` : ''}${app ? I.stChip(app.status) : ''}</div>
     <div class="row">${I.link(J.url, 'Posting ↗', 'btn sm ghost')}${app ? `<button class="btn sm" type="button" data-open="${app.id}">Edit application</button>` : `<button class="btn sm" type="button" data-trackl="${esc(J.l.id)}" title="Save to Applications">Save</button><button class="btn sm" type="button" data-appliedl="${esc(J.l.id)}" title="Add to Applications as applied today">Applied ✓</button>`}</div></div>`;
-  const down = siteDown(app), downNote = down ? `<div class="notice warn"><span><b>The job site is not answering</b> (${esc(down.host)}, since ${I.fmt(down.since)}). That says nothing about the job itself: keep it, get your documents ready and apply when the site is back. It is checked again at every refresh.</span></div>` : '';
+  const down = siteDown(app), downNote = down ? `<div class="notice warn"><span><b>The job site is not answering</b> (${esc(down.host)}, since ${I.fmt(down.since)}). The job may still be open. Get your documents ready and apply when the site is back; the tracker keeps checking.</span></div>` : '';
   if (st.loading) return `<div class="jb">${head}<div class="panel"><p class="empty">Loading…</p></div></div>`;
   if (LT.key !== J.key) { LT.key = J.key; LT.model = null; LT.notes = null; LT.fit = null; LT.rw = null; LT.showForm = false; }
   if (!LT.model && st.letter && st.letter.current) { LT.model = I.clone(st.letter.current); LT.notes = st.letter.notes || null; letterFit(); }
@@ -28,8 +28,8 @@ function rJob() {
   const lState = !LT.model ? '' : (LT.notes && LT.notes.model) || exported(st.letter) ? 'done' : 'part';
   const steps = [
     ['overview', 'Analyze', a ? (st.job.analysisState === 'stale' ? 'part' : 'done') : '', a ? (st.job.analysisState === 'stale' ? 'Posting changed · re-analyze' : f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Match: not enough info' : `Match ${f.total}`) : J.l ? `Estimated match ${J.l.total}` : 'Not analyzed'],
-    ['resume', 'Resume', rState, lockedSent(st.resume, ST.model, 'resume') ? `Sent ${when(submittedOf(st.resume).at)}` : ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Master · exported' : 'Master draft · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · check ${r.total}` : r && r.wait ? '' : ks !== null ? ` · ${ks}% keywords` : ''; })()}` : 'Not started'],
-    ['letter', 'Cover letter', lState, lockedSent(st.letter, LT.model, 'letter') ? `Sent ${when(submittedOf(st.letter).at)}` : LT.model ? (LT.notes && LT.notes.model ? 'Written with Claude' : 'Draft') : 'Optional'],
+    ['resume', 'Resume', rState, lockedSent(st.resume, ST.model, 'resume') ? `Sent ${when(submittedOf(st.resume).at)}` : ST.model ? `${isTailored() ? 'Tailored' : exported(st.resume) ? 'Starting resume · exported' : 'Starting resume · not tailored'}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · score ${r.total}` : r && r.wait ? '' : ks !== null ? ` · ${ks}% of keywords` : ''; })()}` : 'Not started'],
+    ['letter', 'Cover letter', lState, lockedSent(st.letter, LT.model, 'letter') ? `Sent ${when(submittedOf(st.letter).at)}` : LT.model ? (LT.notes && LT.notes.model ? 'Written by Claude' : 'Draft') : 'Optional'],
     ['apply', 'Apply', appliedOn ? 'done' : '', appliedOn ? `Applied ${I.fmt(appliedOn)}` : ST.model ? 'Ready when you are' : 'After the resume']];
   const SR = { done: ', done', part: ', in progress', '': '' };
   const nav = `<nav class="jsteps" aria-label="Application steps"><ol>${steps.map(([k, l, s, sub], i) => `<li><a href="#job/${esc(encodeURIComponent(J.id))}${k === 'overview' ? '' : '/' + k}" class="${s}" ${tab === k ? 'aria-current="step"' : ''}><span class="sn" aria-hidden="true">${s === 'done' ? '✓' : i + 1}</span><span class="stx"><b>${l}</b><small>${esc(sub)}</small></span><span class="sr">${SR[s]}</span></a></li>`).join('')}</ol></nav>`;
@@ -73,9 +73,9 @@ function applyPanel(J, st, appliedOn) {
   const answers = [...authShort, ...authLong, ...school, ...contact];
   const sv = submittedOf(st.resume);
   const kit = `<section class="panel"><h2>Your application kit</h2>
-    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">frozen ${esc(when(sv.at))} when you marked this job applied · keep it for interviews</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'master resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume check ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
-    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written with Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one if the posting asks.', [], 'lt', 'letter', 'Write one')}</section>`;
+    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">saved ${esc(when(sv.at))}, when you applied · read it again before an interview</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
+    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'starting resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% of keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written by Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one if the posting asks.', [], 'lt', 'letter', 'Write one')}</section>`;
   /* Three short lists instead of one long one: a form asks for these at different steps. Pressing an answer copies it. */
   const exp = experienceAnswers(J);
   const about = [...contact, ...school];
@@ -90,7 +90,7 @@ function applyPanel(J, st, appliedOn) {
     <div class="rs-seg ans-t" role="tablist" aria-label="Form answers">${tabs.map(([k, t]) => `<button type="button" role="tab" id="ans-${k}" aria-selected="${k === on}" aria-controls="ansBody" tabindex="${k === on ? 0 : -1}" data-anstab="${k}">${t}</button>`).join('')}</div>
     <div id="ansBody" role="tabpanel" aria-labelledby="ans-${on}">${body}</div></section>`;
   const submit = appliedOn
-    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days of silence.</span></div></section>`
+    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days without a reply.</span></div></section>`
     : `<section class="panel submit"><div><b>Submit</b><span class="sub">Apply on the company’s site, then mark it here.</span></div><span class="grow"></span>
       ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
   return `<div class="apply"><div class="apply-main">${appliedOn ? kit + contactStep(J, appliedOn) : contactStep(J, appliedOn) + kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
@@ -123,7 +123,7 @@ function experienceAnswers(J) {
 function changeBanner(job) {
   if (!job) return '';
   if (job.closedAt) return `<div class="notice warn"><span><b>This posting looks closed</b> (checked ${esc(I.fmt(job.closedAt))}: ${esc(job.closedWhy || 'page gone')}). Check the company’s site before spending time on it.</span></div>`;
-  if (job.changedAt && job.analysis) return `<div class="notice warn"><span><b>The posting changed</b> on ${esc(I.fmt(job.changedAt))} since you analyzed it${job.changeSummary ? ` (${esc(job.changeSummary)})` : ''}. Re-analyze so the facts, match and keywords are current.</span><button class="btn sm primary" type="button" data-jb="reanalyze">Re-analyze · ${usesPro('analyze') ? 'no API cost' : '≈ $0.001'}</button></div>`;
+  if (job.changedAt && job.analysis) return `<div class="notice warn"><span><b>The posting changed</b> on ${esc(I.fmt(job.changedAt))} since you analyzed it${job.changeSummary ? ` (${esc(job.changeSummary)})` : ''}. Re-analyze so the facts, match and keywords are current.</span><button class="btn sm primary" type="button" data-jb="reanalyze">Re-analyze · ${usesPro('analyze') ? 'no API cost' : 'about $0.001'}</button></div>`;
   return '';
 }
 const jobTab = () => { const t = location.hash.split('/')[2]; return ['resume', 'letter', 'apply'].includes(t) ? t : 'overview'; };
@@ -302,7 +302,7 @@ function letterPanel(J, st) {
     <div class="sent-b"><div class="rs-ptool"><span id="ltFit"></span><span class="grow"></span><div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-lt="docx">.docx</button><button type="button" data-lt="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-lt="copy">Copy text</button></div>
       <div class="rs-canvas"><div id="ltPaper" class="rs-paper">${LT.fit && LT.fit.render ? svgPages(LT.fit) : '<p class="empty" style="padding:16px">Laying out…</p>'}</div></div></div></section>${stepNav(J, 'resume', [['apply', false]])}`;
   const n = LT.notes;
-  const lorigin = n && n.model ? `<span class="chip v-yes">Written with Claude</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : '<span class="chip tag">Draft</span>';
+  const lorigin = n && n.model ? `<span class="chip v-yes" title="${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}">Written by Claude</span>` : '<span class="chip tag">Draft</span>';
   return `<section class="panel rs"><div class="rs-top"><div class="rs-origin"><div class="row">${lorigin}<span id="ltState" class="savestate">${doc && doc.updatedAt ? 'Saved' : ''}</span></div>${lifecycle(doc, 'letter', J)}</div>
     <div class="row rs-bar">${doc && (doc.versions || []).length ? `<select id="ltVer" aria-label="Versions"><option value="">Versions (${doc.versions.length})…</option>${doc.versions.slice().reverse().map((v) => `<option value="${v.id}">${esc(new Date(v.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(v.label)}</option>`).join('')}</select>` : ''}<button class="btn sm ghost" type="button" data-lt="version">Save version</button><button class="btn sm${LT.showForm ? ' on' : ''}" type="button" data-lt="form" aria-expanded="${!!LT.showForm}">${LT.showForm ? 'Close' : 'Rewrite with Claude…'}</button></div></div>
     ${openCheck(n, J)}
@@ -333,10 +333,10 @@ function payFor(x) {
 window.IATPay = { adviceFor: (a) => (payFor(a) || {}).adv };
 const perHr = (v) => '$' + (v >= 100 ? Math.round(v) : Math.round(v * 2) / 2).toLocaleString('en-US', { maximumFractionDigits: 1 });
 const perMo = (h) => '$' + (Math.round(h * C.HOURS_YEAR / 12 / 50) * 50).toLocaleString('en-US');
-/* The posting's pay converted to an hourly figure, for Job facts ("≈ $37.50–$54.81 an hour"). */
+/* The posting's pay converted to an hourly figure, for Job facts ("about $37.50–$54.81 an hour"). */
 function payHourlyNote(a) {
   const L = C.payLabel(C.payRangeOf(a)); if (!L || L.unit === 'hour') return '';
-  return ` <span class="sub">≈ ${esc(L.short.replace('/hr', ''))} an hour${L.jobCode ? ' · likely the full-time job code' : ''}</span>`;
+  return ` <span class="sub">about ${esc(L.short.replace('/hr', ''))} an hour${L.jobCode ? ' · likely the full-time job code' : ''}</span>`;
 }
 /* Where this job's hourly range sits among the pay of your other applications (same currency; yearly job-code ranges
    above $100 an hour left out). A bar for this job, a dot per application, a dashed line at their middle. Drawn only
@@ -378,7 +378,7 @@ function payPanel(J) {
   return `<section class="panel pay-panel" aria-labelledby="payH">${head}
     <div class="pay-head">
       <div class="pay-fig"><span class="pay-ask">${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${A.unit}</span></div>
-      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `≈ ${perMo(A.hi)} a month` : `≈ ${perMo(A.lo)}–${perMo(A.hi)} a month`}${A.postedUnit && A.postedUnit !== 'hour' ? ' · converted from the posting’s pay' : ''}</span></div>
+      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `about ${perMo(A.hi)} a month` : `about ${perMo(A.lo)}–${perMo(A.hi)} a month`}${A.postedUnit && A.postedUnit !== 'hour' ? ' · converted from the posting’s pay' : ''}</span></div>
     </div>
     ${payCompare(J, A)}
     <div class="pay-lines">${srcLine}</div>

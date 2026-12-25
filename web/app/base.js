@@ -91,7 +91,7 @@ const ago = (s) => { const n = -daysFrom(s); return n <= 0 ? 'today' : n === 1 ?
 const CHEV_DOWN = '<svg class="chev" aria-hidden="true" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.75 5 6.25l2.5-2.5"/></svg>';
 const dueText = (n) => n < 0 ? `${-n}d overdue` : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
 const dueCls = (n) => n <= 0 ? 'hot' : n <= 3 ? 'soon' : ''; // red = due today or overdue; orange = within 3 days (DESIGN.md §4)
-const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+const plural = (n, w, p) => `${typeof n === 'number' ? n.toLocaleString('en-US') : n} ${n === 1 ? w : (p || w + 's')}`;
 
 /* ---------- links ---------- */
 function normUrl(u) { u = (u || '').trim(); if (!u) return ''; if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(u)) u = 'https://' + u; return u; }
@@ -108,8 +108,8 @@ const TRACKS = ['SWE', 'DE', 'DA', 'DS', 'BIE'];
 const TRACK_NAME = Object.assign({}, C.ROLE_NAME, { Quant: 'Quant', Other: 'Other' });
 const SPONSOR = { yes: 'Sponsorship: yes', no: 'Sponsorship: no', unknown: 'Sponsorship: not stated' };
 const DEFAULTS = C.DEFAULTS;
-const WEIGHT_LABEL = { fit: 'Role fit', skills: 'Skill match', sponsor: 'Sponsorship evidence', recency: 'Recency', degree: 'Degree', location: 'Preferred location' };
-const WEIGHT_HINT = { fit: 'title matches a role you want', skills: 'posting skills on your resume', sponsor: 'visa history and what the posting says', recency: 'halves every few days', degree: 'Master’s listed', location: 'one of your preferred places' };
+const WEIGHT_LABEL = { fit: 'Role', skills: 'Skills', sponsor: 'Visa history', recency: 'How new it is', degree: 'Degree', location: 'Location' };
+const WEIGHT_HINT = { fit: 'title matches a role you want', skills: 'posting skills on your resume', sponsor: 'past visas and what the posting says', recency: 'a new posting counts more', degree: 'Master’s listed', location: 'one of your preferred places' };
 const ROUND_KINDS = ['Recruiter call', 'Technical', 'Behavioral', 'Case / take-home', 'Hiring manager', 'Final round', 'Other'];
 const DISMISS_REASONS = [['location', 'Location doesn’t work'], ['skills', 'Skills gap too big'], ['role', 'Role isn’t a fit'], ['company', 'Not interested in the company'], ['sponsor', 'Sponsorship concern'], ['timing', 'Dates or term don’t work'], ['other', 'Other']];
 const DISMISS_LABEL = Object.fromEntries(DISMISS_REASONS);
@@ -666,7 +666,7 @@ function staleSaved() {
     const d = a.posted || ((a.history || []).find((h) => h.s === 'saved') || {}).d || ''; return { a, n: d ? -daysFrom(d) : null };
   }).filter((x) => x.n !== null && x.n > m && !(x.a.deadline && daysFrom(x.a.deadline) >= 0)).sort((x, y) => y.n - x.n);
 }
-/* Once a day (off by default: the Dashboard asks first; Settings › Listings feed): close those as “Missed deadline”, with Undo. Nothing is deleted:
+/* Once a day (off by default: the Dashboard asks first; Settings › New listings): close those as “Missed deadline”, with Undo. Nothing is deleted:
    they stay in Closed and in your statistics, and reopen from their ⋯ menu. A future deadline keeps a job open. */
 function autoTidy() {
   if (S.settings.autoCloseOld !== true || !maxPostAge()) return;
@@ -766,7 +766,8 @@ UI.open = {};
 const more = (key, title, sub, body) => `<details class="fold" data-keep="${key}"${UI.open[key] ? ' open' : ''}><summary><span>${title}</span>${sub ? ` <span class="hint">${sub}</span>` : ''}</summary><div class="fold-b">${body}</div></details>`;
 document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k && e.target.isConnected) UI.open[k] = e.target.open; }, true);
 const stChip = (s) => `<span class="chip st s-${s}">${LABEL[s]}</span>`;
-const spChip = (s) => `<span class="chip v-${s}">${SPONSOR[s] || SPONSOR.unknown}</span>`;
+const SP_CHIP = { yes: 'Sponsors visas', no: 'No sponsorship', unknown: 'Sponsorship not stated' };
+const spChip = (s) => `<span class="chip v-${s}">${SP_CHIP[s] || SP_CHIP.unknown}</span>`;
 const opts = (list, val) => list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('');
 const link = (u, txt, cls = 'btn sm ghost') => { u = safeUrl(u); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${txt}</a>` : ''; };
 /* Changes apply at once (said once, in the page subtitle); only the exceptions are labelled, quietly. */

@@ -99,7 +99,7 @@ function nextAction(a) {
   if (a.status === 'applied') {
     const q = quietDays(a), snz = snoozed(a);
     if (!snz && q >= sd) return { t: 'No reply · close?', s: `silent ${q} days`, c: 'soon', r: 0.5 };
-    if (!snz && q >= fu) return { t: 'Follow up', s: `quiet ${q} days`, c: 'soon', r: -0.5 };
+    if (!snz && q >= fu) return { t: 'Follow up', s: `no reply for ${q} days`, c: 'soon', r: -0.5 };
     const base = snz ? a.snoozeUntil : (() => { const d = parse(maxDate(lastDate(a), a.followedUp)) || new Date(TODAY); d.setDate(d.getDate() + fu); return iso(d); })();
     return { t: a.followedUp ? `Followed up ${fmt(a.followedUp)}` : 'Waiting for reply', s: `follow up ${fmt(base)}`, c: '', r: 60 + (daysFrom(base) || 0) };
   }
@@ -134,7 +134,7 @@ function sortRows(rows, { key, dir }) {
 const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeCell = (a) => {
-  const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Master draft') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
+  const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Starting resume') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
   return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' starting resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
 };
 const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${esc(a.role)}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
@@ -149,9 +149,9 @@ function cellLabels(tr, cols) {
    as the same number. Shown on board cards and in every List section (Jobscan shows a match rate on each card). */
 const scoreCell = (a) => { const sc = appScore(a); return `<td class="sc-c">${sc ? ring(sc.n, sc.kind, a.id) : '<span class="na-s" title="Not analyzed yet">—</span>'}</td>`; };
 function cardScore(a) {
-  const v = eligOf(a); if (v && v.verdict === 'blocked') return '<span class="cscore blocked" title="Not eligible as your Profile stands"><span class="cs-x" aria-hidden="true">✕</span><small>Not eligible</small></span>';
+  const v = eligOf(a); if (v && v.verdict === 'blocked') return '<span class="cscore blocked" title="Not eligible"><span class="cs-x" aria-hidden="true">✕</span><small>Not eligible</small></span>';
   const sc = appScore(a); if (!sc) return '';
-  return `<span class="cscore">${ring(sc.n, sc.kind, a.id)}<small aria-hidden="true">${sc.kind === 'fit' ? 'Match' : 'Estimated'}</small></span>`;
+  return `<span class="cscore">${ring(sc.n, sc.kind, a.id)}</span>`;
 }
 function rowFor(k, a) {
   if (k === 'todo') {
@@ -215,14 +215,14 @@ const h1bLabel = () => (F.fetch && F.fetch.h1b) || 'FY2023';
 /* Employer sponsorship records, newest first: DOL filings in the last 12 months, then USCIS approvals. */
 function sponsorRecords(l) {
   const out = [], has = (v) => typeof v === 'number';
-  if (has(l.lca)) out.push(`${Number(l.lca).toLocaleString('en-US')} H-1B work-visa filing${l.lca === 1 ? '' : 's'} for tech jobs${has(l.lcaAll) && l.lcaAll !== l.lca ? ` (${Number(l.lcaAll).toLocaleString('en-US')} in all jobs)` : ''} · DOL ${(F.fetch && F.fetch.lca) || 'last 12 months'}${l.lcaApprox ? ' · approximate name match' : ''}`);
-  if (has(l.h1b)) out.push(`${Number(l.h1b).toLocaleString('en-US')} H-1B work visas approved · USCIS ${h1bLabel()}${l.h1bApprox ? ' · approximate name match' : ''}`);
+  if (has(l.lca)) out.push(`${plural(l.lca, 'work-visa filing')} for tech jobs in the last year (U.S. Department of Labor)${l.lcaApprox ? ', name may differ' : ''}`);
+  if (has(l.h1b)) out.push(`${plural(l.h1b, 'visa')} approved in ${h1bLabel()} (USCIS)${l.h1bApprox ? ', name may differ' : ''}`);
   if (out.length && l.legalName) out.push(`as ${l.legalName}`);
   return out;
 }
 function evidence(l) {
   const rec = sponsorRecords(l);
-  const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No sponsorship history found for this employer' : '');
+  const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No visa history found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
   const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
   const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Sponsorship data imports the Department of Labor’s newer H-1B filings."' : '';

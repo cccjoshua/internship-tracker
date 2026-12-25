@@ -100,7 +100,7 @@ test('fit: citizenship and PhD-only postings are capped and explained', () => {
 
 test('fit: graduation window outside your date is a blocker', () => {
   const r = C.fit(PROFILE, { audience: { degreeLevels: ['Master'], gradFrom: '2026-12', gradTo: '2027-06' } }, { settings: SETTINGS, role: 'Data Analyst Intern' });
-  assert.ok(r.blockers.some((b) => /Graduation window/.test(b)));
+  assert.ok(r.blockers.some((b) => /Graduation date/.test(b)));
   assert.ok(r.parts.find((p) => p.k === 'education').v < 0.5);
 });
 
@@ -148,7 +148,7 @@ test('a one-of requirement counts once and is met by any option', () => {
   const P = { skills: [{ value: 'Python, Java, SQL' }], experience: [{ id: 'w', tech: 'Python, Java, SQL', points: [] }] }, ctx = { settings: {}, role: 'Software Engineer Intern' };
   const r = C.fit(P, { requiredSkills: ['Java | Python | C++ | Go', 'Rust'], preferredSkills: ['Ruby | Perl'] }, ctx);
   const sk = r.parts.find((p) => p.k === 'skills');
-  assert.equal(sk.note, '1/2 required · 0/1 preferred');
+  assert.equal(sk.note, '1 of 2 required, 0 of 1 preferred');
   assert.deepEqual(r.skills.reqHit, ['Java / Python']);
   assert.deepEqual(r.skills.optMiss, ['Ruby or Perl']);
   // A full-credit group is worth one required skill, not four (and one skill is thin evidence: (2 + 0.5·2) / (2 + 2))
@@ -164,7 +164,7 @@ test('without concrete skills, work habits are not scored as missing skills', ()
   assert.equal(sk.known, false);
   assert.equal(sk.note, 'The posting lists no concrete skills');
   const b = Object.assign({}, a, { keywords: [...a.keywords, { term: 'Python', importance: 2, kind: 'tool' }] });
-  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1/1 required · 1 listed, with no example yet · few skills listed, so this counts for less');
+  assert.equal(C.fit(P, b, { settings: {} }).parts.find((p) => p.k === 'skills').note, '1 of 1 required · 1 without an example · the posting names few skills, so this counts for less');
 });
 
 test('one-of options inside a label, and Git suggests version control', () => {

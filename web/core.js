@@ -443,7 +443,7 @@
     return { set, implied, no, depth };
   }
   const DEPTH_CREDIT = { work: 1, project: 0.9, course: 0.8, listed: 0.7 };
-  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed, no example yet' };
+  const DEPTH_LABEL = { work: 'used at work', project: 'used in a project', course: 'from coursework', listed: 'listed, without an example' };
   /* Evidence level of a skill you have: 'work' | 'project' | 'listed' | 'implied' | null. */
   function skillDepth(term, S) {
     const h = credited(term, S);
@@ -598,7 +598,7 @@
     const thin = denom > 0 && denom <= 3;
     const flagged = [...req, ...opt].filter((x) => S.no.has(nk(x)));
     notes.skills = !denom ? 'The posting lists no concrete skills' : !haveSkills ? 'Your Profile lists no skills yet'
-      : `${[req.length ? `${reqHit.length}/${req.length} required` : '', opt.length ? `${optHit.length}/${opt.length} preferred` : ''].filter(Boolean).join(' · ')}${inferred.length ? ` · ${inferred.length} likely, to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} listed, with no example yet` : ''; })()}${thin ? ' · few skills listed, so this counts for less' : ''}`;
+      : `${[req.length ? `${reqHit.length} of ${req.length} required` : '', opt.length ? `${optHit.length} of ${opt.length} preferred` : ''].filter(Boolean).join(', ')}${inferred.length ? ` · ${inferred.length} to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} without an example` : ''; })()}${thin ? ' · the posting names few skills, so this counts for less' : ''}`;
     // education and graduation window
     const au = a.audience || {}, levels = au.degreeLevels || [];
     const pursuing = pref.degreePursuing || '', held = Array.isArray(pref.degreesHeld) ? pref.degreesHeld : [];
@@ -609,13 +609,13 @@
     else { v.education = 0; notes.education = `Only ${levels.join(' / ')}`; eligibility.push(elig('degree', 'Degree level', 'fails', `Only ${levels.join(' / ')} students`, au.evidence)); }
     const g = ym(pref.graduation), lo = ym(au.gradFrom), hi = ym(au.gradTo);
     const win = au.gradText || [ymText(au.gradFrom), ymText(au.gradTo)].filter(Boolean).join(' – ');
-    if (lo === null && hi === null) eligibility.push(elig('graduation', 'Graduation window', 'na', 'No graduation window stated'));
-    else if (g === null) eligibility.push(elig('graduation', 'Graduation window', 'unknown', `Window ${win}; add your graduation date in Profile`, au.evidence));
+    if (lo === null && hi === null) eligibility.push(elig('graduation', 'Graduation date', 'na', 'The posting names no graduation date'));
+    else if (g === null) eligibility.push(elig('graduation', 'Graduation date', 'unknown', `They want: ${win}. Add your graduation date in Profile`, au.evidence));
     else {
       const inside = (lo === null || g >= lo) && (hi === null || g <= hi);
-      eligibility.push(elig('graduation', 'Graduation window', inside ? 'meets' : 'fails', `Window ${win}; you graduate ${ymText(pref.graduation)}`, au.evidence));
+      eligibility.push(elig('graduation', 'Graduation date', inside ? 'meets' : 'fails', `They want: ${win}. You graduate ${ymText(pref.graduation)}`, au.evidence));
       if (!inside && known(v.education)) v.education = Math.min(v.education, 0.2);
-      notes.education += inside ? ' · graduation date fits' : ' · graduation date outside the window';
+      notes.education += inside ? ' · graduation date fits' : ' · graduation date does not fit';
     }
     if (au.enrollment) {
       /* "Currently pursuing a Master's degree", "must return to school after the internship": answered from your
@@ -654,7 +654,7 @@
       const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || (r === 'europe' && cs.some((c) => EUROPE.indexOf(c) >= 0)) || locs.some((x) => x.indexOf(r) >= 0) || cs.some((c) => c && c.toLowerCase() === r));
       const unsure = !preferred && !inRegion && cs.some((c) => !c); // the place names no country we know: unknown, not "outside"
       v.location = preferred ? 1 : inRegion ? 0.7 : unsure || !regions.length ? null : 0.3;
-      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'inside your regions' : unsure ? 'country not stated' : regions.length ? 'outside your regions' : 'add your regions in Profile');
+      notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'in a place you want' : unsure ? 'country not stated' : regions.length ? 'outside the places you want' : 'add the places you want in Profile');
     }
     // work authorization: separate questions, answered only from your Profile (never from name, school or nationality)
     const needs = pref.needsSponsorship === true ? true : pref.needsSponsorship === false ? false : null;
@@ -1185,9 +1185,9 @@
     else if (h1b !== null && h1b > 0) pos.push(`${h1b.toLocaleString('en-US')} H-1B approvals`);
     if (f.everify === 'yes') pos.push('Enrolled in E-Verify: STEM OPT possible');
     if (l.sponsor === 'yes') pos.push('The posting welcomes CPT/OPT or offers sponsorship');
-    if (capEx || (many && (f.everify === 'yes' || l.sponsor === 'yes'))) return { level: 'strong', label: 'Path to stay', reasons: pos };
-    if (pos.length) return { level: 'possible', label: 'Possible path', reasons: many && f.everify !== 'yes' ? [...pos, 'Check E-Verify to be sure'] : pos };
-    return { level: 'unknown', label: 'Path unknown', reasons: ['No sponsorship record found and E-Verify not checked'] };
+    if (capEx || (many && (f.everify === 'yes' || l.sponsor === 'yes'))) return { level: 'strong', label: 'Good chance to stay', reasons: pos };
+    if (pos.length) return { level: 'possible', label: 'You may be able to stay', reasons: many && f.everify !== 'yes' ? [...pos, 'Check E-Verify to be sure'] : pos };
+    return { level: 'unknown', label: 'Not clear yet', reasons: ['No visa history found, and E-Verify is not checked yet'] };
   }
   /* ---------- F-1 work authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) ----------
      Rules from 8 CFR 214.2(f): 12+ months of full-time CPT ends OPT eligibility; OPT is filed from 90 days before to 60

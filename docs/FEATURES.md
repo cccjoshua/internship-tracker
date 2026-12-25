@@ -68,9 +68,9 @@ Simplify publishes how its resume score and keyword matching work in general ter
 
 Six cards, in the order you ask the questions:
 - **Where you stand:** sent, moved forward, rejected, no reply (30+ days) and waiting, which add up to the applications sent, and one line on what to do next.
-- **Weekly pace:** applications per week, colored by what happened to them, against your weekly goal, with the next four weeks at that pace.
+- **Sent each week:** applications per week against your weekly goal. Select a week to see what you sent and what became of it.
 - **Where applications stop:** each step (assessment, interview, offer) out of the step before, as a percentage once that step has 10 applications, and the biggest drop.
-- **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay are no longer waiting and one moved forward, it compares roles paying above and below your middle value.
+- **Pay:** what the applications you sent pay per hour (lowest, middle, highest, with the monthly equivalent), how many fall in each pay band and how many of those moved forward. Pay comes from what you entered or the posting; a range counts at its middle. Once 6 applications with pay have a result and one moved forward, it compares roles paying above and below your middle value.
 - **Still open:** applications without a reply by age, cut at your follow-up and close marks.
 - **With and without a contact:** sent, no longer waiting and moved forward for each group; a comparison only from 10 in each.
 
