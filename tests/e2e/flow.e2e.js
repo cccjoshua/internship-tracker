@@ -434,7 +434,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page'); assert.equal(await backTo(), '');
   await go(J[0]); await go('profile'); assert.ok(await backTo(), 'a link on a job page leads back to that job'); await p.locator('#viewBack').click(); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => location.hash), '#' + J[0]);
   await p.locator('[data-nav="profile"]').first().click(); await p.waitForTimeout(300); assert.equal(await backTo(), '', 'the sidebar starts fresh');
-  { const q = await p.context().newPage(); await q.goto(base + '/#' + J[0], { waitUntil: 'networkidle' }); assert.ok(await q.evaluate(() => !document.querySelector('#viewBack').hidden && document.querySelector('#viewBack').getAttribute('href').startsWith('#')), 'opened in a new tab: Back leads to its list'); await q.close(); }
+  { const q = await p.context().browser().newPage(); /* its own context: WebKit refuses a second page where clipboard access was asked for */ await q.goto(base + '/#' + J[0], { waitUntil: 'networkidle' }); assert.ok(await q.evaluate(() => !document.querySelector('#viewBack').hidden && document.querySelector('#viewBack').getAttribute('href').startsWith('#')), 'opened in a new tab: Back leads to its list'); await q.close(); }
   await p.locator('[data-nav="inbox"]').first().click(); await p.waitForTimeout(300);
   await p.locator('.skip').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
   assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');
