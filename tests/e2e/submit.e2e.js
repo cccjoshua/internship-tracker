@@ -11,7 +11,7 @@ const base = process.argv[2] || 'http://127.0.0.1:8799';
 const step = (m) => console.log('✓ ' + m);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
+const SITES = ['https://www.workatastartup.com/*', 'https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
   'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
 /* Pressing the button on an open email grants that tab only (activeTab), which a script cannot do either. */
 const MAIL = 'https://mail.google.com/*';
@@ -39,6 +39,8 @@ const PAGES = {
   // the same words, but forwarded from a personal address: never applied without asking
   'https://mail.google.com/mail/u/0/5': page('Inbox', '<h2 class="hP">Fwd: Data Analyst Intern</h2><div class="adn"><span class="gD" email="a.friend@gmail.com" name="Globex Careers">A friend</span><div class="a3s">Your application for the Data Analyst Intern position at Globex: we would like to schedule an interview with you.</div></div>'),
   'https://mail.google.com/mail/u/0/6': page('Inbox', '<h2 class="hP">Dinner on Friday</h2><div class="adn"><span class="gD" email="a.friend@gmail.com" name="A friend">A friend</span><div class="a3s">Shall we meet at seven?</div></div>'),
+  // the posting Joshua found on Dec 25: abroad, a visa field of its own, another language
+  'https://www.workatastartup.com/jobs/123533': page("Forward Deployed Engineer Intern at Netter | Y Combinator's Work at a Startup", `<main><span>Netter · P26</span><h1>Forward Deployed Engineer Intern</h1><div><div>Location</div><div>Paris, Île-de-France, FR</div></div><div><div>Salary</div><div>€3K EUR / monthly</div></div><div><div>Visa</div><div>US citizenship/visa not required</div></div><section class="description"><p>Fluent spoken French is required for this role.</p><p>Final-year internships only.</p>${JD}</section></main>`),
   // a list of openings, not one posting
   'https://boards.greenhouse.io/acmerobotics': page('Jobs at Acme Robotics', `<h1>Software and Data Internships at Acme Robotics</h1><div class="company-name">Acme Robotics</div>${JD}`),
   'https://jobs.lever.co/umbra/0a1b2c3d-1111-2222-3333-444455556666': page('Umbra - Data Science Intern, Summer 2027', `<div class="posting-headline"><h2>Data Science Intern, Summer 2027</h2></div><div class="posting-categories"><span class="location">Seattle, WA</span></div><div data-qa="job-description">${JD}<p>International students on CPT are welcome.</p><p>Apply by March 1, 2027.</p></div>`),
@@ -80,7 +82,7 @@ const PAGES = {
     }
     await p.emulateMedia({ colorScheme: 'light' }); if (!process.env.SHOTS) return; for (const c of ['light', 'dark']) { await p.emulateMedia({ colorScheme: c }); await p.setViewportSize(/^card/.test(n) ? { width: 760, height: 420 } : { width: 360, height: 640 }); await p.waitForTimeout(150); await p.screenshot({ path: `${process.env.SHOTS}/${n}-${c}.png` }); } await p.emulateMedia({ colorScheme: 'light' }); };
   try {
-    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|initech\.wd5\.myworkdayjobs\.com|mail\.google\.com)\//, (r) => {
+    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|www\.workatastartup\.com|initech\.wd5\.myworkdayjobs\.com|mail\.google\.com)\//, (r) => {
       const u = r.request().url().split('?')[0].split('#')[0];
       return PAGES[u] ? r.fulfill({ status: 200, contentType: 'text/html', body: PAGES[u] }) : r.fulfill({ status: 404, body: 'not in fixture: ' + u });
     });
@@ -90,9 +92,9 @@ const PAGES = {
 
     /* 0. off by default: nothing registered until a switch is on */
     const pref = (o) => sw.evaluate((v) => new Promise((r) => chrome.storage.sync.set(v, r)), o), scripts = () => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).map((x) => x.id).sort());
-    assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: false, mail: false }, 'off until turned on'); assert.deepEqual(await scripts(), []);
+    assert.deepEqual(await sw.evaluate(() => syncSites().then((v) => ({ jobs: v.jobs, mail: v.mail }))), { jobs: false, mail: false }, 'off until turned on'); assert.deepEqual(await scripts(), []);
     await pref({ base, detectSubmit: true, analyze: false });
-    assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: true, mail: false }, 'the 1.x switch carries over');
+    assert.deepEqual(await sw.evaluate(() => syncSites().then((v) => ({ jobs: v.jobs, mail: v.mail }))), { jobs: true, mail: false }, 'the 1.x switch carries over');
     assert.deepEqual(await scripts(), ['iat-submitted', 'iat-watch-jobs']);
     step('nothing runs on any site until a switch is on; the old switch carries over');
 
@@ -203,7 +205,7 @@ const PAGES = {
     step('an email about another role asks instead of guessing; an inbox list says to open an email first');
 
     /* 4c. Email switch on: a clear email is applied when opened, with Undo; an unclear one asks; others are left alone */
-    await pref({ mail: true }); assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: true, mail: true });
+    await pref({ mail: true }); assert.deepEqual(await sw.evaluate(() => syncSites().then((v) => ({ jobs: v.jobs, mail: v.mail }))), { jobs: true, mail: true });
     const open = async (u) => { const p = await ctx.newPage(); await p.goto(u); return p; }, gm = (n) => open(`https://mail.google.com/mail/u/0/${n}`);
     const a4 = await gm(4); await a4.locator('#iat-toast', { hasText: 'Marked as Assessment' }).waitFor({ timeout: 8000 });
     await shot(a4, 'card-mail'); await ingest(); assert.equal(await statusOf('Globex'), 'oa'); assert.ok(await t.evaluate(() => S.apps.find((x) => x.company === 'Globex').nextDate), 'the due date becomes the next step');
@@ -240,6 +242,16 @@ const PAGES = {
     await p2.click('#applied'); await p2.locator('#done').waitFor(); await ingest(); assert.equal(await statusOf('Umbra'), 'applied');
     const p3 = await popOn(li0); assert.ok(await p3.locator('#none').isVisible()); await shot(p3, 'popup-none');
     await p3.click('#toSet'); await shot(p3, 'popup-settings');
+    const ne = await open('https://www.workatastartup.com/jobs/123533'); await ne.locator('#iat-toast', { hasText: 'Forward Deployed' }).waitFor({ timeout: 8000 }); await shot(ne, 'card-abroad');
+    const p4 = await popOn(ne), facts = await p4.locator('#facts').innerText(); await shot(p4, 'popup-abroad');
+    assert.match(facts, /France permit needed/); assert.match(facts, /Fluent French required/); assert.match(facts, /Final-year students/); assert.match(facts, /€3K \/ month/); assert.ok(!/Visa history/.test(facts), 'U.S. records say nothing about a job in France');
+    await p4.click('#edit summary'); assert.ok(await p4.locator('#jobId').isHidden(), 'empty fields wait'); await shot(p4, 'popup-abroad-edit'); await p4.click('#moreF'); assert.ok(await p4.locator('#jobId').isVisible());
+    /* the job added in the popup takes the card off the page */
+    await p4.click('#save'); await p4.locator('#done').waitFor(); await ne.locator('#iat-toast').waitFor({ state: 'detached', timeout: 4000 }); assert.equal(await badgeOf(ne), '✓'); await ingest();
+    /* moving to another posting on a single-page site takes the old card along */
+    const sp = await open(um.replace(/6$/, '7')); await sleep(1200);
+    await sp.evaluate(() => { const h = document.createElement('div'); h.id = 'iat-toast'; h.dataset.about = '1'; document.documentElement.append(h); history.pushState({}, '', '/umbra/0a1b2c3d-1111-2222-3333-444455556668'); document.body.append('x'); });
+    await sp.waitForFunction(() => !document.querySelector('#iat-toast[data-about]:empty'), null, { timeout: 5000 });
     /* it fits: nothing wider than the popup, no text cut */
     for (const q of [p2, p3]) assert.ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     step('The popup shows one job and one main button; a tracked job opens or moves to Applied');
@@ -255,7 +267,7 @@ const PAGES = {
     step('with the tracker stopped, the page says so instead of failing silently');
 
     /* 6. switches off: the scripts are removed */
-    await pref({ jobs: false, mail: false }); assert.deepEqual(await sw.evaluate(() => syncSites()), { jobs: false, mail: false }); assert.deepEqual(await scripts(), []);
+    await pref({ jobs: false, mail: false }); assert.deepEqual(await sw.evaluate(() => syncSites().then((v) => ({ jobs: v.jobs, mail: v.mail }))), { jobs: false, mail: false }); assert.deepEqual(await scripts(), []);
     step('turning the switches off removes the scripts');
 
     a11y.forEach((x) => console.log('A11Y ' + x)); assert.deepEqual(a11y, [], 'WCAG 2.2 AA and nothing cut off');

@@ -26,7 +26,7 @@ After an update, press the reload arrow on the extension's card in `chrome://ext
 
 Press the sliders icon. Chrome asks you once which sites to allow. Turning a switch off gives them back.
 
-**Job postings.** On the job sites below, the icon shows **+** on a posting you do not track and **✓** on one you do. For an internship, a small card shows the deciding facts with *Add to tracker*. Close it and it stays away for that posting. It never adds a job by itself: opening a posting is not a decision to apply. It does record an application when you press Submit **and** the site confirms it in the same tab within 15 minutes.
+**Job postings.** On the job sites below, the icon shows **+** on a posting you do not track and **✓** on one you do. For an internship, a small card shows the deciding facts with *Add to tracker*. What can rule you out comes first and in amber: a work permit for a job abroad, a language, a class year, no sponsorship. Close it and it stays away for that posting. It never adds a job by itself: opening a posting is not a decision to apply. It does record an application when you press Submit **and** the site confirms it in the same tab within 15 minutes.
 
 **Email.** When you open a message, the tracker's rules read it. The update is applied only when all of these hold, and the note has *Undo*:
 
@@ -38,7 +38,7 @@ Anything else that looks like news asks you to choose. A message without words a
 
 ## Sites
 
-- **Job postings:** LinkedIn, Handshake, Indeed, Glassdoor, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Oracle Cloud, Eightfold, Wellfound, Built In, Simplify. Applications are recorded on LinkedIn, Handshake, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite and Workable.
+- **Job postings:** LinkedIn, Handshake, Indeed, Glassdoor, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Oracle Cloud, Eightfold, Avature, BambooHR, Paylocity, UKG, Breezy, JazzHR, Wellfound, Work at a Startup, Y Combinator, Built In, Simplify. Applications are recorded on LinkedIn, Handshake, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite and Workable.
 - **Email:** Gmail and Outlook on the web.
 - **By pressing the icon:** any page. It reads the job data most career sites publish, then the site's own layout, then headings and the main text.
 
@@ -65,4 +65,4 @@ The tracker answers only the extensions you allowed. An allowed one can add jobs
 | `extract.js`, `email.js` | Read one posting, or the open message |
 | `clip.js` | What they share: sites, what counts as a posting, wording, the shape of a saved job |
 
-Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 15 page layouts; `tests/test_clips.py` covers the server's side.
+Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 24 page layouts; `tests/test_clips.py` covers the server's side.

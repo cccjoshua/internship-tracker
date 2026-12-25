@@ -2,6 +2,21 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.6.1 · Read the real pages (Dec 25, 2026)
+
+**The extension (2.1). Reload it after the update.** Tried on 40 live postings from my own feed.
+- A job in Paris that needs fluent French and is for final-year students showed only "Not stated". Such facts now come first, in amber: work permit abroad, language, class year.
+- Fix: the company was missing on every Greenhouse application page and on SuccessFactors career sites, one Lever page stopped the reader, and "Access Denied" was offered as a job.
+- Reads seasons such as "2027 Summer" and "Été 2027", writes pay one way ("€3K / month"), and drops words that are not part of a place or a title.
+- 25 job sites instead of 17. The card leaves when you move to another posting or add the job in the popup. Empty fields wait behind *Add deadline, job ID and more*.
+
+**The tracker.**
+- *Back* appears only on a job, and names the list it leads to. Sidebar pages have none.
+- Analyzing a list is quiet: each ring shows its own progress, the title row counts and has *Stop*, and no column moves. It used to show a spinner and "Analyzing..." on every row.
+- A page left open during an update says *Update ready: reload*.
+- Phone: *Analyze top 8* covered the title of its list, and two rows were squeezed. The layout check now also looks for a button over a text.
+- Addresses such as `#applications` and `#documents` open the right page.
+
 ## 1.6 · Four questions, and checks that hold up (Dec 25, 2026)
 
 **The Chrome extension, redesigned (2.0). Reload it after the update.**

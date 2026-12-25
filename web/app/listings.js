@@ -176,8 +176,11 @@ function decisive(l) {
 const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== false && !l.permit && !(kitOf(l) || {}).analyzed;
 /* Applications › To apply: the same one-click analysis for saved jobs not read yet (DESIGN.md §24). */
 const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}).analyzed;
+/* The one place that counts: how many are read, a fill that grows with them, and Stop. */
+const anRun = () => { const { done, total } = UI.anProg; return `<span class="lsec-abs an-runw"><span class="an-run" role="progressbar" aria-label="Analyzing postings" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="transform:scaleX(${done / total})"></i><span class="an-run-t">${UI.anStop ? 'Finishing…' : `Analyzing ${done} of ${total}`}</span></span><button class="btn sm ghost an-stop" type="button" data-an-stop ${UI.anStop ? 'disabled' : ''} title="Stop after the postings being read now">Stop</button></span>`; };
 function analyzeAppsBtn(rows) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
+  if (UI.analyzing && UI.anProg && rows.some((a) => UI.anIds && UI.anIds.has(a.id))) return anRun();
   const todo = rows.filter((a) => canAnalyzeApp(a) && !UI.anFailed.has(a.id)).slice(0, 8); if (!todo.length) return '';
   return `<button class="btn sm lsec-ab" type="button" data-analyze-apps="${esc(todo.map((a) => a.id).join(','))}" ${UI.analyzing ? 'disabled' : ''} title="Read the full posting${todo.length === 1 ? '' : 's'} against your Profile: match, eligibility and gaps.">${UI.analyzing ? 'Analyzing…' : `Analyze ${todo.length}`}<span class="cost">$${(todo.length * 0.002).toFixed(3)}</span></button>`;
 }
@@ -193,7 +196,7 @@ function runAnalyzeApps(ids) { return analyzeRun(ids.map((id) => S.apps.find((a)
 const ANALYZE_ALL_MAX = 60; // one click spends at most about $0.12
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
-  if (UI.analyzing && UI.anProg && items.some((l) => UI.anIds && UI.anIds.has(l.id))) return `<button class="btn sm lsec-ab busy" type="button" disabled aria-live="polite"><span class="an-spin" aria-hidden="true"></span>Analyzing ${UI.anProg.done} of ${UI.anProg.total}…</button>`;
+  if (UI.analyzing && UI.anProg && items.some((l) => UI.anIds && UI.anIds.has(l.id))) return anRun();
   const all = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, ANALYZE_ALL_MAX), todo = all.slice(0, 8); if (!todo.length) return '';
   /* The top 8 by default (about 30 s, under two cents); "All N" for clearing a section in one go. Same progress either way. */
   const cost = (n) => `$${(n * 0.002).toFixed(3)}`, ids = (xs) => esc(xs.map((l) => l.id).join(','));
@@ -207,12 +210,12 @@ function lrow(l) {
   const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', match ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
-    ${ring(l.total, l.kind)}
+    ${ring(l.total, l.kind, l.id)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? `<button class="btn sm ghost an-btn busy" type="button" disabled><span class="an-spin" aria-hidden="true"></span>Analyzing</button>` : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? '' : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -350,7 +353,7 @@ function renderPeek() {
   }
   const { a, l } = it, x = a || l, ref = UI.peek, key = listingKey({ url: x.url, company: x.company, role: x.role }), k = KIT[key] || {};
   const dl = x.deadline, sp = (a ? a.sponsor : l.sponsor), id = a ? a.id : l.id;
-  const meta = [x.track || (l && l.t) ? `<span class="chip tag">${esc(x.track || l.t)}</span>` : '', x.location ? `<span>${esc(x.location.split('; ').slice(0, 2).join('; '))}${x.location.split('; ').length > 2 ? ' +' + (x.location.split('; ').length - 2) : ''}</span>` : '',
+  const meta = [x.track || (l && l.t) ? `<span class="chip tag">${esc(TRACK_NAME[x.track || l.t] || x.track || l.t)}</span>` : '', x.location ? `<span>${esc(x.location.split('; ').slice(0, 2).join('; '))}${x.location.split('; ').length > 2 ? ' +' + (x.location.split('; ').length - 2) : ''}</span>` : '',
     x.posted ? `<span>Posted ${ago(x.posted)}</span>` : '', dl ? dlTag(dl) : '', a ? stChip(a.status) : ''].filter(Boolean).join('');
   const secondary = a ? (a.status === 'saved' ? `<button class="btn" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;

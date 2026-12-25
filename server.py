@@ -208,6 +208,19 @@ def backup(force=False):
     prune_backups(now)
 
 
+def web_build():
+    """Changes whenever a file of the page does, so a page left open across an update can say so."""
+    m = 0.0
+    for d, _, fs in os.walk(WEB):
+        for f in fs:
+            if f.endswith((".js", ".css", ".html")):
+                try:
+                    m = max(m, os.path.getmtime(os.path.join(d, f)))
+                except OSError:
+                    pass
+    return str(int(m))
+
+
 # ---------------------------------------------------------------- refresh
 def with_profile_filters(user):
     """The refresh gates follow Profile → What you are looking for (term, regions, degree levels) when set."""
@@ -807,7 +820,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 look = re.search(r"[?&]look=(light|dark|system)\b", self.path)
                 if look:
                     clips.LOOK["v"] = look[1]
-                return self._json(200, {"pending": clips.pending(), "asking": clips.asking()}) or True
+                return self._json(200, {"pending": clips.pending(), "asking": clips.asking(), "build": web_build()}) or True
             b = self._body(200 * 1024)
             if path == "/api/clip/hello":
                 return self._json(200, {"ok": True, "allowed": True}) or True
@@ -836,8 +849,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clip/check":
                 url = clips.canonical_url(b.get("url") or "")
                 tr = fetcher.infer_track(str(b.get("role") or ""))
+                abroad = fetcher.foreign_only([x.strip() for x in str(b.get("location") or "")[:300].split(";")])
+                # A job abroad needs that country's permit, unless your Profile lists it as a place you can already work.
+                mine = fetcher.work_countries_of((with_profile_filters(state).get("settings") or {}).get("workCountries")) if abroad else []
                 h1b, lca = clips.employer_counts(str(b.get("company") or "")[:120])
                 return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url, "h1b": h1b, "lca": lca,
+                                        "abroad": abroad, "permit": bool(abroad) and not any(c.lower() in mine for c in abroad),
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
             if path == "/api/clip/email":
                 # The email you have open, read by rules on this computer. Not stored, never sent to Claude.

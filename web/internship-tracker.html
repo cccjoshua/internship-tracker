@@ -34,6 +34,7 @@
     </nav>
     <div class="install-hint" id="installHint" hidden><button class="linkbtn" type="button" data-action="install-help">Use as a Mac app ›</button><button class="ih-x" type="button" data-action="install-hint-off" aria-label="Hide this tip" title="Hide this tip"><svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="rail-foot">
+      <button class="btn sm" type="button" id="reloadNew" hidden>Update ready: reload</button>
       <div class="savestate" id="saveState" role="status">Loading…</div>
       <button class="rail-help" type="button" data-action="help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><span class="kbd" aria-hidden="true">?</span></button>
     </div>
@@ -42,7 +43,7 @@
   <main>
     <header class="top">
       <button class="btn icon ghost rail-show" type="button" data-action="toggle-rail" aria-label="Show sidebar" title="Show sidebar (⌃⌘S)"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="M6 2.8v10.4"/></svg></button>
-      <div class="titlebar"><a class="btn ghost back" id="viewBack" href="#dashboard" hidden><svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 2L3.500 6l4 4"/></svg>Back</a><h1 id="viewTitle">Dashboard</h1><p class="sub" id="viewSub"></p></div>
+      <div class="titlebar"><a class="btn ghost back" id="viewBack" href="#dashboard" hidden><svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 2L3.500 6l4 4"/></svg><span id="viewBackT">Dashboard</span></a><h1 id="viewTitle">Dashboard</h1><p class="sub" id="viewSub"></p></div>
       <div class="tools" id="tools" role="search">
         <input id="q" type="search" placeholder="Search company, role, notes" aria-label="Search">
         <select id="fTrack" aria-label="Filter by role"><option value="">All roles</option></select>

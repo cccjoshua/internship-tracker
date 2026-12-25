@@ -170,8 +170,10 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   when something is due today or overdue. A date is shown in one panel only.
 - **Steps** are a joined, numbered path with a check for what is done. Separate rings are not used for steps: they read
   as options to choose from.
-- **Back** sits left of the title on every page that has a page before it, says where it leads in its tooltip, and
-  returns to the same scroll position, after a reload too. A link to another site always opens its own tab and ends in ↗.
+- **Back** appears only on a page inside another one (a job), left of the title, as the name of the list it leads to:
+  "‹ New listings". It goes past the job's steps and other jobs to that list, at the scroll position you left. Pages in
+  the sidebar have none: the sidebar is the way between them, and the Dashboard is home. The one exception is a page
+  opened from a link on a job, which leads back to that job. The browser's own Back still retraces every step. A link to another site always opens its own tab and ends in ↗.
 - **Messages** that fade say the result and how many things to review, in one line. Anything the user must act on later
   is written on the page instead.
 - **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing
@@ -284,12 +286,21 @@ Grouped by the question the user has: where listings come from (Listings feed), 
 - A row is question, answer, copy. The whole row copies, and the row says *Copied*; the word is not repeated on each line.
 - A long answer goes under its question. No fold inside a fold.
 
+## Analyzing a list
+
+- The ring that will hold the score is the progress: dashed while it waits, turning while it is read, a check when done,
+  then the measured score draws in. No spinner and no word per row, and no column moves.
+- One place counts: "Analyzing 3 of 8" in the list's title row, filling as it goes, with *Stop* beside it. The thin bar at
+  the top of the window stays off, so nothing is said twice.
+- When it ends, the rows glide to their new rank once. Under Reduce Motion they change place without moving.
+
 ## The extension
 
 - It shows one thing: the job here, what this email means, or that there is nothing to do. One filled button. Details and
   settings are one press away, and the details open by themselves only when something needed is missing.
 - Same blue as the app, one step lighter, on the pale sky of the icon. It follows the tracker's appearance, not the
   Mac's, so the two match side by side.
+- What can rule you out comes first, in amber: a work permit abroad, a required language, a class year, no sponsorship.
 - Facts are a grouped list, label left and value right, as in System Settings. Only facts it found are listed, plus work
   authorization, which is worth a line even when it is "Not stated".
 - The card in a page sits top right, away from chat boxes and compose windows. A note leaves by itself; a question stays.
@@ -320,6 +331,6 @@ Grouped by the question the user has: where listings come from (Listings feed), 
   (targets) and 2.4.11 (the sticky toolbar and top bar never cover the focused control: the page keeps scroll padding
   under them).
 - Layouts are checked at 2200, 1440, 1100, 820, 390 and 320 px in light and dark: no sideways scrolling, no clipped
-  text or buttons.
+  text or buttons, no button over a text.
 
 The history of how the design got here is in [release-notes-2026.md](release-notes-2026.md).

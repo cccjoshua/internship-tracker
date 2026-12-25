@@ -78,6 +78,7 @@
         <label class="row"><span>Job ID</span><input id="jobId" autocomplete="off"></label>
         <label class="row"><span>Link</span><input id="url" type="url" autocomplete="off" placeholder="https://"></label>
       </div>
+      <button class="btn quiet" type="button" id="moreF">Add deadline, job ID and more</button>
       <label class="stack"><span id="descSum">Job description</span><textarea id="description" rows="5"></textarea></label>
       <label class="stack"><span>Notes</span><textarea id="notes" rows="2" placeholder="For example, who referred you"></textarea></label>
     </details>
@@ -99,6 +100,7 @@
     <label class="row sw"><span>Job postings<small>On job sites, shows a card for each internship and records an application when you submit it.</small></span><input type="checkbox" role="switch" id="jobs"></label>
     <label class="row sw"><span>Email<small>When you open an email in Gmail or Outlook, updates its application, with Undo. Asks when unsure.</small></span><input type="checkbox" role="switch" id="mailOn"></label>
   </div>
+  <div class="notice" id="more" hidden><span id="moreT"></span><button class="btn" type="button" id="moreOn">Allow them</button></div>
   <p class="foot">Chrome asks you once which sites to allow. Pages and emails go to the tracker on this computer only. <a href="https://github.com/cccjoshua/internship-tracker/blob/main/extension/README.md#sites" target="_blank" rel="noopener">See the sites ↗</a></p>
   <h2>Claude</h2>
   <div class="group">

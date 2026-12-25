@@ -81,7 +81,7 @@ python3 server.py --demo --data demo-data      # or keep the demo in ./demo-data
 
 ### Add the Chrome extension (optional)
 
-It adds the posting you are looking at in one press. With its two switches on, it also recognizes internships on 17 job sites, records an application when you submit it, and updates an application from the email you open, with Undo.
+It adds the posting you are looking at in one press. With its two switches on, it also recognizes internships on 25 job sites, records an application when you submit it, and updates an application from the email you open, with Undo.
 
 Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Details, supported sites and permissions: [extension/README.md](extension/README.md).
 

@@ -27,10 +27,31 @@ async function analyzeRun(xs) {
   if (!HOOKS.analyzeListings) return;
   if (UI.analyzing) { toast(`Already analyzing ${UI.anProg ? `${UI.anProg.done} of ${UI.anProg.total}` : ''}… the rest waits until it finishes`); return; }
   if (!xs.length) { toast('Nothing to analyze here any more · the list changed, so it was refreshed'); render(); return; }
-  UI.analyzing = true; UI.anIds = new Set(xs.map((x) => x.id)); UI.anProg = { done: 0, total: xs.length }; render();
-  const prog = (done, failedIds, why) => { UI.anProg = { done, total: xs.length }; for (const id of failedIds || []) UI.anFailed.add(id); for (const [id, m] of Object.entries(why || {})) UI.anWhy[id] = m; render(); };
-  try { await HOOKS.analyzeListings(xs, prog); } finally { UI.analyzing = false; UI.anIds = null; UI.anProg = null; render(); }
+  UI.analyzing = true; UI.anStop = false; UI.anIds = new Set(xs.map((x) => x.id)); UI.anOk = new Set(); UI.anNow = new Set(); UI.anProg = { done: 0, total: xs.length }; render();
+  const prog = (done, failedIds, why, now, ok) => {
+    UI.anProg = { done, total: xs.length }; UI.anNow = new Set(now || []); for (const id of ok || []) UI.anOk.add(id);
+    for (const id of failedIds || []) UI.anFailed.add(id); for (const [id, m] of Object.entries(why || {})) UI.anWhy[id] = m; anPaint();
+  };
+  prog.stopped = () => UI.anStop;
+  try { await HOOKS.analyzeListings(xs, prog); } finally { const read = UI.anOk; UI.analyzing = false; UI.anIds = null; UI.anProg = null; UI.anStop = false; anReveal(read); }
 }
+/* Progress is painted onto the page as it stands: drawing the whole list again would restart every turn of a ring. */
+function anPaint() {
+  for (const e of $$('#view .est[data-an]')) { const s = anState(e.dataset.an); e.className = 'est' + (s ? ' an-' + s : ''); if (s) e.setAttribute('aria-label', e.getAttribute('aria-label').replace(/, [^,]*$/, ', ' + AN_WORD[s])); }
+  for (const w of $$('#view .an-runw')) { const t = document.createElement('template'); t.innerHTML = anRun(); const f = t.content.firstElementChild, i = w.querySelector('i'), to = f.querySelector('i').style.transform, bar = w.querySelector('.an-run'); i.style.transform = to; bar.setAttribute('aria-valuenow', UI.anProg.done); w.querySelector('.an-run-t').textContent = f.querySelector('.an-run-t').textContent; w.querySelector('.an-stop').disabled = UI.anStop; }
+}
+/* The batch is done: the measured rings draw in, and rows glide to their new place instead of jumping. */
+function anReveal(read) {
+  const rows = () => new Map($$('#view [data-ref]').map((e) => [e.dataset.ref, e])), top = new Map([...rows()].map(([k, e]) => [k, e.getBoundingClientRect().top])), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  render(); if (still) return;
+  let i = 0;
+  for (const [k, e] of rows()) {
+    const id = k.slice(2), now = e.getBoundingClientRect().top, was = top.get(k), dy = was === undefined ? 0 : was - now, r = read.has(id) && e.querySelector('.ring .rg-a'), seen = (y) => y > -80 && y < innerHeight + 80;
+    if (Math.abs(dy) > 1 && (seen(now) || seen(was))) e.animate([{ transform: `translateY(${Math.max(-600, Math.min(600, dy))}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (r) r.animate([{ strokeDasharray: '0 100' }, { strokeDasharray: r.getAttribute('stroke-dasharray') }], { duration: 650, delay: 120 + 45 * i++, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  }
+}
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-an-stop]')) { UI.anStop = true; anPaint(); } });
 function runAnalyze(ids) { const L = scored(); return analyzeRun(ids.map((id) => L.find((x) => x.id === id)).filter(Boolean)); }
 /* Analyses whose posting text changed: the job is a saved application or a listing; either carries what the call needs. */
 async function reanalyzeKeys(keys) {

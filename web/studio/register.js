@@ -74,27 +74,28 @@ I.HOOKS.aiReady = () => aiReady();
    as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
 I.HOOKS.analyzeListings = async (ls, progress) => {
   let n = 0, cost = 0, done = 0, next = 0, stop = '';
-  const failed = [], failedIds = [], again = [], why = {}, tell = (l) => I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
+  const now = new Set(), ok = [], failed = [], failedIds = [], again = [], why = {}, here = () => ['inbox', 'board', 'table'].includes(I.route()), tell = (l) => !here() && I.toast(ls.length > 1 ? `Analyzing ${Math.min(done + 1, ls.length)} of ${ls.length}: ${l.company}…` : `Analyzing ${l.company}…`);
   const one = (l) => api('POST', 'api/ai/analyze', { key: I.listingKey(l), company: l.company, role: l.role, url: l.url, location: l.location || (l.locations || [])[0] || '' })
     .then((r) => { AI.status = r.status; n++; cost += (r.usage && r.usage.cost) || 0; });
   /* A passing failure (rate limit, server hiccup, timeout) is retried once at the end; a page that refuses us is not. */
   const passing = (e) => !e.status || e.status === 429 || e.status >= 500;
   const worker = async () => {
-    while (!stop && next < ls.length) {
-      const l = ls[next++]; tell(l);
-      try { await one(l); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
-      done++; if (progress) progress(done, failedIds.splice(0), why);
+    while (!stop && next < ls.length && !(progress && progress.stopped && progress.stopped())) {
+      const l = ls[next++]; tell(l); now.add(l.id); if (progress) progress(done, [], why, now);
+      try { await one(l); ok.push(l.id); } catch (e) { if (e.status === 402 || e.offline) stop = e.message; else if (passing(e)) again.push(l); else { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+      done++; now.delete(l.id); if (progress) progress(done, failedIds.splice(0), why, now, ok);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, ls.length) }, worker));
   if (again.length && !stop) {
     I.toast(`Retrying ${again.length === 1 ? again[0].company : again.length + ' postings'} in a few seconds…`);
     await new Promise((r) => setTimeout(r, 4000));
-    for (const l of again) { try { await one(l); } catch (e) { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
-    if (progress) progress(done, failedIds.splice(0), why);
+    for (const l of again) { try { await one(l); ok.push(l.id); } catch (e) { failed.push(l.company); failedIds.push(l.id); why[l.id] = e.message; } }
+    if (progress) progress(done, failedIds.splice(0), why, [], ok);
   }
   await I.loadKit();
-  I.toast(`${n ? `Analyzed ${n} · ${money(cost)} · ranked by measured match` : 'Nothing analyzed'}${failed.length ? ` · ${failed.join(', ')} needs the description pasted (see the list)` : ''}${stop ? ' · stopped: ' + stop : ''}`);
+  const need = !failed.length ? '' : failed.length > 2 ? `${failed.length} postings could not be read: paste their descriptions` : `${failed.join(' and ')} could not be read: paste the description`;
+  I.toast([n ? `Analyzed ${n} for ${money(cost)}. The list is ranked by measured match` : '', need, stop && `Stopped: ${stop}`].filter(Boolean).join('. ') || 'Stopped before anything was read');
 };
 
 /* ---------- housekeeping for the dashboard ----------

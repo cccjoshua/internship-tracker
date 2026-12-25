@@ -59,9 +59,10 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
 /* ---------- working… ----------
    Every request to the local server that takes longer than a moment shows it: a thin bar at the top of the window, and a
-   spinner in the button that started it. Autosave and status checks are left out (the sidebar already says Saving…). */
+   spinner in the button that started it. Autosave and status checks are left out (the sidebar already says Saving…), and so
+   is analyzing a posting, which shows its progress in place. One thing at a time moves. */
 const Net = (() => {
-  const real = window.fetch.bind(window), QUIET = /api\/(state|listings|fetch\/status|kit|clips|backups$)/; let n = 0, btn = null, at = 0, bar = null, t = null;
+  const real = window.fetch.bind(window), QUIET = /api\/(ai\/analyze|state|listings|fetch\/status|kit|clips|backups$)/; let n = 0, btn = null, at = 0, bar = null, t = null;
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button,a.btn'); btn = b; at = b ? performance.now() : 0; }, true);
   const show = () => { if (!n) return; if (!bar) { bar = document.createElement('div'); bar.id = 'netbar'; bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Working'); document.body.appendChild(bar); } bar.hidden = false; };
   window.fetch = (url, opt) => {
@@ -461,6 +462,7 @@ async function ingestClips() {
   try {
     const r = await fetch('api/clips?look=' + (document.documentElement.getAttribute('data-theme') || 'system'), { cache: 'no-store' }); if (!r.ok) return;
     const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
+    if (d.build) { ingestClips.build = ingestClips.build || d.build; if (d.build !== ingestClips.build) { const b = $('#reloadNew'); if (b.hidden) { b.hidden = false; toast('The tracker was updated. Reload this page to use the new version', false); } } }
     if (!list.length) return;
     const added = [], skipped = [], marked = [], mailed = new Map(), undone = new Set();
     for (const c of list) {
@@ -582,7 +584,7 @@ function findDup(company, role, url, exceptId) {
 }
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
-const UI = { justSaved: new Set(), expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
+const UI = { justSaved: new Set(), anOk: new Set(), anNow: new Set(), anStop: false, expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
 /* The weekly goal, as one number or a range ("25–30"). The low end is the goal; the top end is only shown. */
 const goalTop = () => { const w = +S.settings.weeklyGoal || 0, m = +S.settings.weeklyMax || 0; return m > w ? m : w; };
 const goalText = () => { const w = +S.settings.weeklyGoal || 10, m = goalTop(); return m > w ? `${w}–${m}` : String(w); };
@@ -773,9 +775,14 @@ const eff = (now) => now ? '' : '<span class="eff later" title="Takes effect fro
    (your Top score and up) is blue with a soft blue disc behind the figures. An estimate from the listing alone never wears a ring: it is "~62". */
 const ringSvg = (n) => { const v = Math.max(0, Math.min(100, Math.round(+n || 0))); return `<svg class="rg" viewBox="0 0 36 36" aria-hidden="true"><circle class="rg-t" cx="18" cy="18" r="15.5"/>${v ? `<circle class="rg-a" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${v} 100"/>` : ''}</svg>`; };
 const ringH = (n, cls, what) => { const b = band(n), w = what || 'Score'; return `<span class="ring ${cls || ''} ${b}" role="img" aria-label="${w} ${n} of 100, ${BAND_WORD[b]}" title="${w} ${n} of 100 · ${BAND_WORD[b]}">${ringSvg(n)}<span aria-hidden="true">${n}</span></span>`; };
-const ring = (n, kind) => kind === 'fit'
+/* While a batch is analyzed the ring itself is the progress: it waits (dashes still), it is being read (dashes turn), it is
+   read (a check). Nothing else in the row moves, and the measured rings draw themselves in when the batch is done. */
+const anState = (id) => !id || !UI.anIds || !UI.anIds.has(id) ? '' : UI.anOk.has(id) ? 'ok' : UI.anNow.has(id) ? 'now' : 'wait';
+const AN_WORD = { ok: 'read', now: 'being analyzed', wait: 'waiting to be analyzed' };
+const AN_CHECK = '<svg class="est-ok" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 8.4l2.8 2.8 5.6-6"/></svg>';
+const ring = (n, kind, id) => kind === 'fit'
   ? ringH(n, 'sm fit', 'Match').replace(/title="Match (\d+) of 100 · (\w+)"/, 'title="Match $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est" role="img" aria-label="Estimated match ${n} of 100, not analyzed yet" title="Estimated match ${n} of 100, from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to line up with your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span></span>`;
+  : `<span class="est${anState(id) ? ' an-' + anState(id) : ''}"${id ? ` data-an="${esc(id)}"` : ''} role="img" aria-label="Estimated match ${n} of 100, ${AN_WORD[anState(id)] || 'not analyzed yet'}" title="Estimated match ${n} of 100, from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to line up with your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span>${AN_CHECK}</span>`;
 /* The score an application shows: its Fit once analyzed, else the listing priority it got. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
 
@@ -817,7 +824,7 @@ function nextStep(x) {
   if (needsPerson(x)) return ['Find a contact', 'apply', 'Resume ready. Write to one person at the company, then apply'];
   return ['Apply', 'apply', 'Resume ready: download it and apply'];
 }
-const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
+const savedBadge = (a) => appScore(a) ? ring(appScore(a).n, appScore(a).kind, a.id) : `<span class="qbadge" title="Saved by you" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg></span>`;
 const savedAgo = (a) => { const d = savedDays(a); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 const dlTag = (d) => { const n = daysFrom(d); return n === null ? '' : `<span class="dl ${n <= 0 ? 'hot' : n <= 7 ? 'soon' : ''}" title="Application deadline">${n < 0 ? 'Deadline passed' : 'Deadline ' + fmt(d)}${n >= 0 && n <= 7 ? ' · ' + dueText(n).toLowerCase() : ''}</span>`; };
 const appliedBtn = (a, cls = 'btn sm tint') => `<button class="${cls}" type="button" data-applied-app="${a.id}" title="Mark as applied today">Applied ✓</button>`;
