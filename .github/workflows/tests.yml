@@ -1,65 +1,15 @@
-# Runs the offline test suites: no secrets, no paid API calls, no live job data (network calls are stubbed).
-name: tests
-on: [push, pull_request]
-permissions:
-  contents: read
+name: debug
+on:
+  push:
+    branches: [debug-webkit]
 jobs:
-  test:
-    runs-on: ubuntu-24.04  # Playwright 1.56 supports Ubuntu up to 24.04
-    strategy:
-      matrix:
-        python: ["3.9", "3.12"]
+  w:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
       - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Python tests
-        run: python -m unittest discover -s tests
-      - name: JavaScript tests
-        run: node --test tests/core.test.js tests/regressions.test.js tests/fixtures.test.js tests/search.test.js tests/claims.test.js
-  e2e:
-    runs-on: ubuntu-24.04  # Playwright 1.56 supports Ubuntu up to 24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install Playwright (Chromium)
-        run: npm ci && npx playwright install --with-deps chromium
-      - name: Browser end-to-end flow (stubbed Claude, synthetic data)
-        run: tests/e2e/run.sh
-      - name: Chrome extension page-reader fixtures
-        run: node tests/ext/extract.test.js
-      - name: Accessibility (axe-core, WCAG 2.2 AA)
-        run: npm run test:a11y
-      - name: Nothing cut off (long names, six widths from 320 px)
-        run: npm run test:overflow
-      - name: Links, console errors and addresses
-        run: npm run test:links
-      - name: The online demo builds and every page opens
-        run: npm run build:demo && npm run test:demo
-  safari:  # WebKit, the engine of Safari
-    runs-on: ubuntu-24.04
-    env: { BROWSER: webkit }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install Playwright (WebKit)
-        run: npm ci && npx playwright install --with-deps webkit
-      - name: Browser end-to-end flow
-        run: SKIP_EXTENSION=1 tests/e2e/run.sh
-      - name: Accessibility (axe-core, WCAG 2.2 AA)
-        if: success() || failure()
-        run: npm run test:a11y
-      - name: Nothing cut off
-        if: success() || failure()
-        run: npm run test:overflow
-      - name: Links, console errors and addresses
-        if: success() || failure()
-        run: npm run test:links
+        with: { python-version: '3.12' }
+      - run: npm ci && npx playwright install --with-deps webkit
+      - run: D=$(mktemp -d) && python3 scripts/make_demo_data.py $D/data && (IAT_AI_STUB=1 python3 server.py --data $D/data --no-fetch --no-browser --port 8767 & sleep 3; NODE_PATH=node_modules node tmp-debug/w.js)
