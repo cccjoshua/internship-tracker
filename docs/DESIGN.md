@@ -39,8 +39,9 @@ Applied by its symbol (a stopwatch where other stages show a dot), not by a seco
 color-blindness; there are no free hues left that stay apart from blue, green, amber and slate for every viewer.
 A deadline is marked on its own (amber date), so it never hides the stage.
 
-**Outcomes** have one name each everywhere: Moved forward (green), Rejected (mid slate, #647C8F), No reply (light slate,
-#A9BAC8), Waiting (hatched). A rejection is information, not an alarm, so it is never the darkest thing on the page.
+**Outcomes** have one name each everywhere, in this order: Moved forward (green), No reply (gray), Rejected (dark slate),
+Waiting (a pale tint with an outline: not an outcome yet). Any two neighbors differ in lightness, so the bar reads
+without color. A rejection is information, not an alarm, so it is never red.
 Charts are mostly blue and slate; green appears only for progress. A silence is never called a result.
 
 **A goal** in a chart is a dashed line, or a band when it is a range. It is drawn only when it is at most twice the
@@ -66,14 +67,15 @@ gets the iOS sizes. Change a token, never a rule.
 
 | Token | macOS | iOS / touch | Style | Used for |
 |---|---|---|---|---|
-| `--t-large` | 22 px | 28 px | Title 1 | big numbers in stat tiles; the large page title on a phone |
-| `--t-title` | 17 px | 22 px | Title 2 | Settings and Profile pane titles, sheet and dialog titles |
-| `--t-headline` | 15 px | 17 px | Title 3 | the toolbar title, card and list-group titles |
-| `--t-body` | 13 px | 17 px | Body | rows, table cells, buttons, fields, menus |
-| `--t-callout` | 12 px | 15 px | Callout | secondary lines, small buttons, card qualifiers |
-| `--t-caption` | 11 px | 13 px | Caption | the toolbar subtitle, chart axes, counts, keyboard keys |
+| `--t-large` | 24 px | 28 px | Title 1 | big numbers in stat tiles; the large page title on a phone |
+| `--t-title` | 20 px | 22 px | Title 2 | Settings and Profile pane titles, sheet and dialog titles |
+| `--t-headline` | 16 px | 17 px | Title 3 | the toolbar title, card and list-group titles |
+| `--t-body` | 14 px | 17 px | Body | rows, table cells, buttons, fields, menus |
+| `--t-callout` | 13 px | 15 px | Callout | secondary lines, small buttons, card qualifiers |
+| `--t-caption` | 12 px | 13 px | Caption | the toolbar subtitle, chart axes, counts, keyboard keys |
 
-- 11 px is the smallest text anywhere. The one exception is the phone tab bar's 10 pt labels, which is iOS's own size.
+- These are the macOS sizes, one step larger: the app is read in a browser window, not in a native one.
+- 12 px is the smallest text anywhere, checked on every screen by `npm run test:overflow`. The one exception is the phone tab bar's 10 pt labels, which is iOS's own size.
 - Headings 600; body 400; 500 only for the default button, the selected segment and tab-bar labels. No bold for
   selection: a selected row or sidebar item is shown by its tint.
 - Body line height about 1.4. Numbers use tabular figures.
@@ -96,9 +98,9 @@ Corners are concentric: an inner shape is rounder than nothing and less round th
 
 | Token | macOS | Touch | Used for |
 |---|---|---|---|
-| `--h-ctl` | 28 px | 44 pt | buttons, fields, pop-up buttons, icon buttons |
-| `--h-ctl-sm` | 24 px | 36 pt | small row buttons |
-| `--h-bar` | 52 px | | the toolbar |
+| `--h-ctl` | 32 px | 44 pt | buttons, fields, pop-up buttons, icon buttons |
+| `--h-ctl-sm` | 28 px | 36 pt | small row buttons |
+| `--h-bar` | 56 px | | the toolbar |
 
 - 4 px grid. Sidebar 232 px; content padding 28 px (16 px under 951 px); 16 px between sections; card padding 16 px.
 - Cards are white with a 1 px `--line` border and no shadow. Only sheets, menus, the palette and the preview float.
@@ -115,11 +117,11 @@ extension uses the same artwork.
 **Window (951 px and wider).** A source-list sidebar on the left and the content on the right, like Mail or Notes.
 
 - **Sidebar**: the brand mark and name, a search field (⌘K), then Dashboard, Applications, New listings, Contacts,
-  Insights, Documents, Profile; Settings at the bottom; the save state and `?` under it. Rows are 28 px, 13 px text,
+  Insights, Documents, Profile; Settings at the bottom; the save state and `?` under it. Rows are 32 px, 14 px text,
   16 px line symbols in the accent color. The current page is a 6 px tinted shape (`--sel`) in regular weight.
   Counts are gray.
 - **Toolbar**: one bar at the top of the content that stays put while the page scrolls, with a hairline under it.
-  On the left, the page title (15 px, 600) with a subtitle (11 px gray) or a ‹ back link above it; on the right, the
+  On the left, the page title (20 px, 600) with a subtitle (13 px gray) or a ‹ back link above it; on the right, the
   page's capsule search field, its filter pop-up buttons and the one action (+ Add application). When the window is
   narrower than 1280 px, or a preview is open, the title and the action share the first row and the search field and
   filters move to a second row. Page-level controls that are not filters (Board / List, 30 / 90 days, Export) sit in
@@ -145,7 +147,7 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
 **Controls.**
 
 - **Push buttons** are rounded rectangles (`--r-ctl`); there are no pill-shaped buttons. One default button per area
-  is filled with the action color; the rest are quiet fills. Small buttons (24 px) only inside rows.
+  is filled with the action color; the rest are quiet fills. Small buttons (28 px) only inside rows.
 - **Pop-up buttons** for filters show the up-down chevron and size to their longest choice, so a choice is never cut off.
 - **Segmented controls** for views (Board / List, 30 days / 90 days / Season): a gray track, the selected segment white.
 - **Switches** for settings that act right away (40 × 24 px, accent when on).
@@ -197,9 +199,10 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   there whenever the app introduces one.
 - **Tour**: six stops in the order of a working day; anything else is named, not toured. The stop about one job opens a real one.
 - **Collapsed card** (`details`) for detail most visits do not need, such as Work authorization or About these numbers.
-- **Charts** follow Swift Charts: bars with exact counts on top, three light gridlines, 11 px axis labels, a legend in
-  the same order as the stack, and a "How to read this chart" fold. A goal is a dashed line only when it is within
-  1.25 × the tallest bar, so short bars are never squashed under it; otherwise the sentence under the chart names it. No pie charts, no dual axes, no 3D.
+- **Charts** follow Swift Charts: bars with exact counts on top, three light gridlines, 12 px axis labels. One chart answers one
+  question, in one color, so it needs no legend and no notes on how to read it; more detail is one press away (select a
+  week). A goal is a dashed line with its name on it, only when it is within
+  2 × the tallest bar, so short bars are never squashed under it; otherwise the sentence under the chart names it. No pie charts, no dual axes, no 3D.
 
 **Symbols.** 16 px line icons drawn for this app (1.5 px stroke, round caps and joins, `currentColor`), in the
 spirit of SF Symbols. SF Symbols themselves are licensed only for apps on Apple platforms, so the web app never
@@ -208,7 +211,7 @@ uses or traces them. One meaning has one symbol everywhere, always beside a word
 ## The four questions
 
 An international student decides on a posting in this order, so the job page answers in this order, across the foot of
-the verdict: **Right degree? · Right year? · Can I work it? · Could I stay?** It is the one element that belongs only to
+the verdict: **Right degree? · Right graduation date? · Can I work there? · Will they sponsor later?** It is the one element that belongs only to
 this app; everything around it stays plain.
 
 - Each answer is the worst of the checks behind it (`gates()` in `job-panels.js`): Yes, No, At risk, Check, Not stated.
@@ -278,7 +281,7 @@ beside a word that says the same thing.
 
 ## Settings layout
 
-Grouped by the question the user has: where listings come from (Listings feed), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
+Grouped by the question the user has: where listings come from (New listings), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
 
 ## Form answers
 
@@ -315,8 +318,10 @@ Grouped by the question the user has: where listings come from (Listings feed), 
 
 - Say what a number is and what it covers, in the caption, once.
 - One name per thing, on every page. Status: To apply, Applied, Assessment, Interview, Offer ("In progress" is the last
-  four together, "Open" adds To apply). Score: Match, or Estimated match before analysis; "resume check" is about the page,
-  never about the person. Outcomes carry their cut-off in the name: "No reply, 30+ days", "Waiting, under 30 days".
+  four together, "Open" adds To apply). Score: Match, or Estimated match before analysis; "resume score" is about the page,
+  never about the person. The cut-off stands under the number: "No reply, after 30 days", "Waiting, sent under 30 days ago".
+- Words a stranger knows: "no reply for 14 days", not "quiet"; "How new it is", not "Recency"; "about $0.03", not "≈";
+  "starting resume", never "master" or "base". The unit of a setting is in its name.
 - Role names, visa records and Profile links are written for someone who has never seen the app: no SWE, DS or BIE, and
   the technical term (H-1B, LCA, CPT) comes second, in the tooltip or the glossary.
 - Unknown is "not stated" or "—", never 0 and never a guess.

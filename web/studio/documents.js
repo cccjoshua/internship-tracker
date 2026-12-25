@@ -22,7 +22,7 @@ function rDocs() {
     const sc = kind === 'resume' && !d.submittedAt && d.current && r.fit ? rsCheck(d.current, r.fit) : null;
     const is = d.submittedAt ? 'Submitted' : kind === 'resume' ? (d.tailored ? 'Tailored' : 'Master') : d.tailored ? 'Written with Claude' : 'Draft';
     const at = d.submittedAt ? `${when(d.submittedAt)}${d.editedSinceSubmit ? ', new draft since' : ''}` : d.exported ? `Exported ${when(d.exportedAt)}` : `Edited ${when(d.updatedAt)}, ${d.exportedBefore ? 'after your last export' : 'not exported'}`;
-    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-in"><div class="dc-st"><span><b>${is}</b>${sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">, check ${sc.total}</span>` : ''}${d.reviewed && !d.submittedAt ? ', reviewed' : ''}</span><span>${esc(at)}</span>${kind === 'resume' && !d.submittedAt ? staleTag(d.current, false) : ''}</div>${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
+    return `<td class="dc-c" data-label="${kind === 'letter' ? 'Cover letter' : 'Resume'}"><div class="dc-in"><div class="dc-st"><span><b>${is}</b>${sc && sc.total !== null ? `<span title="Resume check for this posting: wording, evidence and format">, score ${sc.total}</span>` : ''}${d.reviewed && !d.submittedAt ? ', reviewed' : ''}</span><span>${esc(at)}</span>${kind === 'resume' && !d.submittedAt ? staleTag(d.current, false) : ''}</div>${dlMenu(kind, r, !!d.submittedModel)}</div></td>`;
   };
   const trackOf = (r) => { const app = I.appForKey(r.key); if (app && app.track) return app.track; const l = I.scored().find((x) => I.listingKey(x) === r.key); return (l && l.t) || I.inferTrack(r.role) || 'Other'; };
   const row = (r) => {
@@ -41,16 +41,16 @@ function rDocs() {
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;
-    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}><b class="tb-ok">Updated ${esc(when(d.updatedAt))}</b></span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
+    const st = on ? `<span class="sub"${d.notes && d.notes.model ? ` title="Tailored by Claude · ${esc(d.notes.model)}"` : ''}>Updated ${esc(when(d.updatedAt))}</span>${staleTag(d.current, false)}` : `<span class="sub">${esc(lead(t))}</span>`;
     const act = busy ? `<button class="btn sm" type="button" disabled>Tailoring… ${usesPro('tailor') ? '1–2 min' : '30–60 s'}</button>`
       : on ? `<button class="btn sm" type="button" data-tb="open:${t}">Review</button>`
         : `<button class="btn sm" type="button" data-tb="tailor:${t}" ${ready('tailor') && !TB.busy ? '' : 'disabled'} title="${esc(ready('tailor') ? costLabel('tailor', est('tailor', 9000, 2600)).replace(/<[^>]+>/g, '') : notReadyTip('tailor'))}">Tailor for ${esc(I.TRACK_NAME[t] || t)}</button>`;
     return `<li><span class="dbase-t"><b>${esc(I.TRACK_NAME[t] || t)}</b></span><span class="dbase-o">${st}</span><span class="dbase-a">${act}</span>${dlPair(`base:%:${t}`, (I.TRACK_NAME[t] || t) + ' starting resume')}</li>`;
   };
-  const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Starting resumes <small>one per role; every job resume starts from one</small></h2>
+  const base = P.data && P.data.basics.name && targets.length ? `<section class="panel dbase"><h2>Starting resumes <small>one per role; each job’s resume starts from it</small></h2>
     <ul class="dbase-l">${targets.map(tbRow).join('')}</ul>
     <details class="why tb-why"><summary>How starting resumes work</summary><p class="sub">Without tailoring, a starting resume is your Profile in its lead-with order. Tailor one with Claude and it leads with what that track’s recruiters screen for, worded for the track, from your Profile’s facts only. Every job resume of that role then starts from it.</p></details></section>` : '';
-  const seg = [...(nN ? [['needs', `Needs you ${nN}`]] : []), ['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`]];
+  const seg = [...(nN ? [['needs', `To finish ${nN}`]] : []), ['all', `All ${DOCS.list.length}`], ['resume', `Resumes ${nR}`], ['letter', `Cover letters ${nL}`]];
   return `${base}${DOCS.list.length ? '' : `<div style="height:${base ? 16 : 0}px"></div>`}${!DOCS.list.length ? '' : `<div class="toolbar" style="margin:${base ? '16px' : '0'} 0 12px"><input type="search" id="docQ" placeholder="Search company or role" aria-label="Search documents" value="${esc(DOCS.q)}" style="max-width:280px">
       <div class="stagef" role="group" aria-label="Show">${seg.map(([k, l]) => `<button type="button" data-dockind="${k}" aria-pressed="${kind === k}">${l}</button>`).join('')}</div><span class="grow"></span>
       <a class="btn sm plain" href="#profile/basics">Change file names ›</a></div>`}
@@ -87,7 +87,7 @@ function tbDialog(t) {
           <label for="tbIns" class="rv-l"><b>Ask Claude to revise</b><span class="sub">Claude edits this resume and keeps the rest.</span></label>
           <div class="rv-box"><textarea id="tbIns" rows="3" maxlength="1500" placeholder="e.g. Put the databases course in Education and lead Skills with SQL" ${busy ? 'disabled' : ''}>${esc(TB.rev)}</textarea>
             <button class="btn primary" type="submit" ${busy || !ready('tailor') ? 'disabled' : ''}>${busy ? 'Working…' : 'Revise'}</button></div>
-          <span class="sub">${busy ? `Claude is writing. About ${usesPro('tailor') ? '1–2 min' : '30–60 s'}; you can close this and keep working.` : `${usesPro('tailor') ? 'Claude Pro · no API cost' : 'about the cost of a tailor'} · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}↵ to send`}</span>
+          <span class="sub">${busy ? `Claude is writing. About ${usesPro('tailor') ? '1–2 min' : '30–60 s'}; you can close this and keep working.` : `${usesPro('tailor') ? 'Claude Pro · no API cost' : 'costs about as much as writing it'} · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}↵ to send`}</span>
         </form>
         <div class="tb-acts">${undo ? '<button class="btn sm ghost" type="button" data-tb="undo:' + t + '">Undo last change</button>' : ''}
           <button class="btn sm ghost" type="button" data-tb="retailor:${t}" ${busy || !ready('tailor') ? 'disabled' : ''} title="Claude edits this page and keeps the rest">${tbTailored(t) ? 'Update with Claude' : 'Tailor with Claude'}</button>

@@ -64,7 +64,7 @@ function factsPanel(J, a, job) {
       ${kw.length ? fold('kw', 'Keywords', `${have.length} of ${kw.length} in your Profile`, `${have.length ? `<div class="kw-g"><span class="sub">In your Profile</span><div class="kw-l">${have.map(chip('v-yes')).join('')}</div></div>` : ''}${lack.length ? `<div class="kw-g"><span class="sub">Not in your Profile</span><div class="kw-l">${lack.map(chip('miss')).join('')}</div></div>` : ''}`) : ''}
       ${(a.priorities || []).length || a.about ? fold('values', 'What they value', '', `${a.about ? `<p class="sub">${esc(a.about)}</p>` : ''}${(a.priorities || []).length ? `<ul class="jb-ul">${li(a.priorities)}</ul>` : ''}`) : ''}
       ${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}
-      ${fold('read', 'About this reading', `Claude, ${esc(I.fmt((job.analyzedAt || '').slice(0, 10)))}`, `<p class="sub">${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'}, ${((job.text || '').length / 1000).toFixed(1)}K characters${job.checkedAt ? ` · re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}. Opening it again is free.</p><div class="row"><button class="btn sm" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></div>`)}
+      ${fold('read', 'About this analysis', `Claude, ${esc(I.fmt((job.analyzedAt || '').slice(0, 10)))}`, `<p class="sub">${esc((AI.status && AI.status.modelLabels[job.analysisModel]) || job.analysisModel || '')} · ${money(job.analysisCost)} · ${job.textSource === 'pasted' ? 'from pasted text' : 'from the posting page'}, ${((job.text || '').length / 1000).toFixed(1)}K characters${job.checkedAt ? ` · re-checked ${esc(I.fmt(job.checkedAt))}, unchanged` : ''}. Opening it again is free.</p><div class="row"><button class="btn sm" type="button" data-jb="reanalyze">Re-analyze</button><button class="btn sm ghost" type="button" data-jb="paste">Paste text</button></div>`)}
     </div></section>`;
 }
 /* A posting with a rate per degree: yours first, the posting's own words under it. */
@@ -82,8 +82,8 @@ function matchPanel(J, a) {
         ? `<section class="panel jb-match"><h2>Estimated match <small>when you saved it</small></h2><div class="kw-head">${I.ring(sc)}<div><b>${sc} of 100</b><div class="sub">Saved from New listings on ${I.fmt(((J.app.history || []).find((h) => h.s === 'saved') || {}).d || '')}. Analyze the posting to measure it against your Profile.</div></div></div></section>`
         : '';
     }
-    return `<section class="panel jb-match"><h2>Estimated match <small>from the listing alone, before analysis</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">From the title, skills named in the posting, sponsorship history, how new it is, degree and location.</div></div></div>
-      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role', skills: 'Skill match', sponsor: 'Sponsorship', recency: 'Recency', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
+    return `<section class="panel jb-match"><h2>Estimated match <small>from the listing alone</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">Analyze the posting to measure it against your Profile.</div></div></div>
+      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role', skills: 'Skills', sponsor: 'Visa history', recency: 'How new it is', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
   }
   const f = fitOf(J, a);
   const k = f.skills || {}, depth = new Map((k.evidence || []).map((x) => [x.term, x.depth]));
@@ -92,20 +92,20 @@ function matchPanel(J, a) {
   const order = { full: 0, part: 1, miss: 2 };
   const cells = (hit, miss) => [...hit, ...miss].map((x) => [x, cls(x)]).sort((a1, b1) => order[a1[1]] - order[b1[1]]);
   const need = (label, hit, miss) => { const L = cells(hit || [], miss || []); if (!L.length) return ''; const n = L.filter((x) => x[1] !== 'miss').length;
-    return `<div class="sk-row"><span class="fp-l">${label}</span><span class="units" role="img" aria-label="${n} of ${L.length} ${label.toLowerCase()} skills: ${L.filter((x) => x[1] === 'full').length} shown in your work, ${L.filter((x) => x[1] === 'part').length} without an example, ${L.filter((x) => x[1] === 'miss').length} missing">${L.map(([x, c]) => `<i class="u-${c}" title="${esc(x)}"></i>`).join('')}</span><span class="num fp-n">${n} of ${L.length}</span></div>`; };
+    return `<div class="sk-row"><span class="fp-l">${label}</span><span class="units" role="img" aria-label="${n} of ${L.length} ${label.toLowerCase()} skills: ${L.filter((x) => x[1] === 'full').length} with an example, ${L.filter((x) => x[1] === 'part').length} without an example, ${L.filter((x) => x[1] === 'miss').length} missing">${L.map(([x, c]) => `<i class="u-${c}" title="${esc(x)}"></i>`).join('')}</span><span class="num fp-n">${n} of ${L.length}</span></div>`; };
   const ev = k.evidence || [], names = (t) => ev.filter(t).map((x) => x.term), miss = [...(k.reqMiss || []), ...(k.optMiss || []).map((x) => x + ' (preferred)')];
   const line = (c, label, xs, extra) => (xs.length ? `<dt><i class="u-${c}" aria-hidden="true"></i>${label}</dt><dd>${esc(xs.join(', '))}${extra ? ` <span class="sub">${extra}</span>` : ''}</dd>` : '');
   const listed = names((x) => x.depth === 'listed'), inf = names((x) => x.depth === 'implied');
   const skillBlock = ev.length || miss.length ? `<h3 class="sub-h">Skills they ask for</h3>${need('Required', k.reqHit, k.reqMiss)}${need('Preferred', k.optHit, k.optMiss)}
-    <dl class="sk-l2">${line('full', 'In your work', names((x) => x.depth === 'work' || x.depth === 'project'))}${line('part', 'Listed, no example yet', listed, '<button type="button" class="linkbtn" data-goto="sec:projects">Show one in a project ›</button>')}${line('part', 'Likely, please confirm', inf, 'from a related skill')}${line('miss', 'Missing', miss)}</dl>
+    <dl class="sk-l2">${line('full', 'You have', names((x) => x.depth === 'work' || x.depth === 'project'))}${line('part', 'Without an example', listed, '<button type="button" class="linkbtn" data-goto="sec:projects">Add one to a project ›</button>')}${line('part', 'Do you have these?', inf, 'you listed a related skill')}${line('miss', 'Missing', miss)}</dl>
     ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
   /* Points, not percentages: a longer track counts more, and the points add up to the Fit. Largest loss first. */
   const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
   const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes), top = Math.max(1, ...on.map((p) => p.max));
   const rows = on.map((p, i) => ({ p, n: pts[i], m: maxes[i] })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
   const sum = pts.reduce((t, x) => t + x, 0), cap = f.total !== null && f.total < sum;
-  const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Shown in your jobs or projects' : listed.length || inf.length ? 'Skills without an example earn part of the points' : 'See what is missing below') : p.note;
-  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, held at ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
+  const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Your jobs or projects show them' : listed.length || inf.length ? 'A skill without an example counts for less' : 'What is missing is listed below') : p.note;
+  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, limited to ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
     <div class="fps wt" title="A longer track counts more">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" style="width:${Math.max(14, p.max / top * 100)}%" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(note(p))}</span></div>`).join('')}</div>
     ${off.length ? `<p class="sub fp-off">Not counted: ${off.map((p) => `${esc(p.label.toLowerCase())} (${esc(String(p.note || 'not stated').split(' · ')[0].replace(/^No minimum experience stated$/, 'no minimum stated').replace(/^Not stated$/, 'not stated'))})`).join(', ')}.</p>` : ''}
     ${skillBlock}
@@ -209,7 +209,7 @@ const ELIG_ICON = { meets: ['ok', EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>'), 'Mee
 function eligFold(f) {
   const bad = f.eligibility.filter((e) => ['fails', 'unknown', 'risk'].includes(e.status)).length;
   if (bad && UI.open['elig:' + JOB.key] === undefined) UI.open['elig:' + JOB.key] = true;
-  return more('elig:' + esc(JOB.key), 'Requirements in detail', bad ? `${bad} to look at` : 'nothing against you', eligibilityList(f));
+  return more('elig:' + esc(JOB.key), 'Requirements in detail', bad ? `${bad} to look at` : 'no problems found', eligibilityList(f));
 }
 function eligibilityList(f) {
   const rows = f.eligibility.filter((e) => e.status !== 'na' || ['citizenship', 'sponsorship'].includes(e.key));
@@ -240,7 +240,7 @@ const isTailored = () => !!(ST.notes && ST.notes.model);
    questions"). Each answer is the worst of the checks behind it; the quotes are in the list below. */
 const GATE_RANK = { fails: 4, risk: 3, unknown: 2, meets: 1, na: 0 };
 function gates(f) {
-  const Q = [['Right degree?', ['degree', 'enrollment']], ['Right year?', ['graduation']], ['Can I work it?', ['workpermit', 'citizenship', 'cptopt']], ['Could I stay?', ['sponsorship']]];
+  const Q = [['Right degree?', ['degree', 'enrollment']], ['Right graduation date?', ['graduation']], ['Can I work there?', ['workpermit', 'citizenship', 'cptopt']], ['Will they sponsor later?', ['sponsorship']]];
   const say = { fails: 'No', risk: 'At risk', unknown: 'Check', meets: 'Yes', na: 'Not stated' };
   const cells = Q.map(([q, keys]) => {
     const es = f.eligibility.filter((e) => keys.includes(e.key)); if (!es.length) return '';
@@ -261,14 +261,14 @@ function verdict(J, a, f) {
   items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
-  const head = f.verdict === 'blocked' ? 'Not eligible as your Profile stands' : f.total === null ? 'Not enough information to judge the match'
+  const head = f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Not enough information to judge the match'
     : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Match ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
     : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Match ${f.total} · outside the U.S.: needs a local work permit` : `Match ${f.total} · ${f.eligibility.some((e) => e.key === 'cptopt' && e.status === 'risk' && /^Export/.test(e.detail)) ? 'ask about export control first' : 'eligible, with a sponsorship risk to weigh'}`)
-      : f.skillGap ? 'Skills gap · most of the required skills are missing'
+      : f.skillGap ? 'Most of the required skills are missing'
       : f.total >= 75 ? 'Strong match · worth applying' : f.total >= 55 ? 'Reasonable match · tailor the resume to close gaps' : 'Weak match · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
-  const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your master resume']
-    : !isTailored() ? ['resume', 'Next: tailor the resume', 'your draft is the master resume, not tailored to this posting']
+  const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your starting resume']
+    : !isTailored() ? ['resume', 'Next: tailor the resume', 'your draft is the starting resume, not tailored to this posting']
       : !LT.model ? ['letter', 'Next: cover letter', 'optional · or go straight to Apply'] : ['apply', 'Next: apply', 'download your kit and submit'];
   const blocked = f.verdict === 'blocked';
   /* Not enough information: say what is missing and offer the step that fixes it, instead of a dead end. */
@@ -288,7 +288,7 @@ function verdict(J, a, f) {
   }
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
     ${fitRing(f)}
-    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Your skills would score ${f.rawTotal}, but ${items.filter((x) => x[0] === 'bad').length > 1 ? 'these requirements rule' : 'this requirement rules'} you out:</p>` : ''}
+    <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Your skills match ${f.rawTotal} of 100, but ${items.filter((x) => x[0] === 'bad').length > 1 ? 'these requirements rule' : 'this requirement rules'} you out:</p>` : ''}
       <ul class="vd-checks">${(blocked ? items.filter((x) => x[0] === 'bad') : items).map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} ›</button>` : ''}</li>`).join('')}</ul></div>
     <div class="vd-next">${afterApply(J, id) || (blocked
       ? `${J.app ? `<button class="btn" type="button" data-skip-app="${esc(J.app.id)}">Not applying</button>` : J.l ? `<button class="btn" type="button" data-dismissl="${esc(J.l.id)}">Not interested</button>` : ''}<a class="linkbtn" href="#job/${id}/${next[0]}">Build a resume anyway ›</a>`
@@ -305,7 +305,7 @@ function afterApply(J, id) {
   const fu = +I.S.settings.followUpDays || 14, d = on ? I.parse(on) : null;
   const follow = d ? (() => { const x = new Date(d); x.setDate(x.getDate() + fu); return I.iso(x); })() : '';
   const what = a.status === 'applied'
-    ? `Applied ${esc(I.fmt(on))}${follow ? ` · follow up ${I.daysFrom(follow) <= 0 ? '<b>now</b>' : 'on ' + esc(I.fmt(follow))}` : ''}${(a.contacts || []).length ? '' : ' · no contact logged yet: a referral is the strongest lever left'}`
+    ? `Applied ${esc(I.fmt(on))}${follow ? ` · follow up ${I.daysFrom(follow) <= 0 ? '<b>now</b>' : 'on ' + esc(I.fmt(follow))}` : ''}${(a.contacts || []).length ? '' : ' · no contact yet: a referral helps most now'}`
     : `${esc(I.LABEL[a.status] || a.status)}${a.nextText ? ` · next: ${esc(a.nextText)}${a.nextDate ? ' (' + esc(I.fmt(a.nextDate)) + ')' : ''}` : ''}`;
   return `<button class="btn primary" type="button" data-open="${esc(a.id)}">${a.status === 'applied' ? 'Log a follow-up or contact' : 'Update the next step'}</button><a class="linkbtn" href="#job/${id}/apply">Your application kit ›</a><span class="sub">${what}</span>`;
 }
@@ -347,7 +347,7 @@ function rsEditor(m) {
     <div class="rs-hd">${t('header.name', m.header.name, 'b', 'Name')}${t('header.contact', m.header.contact, '', 'Contact line')}
       ${I.more('rs-format', 'Page format', `${m.font === 'sans' ? 'Arial' : 'Times New Roman'}, ${m.size} pt`, `<div class="row"><label class="field inline"><span>Font</span><select data-rs="font"><option value="serif" ${m.font !== 'sans' ? 'selected' : ''}>Times New Roman</option><option value="sans" ${m.font === 'sans' ? 'selected' : ''}>Arial</option></select></label>
         <label class="field inline"><span>Size</span><select data-rs="size" data-rst="num">${[11, 10.5, 10, 9.5].map((x) => `<option value="${x}" ${+m.size === x ? 'selected' : ''}>${x} pt</option>`).join('')}</select></label><label class="switch" title="Posting keywords that appear in your bullets are set in bold"><input type="checkbox" data-rs="boldKeywords" data-rst="bool" ${m.boldKeywords !== false ? 'checked' : ''}> Bold posting keywords</label><label class="switch" title="Each bullet's key number (10+ pipelines, from 78% to 80%) is set in bold so results stand out"><input type="checkbox" data-rs="boldMetrics" data-rst="bool" ${m.boldMetrics !== false ? 'checked' : ''}> Bold key numbers</label><span class="sub">Export shrinks to fit one page, never below 10 pt.</span></div>`)}</div>
-    <div class="rs-openall"><span>Select a line on the page to edit it, or open a section.</span><button class="btn sm plain" type="button" data-rsopen="${allOpen ? '' : 'all'}">${allOpen ? 'Close all' : 'Open all'}</button></div>
+    <div class="rs-openall"><span>Open a section, or select a line on the page.</span><button class="btn sm plain" type="button" data-rsopen="${allOpen ? '' : 'all'}">${allOpen ? 'Close all' : 'Open all'}</button></div>
     ${m.sections.map((s, si) => { const open = secOpen(s); return `<details class="rs-sec${s.hidden ? ' off' : ''}" data-sid="${s.id}" ${open ? 'open' : ''}><summary><b>${esc(s.title)}</b><span class="cnt">${s.kind === 'entries' ? plural((s.entries || []).length, 'entry', 'entries') : ''}${(() => { const h = (s.entries || []).reduce((n2, e) => n2 + (e.hidden ? 1 : 0) + (e.bullets || []).filter((b) => b.hidden).length, 0); return h ? ` · <span class="warn-t">${h} hidden</span>` : ''; })()}</span></summary>
       <div class="rs-sbody"><div class="row rs-shead">${t(`sections.${si}.title`, s.title, 'b', 'Section title')}<span class="grow"></span><button class="btn sm ghost" type="button" data-rsa="hides:${si}">${s.hidden ? 'Show section' : 'Hide section'}</button><button class="btn sm ghost" type="button" aria-label="Move up" data-rsa="mvs:${si}:-1" ${si ? '' : 'disabled'}>${IC.up}</button><button class="btn sm ghost" type="button" aria-label="Move down" data-rsa="mvs:${si}:1" ${si < m.sections.length - 1 ? '' : 'disabled'}>${IC.down}</button></div>${secBody(s, si)}</div></details>`; }).join('')}</div>`;
 }
@@ -474,7 +474,7 @@ const atsSummary = (items) => { const bad = items.filter((x) => !x.ok).length; r
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
   const top = r.fixes.slice(0, 6);
-  return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume check yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume check')}
+  return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
       <div><b>Resume check ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">${r.required && r.required.total ? `<b class="rq-n">${r.required.shown} of ${r.required.total}</b> required skills are on the page. ` : ''}This checks wording, sources and format. It cannot tell whether a line is persuasive: read it aloud once.</div></div></div>
     ${reqPanel()}
     ${ST.fit && ST.fit.ats ? `<div id="rsAts">${checksBox(atsItems(ST.fit, ST.model, JOB), 'ATS check', 'read from the PDF this exports · free')}</div>` : ''}
@@ -526,7 +526,7 @@ function studioPanel(J, st) {
       <div class="choices">
         <div class="choice rec"><div class="ch-h"><b>Record the resume you sent</b><span class="chip tag">Free</span></div>
           <p>Starts from your starting resume for ${esc(I.TRACK_NAME[J.track] || J.track)}; edit it to match what you submitted. It is kept with this job in Documents.</p>
-          <div class="ch-act"><button class="btn primary" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Start from master resume</button><span class="sub">no Claude call</span></div></div>
+          <div class="ch-act"><button class="btn primary" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Start from starting resume</button><span class="sub">no Claude call</span></div></div>
         <div class="choice"><div class="ch-h"><b>Tailor with Claude anyway</b></div>
           <p>Useful before an interview: a version focused on this posting to rehearse from.</p>
           <div class="ch-act"><button class="btn" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? 'Tailoring…' : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>
@@ -538,14 +538,14 @@ function studioPanel(J, st) {
           <p>Writes from your Profile’s confirmed facts only, covers this posting’s keywords where they are true, and leads with what you chose for ${esc(I.TRACK_NAME[J.track] || J.track)}. Every bullet shows the Profile points behind it.</p>
           <div class="ch-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div>
           ${!a ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}">Go to step 1 ›</a>` : ''}</div>
-        <div class="choice"><div class="ch-h"><b>Start from your master resume</b><span class="chip tag">Free</span></div>
+        <div class="choice"><div class="ch-h"><b>Start from your starting resume</b><span class="chip tag">Free</span></div>
           <p>Your Profile’s resume bullets, ordered for ${esc(I.TRACK_NAME[J.track] || J.track)} and fitted to one page. Instant; you edit it yourself. You can still tailor it with Claude later.</p>
-          <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use master resume</button><span class="sub">no Claude call</span></div></div>
+          <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use starting resume</button><span class="sub">no Claude call</span></div></div>
       </div>${busy ? busyCard('tailor:' + J.key, ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 6) : ''}</section>${stepNav(J, 'overview', [])}`;
   }
   const locked = lockedSent(doc, ST.model, 'resume'); if (locked && !busy && ST.busy !== 'revise') return sentPanel(J, locked, doc);
   const n = ST.notes, unv = checkCount(ST.model);
-  const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub">${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}</span>` : `<span class="chip tag">Master resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
+  const origin = isTailored() ? `<span class="chip v-yes">Tailored</span><span class="sub" title="${esc(n.model)}${n.cost ? ' · ' + money(n.cost) : ''}">written by Claude</span>` : `<span class="chip tag">Starting resume</span><span class="sub">${a ? 'not tailored to this posting yet' : 'from your Profile'}</span>`;
   /* Edit on the left, the page on the right (always in view). The left side does one thing at a time:
      Edit the page, Review it (score, checks, Claude's notes), or Ask Claude. Narrow screens add a Page tab. */
   const nq = (n && n.questions || []).length, rs = rsScore(ST.model, J);
@@ -563,10 +563,10 @@ function studioPanel(J, st) {
         const main = !sent && (isTailored() || !a) ? tb(isTailored() ? '' : ' primary', isTailored() ? 'Update for this posting' : 'Tailor with Claude') : '';
         return `<div class="rs-actions">${main}<details class="rs-more"><summary class="btn sm ghost">More</summary><div class="rs-menu" role="group" aria-label="More resume actions">
           ${sent && (isTailored() || !a) ? tb(' ghost', 'Update for this posting (new draft)') : ''}${versionsSel(doc)}<button class="btn sm ghost" type="button" data-jb="version">Save version</button>
-          <button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your master resume (this draft is kept as a version)">Reset to master</button></div></details></div>`;
+          <button class="btn sm ghost" type="button" data-jb="base" title="Replace this draft with your starting resume (this draft is kept as a version)">Reset to starting resume</button></div></details></div>`;
       })()}
     </header>
-    ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your master resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
+    ${a && !isTailored() ? `<div class="tailor-nudge"><div><b>This is your starting resume, not tailored to this posting yet.</b><span class="sub">Tailoring edits this page for this ${esc(J.track || '')} role: it keeps your layout and wording and adds the posting’s keywords only where they are true. Your current draft is kept as a version.</span></div>
       <div class="tn-act"><button class="btn primary" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? `Tailoring… about ${usesPro('tailor') ? '1–2 min' : '30–60 s'}` : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>` : ''}
     ${busy || (ST.busy === 'revise' && ST.busyKey === J.key) ? busyCard((busy ? 'tailor:' : 'revise:') + J.key, busy ? ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'] : ['Reading your request and this draft', 'Rewriting the bullets it touches', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 3) : ''}
     ${openCheck(n, J)}
@@ -591,7 +591,7 @@ function studioPanel(J, st) {
           <div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-jb="docx">.docx</button><button type="button" data-jb="pdf">.pdf</button></div><button class="btn sm ghost" type="button" data-jb="copy">Copy text</button></div>
         <div id="rsPageNote">${pageNote()}</div>
         <div class="rs-canvas${ST.zoom === 'actual' ? ' actual' : ''}"><div id="rsPaper" class="rs-paper">${paper(ST.model, ST.fit && ST.fit.size)}</div></div>
-        <p class="sub pv-tip">Click a line on the page to edit it.</p></div></aside>
+        <p class="sub pv-tip">Select a line to edit it.</p></div></aside>
     </div></section>
     ${stepNav(J, 'overview', [['apply', false, 'Skip to Apply'], ['letter', true]])}`;
 }

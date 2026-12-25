@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml)
 
-![One job: a fit score, then Right degree, Right year, Can I work it and Could I stay, each with an answer](docs/screenshots/job-fit.png)
+![One job: a fit score, then Right degree, Right graduation date, Can I work there and Will they sponsor later, each with an answer](docs/screenshots/job-fit.png)
 
 I am an international MS student at Rice. I built it for my own Summer 2027 search and use it every day. It runs on your own computer, with the Python standard library, plain JavaScript and a Chrome extension. The Claude API is optional.
 

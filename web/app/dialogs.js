@@ -67,7 +67,7 @@ const GLOSSARY = [
   ['Confirmed fact', 'A Profile point you pressed Confirm on, because you can defend it in an interview. Only confirmed facts reach a tailored resume or letter.'],
   ['Starting resume', 'One per role, built from your Profile. Every resume for a job of that role starts from it.'],
   ['From your Profile', 'The Profile points a resume line was written from. Select it to read them.'],
-  ['Likely, please confirm', 'A skill suggested by a related one you have. It earns part of the points and is never claimed for you.'],
+  ['Do you have these?', 'A skill suggested by a related one you have. It earns part of the points and is never claimed for you.'],
   ['Moved forward · No reply, 30+ days · Waiting, under 30 days', 'Outcomes in Insights. Moved forward: reached an assessment, interview or offer. No reply: nothing 30 days after you applied, or closed without an answer. Waiting: applied less than 30 days ago.'],
 ];
 function showGlossary() {

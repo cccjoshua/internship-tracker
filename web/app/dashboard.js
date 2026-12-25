@@ -128,23 +128,18 @@ function weekSvg(width) {
   const W = Math.max(280, Math.round(width)), H = 170, L = 28, B = 24, T = 16, Rp = 6, pw = W - L - Rp, ph = H - B - T, bw = pw / N, y = (v) => T + ph - (v / top) * ph, narrow = bw < 62;
   const desc = `Applications sent per week over the last ${N} weeks: ${wk.map((w) => w.c).join(', ')}` + (UI.week.stacked ? `. Reached an assessment or interview: ${wk.map((w) => w.seg.adv).join(', ')}` : '') + (hasR ? `. Reached an assessment or interview: ${wk.map((w) => w.r).join(', ')}` : '');
   /* With selectable weeks the chart is a group of buttons, not a picture (an image cannot hold controls). */
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`
-    + '<defs><pattern id="iat-hatch" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4.5" height="4.5" style="fill:var(--surface)"/><rect width="1.5" height="4.5" style="fill:var(--tertiary)"/></pattern>'
-    + '<pattern id="iat-hatch-now" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4.5" height="4.5" style="fill:var(--surface)"/><rect width="1.5" height="4.5" style="fill:var(--tint)"/></pattern></defs>';
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${UI.week.stacked ? 'group' : 'img'}" aria-label="${desc}">`;
   for (const g of [0, top / 2, top]) svg += `<line class="gl" x1="${L}" x2="${W - Rp}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
-  if (goalIn && gTop > goalW) svg += `<rect class="goalband" x="${L}" y="${y(gTop)}" width="${pw}" height="${y(goalW) - y(gTop)}"/>`;
   const cx = (i) => L + bw * i + bw / 2;
   const stacked = UI.week && UI.week.stacked;
   wk.forEach((w, i) => {
     const bwid = Math.min(40, bw * 0.56), x = cx(i) - bwid / 2, h = ph * (w.c / top);
     if (stacked && w.c) {
-      /* One week's applications, stacked by what has happened to them since (DESIGN.md §20). */
-      let y0 = T + ph;
-      const tip = `${w.c} sent the week of ${w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ` + OUTCOMES.filter(([o]) => w.seg[o]).map(([o, l]) => `${w.seg[o]} ${l.toLowerCase()}`).join(', ');
-      const on = UI.week.sel === iso(w.d);
-      svg += `<g class="stk${UI.week.sel && !on ? ' dim' : ''}${on ? ' on' : ''}" data-wk="${iso(w.d)}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(tip)}. Show these applications."><title>${tip}</title><rect class="hit" x="${cx(i) - bw / 2 + 2}" y="${T}" width="${bw - 4}" height="${ph}" rx="4"/>`;
-      for (const [o, , , fill] of OUTCOMES) { const n = w.seg[o]; if (!n) continue; const hh = ph * (n / top); y0 -= hh; svg += `<rect class="seg-${o}" x="${x}" y="${y0}" width="${bwid}" height="${Math.max(0, hh - 2)}" style="fill:${fill}"/>`; }
-      svg += '</g>';
+      /* One color: the chart answers "how many". What became of them is one press away (weekDetail). */
+      const tip = `${w.c} sent the week of ${w.d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, more = OUTCOMES.filter(([o]) => w.seg[o]).map(([o, l]) => `${w.seg[o]} ${l.toLowerCase()}`).join(', ');
+      const on = UI.week.sel === iso(w.d), rr = Math.min(4, bwid / 2, h);
+      svg += `<g class="stk${UI.week.sel && !on ? ' dim' : ''}${on ? ' on' : ''}" data-wk="${iso(w.d)}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(tip + ': ' + more)}. Show these applications."><title>${esc(tip + '\n' + more)}</title><rect class="hit" x="${cx(i) - bw / 2 + 2}" y="${T}" width="${bw - 4}" height="${ph}" rx="4"/>`
+        + `<path class="wbar" d="M${x} ${T + ph}v${-(h - rr)}q0 ${-rr} ${rr} ${-rr}h${bwid - 2 * rr}q${rr} 0 ${rr} ${rr}v${h - rr}z"/></g>`;
     } else svg += `<rect class="bar${i === last ? ' now' : ''}" x="${x}" y="${T + ph - h}" width="${bwid}" height="${h}" rx="2"><title>${w.c} sent${hasR ? ` · ${w.r} reached an assessment or interview` : ''}</title></rect>`;
     if (!w.c && i < last && stacked) nums += `<text class="val zero" x="${cx(i)}" y="${T + ph - 5}" text-anchor="middle">0</text>`; // a week without applications is a fact, not a gap in the data
     if (w.c) nums += `<text class="val" x="${cx(i)}" y="${T + ph - h - 5}" text-anchor="middle">${w.c}</text>`;
@@ -154,8 +149,7 @@ function weekSvg(width) {
     svg += `<polyline class="prog" fill="none" points="${wk.map((w, i) => `${cx(i)},${y(w.r)}`).join(' ')}"/>`;
     wk.forEach((w, i) => { if (w.r) svg += `<circle class="prog-d" cx="${cx(i)}" cy="${y(w.r)}" r="3"/>`; });
   }
-  for (const m of (UI.week.marks || [])) { const x = cx(m.i) - bw / 2; svg += `<g class="mark"><title>${fmt(m.d)}: ${m.what.join(', ')} changed</title><line x1="${x}" x2="${x}" y1="${T - 4}" y2="${T + ph}"/><path d="M${x - 4} ${T - 10}h8l-4 6z"/></g>`; }
-  if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/>`; // its label is in the legend, so it never sits on a bar's number
+  if (goalIn) svg += `<line class="goal" x1="${L}" x2="${W - Rp}" y1="${y(goalW)}" y2="${y(goalW)}"/><text class="goal-l" x="${L + 4}" y="${y(goalW) - 6}">Goal ${goalW}</text>`; // named on the line itself, so the chart needs no legend
   return svg + nums + '</svg>'; // numbers last, with a halo in the card color, so the goal line never runs through one
 }
 function fitChart() {
@@ -208,10 +202,10 @@ R.dashboard = () => {
   const best = visibleListings().filter((l) => !l.dup && action(l)[0] === 'now');
   const picks = queueList(), moreSaved = qMoreSaved(picks);
   /* Role on its own line (may be cut); the deadline and any warning on a line of their own, never cut. */
-  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to measure your match">Match unknown</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Match below your minimum in Settings › Scoring">Weak fit ${v.total}</span>` : ''; };
+  const fitWarn = (x) => { const v = eligOf(x); return !v ? '' : v.verdict === 'blocked' ? '<span class="q-warn">Not eligible</span>' : v.total === null ? '<span class="q-note" title="The posting gives too few details to measure your match">Match not clear</span>' : v.total < (+S.settings.minScore || 55) ? `<span class="q-note" title="Match below your minimum in Settings › Scoring">Weak match ${v.total}</span>` : ''; };
   const side = (bits) => `<span class="q-side">${bits.filter(Boolean).slice(0, 2).join('')}</span>`;
   const qli = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
-    const bits = x.a ? [siteDown(x.a) ? '<span class="q-warn">Job site is down</span>' : x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
+    const bits = x.a ? [siteDown(x.a) ? '<span class="q-warn">Site is down</span>' : x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
       : [x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : x.l.deadline ? `<span class="due ${dueCls(daysFrom(x.l.deadline))}">Closes ${fmt(x.l.deadline)}</span>` : `<span>${esc(firstLoc(x.l.location) || '')}</span>`,
         x.l.alsoAt ? `<button class="linkbtn q-also" type="button" data-watch-show="${esc(x.l.company)}" aria-label="${x.l.alsoAt} more at ${esc(x.l.company)}">${x.l.alsoAt} more here ›</button>` : ''];
     return `<li class="${x.a ? 'qsaved' : ''}${peekCls(ref)}" data-ref="${esc(ref)}">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}${x.a ? '<span class="sr">, saved</span>' : x.l.isNew ? ' <span class="new-t">New</span>' : ''}</b><span title="${esc(y.role)}">${esc(y.role)}</span></button>${side(bits)}${acts(primaryFor(ref), ref, y.company)}</li>`; };
@@ -223,11 +217,11 @@ R.dashboard = () => {
      page's one filled button: "what do I do now?" answered without reading the list. */
   const why = (x) => {
     const y = x.a || x.l, n = daysFrom(y.deadline);
-    if (siteDown(x.a)) return 'Its job site is not answering. Get the rest ready and apply when it is back.';
-    if (!x.soon) return `First because it closes ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}.`;
+    if (siteDown(x.a)) return 'The job site is down. Get your documents ready and apply when it is back.';
+    if (!x.soon) return `Closes ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}.`;
     if (x.a) { const s = appScore(x.a), nSv = savedQueue().length;
-      return s && nSv > 1 ? `First because it scores highest of your ${nSv} current saved jobs.` : nSv > 1 ? `First because it has waited longest of your ${nSv} current saved jobs (${savedDays(x.a)} days).` : 'First because you saved it. Finish this one before saving more.'; }
-    return x.l.kind === 'fit' ? 'First because it is the best measured fit among new listings.' : 'First because it is the best estimated match among new listings. Save it to analyze the posting.';
+      return s && nSv > 1 ? `Best match of your ${nSv} saved jobs.` : nSv > 1 ? `You saved it ${savedDays(x.a)} days ago, the longest of your ${nSv} saved jobs.` : 'Your only saved job. Finish it before you save more.'; }
+    return x.l.kind === 'fit' ? 'Best match among new listings.' : 'Looks like the best match among new listings. Save it to check how well it fits.';
   };
   const what = (x) => { if (x.l) return ''; const k = kitOf(x.a) || {}; const st = [['Analyze', !!k.analyzed], ['Resume', !!k.resume], ['Contact', !needsPerson(x.a)], ['Apply', false]], at = st.findIndex(([, d]) => !d);
     /* A numbered path, joined up and with a check for what is done: separate rings read as choices to pick from. */
@@ -237,7 +231,7 @@ R.dashboard = () => {
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>
       <p class="nx-why">${esc(why(x))} ${x.a ? fitWarn(x.a) : ''}</p>${what(x)}
       <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}</div></div></div>`; };
-  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<div class="then-h"><h3 class="att-h nx-then">Then${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>dashed ring = estimated match</small>' : ''}</h3>${HOOKS.prepare && !HOOKS.prepare.running() ? '<button class="btn sm" type="button" data-prep-open title="Choose jobs; Claude drafts a tailored resume for each. You read every draft before you apply">Write several resumes…</button>' : ''}</div><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
+  const topPanel = picks.length ? `${nextUp(shownQ[0])}${shownQ.length > 1 ? `<div class="then-h"><h3 class="att-h nx-then">Up next${shownQ.slice(1).some((x) => x.l && x.l.kind !== 'fit') ? ' <small>dashed ring = estimate</small>' : ''}</h3>${HOOKS.prepare && !HOOKS.prepare.running() ? '<button class="btn sm" type="button" data-prep-open title="Choose jobs; Claude drafts a tailored resume for each. You read every draft before you apply">Write several resumes…</button>' : ''}</div><ul class="tmatch">${shownQ.slice(1).map((x) => qli(x)).join('')}</ul>` : ''}
     <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} best matches ›</a></div>`
     : !F.listings.length ? `<p class="empty">No listings yet. The first load reads public internship lists and takes a minute or two; you can keep working.</p><div class="row"><button class="btn primary" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Loading listings…' : 'Load new listings'}</button><span class="empty fetch-line">${refreshing ? fetchSummary() : ''}</span></div>`
     : `<p class="empty">You are caught up: nothing saved is waiting, and no new listing stands out today.</p><div class="row"><a class="btn" href="#inbox">Browse all listings</a></div>`;
@@ -260,7 +254,7 @@ R.dashboard = () => {
   for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'Timeline' });
   { const bd = backupDue(); if (bd) tidy.push(bd); }
   const quietN = cleanupLists().quiet.length;
-  if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} quiet for ${quietLimit()}+ days. Closing the ones you have given up on keeps your rates honest.`, action: 'cleanup', label: 'Clean up' });
+  if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} without a reply for ${quietLimit()}+ days. Close the ones you have given up on.`, action: 'cleanup', label: 'Clean up' });
   /* Housekeeping never competes with today's work: one line, opened when you want it. Something wrong opens it by itself. */
   const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad');
   const tidyList = tidy.length ? `<details class="tidy"${tidyOpen ? ' open' : ''}><summary>To tidy up <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';

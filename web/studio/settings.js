@@ -25,7 +25,7 @@ function dataChecks() {
   // Cleanup: long-quiet applications and open ones that cannot be scored
   if (I.cleanupLists) {
     const c = I.cleanupLists();
-    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} quiet for ${quietLimit()}+ days: close the ones you have given up on so your rates stay honest`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
+    if (c.quiet.length) add('warn', 'Applications', `${plural(c.quiet.length, 'application')} without a reply for ${quietLimit()}+ days: close the ones you have given up on`, '<button class="btn xs" type="button" data-action="cleanup">Clean up…</button>');
     if (c.unscored.length) add('info', 'Applications', `${plural(c.unscored.length, 'open application')} with no posting text saved, so no score`, '<button class="btn xs" type="button" data-action="cleanup">Review…</button>');
   }
   // Profile
@@ -65,9 +65,9 @@ function dataCheckPanel() {
 }
 /* ---------- settings: DOL LCA filings (current sponsorship signal) ---------- */
 function lcaField(m) {
-  const n = (x) => Number(x || 0).toLocaleString('en-US'), lc = importControls('lca', 'Import a DOL quarter…');
+  const n = (x) => Number(x || 0).toLocaleString('en-US'), lc = importControls('lca', 'Import a Labor Department file…');
   return `<div class="field" id="s-lca"><span>Recent H-1B filings <span class="hint">last 12 months, U.S. Department of Labor</span></span>
-    <div class="row">${m.to ? `<span class="chip v-yes">${esc(m.label)}</span><span class="sub">${n(m.techFilings)} tech filings (SOC 15-) of ${n(m.filings)} certified H-1B filings · ${n(m.employers)} employers · ${esc((m.files || []).join(', ').replace(/_/g, ' '))}</span>` : '<span class="chip tag">Not imported</span><span class="sub">Listings use USCIS approvals only</span>'}
+    <div class="row">${m.to ? `<span class="chip v-yes">${esc(m.label)}</span><span class="sub">${n(m.techFilings)} tech filings (SOC 15-) of ${n(m.filings)} certified H-1B filings · ${n(m.employers)} employers · ${esc((m.files || []).join(', ').replace(/_/g, ' '))}</span>` : '<span class="chip tag">Not imported</span><span class="sub">Listings use the USCIS numbers below</span>'}
       ${lc.btn}<input type="file" id="lcaFile" accept=".xlsx,.csv" hidden></div>${lc.msg}
     <details class="why"><summary>How to import and what the number means</summary><ol class="jb-ul">
       <li>Open DOL’s <a href="https://www.dol.gov/agencies/eta/foreign-labor/performance" target="_blank" rel="noopener noreferrer">OFLC performance data ↗</a> page, Disclosure Data, LCA Programs (H-1B, H-1B1, E-3).</li>
@@ -102,10 +102,10 @@ function rSettings() {
     <div class="field"><span>API key</span>${st.configured ? `<div class="row"><span class="chip v-yes">Connected</span><span class="mono sub">sk-ant-…${esc(st.keyEnds)}${st.keySource === 'environment' ? ' · from ANTHROPIC_API_KEY' : st.keySource === 'keychain' ? ' · stored in your Mac’s Keychain' : ' · stored in data/secrets.json'}</span><button class="btn sm" type="button" data-ai="verify">Test (free)</button>${st.keySource === 'file' || st.keySource === 'keychain' ? '<button class="btn sm ghost danger" type="button" data-ai="remove">Remove</button>' : ''}</div>` : ''}
       <div class="copy"><input id="aiKey" type="password" autocomplete="off" placeholder="${st.configured ? 'Replace with a new key' : 'sk-ant-…'}" aria-label="Anthropic API key"><button class="btn" type="button" data-ai="save">Save key</button></div>
       <span class="hint">Create one at console.anthropic.com. Kept on this computer, sent only to Anthropic.</span></div>
-    <div class="field"><span>This month <span class="hint">${esc(u.month)}</span></span>
+    <div class="field"><span>This month <span class="hint">${new Date(u.month + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span></span>
       <div class="share"><span class="prog ${pct >= 90 ? '' : 'done'}"><span style="width:${pct}%"></span></span>${money(u.spend)} of ${budget ? money(budget) : 'no limit'}</div></div>
-    <label class="field"><span>Monthly limit (USD)</span><input type="number" min="0" max="1000" step="1" data-ai-budget value="${budget}"><span class="hint">Calls stop before passing it. 0 means no limit.</span></label>
-    ${more('ai-who', 'Who does what', 'Claude Pro or API, per task', `    <div class="field"><span>Who runs each task</span><div class="prov">${PROV.map(([k, l, hint]) => `<label class="field"><span>${l} <span class="hint">${hint}</span></span>${provSel(k)}</label>`).join('')}</div>
+    <label class="field"><span>Monthly limit (USD)</span><input type="number" min="0" max="1000" step="1" data-ai-budget value="${budget}"><span class="hint">Claude stops before you go over it. 0 means no limit.</span></label>
+    ${more('ai-who', 'Which account does what', '', `    <div class="field"><span>Each task</span><div class="prov">${PROV.map(([k, l, hint]) => `<label class="field"><span>${l} <span class="hint">${hint}</span></span>${provSel(k)}</label>`).join('')}</div>
       <label class="switch"><input type="checkbox" data-ai-fallback ${c.fallback ? 'checked' : ''}> If Claude Pro is unavailable or at its usage limit, use the API instead (billed per use)</label>
       ${!ok && Object.values(c.providers).includes('pro') ? `<span class="hint warn-t">Claude Pro isn’t ready, so ${c.fallback && st.configured ? 'those tasks use the API for now' : 'those tasks are paused'}.</span>` : ''}</div>
 `)}
@@ -136,7 +136,7 @@ function sponsorPanel() {
 function postingChecksField() {
   const st = AI.status; if (!st) return '';
   const ch = st.changes || {};
-  return `<div class="field"><span>Posting change checks <span class="hint">free, once a day</span></span>
+  return `<div class="field"><span>Check saved postings for changes <span class="hint">free, once a day</span></span>
       <span class="sub">${ch.lastRun ? `Last run ${esc(ch.lastRun)}: ${ch.checked} read, ${ch.changed} changed, ${ch.closed} closed.` : 'Runs after the next listings refresh.'}</span></div>`;
 }
 /* Scoring › Fit score weights (the job page’s match breakdown) */

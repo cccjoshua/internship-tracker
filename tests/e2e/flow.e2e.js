@@ -349,7 +349,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   // Insights: results count decided applications; this week's application is "too early", and the cohort chart draws
   await p.goto(base + '/#insights', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const ins = await p.locator('main').innerText();
-  assert.match(ins, /Where you stand/); assert.match(ins, /Waiting/); assert.match(ins, /Weekly pace/);
+  assert.match(ins, /Where you stand/); assert.match(ins, /Waiting/); assert.match(ins, /Sent each week/);
+  /* Plain enough to read without help: one color of bars, the goal named on its line, no legend, no notes on how to read it */
+  assert.equal(await p.locator('.panel.chart .legend').count(), 0); assert.doesNotMatch(ins, /How to read|no longer waiting|quiet/);
+  assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll('#weekChart .wbar')].map((b) => getComputedStyle(b).fill)).size), 1);
+  /* the last group of How long you have waited is the part of No reply still open; the first ones add up to Waiting */
+  { const [wait, ages] = await p.evaluate(() => [+[...document.querySelectorAll('.ins-sum .sm-c')].find((x) => /Waiting/.test(x.textContent)).querySelector('b').textContent, [...document.querySelectorAll('.ins-age .ag>b')].map((x) => +x.textContent)]); if (ages.length) assert.equal(ages.slice(0, -1).reduce((x, y) => x + y, 0), wait); }
   assert.doesNotMatch(ins, /\breplied\b/, 'progress, not "replied", is the headline');
   // The four outcomes add up to the applications sent
   const sum = await p.evaluate(() => [...document.querySelectorAll('.ins-sum .sm-c b')].map((b) => +b.textContent));
@@ -441,6 +446,10 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.evaluate(() => { location.hash = 'no-such-page'; }); await p.locator('#toast', { hasText: 'No page at that address' }).waitFor({ timeout: 3000 });
   assert.equal(await p.evaluate(() => location.hash), '#dashboard');
   for (const [x, y1] of [['applications', '#board'], ['documents', '#docs'], ['listings', '#inbox']]) { await go(x); assert.equal(await p.evaluate(() => location.hash), y1); }
+  // New listings: the tab and the line under it give the same number, also right after saving one; Esc closes the filtered-out list
+  await go('inbox'); { const same = () => p.evaluate(() => { const t = document.querySelector('.place-bar [aria-pressed="true"] .cnt'), n = document.querySelector('.inbox-head .g1 b'); return !t || t.textContent === n.textContent; }); assert.ok(await same());
+    const sv = p.locator('.lrow .s-main .btn', { hasText: /^Save$/ }).first(); if (await sv.count()) { await sv.click(); await p.waitForTimeout(400); assert.ok(await same(), 'after saving one'); }
+    if (await p.locator('.exl summary').count()) { await p.locator('.exl summary').click(); await p.keyboard.press('Escape'); assert.equal(await p.locator('.exl[open]').count(), 0); } }
   const own = [];
   for (const h of ['dashboard', 'inbox', 'table', 'contacts', 'insights', 'profile', 'docs', 'settings/sponsor', 'job/' + await p.evaluate(() => window.IAT.S.apps[0].id)]) {
     await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300);

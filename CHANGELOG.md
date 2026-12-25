@@ -2,6 +2,16 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.7 · Easier to read (Dec 25, 2026)
+
+- **Size.** Text is one step larger (14 px rows, 12 px at least), buttons are 28 to 32 px high, and on a phone every button answers to a 44 px touch.
+- **Charts that explain themselves.** The weekly chart had four patterns, five legend entries and a "How to read this chart" note. It is now one color, with the goal named on its line. The Dashboard's 35 small boxes are seven columns.
+- **Numbers that agree.** *How long you have waited* uses the same 30-day line as *Where you stand*, so the two add up. The listing count matches its tab after you save a job.
+- **Plain words.** "Recency", "Sponsorship evidence", "Path unknown", "quiet 14 days" and "master resume" are now "How new it is", "Visa history", "Not clear yet", "no reply for 14 days" and "starting resume". The job page asks "Can I work there?" and "Will they sponsor later?".
+- **Alignment.** Text buttons line up with the text above them, cards and settings share one spacing, and *Add application* no longer drops to a second row at 1280 px.
+- Fix: "1 visas approved", "$0.0000", a filtered-out list too narrow to read that Esc did not close, and a phone button cut off at the left.
+- The layout check now also fails on text under 12 px and on controls that are too small.
+
 ## 1.6.1 · Read the real pages (Dec 25, 2026)
 
 **The extension (2.1). Reload it after the update.** Tried on 40 live postings from my own feed.

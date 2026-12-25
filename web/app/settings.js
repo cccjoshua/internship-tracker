@@ -8,7 +8,7 @@
 /* Four groups, as in System Settings: your search (feed, scoring), your routine (goals, notifications), Claude, and
    your data (the sponsorship records scores rely on, the data check, backups). Each setting lives in the pane about
    what it changes, so nothing has to be looked for in two places. */
-const SECTIONS = [['search', 'Listings feed', 'Every day'], ['goals', 'Goals'], ['calendar', 'Notifications'], ['appearance', 'Appearance'], ['claude', 'Claude', 'Advanced'], ['scoring', 'Scoring'], ['sponsor', 'Sponsorship data'], ['data', 'Your data', 'Data'], ['health', 'Data check']];
+const SECTIONS = [['search', 'New listings', 'Every day'], ['goals', 'Goals'], ['calendar', 'Notifications'], ['appearance', 'Appearance'], ['claude', 'Claude', 'Advanced'], ['scoring', 'Scoring'], ['sponsor', 'Sponsorship data'], ['data', 'Your data', 'Data'], ['health', 'Data check']];
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
@@ -21,25 +21,25 @@ R.settings = () => {
   return `<div class="settings" data-pane="${pane}">
   <nav class="stoc" aria-label="Settings sections">${SECTIONS.map(([k, l, gap]) => `${gap ? `<span class="stoc-g" aria-hidden="true">${gap}</span>` : ''}<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="sbody">
-  <section class="panel" id="s-search"><h2>Listings feed</h2>
+  <section class="panel" id="s-search"><h2>New listings</h2>
     <div class="notice"><span><b>Looking for:</b> ${st.targets.length ? st.targets.map((t) => TRACK_NAME[t] || t).join(', ') : 'no roles chosen'} · ${st.places.length ? esc(st.places.join(', ')) : 'any place'} · ${(() => { const ps = profileSkills(); return `${plural((ps || st.mySkills).length, 'skill')} ${ps ? 'from your Profile' : 'ticked at setup'}`; })()}.</span><a class="btn sm" href="#profile/prefs">Edit in Profile</a></div>
     <label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
     <div class="grid2">${numField('p-window', `Show listings posted in the last (days) ${eff(false)}`, 'windowDays', 1, 60)}
       ${numField('p-hours', 'Refresh listings every (hours) <span class="eff later">applies within 5 min</span>', 'fetchHours', 1, 24)}</div>
     <div class="row"><span class="empty fetch-line">${fetchSummary()}</span><button class="btn sm" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button></div>
-    <p class="empty">Free: no Claude calls. Runs while this computer is awake.</p>
+    <p class="empty">Free. Runs while this computer is awake.</p>
     ${HOOKS.postingChecks ? HOOKS.postingChecks() : ''}</section>
 
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
-    <div class="field"><span>What matters most to you <span class="hint">higher number, more influence on the ranking</span></span>
+    <div class="field"><span>What matters most to you <span class="hint">a higher number counts more</span></span>
     <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
-    ${more('score-cut', 'Cut-offs and penalties', '', `<div class="grid2">
-      ${numField('p-tshare', 'Best matches: top share of listings (%)', 'topShare', 1, 50, '')}
-      ${numField('p-lshare', 'Weaker matches: bottom share (%)', 'lowShare', 0, 50, 'Grouped together, never hidden.')}
+    ${more('score-cut', 'Limits and deductions', '', `<div class="grid2">
+      ${numField('p-tshare', 'Best matches: top % of listings', 'topShare', 1, 50, '')}
+      ${numField('p-lshare', 'Weaker matches: bottom % of listings', 'lowShare', 0, 50, 'Grouped together, never hidden.')}
       ${numField('p-top', 'Strong match from (analyzed jobs)', 'topScore', 1, 100, '')}
       ${numField('p-min', 'Weak match below (analyzed jobs)', 'minScore', 0, 99, '')}
-      ${numField('p-pen', 'No-sponsorship penalty (points)', 'noSponsorPenalty', 0, 100, '')}
-      ${numField('p-hl', 'Recency half-life (days)', 'recencyHalfLife', 1, 30, 'After this many days a posting’s recency points are half.')}
+      ${numField('p-pen', 'Points taken off when they do not sponsor', 'noSponsorPenalty', 0, 100, '')}
+      ${numField('p-hl', 'Newness points drop by half after (days)', 'recencyHalfLife', 1, 30, '')}
     </div>`)}
     ${more('score-fit', 'Match on the job page', 'after Claude has read the posting', HOOKS.fitWeights ? HOOKS.fitWeights() : '')}
     ${more('score-out', 'Scores compared with results', '', calibration())}
@@ -47,12 +47,13 @@ R.settings = () => {
     <div class="field"><span>Your ranking now <span class="hint">arrows show what your changes moved</span></span>${previewList()}</div></section>
 
   <section class="panel" id="s-goals"><h2>Goals</h2>
-    <div class="grid2">${numField('p-dgoal', 'Daily goal (applications)', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Weekly goal (applications)', 'weeklyGoal', 1, 60)}${numField('p-wmax', 'Weekly goal, up to', 'weeklyMax', 0, 80, 'For a range such as 25–30. 0 means one number.')}
+    <div class="grid2">${numField('p-dgoal', 'Applications a day', 'dailyGoal', 1, 20)}${numField('p-wgoal', 'Applications a week, at least', 'weeklyGoal', 1, 60)}${numField('p-wmax', 'Applications a week, up to', 'weeklyMax', 0, 80, 'Leave 0 if your goal is one number.')}
       ${(() => { const d = +S.settings.dailyGoal || 3, w = +S.settings.weeklyGoal || 10; return !(d * 5 >= w && d * 5 <= Math.max(w, +S.settings.weeklyMax || 0)) ? `<p class="sub goal-sync" style="grid-column:1/-1">${d} a day on weekdays is ${d * 5} a week, not ${goalText()}. <button type="button" class="linkbtn" data-action="sync-goals">Set the weekly goal to ${d * 5}</button></p>` : ''; })()}
-      ${numField('p-minpay', 'Lowest pay you’d take ($ per hour, 0 = none)', 'minHourly', 0, 300, 'Lower pay is marked, never hidden.', 0.5)}${numField('p-fu', 'Suggest a follow-up after (quiet days)', 'followUpDays', 3, 60)}${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
-      ${numField('p-maxage', 'Close saved jobs not sent once the posting is older than (days)', 'maxPostAge', 7, 120, 'Moved to Closed, never deleted.')}
+      ${numField('p-minpay', 'Lowest pay you’d take ($ per hour, 0 = none)', 'minHourly', 0, 300, 'Lower pay is marked, never hidden.', 0.5)}${numField('p-fu', 'Suggest a follow-up after (days without a reply)', 'followUpDays', 3, 60)}</div>
+    ${more('goal-old', 'Old jobs', 'when to remind you and when to close them', `<div class="grid2">${numField('p-stale', 'Offer to close as “No response” after (days)', 'staleDays', 15, 120)}
+      ${numField('p-maxage', 'Close a saved job when its posting is older than (days)', 'maxPostAge', 7, 120, 'Moved to Closed, never deleted.')}
       <label class="switch"><input type="checkbox" id="p-autoclose" ${st.autoCloseOld === true ? 'checked' : ''}> Close them without asking me</label>
-      ${numField('p-sstale', 'Remind me about a saved application after (days)', 'savedStaleDays', 2, 30)}${numField('p-slimit', 'Saved list limit', 'savedLimit', 3, 60, '')}</div>
+      ${numField('p-sstale', 'Remind me about a saved application after (days)', 'savedStaleDays', 2, 30)}${numField('p-slimit', 'Most saved jobs at once', 'savedLimit', 3, 60, '')}</div>`)}
 </section>
 
   ${HOOKS.settings ? HOOKS.settings() : ''}
@@ -61,12 +62,12 @@ R.settings = () => {
 
 
   <section class="panel" id="s-calendar"><h2>Notifications</h2>
-    <div class="field"><span>New listings</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Notify me on this Mac when a refresh finds new strong matches <span class="hint">at or above your Top score</span></span></label></div>
+    <div class="field"><span>New listings</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Tell me on this Mac when there are new strong matches</span></label></div>
     <div class="field"><span>Reminders</span>${IS_MAC ? `<label class="switch"><input type="checkbox" id="p-remind" ${st.remindDue !== false ? 'checked' : ''}> Remind me on this Mac each morning about deadlines, interviews, next steps and follow-ups</label>
-      <span class="hint">One a day, after 8:00, only when something is due.</span>` : `<label class="switch"><input type="checkbox" id="p-remind-web" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new “Apply now” matches</label>
+      <span class="hint">One a day, after 8:00, only when something is due.</span>` : `<label class="switch"><input type="checkbox" id="p-remind-web" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new strong matches</label>
       <span class="hint">${notifState}</span>${st.notify && 'Notification' in window && Notification.permission === 'granted' ? '<div class="row"><button class="btn sm" type="button" data-action="notify-test">Send a test notification</button></div>' : ''}`}</div>
     <h3 class="sub-h">Calendar</h3>
-    ${Store.mode === 'file' ? `<p class="empty">See deadlines and interviews in your calendar app. Updates on its own.</p>
+    ${Store.mode === 'file' ? `<p class="empty">See deadlines and interviews in your calendar app. It updates by itself.</p>
     <div class="field"><span>Subscription address</span><div class="copy"><input id="calUrl" type="text" readonly value="${esc(calUrl)}" aria-label="Calendar subscription address"><button class="btn" type="button" data-action="copy-cal">Copy</button></div>
     <span class="hint">Apple Calendar: File › New Calendar Subscription, paste the address. Google Calendar cannot reach your Mac, so download the file and import it instead.</span></div>
     <div class="row"><a class="btn" href="calendar.ics?download=1" download="internship-tracker.ics">Download .ics file</a></div>`
@@ -115,10 +116,10 @@ function calibration() {
   }).join('');
   const reasons = {}; for (const d of S.dismissLog) { const r = d.reason || 'none'; (reasons[r] = reasons[r] || []).push(d.score); }
   const rlist = Object.entries(reasons).sort((a, b) => b[1].length - a[1].length);
-  return `<p class="empty">Did higher scores get more replies? Rates appear once a group has 5 applications.</p>
-    <table class="calib" tabindex="0"><thead><tr><th scope="col">Score when tracked</th><th scope="col">Applied</th><th scope="col">Reply rate</th><th scope="col">Interview rate</th></tr></thead><tbody>${rows}</tbody></table>
+  return `<p class="empty">Did a higher match get more replies? Percentages appear once a group has 5 applications.</p>
+    <table class="calib" tabindex="0"><thead><tr><th scope="col">Match when saved</th><th scope="col">Applied</th><th scope="col">Reply rate</th><th scope="col">Interview rate</th></tr></thead><tbody>${rows}</tbody></table>
     ${rlist.length ? `<div class="field"><span>Why you dismissed listings</span><div class="ev">${rlist.map(([r, sc]) => { const nums = sc.filter((x) => typeof x === 'number'); return `<span class="chip tag">${esc(DISMISS_LABEL[r] || 'No reason given')} · ${sc.length}${nums.length ? ` · avg score ${Math.round(nums.reduce((a, b) => a + b, 0) / nums.length)}` : ''}</span>`; }).join('')}</div>
-    <span class="hint">Many high-scoring dismissals for one reason suggest a weight to lower or a preference to change (for example locations).</span></div>` : '<p class="empty">Dismiss reasons will appear here once you dismiss listings.</p>'}`;
+    <span class="hint">If one reason keeps coming up, change it in Profile, for example the places you want.</span></div>` : '<p class="empty">Dismiss reasons will appear here once you dismiss listings.</p>'}`;
 }
 async function loadBackups() {
   loadExtensions();

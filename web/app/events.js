@@ -255,7 +255,7 @@ document.addEventListener('click', (e) => {
     if (k === 'tidied-ok') { UI.tidied = null; return render(); }
     if (k === 'fu-bulk') {
       const G = fuGroups(), op = G.filter((x) => !x.close).flatMap((x) => x.g).length, cl = G.filter((x) => x.close).flatMap((x) => x.g).length;
-      return menuAt(act, 'Do several at once', [...(op > 1 ? [{ value: 'fu', label: `Mark ${op} as followed up today`, hint: 'only if you wrote to them' }] : []), ...(cl > 1 ? [{ value: 'close', label: `Close ${cl} as no response`, hint: 'quiet for 30+ days' }] : [])],
+      return menuAt(act, 'Do several at once', [...(op > 1 ? [{ value: 'fu', label: `Mark ${op} as followed up today`, hint: 'only if you wrote to them' }] : []), ...(cl > 1 ? [{ value: 'close', label: `Close ${cl} as no response`, hint: 'no reply for 30+ days' }] : [])],
         (v) => (v === 'fu' ? followUpAll() : closeQuietAll()), { align: 'right' });
     }
     if (k === 'ins-csv') return insCsv();

@@ -89,8 +89,8 @@ const step = (m) => console.log('✓ palette: ' + m);
   step('no results offers recovery and searches hidden listings');
 
   // Settings deep link
-  await p.fill('#palIn', 'recency half-life');
-  assert.equal(await active(), 'Recency half-life (days)');
+  await p.fill('#palIn', 'newness points');
+  assert.equal(await active(), 'Newness points drop by half after (days)');
   await p.keyboard.press('Enter'); await p.waitForTimeout(600);
   assert.equal(await p.evaluate(() => location.hash), '#settings/scoring', 'opens the pane that holds the setting');
   assert.equal(await p.evaluate(() => document.activeElement.id), 'p-hl', 'jumps to and focuses the field');
