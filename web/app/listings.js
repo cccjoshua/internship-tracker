@@ -353,7 +353,7 @@ function renderPeek() {
   }
   const { a, l } = it, x = a || l, ref = UI.peek, key = listingKey({ url: x.url, company: x.company, role: x.role }), k = KIT[key] || {};
   const dl = x.deadline, sp = (a ? a.sponsor : l.sponsor), id = a ? a.id : l.id;
-  const meta = [x.track || (l && l.t) ? `<span class="chip tag">${esc(x.track || l.t)}</span>` : '', x.location ? `<span>${esc(x.location.split('; ').slice(0, 2).join('; '))}${x.location.split('; ').length > 2 ? ' +' + (x.location.split('; ').length - 2) : ''}</span>` : '',
+  const meta = [x.track || (l && l.t) ? `<span class="chip tag">${esc(TRACK_NAME[x.track || l.t] || x.track || l.t)}</span>` : '', x.location ? `<span>${esc(x.location.split('; ').slice(0, 2).join('; '))}${x.location.split('; ').length > 2 ? ' +' + (x.location.split('; ').length - 2) : ''}</span>` : '',
     x.posted ? `<span>Posted ${ago(x.posted)}</span>` : '', dl ? dlTag(dl) : '', a ? stChip(a.status) : ''].filter(Boolean).join('');
   const secondary = a ? (a.status === 'saved' ? `<button class="btn" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;

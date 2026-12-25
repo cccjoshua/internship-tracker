@@ -235,8 +235,11 @@ export function extractJob() {
   const tg = sents.filter((x) => !/\b(a|big|strong) plus\b|preferred|nice to have|bonus|\basset\b|advantage|desirable|not required|optional|\bor English\b/i.test(x)).map((x) => x.match(new RegExp(`\\b(?:fluent|fluency|native|proficien\\w+|business[- ]level|full professional|[BC][12])\\b[^.\\n]{0,40}\\b${TONGUE}\\b`, 'i')) || x.match(new RegExp(`\\b${TONGUE}\\b[^.\\n]{0,30}\\b(?:required|fluen\\w+|native|mandatory|proficien\\w+|speak(?:er|ing))\\b`, 'i'))).find(Boolean);
   if (tg) out.signals.language = tg[1][0].toUpperCase() + tg[1].slice(1).toLowerCase();
   if (/\bfinal[- ]year\b[^.\n]{0,40}\b(only|students?|internships?)\b/i.test(text)) out.signals.year = 'Final-year students';
-  const tm = (out.role + ' ' + text.slice(0, 3000)).match(/\b(Summer|Fall|Autumn|Winter|Spring)\s*(?:of\s+)?(20\d\d)\b/i);
-  if (tm) out.signals.term = tm[1][0].toUpperCase() + tm[1].slice(1).toLowerCase() + ' ' + tm[2];
+  /* The role's own words come first; "Summer 2027", "2027 Summer", "Summer '27" and the French "Été 2027" are the same season. */
+  const SEASON = { été: 'Summer', ete: 'Summer', automne: 'Fall', hiver: 'Winter', printemps: 'Spring', autumn: 'Fall' }, SZ = '(summer|fall|autumn|winter|spring|été|automne|hiver|printemps)', term = (t) => {
+    const m = t.match(new RegExp(`(?:^|[^\\p{L}])${SZ}\\s*(?:of\\s+|,\\s*)?(?:(20\\d\\d)|['’]?(2[5-9]|3\\d))(?!\\d|-)`, 'iu')), n = !m && t.match(new RegExp(`\\b(20\\d\\d)\\s+${SZ}(?!\\p{L})`, 'iu')), w = (m ? m[1] : n ? n[2] : '').toLowerCase();
+    return w && `${SEASON[w] || w[0].toUpperCase() + w.slice(1)} ${m ? m[2] || '20' + m[3] : n[1]}`; };
+  const tm = term(out.role) || term(text.slice(0, 3000)); if (tm) out.signals.term = tm;
   const OFFICE = '(?!\\s+(?:Office|Excel|Word|PowerPoint|Access|SQL|Teams|Azure|Project|Visio|Outlook|Dynamics|Windows|Power BI)\\b)';
   const deg = [(/\b(bachelor'?s?|undergraduate)\b|\bb\.s\./i.test(text) || /\bBS\b/.test(text)) && "Bachelor's",
     (/\b(master'?s?|graduate student)\b|\bm\.s\./i.test(text) || new RegExp(`\\bMS\\b${OFFICE}`).test(text)) && "Master's", /\bph\.?\s?d\b|doctoral/i.test(text) && 'PhD'].filter(Boolean);
@@ -244,8 +247,15 @@ export function extractJob() {
   const intern = /\bintern(ship)?\b|\bco-?op\b|working student|werkstudent|stagiaire|praktik|インターン|實習|实习/i.test(out.role + ' ' + out.employmentType);
   if (out.role && !intern && /FULL_TIME|full[- ]time/i.test(out.employmentType + ' ' + out.role)) out.signals.notIntern = true;
   /* "Bengaluru, KA, IN" is India, not Indiana: a country code at the end of "city, region, code" is written out. */
+  out.location = out.location.replace(/\s+(?:Travel|Req(?:uisition)? ?ID|Job ID|Posted|Category|Department)\s*:.*$/i, '').replace(/\s+[-–—|]\s+(?:hybrid|remote|on-?site|in[- ]person)\b.*$/i, '');
+  if (out.location.length > 3 && !/[a-z]/.test(out.location) && !/^[A-Z]{2}(?:[,-] ?[A-Z]{2,3})*$/.test(out.location)) out.location = out.location.replace(/[A-Z]{4,}/g, (w) => w[0] + w.slice(1).toLowerCase());
   out.location = out.location.split('; ').map((l) => { const m = l.match(/^(.+,.+), ?([A-Z]{2})$/); if (!m || m[2] === 'US') return l; try { const n = new Intl.DisplayNames(['en'], { type: 'region' }).of(m[2]); return n && n !== m[2] ? `${m[1]}, ${n}` : l; } catch (_) { return l; } }).join('; ');
   out.role = out.role.replace(/\s*\((?:m|f|w|d|x)\/(?:m|f|w|d|x)(?:\/(?:m|f|w|d|x))?\)\s*$/i, '').slice(0, 200);
+  if (/^apple\.com$|\.apple\.com$/.test(host)) out.role = out.role.replace(/\s*\|\s*Careers$/, '').replace(/ \| /g, ' - ');
+  /* "Competitive" is not a pay figure. */
+  if (out.pay && !/\d/.test(out.pay)) out.pay = '';
+  /* The site showed a wall, not the job. */
+  if (/^(access denied|security check|just a moment\b.*|attention required\b.*|forbidden|are you a robot\??|verify(ing)? you are human.*|page not found|404\b.*|error)$/i.test(out.role)) { out.role = ''; out.company = ''; out.signals.blocked = true; }
   out.company = out.company.replace(/\s*[|·•].*$/, '').replace(/\s+(external|careers?|internships?)$/i, '').replace(/^[a-z](?=[a-z]+$)/, (c) => c.toUpperCase()).slice(0, 120);
   out.description = out.description.slice(0, 60000);
   out.canonicalUrl = out.canonical || '';

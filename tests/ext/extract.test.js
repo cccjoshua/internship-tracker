@@ -10,6 +10,12 @@ const CASES = [
   ['https://careers.northwind-data.com/jobs/481', `<html><head><title>Data Analyst Intern - Northwind Data Careers</title></head><body><main><h1>Data Analyst Intern</h1>
     <section class="description"><p>Analyze product data with SQL.</p><p>This position is not eligible for visa sponsorship.</p><p>Applications close 1/31/27.</p>${'<p>Work with the analytics team on dashboards and reports.</p>'.repeat(8)}</section></main></body></html>`,
     { role: 'Data Analyst Intern', sigAuth: 'warn', deadline: '2027-01-31', fromDeadline: 'posting text' }],
+  /* Found on real postings, Dec 25: seasons in other orders, extra words after the place, "Competitive pay", a page that blocks the visit. */
+  ['https://careers.northwind-data.com/jobs/482', `<html><head><title>2027 Summer Intern, Data - Northwind Data Careers</title></head><body><main><h1>2027 Summer Intern, Data</h1><div><div>Location</div><div>Chicago, IL - Hybrid (Remote And In Person)</div></div><div><div>Salary</div><div>Competitive pay</div></div>
+    <section class="description">${'<p>Work with the analytics team on dashboards and reports.</p>'.repeat(8)}</section></main></body></html>`, { sigTerm: 'Summer 2027', location: 'Chicago, IL', pay: '' }],
+  ['https://careers.northwind-data.com/jobs/483', `<html><head><title>Stagiaire en développement logiciel - Été 2027 - Northwind Data Careers</title></head><body><main><h1>Stagiaire en développement logiciel - Été 2027</h1><div><div>Location</div><div>BOSTON, PITTSBURGH</div></div>
+    <section class="description">${'<p>Offered in Winter 2027 too. Work with the analytics team on dashboards.</p>'.repeat(8)}</section></main></body></html>`, { sigTerm: 'Summer 2027', location: 'Boston, Pittsburgh' }],
+  ['https://careers.northwind-data.com/jobs/484', `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access this page.</p></body></html>`, { role: '', company: '' }],
   ['https://careers.contoso-labs.com/jobs/77', `<html><head><title>Software Intern - Contoso Labs Careers</title></head><body><main><h1>Software Intern</h1>
     <section class="description"><p>Proficiency in MS Excel. Currently pursuing a BS in Computer Science.</p><p>You may opt out of recruiting emails at any time.</p><p>Deadline: 15 January 2027</p>${'<p>Build internal tools with Python and React.</p>'.repeat(8)}</section></main></body></html>`,
     { sigAuth: '', sigDegree: "Bachelor's", deadline: '2027-01-15' }],
@@ -109,7 +115,7 @@ const CASES = [
       else { actual = got[k]; ok = actual === v; }
       if (!ok) { fail++; console.log(`FAIL ${new URL(url).hostname} ${k}: got ${JSON.stringify(actual)} want ${JSON.stringify(v)}`); }
     }
-    if (!want.embed0 && got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
+    if (!want.embed0 && want.role !== '' && got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
     await p.close();
   }
   await b.close();

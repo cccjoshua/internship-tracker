@@ -26,6 +26,18 @@ const check = () => {
     const range = document.createRange(); range.selectNodeContents(e); const t = range.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (t.right > b.right + 1 || t.left < b.left - 1) say('sticks out', e);
   }
+  /* a button lying on top of a text */
+  const btns = [...root.querySelectorAll('.btn,.an-run')].filter((b) => b.getClientRects().length && (top || !b.closest('dialog,.toast,.selbar,.peek,header.top,.rail')) && !(() => { for (let x = b; x && x !== root; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') return true; })() && getComputedStyle(b).opacity > .1).map((b) => [b, b.getBoundingClientRect()]);
+  for (const e of root.querySelectorAll('h2,h3,b,p,small,.cnt,.hint,.sub,.lrole,.co')) {
+    if (!e.getClientRects().length || e.closest('.btn,.sr,.vh,[aria-hidden="true"],.toast,.selbar,.peek,.stub-banner') || !top && e.closest('dialog') || !e.textContent.trim()) continue;
+    const g = document.createRange(); g.selectNodeContents(e); const L = [...g.getClientRects()].filter((r) => r.width > 2);
+    const hit = btns.find(([b, r]) => !b.contains(e) && !e.contains(b) && L.some((t) => Math.min(t.right, r.right) - Math.max(t.left, r.left) > 3 && Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top) > 4));
+    if (!hit) continue;
+    /* what is really on top there: a menu or an open popover may lie over the button, not the button over the text */
+    e.scrollIntoView({ block: 'center' }); const t = [...g.getClientRects()], r = hit[0].getBoundingClientRect(), l = t.find((k) => Math.min(k.right, r.right) - Math.max(k.left, r.left) > 3 && Math.min(k.bottom, r.bottom) - Math.max(k.top, r.top) > 4); if (!l) continue;
+    const on = document.elementFromPoint((Math.max(l.left, r.left) + Math.min(l.right, r.right)) / 2, (Math.max(l.top, r.top) + Math.min(l.bottom, r.bottom)) / 2);
+    if (on && hit[0].contains(on)) say(`covered by "${hit[0].innerText.trim().slice(0, 24)}"`, e);
+  }
   for (const e of root.querySelectorAll('.rs-canvas,.nx-acts>*,.ct-cmp')) { const b = e.closest('.panel,.nextup'), r = e.getBoundingClientRect(); if (b && r.width && r.right > b.getBoundingClientRect().right + 1) say('sticks out', e); }
   return out;
 };

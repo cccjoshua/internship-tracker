@@ -413,6 +413,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       await p.locator('.an-run').waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(900);
       assert.ok(await p.locator('.lrow .est').count() < n0, 'measured rings replace the estimates'); assert.equal(await cols(), c0); assert.ok(most <= 3);
     }
+    if (await p.locator('.lsec-ab[data-analyze-many]').count()) { // Stop: what is being read finishes, nothing new starts, and the page is quiet again
+      await p.locator('.lsec-ab[data-analyze-many]').first().click(); const stop = p.locator('[data-an-stop]').first(); if (await stop.count()) { await stop.click(); await p.locator('.an-run').waitFor({ state: 'detached', timeout: 15000 }); assert.equal(await p.locator('.est.an-now,.est.an-wait').count(), 0); }
+    }
+    /* the tracker was updated while this page was open */
+    assert.ok(await p.locator('#reloadNew').isHidden()); await p.route('**/api/clips?*', async (r) => { const x = await r.fetch(), d = await x.json(); await r.fulfill({ response: x, json: Object.assign(d, { build: 'newer' }) }); });
+    await p.evaluate(() => { dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); }); await p.locator('#reloadNew').waitFor({ state: 'visible', timeout: 25000 }); await p.unroute('**/api/clips?*'); await p.reload({ waitUntil: 'networkidle' }); assert.ok(await p.locator('#reloadNew').isHidden());
     await p.unroute('**/api/ai/analyze'); step('analyzing: the ring shows the progress, the header counts, no column moves'); }
 
   // Back: only on a page inside another, named after where it leads, to the place you left; it survives a reload
@@ -434,6 +440,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');
   await p.evaluate(() => { location.hash = 'no-such-page'; }); await p.locator('#toast', { hasText: 'No page at that address' }).waitFor({ timeout: 3000 });
   assert.equal(await p.evaluate(() => location.hash), '#dashboard');
+  for (const [x, y1] of [['applications', '#board'], ['documents', '#docs'], ['listings', '#inbox']]) { await go(x); assert.equal(await p.evaluate(() => location.hash), y1); }
   const own = [];
   for (const h of ['dashboard', 'inbox', 'table', 'contacts', 'insights', 'profile', 'docs', 'settings/sponsor', 'job/' + await p.evaluate(() => window.IAT.S.apps[0].id)]) {
     await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300);

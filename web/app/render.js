@@ -21,7 +21,7 @@ let lastHash = null;
 let navLast = null;
 function render() {
   /* An address that names no page (an old link, a typing error) says so instead of showing the Dashboard under it. */
-  { const p = location.hash.slice(1).split('/')[0]; if (p && p !== 'prefs' && !VIEWS[p]) { swapHash('#dashboard'); toast('No page at that address, so this is the Dashboard'); } }
+  { const p0 = location.hash.slice(1).split('/')[0], p = { home: 'dashboard', listings: 'inbox', applications: 'board', apps: 'board', documents: 'docs' }[p0] || p0; if (p !== p0) swapHash('#' + p); if (p && p !== 'prefs' && !VIEWS[p]) { swapHash('#dashboard'); toast('No page at that address, so this is the Dashboard'); } }
   navSync();
   const v = route();
   const navKey = (v === 'board' || v === 'table') ? 'apps' : v === 'job' ? (HOOKS.jobNav ? HOOKS.jobNav() : 'inbox') : v;

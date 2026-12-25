@@ -3258,6 +3258,8 @@ dialog.menu{border-radius:10px;padding:5px;background:var(--surface)}
   .lsec-hrow.has-ab,.lsec-hrow.single.has-ab{display:flex;flex-direction:column;align-items:flex-start}
   .lsec-hrow.has-ab>.lsec-h,.lsec-hrow.single.has-ab>.lsec-h{padding-right:40px}
   .lsec-hrow .lsec-ab,.lsec-hrow.single .lsec-ab{position:static;transform:none;margin:0 14px 10px}
+  .lsec-hrow .lsec-abs,.lsec-hrow.single .lsec-abs{position:static;transform:none;margin:0 14px 10px}
+  .lsec-abs .lsec-ab,.lsec-hrow.single .lsec-abs .lsec-ab{margin:0}
   .lsec-hrow.has-ab>.lsec-h .car{top:23px}
 }
 
@@ -3931,3 +3933,14 @@ body:has(#stubBanner){height:auto;min-height:100%} /* else the banner stops stic
 .an-stop{min-height:26px;padding:0 10px}
 @media (min-width:900px){.lrow .lacts .s-main{min-width:158px}}
 @media (prefers-reduced-motion:reduce){.est.an-now>svg.est-r,.est.an-ok>.est-ok{animation:none}.an-run i{transition:none}}
+
+/* Narrow screens: text keeps the full width and its buttons go below it. */
+@media (max-width:480px){
+  .c-leads-l li{flex-wrap:wrap}.cl-co{flex:1 1 100%}
+  #s-search>.notice{flex-wrap:wrap}#s-search>.notice>span{flex:1 1 100%}
+}
+#s-calendar .sub-h+.empty{margin:2px 0 6px}
+@media (max-width:480px){
+  .tsec td.co{padding-right:56px}.tsec tr:has(td.sc-c .btn) td.co{padding-right:112px}
+  .lsec-h>b,.lsec-h>span:not(.hint){white-space:nowrap}
+}
