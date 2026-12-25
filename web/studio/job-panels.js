@@ -47,7 +47,7 @@ function factsPanel(J, a, job) {
     fact('work', 'Experience', yrs ? esc(yrs + '+ years') : ''),
     st !== 'not_stated' || rec.length || emp ? fact('visa', 'Sponsorship', st === 'not_stated' ? 'Not stated' : `<span class="chip ${scls}">${stx}</span>`, sp.evidence, [emp, esc(rec.join(' · ')), st === 'auth_required' ? 'Asks only for U.S. work authorization, which an F-1 student on CPT/OPT has.' : esc(sp.note || '')].filter(Boolean).join(' ')) : '',
   ].filter(Boolean);
-  const none = [!a.pay && 'pay', !tm.deadline && 'deadline', !grad && 'graduation date', st === 'not_stated' && !rec.length && !emp && 'sponsorship', !(tm.term || tm.start) && 'dates'].filter(Boolean);
+  const none = [!a.pay && 'pay', !tm.deadline && !J.deadline && 'deadline', !grad && 'graduation date', st === 'not_stated' && !rec.length && !emp && 'sponsorship', !(tm.term || tm.start) && 'dates'].filter(Boolean);
   const hasQ = !!(tm.evidence || au.evidence || (st !== 'not_stated' && sp.evidence));
   const R = a.responsibilities || [], RN = R.length > 4 ? 3 : R.length, li = (L) => L.map((x) => `<li>${esc(x)}</li>`).join('');
   /* Keywords: yours, then the ones you do not have; inside each, the most important first. */
@@ -267,7 +267,7 @@ function verdict(J, a, f) {
       : f.skillGap ? 'Most of the required skills are missing'
       : f.total >= 75 ? 'Strong match · worth applying' : f.total >= 55 ? 'Reasonable match · tailor the resume to close gaps' : 'Weak match · apply only if the role really interests you';
   const id = esc(encodeURIComponent(J.id));
-  const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or start free from your starting resume']
+  const next = !ST.model ? ['resume', 'Next: build the resume', usesPro('tailor') ? 'tailor with Claude Pro · no API cost' : 'tailor with Claude, or free, from your starting resume']
     : !isTailored() ? ['resume', 'Next: tailor the resume', 'your draft is the starting resume, not tailored to this posting']
       : !LT.model ? ['letter', 'Next: cover letter', 'optional · or go straight to Apply'] : ['apply', 'Next: apply', 'download your kit and submit'];
   const blocked = f.verdict === 'blocked';

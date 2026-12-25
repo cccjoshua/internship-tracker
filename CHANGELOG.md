@@ -10,7 +10,7 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - **Plain words.** "Recency", "Sponsorship evidence", "Path unknown", "quiet 14 days" and "master resume" are now "How new it is", "Visa history", "Not clear yet", "no reply for 14 days" and "starting resume". The job page asks "Can I work there?" and "Will they sponsor later?".
 - **Alignment.** Text buttons line up with the text above them, cards and settings share one spacing, and *Add application* no longer drops to a second row at 1280 px.
 - Fix: "1 visas approved", "$0.0000", a filtered-out list too narrow to read that Esc did not close, and a phone button cut off at the left.
-- The layout check now also fails on text under 12 px and on controls that are too small.
+- The layout check now also fails on text under 12 px and on controls that are too small, or that something else covers on a phone or tablet.
 
 ## 1.6.1 · Read the real pages (Dec 25, 2026)
 

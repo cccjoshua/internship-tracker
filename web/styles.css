@@ -3971,8 +3971,8 @@ ul.ag-l>li{margin-inline:-6px}
 .ins-acts .sub{font-size:var(--t-callout)}
 /* a finger gets 44 px in height even where the button looks smaller */
 @media (pointer:coarse),(max-width:760px){
-  .btn,.ans-c,.dlpair button,.src,.rail-help{position:relative}
-  .lsec-abs .btn.sm,.lsec-hrow .lsec-ab.btn{inset:auto}
+  body .btn.btn:not(.lsec-ab),body .ans-c.ans-c,body .dlpair.dlpair button,body .src.src,.rail-help{position:relative} /* .lsec-ab places itself in its header */
+  .lsec-abs .btn.btn{position:relative;inset:auto}
   .settings .sbody input[type=number],.sbody .weights input[type=number],select.stsel,.wa-title{min-height:44px!important}
   .nx-acts .btn.primary,.stepnav .btn,.step-nav .btn{min-height:44px}
   .btn:not(summary)::after,.ans-c::after,.dlpair button::after,.src::after,.rail-help::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
@@ -4008,3 +4008,5 @@ body.peek-open header.top .tools,body.dock header.top .tools{min-width:0}
   .inbox-head .exl[open] .parts{left:0;right:0;width:auto}
   .dl-menu>summary.btn.sm{min-height:44px}
 }
+@media (max-width:760px){.lsec-hrow .lsec-ab.btn{position:relative;inset:auto}}
+.jf-h>.btn.plain:last-child{margin-right:-8px}

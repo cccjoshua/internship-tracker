@@ -54,12 +54,16 @@ const check = () => {
   const browser = await engine.launch(); const bad = new Map(); let n = 0;
   const run = async (page, where) => { n++; for (const x of await page.evaluate(check)) { const k = `${where.replace(/ @\d+/, '')}  ${x}`; bad.set(k, [...(bad.get(k) || []), where.match(/@(\d+)/)[1]]); } };
   for (const w of WIDTHS) {
-    const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width: w, height: 1000 }, ...(w === 1100 && !process.env.BROWSER ? { hasTouch: true, isMobile: true } : {}) }) /* 1100: a tablet, so touch sizes on a wide screen are covered too */;
     await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'body{letter-spacing:.02em!important}'; document.head.appendChild(s); })); // as a wider font would be
     for (const v of VIEWS) {
       await page.goto(`${BASE}/#${v}`); await page.waitForTimeout(350);
       await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; })); await page.waitForTimeout(80);
       await run(page, `${v} @${w}`);
+      if (w === 390 || w === 1100) { // the middle of every button really is that button: nothing beside it reaches over it
+        const under = await page.evaluate(() => { document.querySelectorAll('.exl[open]').forEach((d) => { d.open = false; }); const o = []; for (const e of document.querySelectorAll('#view .btn,#view .dlpair button')) { if (e.disabled || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (t && r.width > 2 && !e.contains(t) && !t.contains(e) && !t.closest('header.top,.nav,.toast')) o.push(`${(e.innerText.trim() || e.getAttribute('aria-label') || '').slice(0, 24)} under ${t.className && t.className.baseVal === undefined ? t.className : t.tagName}`); } scrollTo(0, 0); return [...new Set(o)].slice(0, 5); });
+        for (const x of under) bad.set(`${v}  cannot be pressed: ${x}`, [w]);
+      }
       await page.evaluate(() => document.querySelectorAll('.exl[open]').forEach((d) => { d.open = false; })); // a popover, not part of the page: it would lie over the menus below
       /* one of each kind of menu */
       const kinds = await page.evaluate(() => { const seen = new Set(), L = []; document.querySelectorAll('#view [aria-haspopup="menu"],#view [data-action="view-menu"]').forEach((b, i) => { const k = b.dataset.fu || b.dataset.action || (b.dataset.rowmenu || '')[0] + (b.closest('.lsec,.tsec,.col') ? [...document.querySelectorAll('.lsec,.tsec,.col')].indexOf(b.closest('.lsec,.tsec,.col')) : ''); if (b.getClientRects().length && !seen.has(k)) { seen.add(k); b.dataset.ov = i; L.push([i, k]); } }); return L; });
