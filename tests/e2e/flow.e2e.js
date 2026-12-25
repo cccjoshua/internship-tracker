@@ -412,6 +412,8 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
     await p.evaluate(() => { location.hash = 'inbox'; }); await p.waitForTimeout(400);
     const n0 = await p.locator('.lrow .est').count(), cols = () => p.evaluate(() => [...new Set([...document.querySelectorAll('.lrow .lc-fit')].map((e) => Math.round(e.getBoundingClientRect().left)))].join()), c0 = await cols();
     if (n0 > 1) {
+      /* a pressed button stays where it was (the press effect once undid its centering, and Safari pressed the header behind it) */
+      { const r = await p.locator('.lsec-ab[data-analyze-many]').first().boundingBox(), at = () => p.locator('.lsec-ab[data-analyze-many]').first().evaluate((e) => { const k = e.getBoundingClientRect(); return k.top + k.height / 2; }), y0 = await at(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(250); const y1 = await at(); await p.mouse.move(5, 5); await p.mouse.up(); assert.ok(Math.abs(y1 - y0) < 1, `moved ${y1 - y0} px when pressed`); }
       await p.locator('.lsec-ab[data-analyze-many]').first().click(); await p.locator('.est.an-now').first().waitFor({ timeout: 4000 });
       assert.equal(await p.locator('.an-run').count(), 1, 'one place counts'); assert.equal(await p.locator('.an-spin').count(), 0, 'no spinners in the list'); assert.equal(await cols(), c0, 'no column moves');
       assert.ok(await p.evaluate(() => { const b = document.querySelector('#netbar'); return !b || b.hidden; }), 'no second bar at the top');

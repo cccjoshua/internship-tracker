@@ -988,7 +988,7 @@ dialog.menu{background:var(--material-strong);-webkit-backdrop-filter:var(--blur
 /* motion */
 @media (prefers-reduced-motion:reduce){
   .btn,.card,.nav a,.switch input,.switch input::after,.segctl a,.jsteps a{transition:none}
-  .btn:active:not(:disabled),.card:hover,.card.dragging{transform:none}
+  .btn:active:not(:disabled),.card:hover,.card.dragging{transform:none;scale:none}
 }
 @media print{
   .rail{display:none}
@@ -1701,7 +1701,7 @@ h1{font-weight:600;letter-spacing:-.374px}
 /* Buttons: primary pill + outline secondary pill */
 .btn{font-weight:400;background:transparent;color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
 .btn:hover{background:var(--sel);color:var(--link)}
-.btn:active:not(:disabled){transform:scale(.95)}
+.btn:active:not(:disabled){scale:.97} /* its own property: a transform here would undo the one that centers a button, and it would jump away from the press */
 .btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:none;padding:0 18px}
 .btn.primary:hover{background:var(--accent);filter:brightness(1.1)}
 .btn,.btn:focus-visible{border-radius:999px}
@@ -4010,3 +4010,6 @@ body.peek-open header.top .tools,body.dock header.top .tools{min-width:0}
 }
 @media (max-width:760px){.lsec-hrow .lsec-ab.btn{position:relative;inset:auto}}
 .jf-h>.btn.plain:last-child{margin-right:-8px}
+/* a label in the facts grid wraps rather than leaving its column */
+.jb-facts .chip{max-width:100%;box-sizing:border-box;white-space:normal;border-radius:var(--r-ctl);line-height:1.35}
+@media (prefers-reduced-motion:reduce){.btn:active:not(:disabled){scale:none}}
