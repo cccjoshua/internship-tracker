@@ -111,7 +111,11 @@ export function extractJob() {
   if (/linkedin\.com$/.test(host)) { const id = new URLSearchParams(location.search).get('currentJobId') || (location.pathname.match(/\/jobs\/view\/(?:[^/]*?-)?(\d{6,})/) || [])[1]; if (id) out.url = `https://www.linkedin.com/jobs/view/${id}/`; }
   /* Two job systems name the employer only in the tab's title: "Job Application for X at Acme" (Greenhouse) and
      "X Job Details | Acme" (SuccessFactors, on hundreds of company career sites). */
+  let portal = null;
   { const dt = one(document.title), g = dt.match(/^Job Application for (.+) at (.+)$/i), s = dt.match(/^(.+?)\s+Job Details\s+\|\s+(.+)$/i), m = g || s;
+    /* SuccessFactors' own form and thank-you page: "Career Opportunities: Successfully Applied to Data Intern - Summer 2027 (8046)". No employer there. */
+    portal = /(^|\.)(successfactors\.(com|eu)|sapsf\.com)$/.test(host) && dt.match(/^Career Opportunities:\s*(?:Successfully Applied to\s+)?(.+?)\s*(?:\((\d+)\))?$/i);
+    if (portal) { out.role = ''; set('role', portal[1], 'title'); if (portal[2]) set('jobId', portal[2], 'title'); out.source = 'SuccessFactors'; }
     if (m) { set('role', m[1], 'page'); set('company', m[2].replace(/^[a-z]/, (c) => c.toUpperCase()), 'page'); if (s) out.source = 'SuccessFactors'; } }
   if (/lever\.co$/.test(host) && !out.company) set('company', (location.pathname.split('/')[1] || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 'address');
   if (/myworkdayjobs\.com$/.test(host) && !out.company) set('company', meta('og:site_name') || host.split('.')[0].replace(/\b\w/g, (c) => c.toUpperCase()), 'address');
@@ -120,7 +124,7 @@ export function extractJob() {
   /* "Role - 20153 - Acme", "Role - Summer 2027 | Acme | Careers": parts that name neither the role nor the employer go first. */
   const tidy = (t) => { const p = one(t).split(/\s+[|\-–—]\s+/); return p.length < 2 ? one(t) : p.filter((x, i) => !i || !(/^[\d\W]+$|^(jobs?|careers?|job details?|job search|apply|home)$|^(summer|fall|autumn|winter|spring)\b.*\b20\d\d$|^(remote|hybrid|on-?site)$|^(linkedin|indeed(\.com)?|glassdoor|smartrecruiters|greenhouse|lever|ashby|workday|workable|jobvite|icims|simplify|handshake|built in|wellfound|bamboohr|paylocity|breezy hr)$/i.test(x))).join(' | '); };
   const titled = (t) => { t = tidy(t); return t.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/i) || t.match(/^(.+?)\s+\|\s+(.+?)(?:\s+\|\s+.*)?$/) || t.match(/^(.+?)\s+[|\-–—]\s+(.+?)(?:\s+[|\-–—]\s+.*)?$/); };
-  const pat = titled(meta('og:title')) || titled(document.title);
+  const pat = portal ? null : titled(meta('og:title')) || titled(document.title);
   if (pat) {
     const [a, b] = [one(pat[1]), one(pat[2])], jobish = (s) => /intern|engineer|developer|analyst|scientist|research|co-?op|student|graduate|software|data|インターン|エンジニア|採用/i.test(s);
     if (jobish(a) && !jobish(b)) { set('role', a, 'title'); set('company', b.replace(/\b(careers?|jobs?)\b.*$/i, ''), 'title'); }

@@ -800,7 +800,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
                ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello")}
-        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
+        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("POST", "/api/clip/opened"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
         if not (self._ext_origin() if (method, path) in ext else self._same_origin()):
@@ -822,6 +822,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     clips.LOOK["v"] = look[1]
                 return self._json(200, {"pending": clips.pending(), "asking": clips.asking(), "build": web_build()}) or True
             b = self._body(200 * 1024)
+            if path == "/api/clip/opened":  # you opened this job's posting from the tracker
+                clips.opened(str(b.get("id") or "")[:40])
+                return self._json(200, {"ok": True}) or True
             if path == "/api/clip/hello":
                 return self._json(200, {"ok": True, "allowed": True}) or True
             if path == "/api/clip/extensions":
@@ -853,7 +856,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 # A job abroad needs that country's permit, unless your Profile lists it as a place you can already work.
                 mine = fetcher.work_countries_of((with_profile_filters(state).get("settings") or {}).get("workCountries")) if abroad else []
                 h1b, lca = clips.employer_counts(str(b.get("company") or "")[:120])
-                return self._json(200, {"match": clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), "url": url, "h1b": h1b, "lca": lca,
+                m, guess = clips.find(state, url, str(b.get("company") or ""), str(b.get("role") or "")), False
+                if not m and not str(b.get("company") or "").strip():  # the page names no employer: the saved job with this title
+                    m = clips.by_role(state, clips.real_role(str(b.get("role") or "")))[0]
+                    guess = bool(m)
+                return self._json(200, {"match": m, "guess": guess, "url": url, "h1b": h1b, "lca": lca,
                                         "abroad": abroad, "permit": bool(abroad) and not any(c.lower() in mine for c in abroad),
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
             if path == "/api/clip/email":
@@ -874,6 +881,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/clip/submitted":
                 # The extension saw an application go out (a submit button, then a confirmation page). A saved job
                 # becomes Applied today; a job not in the tracker is added as Applied and its posting read in the background.
+                b = dict(b, role=clips.real_role(str(b.get("role") or "")))
                 res, m = clips.submitted(b, state)
                 if res != "new":
                     return self._json(200, {"result": res, "match": m}) or True

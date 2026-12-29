@@ -23,7 +23,7 @@ Job boards sort by recency, spreadsheets and Notion get messy, and an LLM asked 
 | v2 (Sep–Oct 2026) | Scheduled AI agent with MCP connectors filtering into Notion | Automation helped, but Notion became cluttered and each run cost tokens |
 | v3 (Oct 27, 2026 →) | Local web app + Chrome extension; rules rank, Claude reads and drafts | Separate what must be explainable (ranking, eligibility) from what benefits from a language model (reading postings, writing) |
 
-v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a pass that removed features before 1.0. Versions 1.4 to 1.7 followed by Dec 25: a new look, the checks measured below, a redesigned Chrome extension, and larger, plainer pages (see [CHANGELOG.md](../CHANGELOG.md)).
+v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a pass that removed features before 1.0. Versions 1.4 to 1.8 followed by Dec 29: a new look, the checks measured below, a redesigned Chrome extension, larger and plainer pages, and one record per job (see [CHANGELOG.md](../CHANGELOG.md)).
 
 ## 3. Key decisions and trade-offs
 
@@ -76,7 +76,7 @@ E-Verify, H-1B cap and the after-the-internship rating stayed, folded into one *
 - 18,223 listings in the feed narrowed to 105 that fit my Profile (Dec 17), refreshed every 2 hours.
 - In daily use for my own search since October 2026; 22 earlier applications were migrated from Notion.
 - Each tailored resume is one page, cites its sources, passes the ATS check, and the version sent is kept for interview prep.
-- 198 Python and 112 JavaScript tests (version 1.7), plus browser flows in Chromium and WebKit, run in GitHub Actions without secrets.
+- 203 Python and 112 JavaScript tests (version 1.8), plus browser flows in Chromium and WebKit, run in GitHub Actions without secrets.
 
 ## 6. How it was built
 

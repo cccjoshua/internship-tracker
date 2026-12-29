@@ -13,8 +13,9 @@ function dataChecks() {
     if (ds.some((d, i) => i && d < ds[i - 1])) add('warn', 'Applications', `${a.company}: status history dates are out of order`, open(a));
     if (a.status === 'saved' && a.deadline && a.deadline < today) add('warn', 'Applications', `${a.company}: still saved, but the deadline was ${I.fmt(a.deadline)}`, open(a));
     if (h.some((x) => x.d > today)) add('warn', 'Applications', `${a.company}: a status date is in the future`, open(a));
-    const k = I.listingKey(a); if (seen.has(k)) add('err', 'Applications', `${a.company} · ${a.role}: tracked twice`, open(a)); else seen.set(k, a);
+    const k = I.listingKey(a); if (seen.has(k) && !C.jobRef(a.url)) add('err', 'Applications', `${a.company} · ${a.role}: tracked twice`, open(a)); else seen.set(k, a);
   }
+  for (const [keep, drop] of doubles()) add('err', 'Applications', `${keep.company} · ${keep.role}: the same job is tracked twice (also as “${drop.company}”), so totals count it twice`, `<button class="btn xs" type="button" data-merge="${esc(keep.id)}|${esc(drop.id)}" title="Keeps the ${esc(I.LABEL[keep.status] || keep.status)} record and moves over anything only the other one has">Keep one</button>`);
   // Documents
   if (DOCS.list) for (const r of DOCS.list) {
     const app = I.appForKey(r.key), d = r.resume;

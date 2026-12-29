@@ -77,7 +77,7 @@ async function check() {
     const r = await api('/api/clip/check', { url: S.url, company, role, location: val('location') }); if (turn !== S.turn) return; // a newer question is on its way
     S.check = r; const m = S.match = r.match;
     if (r.track && !S.trackTouched) $('#track').value = r.track;
-    text('dup', m ? (m.pending ? 'Waiting for the tracker page to add it.' : `In your tracker: ${STAGE[m.status] || 'To apply'}${m.applied ? `, ${day(m.applied)}` : ''}`) : ''); show('dup', !!m);
+    text('dup', m ? (r.guess ? `This looks like ${m.company} · ${m.role}, in your tracker: ${STAGE[m.status]}` : m.pending ? 'Waiting for the tracker page to add it.' : `In your tracker: ${STAGE[m.status] || 'To apply'}${m.applied ? `, ${day(m.applied)}` : ''}`) : ''); show('dup', !!m);
     draw();
   } catch (_) { /* saving reports problems */ }
 }

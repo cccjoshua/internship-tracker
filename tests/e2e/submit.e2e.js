@@ -12,7 +12,7 @@ const step = (m) => console.log('✓ ' + m);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SITES = ['https://www.workatastartup.com/*', 'https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
-  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
+  'https://*.successfactors.com/*', 'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
 /* Pressing the button on an open email grants that tab only (activeTab), which a script cannot do either. */
 const MAIL = 'https://mail.google.com/*';
 
@@ -59,6 +59,21 @@ const PAGES = {
     `<h2>My Information</h2><form method="get" action="/en-US/careers/job/Austin/BI-Engineer-Intern_R123/apply/done"><input type="email" value="a@b.c"><button type="submit" id="sub">Submit</button></form>`),
   'https://initech.wd5.myworkdayjobs.com/en-US/careers/job/Austin/BI-Engineer-Intern_R123/apply/done': page('Initech careers',
     `<div role="status">Application Submitted. Thanks for applying to Initech.</div>`),
+  // Workday again: the job is already tracked under another spelling of its address, and the page data prints a ledger number before the name
+  'https://umbrel.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/AI-Intern_R2635961/apply/applyManually': page('Umbrel careers',
+    `<h2>My Information</h2><button id="sub" type="button">Submit</button><script>document.getElementById('sub').onclick = () => setTimeout(() => { document.body.innerHTML = '<div role="dialog">Application Submitted</div>'; }, 300);</script>`,
+    `<script type="application/ld+json">{"@type":"JobPosting","title":"Summer 2027 AI Engineering Intern- Master's/PhD (Santa Clara, CA)","hiringOrganization":{"name":"0001 Umbrel Materials, Inc"}}</script>`),
+  // SuccessFactors: the form is on another site than the posting, and neither step names the job
+  'https://career4.successfactors.com/career': page('Career Opportunities', `<h1>Career Opportunities</h1><a id="send" href="#" role="button">Submit</a>
+    <script>document.getElementById('send').onclick = (e) => { e.preventDefault(); setTimeout(() => { document.querySelector('h1').textContent = 'Thank you for your application'; }, 300); };</script>`),
+  'https://career4.successfactors.com/portalcareer': page('Career Opportunities: Intern, Data Science &amp; Analytics - Summer 2027 (8046)', `<div>Job application</div><button id="ap" type="button">Apply</button>
+    <script>document.getElementById('ap').onclick = () => setTimeout(() => { document.title = 'Career Opportunities: Successfully Applied to Intern, Data Science & Analytics - Summer 2027 (8046)'; document.body.append('Back to search'); }, 300);</script>`),
+  // SmartRecruiters: the button and the confirmation live inside web components
+  'https://jobs.smartrecruiters.com/Vandelay/744000012345678-data-intern': page('Data Platform Intern', `<h1>Data Platform Intern</h1>${JD}<x-form></x-form>
+    <script>customElements.define('x-form', class extends HTMLElement { connectedCallback() { const r = this.attachShadow({ mode: 'open' }); r.innerHTML = '<button id="go">Submit</button>';
+      r.querySelector('button').onclick = () => setTimeout(() => { r.innerHTML = '<h2>Your application has been successfully submitted</h2>'; }, 300); } });</script>`, '<meta property="og:site_name" content="Vandelay">'),
+  // a form that quotes a confirmation in its own text and then refuses the submission
+  'https://jobs.lever.co/hooli/88': page('Hooli - QA Intern', `<div class="posting-headline"><h2>QA Intern</h2></div><main>After you finish we will show: Thank you for applying.</main><button id="no">Submit application</button><p id="err"></p><script>document.getElementById('no').onclick = () => { document.getElementById('err').textContent = 'Please attach a resume.'; };</script>`),
 };
 
 (async () => {
@@ -82,7 +97,7 @@ const PAGES = {
     }
     await p.emulateMedia({ colorScheme: 'light' }); if (!process.env.SHOTS) return; for (const c of ['light', 'dark']) { await p.emulateMedia({ colorScheme: c }); await p.setViewportSize(/^card/.test(n) ? { width: 760, height: 420 } : { width: 360, height: 640 }); await p.waitForTimeout(150); await p.screenshot({ path: `${process.env.SHOTS}/${n}-${c}.png` }); } await p.emulateMedia({ colorScheme: 'light' }); };
   try {
-    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|www\.workatastartup\.com|initech\.wd5\.myworkdayjobs\.com|mail\.google\.com)\//, (r) => {
+    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|www\.workatastartup\.com|initech\.wd5\.myworkdayjobs\.com|umbrel\.wd1\.myworkdayjobs\.com|career4\.successfactors\.com|jobs\.smartrecruiters\.com|mail\.google\.com)\//, (r) => {
       const u = r.request().url().split('?')[0].split('#')[0];
       return PAGES[u] ? r.fulfill({ status: 200, contentType: 'text/html', body: PAGES[u] }) : r.fulfill({ status: 404, body: 'not in fixture: ' + u });
     });
@@ -176,6 +191,53 @@ const PAGES = {
     const i = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => /initech/i.test(x.company)); return a && { status: a.status, role: a.role }; });
     assert.deepEqual(i, { status: 'applied', role: 'Business Intelligence Engineer Intern' });
     step('Workday: a form step ("My Information") never replaces the job title');
+
+    /* 4a. The same job under another address, wording and ledger number: the saved one moves, no second record, one application counted */
+    await t.evaluate(async () => {
+      for (const x of [{ company: 'Umbrel Materials', role: 'AI Engineering Intern', location: 'Santa Clara, CA', url: 'https://umbrel.wd1.myworkdayjobs.com/External/job/Santa-ClaraCA/AI-Intern_R2635961' },
+        { company: 'Sefora', role: 'Applied AI Intern', url: 'https://jobs.sefora.example/USA/job/Applied-AI-Intern/1371172855/' }]) S.apps.push(blankApp({ ...x, status: 'saved', history: [{ s: 'saved', d: iso(TODAY) }] }));
+      save(); await Store.settled();
+    });
+    const before = await t.evaluate(() => [S.apps.length, appliedOn(iso(TODAY))]);
+    const um1 = await ctx.newPage(); await um1.goto('https://umbrel.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/AI-Intern_R2635961/apply/applyManually'); await sleep(500); await um1.click('#sub');
+    await um1.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 6000 }); await ingest();
+    assert.equal(await statusOf('Umbrel Materials'), 'applied'); assert.deepEqual(await t.evaluate(() => [S.apps.length, appliedOn(iso(TODAY))]), [before[0], before[1] + 1]);
+    step('Workday: another address and "0001 …, Inc" are the same job, so the saved one moves and nothing is added twice');
+
+    /* 4a2. An older double: counted once, and merged from the Data check with Undo */
+    await t.evaluate(async () => { S.apps.push(blankApp({ id: 'twin', company: '0001 Umbrel Materials, Inc', role: 'AI Engineering Intern (Santa Clara, CA)', url: 'https://umbrel.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/AI-Intern_R2635961/apply', status: 'withdrawn', applied: iso(TODAY), history: [{ s: 'applied', d: iso(TODAY) }, { s: 'withdrawn', d: iso(TODAY) }] })); save(); await Store.settled(); });
+    assert.equal(await t.evaluate(() => appliedOn(iso(TODAY))), before[1] + 1, 'two records of one job are one application');
+    assert.equal(await t.evaluate(() => dataChecks().filter((x) => /tracked twice/.test(x.text)).length), 1);
+    await t.evaluate(() => { const d = document.createElement('div'); d.id = 'mt'; d.innerHTML = dataChecks().find((x) => /data-merge/.test(x.fix)).fix; document.body.append(d); });
+    await t.evaluate(() => { document.querySelector('#mt button').click(); document.querySelector('#mt').remove(); });
+    assert.deepEqual(await t.evaluate(() => [S.apps.some((a) => a.id === 'twin'), S.apps.filter((a) => /Umbrel/.test(a.company)).length]), [false, 1]);
+    await t.evaluate(() => undo()); assert.ok(await t.evaluate(() => S.apps.some((a) => a.id === 'twin'))); await t.evaluate(() => redo()); await t.evaluate(() => Store.settled());
+    step('two records of one job count once, and "Keep one" merges them, with Undo');
+
+    /* 4a3. The form is on another site and names no job: it asks about the posting opened from the tracker, and records only on yes */
+    await t.evaluate(() => { const a = document.createElement('a'); a.id = 'op'; a.target = '_blank'; a.href = S.apps.find((x) => x.company === 'Sefora').url; a.textContent = 'x'; document.body.append(a); a.addEventListener('click', (e) => e.preventDefault()); a.click(); a.remove(); });
+    await sleep(400);
+    const sf = await ctx.newPage(); await sf.goto('https://career4.successfactors.com/career?company=x'); await sleep(500); await sf.click('#send');
+    await sf.locator('#iat-toast', { hasText: 'Was it this job?' }).waitFor({ timeout: 8000 }); assert.match(await toastOf(sf), /Sefora · Applied AI Intern/); await shot(sf, 'card-confirm');
+    await ingest(); assert.equal(await statusOf('Sefora'), 'saved', 'asked, not recorded');
+    await sf.locator('#iat-toast button', { hasText: 'Yes, mark as applied' }).click(); await sf.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 6000 }); await ingest();
+    assert.equal(await statusOf('Sefora'), 'applied');
+    step('SuccessFactors: a form that names no job asks about the posting you opened, and records it only on yes');
+
+    /* the title names the job but not the employer, and it is the posting just opened: recorded on the saved job, no second record */
+    await t.evaluate(async () => { S.apps.push(blankApp({ company: 'Kiesi', role: 'Data Science & Analytics Intern', url: 'https://careers.kiesi.example/job/Boston/1379730757/', status: 'saved', history: [{ s: 'saved', d: iso(TODAY) }] })); save(); await Store.settled(); noteOpened('https://careers.kiesi.example/job/Boston/1379730757/'); });
+    const n0 = await t.evaluate(() => S.apps.length); await sleep(400);
+    const ki = await ctx.newPage(); await ki.goto('https://career4.successfactors.com/portalcareer?_s.crb=x'); await sleep(500); await ki.click('#ap');
+    await ki.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 8000 }); assert.match(await toastOf(ki), /Kiesi/); await ingest();
+    assert.equal(await statusOf('Kiesi'), 'applied'); assert.equal(await t.evaluate(() => S.apps.length), n0);
+    step('SuccessFactors: "Successfully Applied to …" in the title is matched to the saved job, without a second record');
+
+    /* 4a4. Buttons and confirmations inside web components; words that were on the page before the press prove nothing */
+    const sr = await ctx.newPage(); await sr.goto('https://jobs.smartrecruiters.com/Vandelay/744000012345678-data-intern'); await sleep(500); await sr.locator('x-form button').click();
+    await sr.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 8000 }); await ingest(); assert.equal(await statusOf('Vandelay'), 'applied');
+    const ho = await ctx.newPage(); await ho.goto('https://jobs.lever.co/hooli/88'); await sleep(500); await ho.click('#no'); await sleep(3500);
+    assert.equal((await queue()).length, 0); assert.equal(await statusOf('Hooli'), null, 'a refused form is not an application');
+    step('SmartRecruiters: seen inside web components; a refused form that quotes a confirmation records nothing');
 
     /* 4b. Update from this email: the open message, a suggestion with its sentence, one press, Undo */
     const extId = new URL(sw.url()).host, mail = async (n) => {

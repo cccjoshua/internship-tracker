@@ -257,7 +257,7 @@ function runMenu(ref, v, anchor) {
   const url = safeUrl(a ? a.url : l ? l.url : '');
   if (v === 'peek') return openPeek(ref);
   if (v === 'job') { location.hash = jobHref(a ? a.id : id).slice(1); return; }
-  if (v === 'posting') { if (url) window.open(url, '_blank', 'noopener'); return; }
+  if (v === 'posting') { if (url) { noteOpened(url); window.open(url, '_blank', 'noopener'); } return; }
   if (v === 'applied') return trackListings([id], 'applied');
   if (v === 'save') return trackListings([id], 'saved');
   if (v === 'analyze') return runAnalyze([id]);

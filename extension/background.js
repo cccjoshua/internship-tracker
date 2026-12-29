@@ -43,6 +43,7 @@ async function seePosting(tab) {
   const j = await readTab(tab, extractJob);
   if (j) j.pageUrl = tab.url;
   if (!isPosting(j)) { badge(tab.id, ''); return false; }
+  await session.set('read:' + tab.id, { company: j.company, role: j.role, url: j.url || tab.url, at: Date.now() }); // in case the application is finished on another site
   const url = j.url || tab.url, r = await post('/api/clip/check', { url, company: j.company, role: j.role, location: j.location });
   if (!await still(tab)) return false;
   if (r.match) { badge(tab.id, '✓', `In your tracker: ${r.match.status === 'applied' ? 'Applied' : STAGE[r.match.status] || 'Saved'}`); return true; }
@@ -141,6 +142,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'iat-page') { seePosting(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
   if (msg.type === 'iat-mail') { seeEmail(tab).then((done) => reply({ done }), () => { badge(tab.id, ''); reply({ done: false }); }); return true; }
   if (msg.type === 'iat-submitted') { applicationSent(msg.job || {}, tab, sender.frameId || 0); return; }
+  if (msg.type === 'iat-act' && (msg.act === 'was' || msg.act === 'not')) { answerSent(msg.act, tab, sender.frameId || 0); return; }
   if (msg.type === 'iat-act') {
     if (msg.act === 'add') addFromCard(tab, 'saved'); else if (msg.act === 'applied') addFromCard(tab, 'applied');
     else if (msg.act === 'undo') undoStage(tab); else if (msg.act === 'choose') openPopup(null, tab);
@@ -148,13 +150,30 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
 });
 
+/* The posting read last in this tab, or in the one that opened it, within two hours. */
+async function cameFrom(tab) {
+  for (const id of [tab.id, tab.openerTabId]) { const r = id && await session.get('read:' + id); if (r && Date.now() - r.at < 2 * 60 * 60 * 1000) return r; }
+  return null;
+}
+/* "Was it this job?" answered: yes records it, no opens the form. */
+async function answerSent(act, tab, frame) {
+  const s = await session.get('sent:' + tab.id); if (!s) return;
+  if (act === 'not') { await openPopup(Object.assign({ status: 'applied' }, s.job, { company: s.job.company || '', role: s.job.role || '' }), tab); return; }
+  try { await post('/api/clip/submitted', { appId: s.id }); badge(tab.id, '✓', 'In your tracker'); await show(tab.id, { kind: 'ok', title: 'Recorded as applied', sub: `${s.company} · ${s.role}`, open: await jobUrl(s.id) }, frame); }
+  catch (e) { await show(tab.id, fail(e, 'Not recorded'), frame); }
+}
+
 /* A submit button, then a confirmation, in the same tab (submitted.js). */
 async function applicationSent(j, tab, frame) {
   const note = (kind, title, sub, open) => show(tab.id, { kind, title, sub, open }, frame), b = await base();
   const what = [j.company, j.role].filter(Boolean).join(' · ');
   try {
-    const r = await post('/api/clip/submitted', { company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true) });
+    const r = await post('/api/clip/submitted', { company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true), hint: await cameFrom(tab) });
     const m = r.match || {}, open = m.id ? await jobUrl(m.id) : r.open || b;
+    if (r.result === 'confirm') {
+      await session.set('sent:' + tab.id, { id: m.id, company: m.company, role: m.role, job: { company: j.company || '', role: j.role || '', url: j.url || '' } });
+      return show(tab.id, { title: 'Application sent. Was it this job?', sub: `${m.company} · ${m.role}`, stay: true, acts: [['was', 'Yes, mark as applied', true], ['not', 'Another job']] }, frame);
+    }
     if (r.status === 422) { await session.set('prefill', Object.assign({ at: Date.now(), status: 'applied' }, j)); return note('ask', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); }
     if (r.result === 'ambiguous') { const opts = (m.options || []).map((o) => o.role).slice(0, 3).join(' / '); return note('ask', 'Application sent: which one was it?', `You track more than one similar role at ${j.company || 'this company'}${opts ? ` (${opts})` : ''}. Open the tracker and move the right one to Applied.`, `${b}/#table`); }
     if (r.result === 'already' || r.status === 409) return note('ok', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);

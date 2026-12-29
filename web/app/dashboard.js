@@ -235,8 +235,6 @@ R.dashboard = () => {
     <div class="panel-foot">${moreSaved ? `<button class="btn sm plain" type="button" data-action="show-saved">${moreSaved} more saved ›</button>` : ''}<a class="btn sm plain" href="#inbox">All new listings · ${best.length} best matches ›</a></div>`
     : !F.listings.length ? `<p class="empty">No listings yet. The first load reads public internship lists and takes a minute or two; you can keep working.</p><div class="row"><button class="btn primary" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Loading listings…' : 'Load new listings'}</button><span class="empty fetch-line">${refreshing ? fetchSummary() : ''}</span></div>`
     : `<p class="empty">You are caught up: nothing saved is waiting, and no new listing stands out today.</p><div class="row"><a class="btn" href="#inbox">Browse all listings</a></div>`;
-  const goalForm = (k, v, max) => `<form data-goalform="${k}"><label class="sr" for="g-${k}">${k === 'daily' ? 'Daily' : 'Weekly'} goal</label><input id="g-${k}" type="number" min="1" max="${max}" value="${v}" class="mono">${k === 'weekly' ? `<span aria-hidden="true">–</span><label class="sr" for="g-weeklyMax">Up to (optional)</label><input id="g-weeklyMax" type="number" min="0" max="80" value="${goalTop() > v ? goalTop() : ''}" placeholder="up to" class="mono">` : ''}<button class="btn sm tint" type="submit">Save</button><button class="btn sm ghost" type="button" data-action="goal-cancel">Cancel</button></form>`;
-  const goalBtn = (k, n, g) => `<button class="sv mono" type="button" data-goal="${k}" title="Edit your ${k} goal" aria-label="${n}/${k === 'weekly' ? goalText() : g}, edit your ${k} goal">${n}<span> of ${k === 'weekly' ? goalText() : g}</span></button>`;
   const notices = `${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.tidied ? `<div class="notice"><span class="grow">Closed today because the posting is over ${maxPostAge()} days old: <b>${UI.tidied.slice(0, 4).map(esc).join(', ')}${UI.tidied.length > 4 ? ` and ${UI.tidied.length - 4} more` : ''}</b>. Reopen one from Applications › Closed, or change this in Settings › Goals.</span><button class="btn sm ghost" type="button" data-action="tidied-ok">OK</button></div>` : ''}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
   const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
@@ -266,7 +264,7 @@ R.dashboard = () => {
     <div class="dash-r">${startList()}${attPanel}${agendaItems(20).length ? agendaPanel() : ''}</div></div></div>`;
   return `<div class="dashwrap">
   ${notices}
-  ${progressBand(goalBtn, goalForm)}
+  ${progressBand()}
   ${HOOKS.prepare ? HOOKS.prepare.panel() : ''}
   <div class="dash v3">
     <section class="panel a-top">${head}${topPanel}</section>

@@ -101,6 +101,8 @@ document.addEventListener('click', async (e) => {
   const jb = t.closest('[data-jb]'); if (jb) { e.preventDefault(); return jobAction(jb.dataset.jb); }
   const wl = t.closest('[data-wa-len]'); if (wl && JOB) { e.preventDefault(); const [id, v] = wl.dataset.waLen.split(':'), x = waList(JOB).find((y) => y.id === id); if (x) { x.len = +v; waSave(JOB); } return I.render(); }
   const wa = t.closest('[data-wa-act]'); if (wa && JOB) { e.preventDefault(); return waAction(JOB, wa.dataset.waAct, wa.dataset.id); }
+  const mg = t.closest('[data-merge]');
+  if (mg) { e.preventDefault(); const [k, d] = mg.dataset.merge.split('|').map((id) => I.S.apps.find((a) => a.id === id)); if (k && d) { I.checkpoint(); mergeDouble(k, d); UI.scoredRev++; I.save(true); render(); I.toast(`${k.company}: one record kept`, true); } return; }
   const fz = t.closest('[data-freeze]'); if (fz) { e.preventDefault(); const r = (DOCS.list || []).find((x) => x.key === fz.dataset.freeze); try { await api('POST', 'api/submitted', { key: fz.dataset.freeze, company: r ? r.company : '', role: r ? r.role : '' }); DOCS.list = null; await loadDocs(); I.toast('Recorded as the version you submitted'); I.render(); } catch (err) { I.toast(err.message); } return; }
   const sd = t.closest('[data-subdl]'); if (sd) { e.preventDefault(); return subDownload(sd.dataset.subdl); }
   const sc2 = t.closest('[data-subcmp]'); if (sc2) { e.preventDefault(); const v = submittedOf((JOBS.get(JOB.key) || {}).resume); if (v) I.openDialog(diffDialog(v), 'wide'); return; }
