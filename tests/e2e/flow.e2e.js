@@ -402,9 +402,25 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('.ag .panel-foot [data-ag-day=""]').click(); await p.waitForTimeout(200);
   assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
   await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
-  // The daily goal is edited where it is shown
-  await p.locator('.pg-day [data-goal="daily"]').click(); await p.locator('.pg-day form input').waitFor({ timeout: 3000 }); await p.keyboard.press('Escape');
-  step('dashboard: Coming up lists fixed dates first, a day opens its jobs, the goal is edited in place');
+  // "Sent today" and "This week" list what was sent, and the list adds up to the number
+  for (const [sel, k] of [['.pg-day', 'day'], ['.pg-week', 'week']]) {
+    const shownN = parseInt(await p.locator(`${sel} [data-sent]`).innerText(), 10);
+    await p.locator(`${sel} [data-sent="${k}"]`).click(); await p.locator('#dlg.sent[open]').waitFor({ timeout: 3000 });
+    assert.equal(await p.locator('#dlg .sn-row').count(), shownN, `the ${k} list adds up to its number`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150); assert.equal(await p.locator('#dlg[open]').count(), 0);
+  }
+  { const id = await p.evaluate(() => { const a = blankApp({ company: 'Sentco', role: 'Data Intern', status: 'rejected', history: [{ s: 'applied', d: iso(TODAY) }, { s: 'rejected', d: iso(TODAY) }] }); S.apps.push(a); save(); render(); return a.id; });
+    await p.locator('.pg-day [data-sent]').click(); assert.match(await p.locator('#dlg .sn-row', { hasText: 'Sentco' }).innerText(), /Rejected/, 'one closed the same day is listed with its status');
+    await p.locator('#dlg [data-sent="week"]').click(); assert.equal(await p.locator('#dlgTitle').innerText(), 'Sent this week');
+    await p.locator('#dlg .sn-row a', { hasText: 'Sentco' }).click(); await p.waitForTimeout(400); assert.match(p.url(), new RegExp('#job/' + id)); assert.equal(await p.locator('#dlg[open]').count(), 0, 'the dialog leaves with the page');
+    /* Deleting says that nothing is deleted yet, keeps it on "Keep it", and is saved to the file on "Delete application" */
+    await p.evaluate((i) => openDrawer(i), id); await p.locator('#drawer .dfoot [data-action="delete"]').click();
+    assert.match(await p.locator('#deleteBar').innerText(), /Delete Sentco\?[\s\S]*not deleted yet/); await p.locator('[data-delete-no]').click();
+    assert.ok(await p.evaluate((i) => S.apps.some((a) => a.id === i), id)); assert.ok(await p.locator('#deleteBar').isHidden());
+    await p.locator('#drawer .dfoot [data-action="delete"]').click(); await p.locator('#deleteBar [data-action="delete"]').click();
+    await p.evaluate(() => Store.settled()); assert.ok(!(await p.evaluate(async (i) => (await (await fetch('api/state')).json()).apps.some((a) => a.id === i), id)), 'gone from the file, not only from the page');
+    await p.evaluate(() => { location.hash = 'dashboard'; }); await p.locator('.pg').waitFor(); }
+  step('dashboard: Coming up lists fixed dates first, a day opens its jobs; Sent today and This week list what was sent; deleting asks in words');
 
   // Analyzing a batch: the ring is the progress, one place counts, nothing shifts, Stop stops, then measured rings
   { await p.setViewportSize({ width: 1440, height: 900 });

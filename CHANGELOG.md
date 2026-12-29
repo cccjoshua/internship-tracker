@@ -14,6 +14,8 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 **The tracker.**
 - *Sent today* and *This week* count a job once, even if it has two records. Settings › Data check finds such pairs and *Keep one* merges them, with Undo.
+- Pressing *Sent today* or *This week* lists the jobs behind the number: match, role, status, next follow-up, posting. Goals are changed in Settings › Goals.
+- *Delete* asks in words and says that nothing is deleted yet. The button used to change its own label to "Click again to delete", which looked like it was done.
 - Fix: a job closed before it was sent can still become Applied when you send it after all.
 
 ## 1.7 · Easier to read (Dec 25, 2026)

@@ -226,7 +226,7 @@ document.addEventListener('click', (e) => {
   const dm = t.closest('[data-dismiss]'); if (dm) { const id = dm.dataset.dismiss; return menuAt(dm, 'Why dismiss it?', dismissItems(), (r) => dismissListings([id], r)); }
   const ag = t.closest('[data-ag-day]');
   if (ag) { const d = ag.dataset.agDay; UI.agDay = UI.agDay === d ? '' : d; render(); const b = $(`.ag-g [data-ag-day="${d}"]`) || $('.ag-g button'); if (b) b.focus(); return; }
-  const gl = t.closest('[data-goal]'); if (gl) { UI.editGoal = gl.dataset.goal; render(); const i = $('#g-' + gl.dataset.goal); if (i) { i.focus(); i.select(); } return; }
+  const sent = t.closest('[data-sent]'); if (sent) return showSent(sent.dataset.sent);
   const act = t.closest('[data-action]');
   if (act) {
     const k = act.dataset.action;
@@ -245,7 +245,6 @@ document.addEventListener('click', (e) => {
     if (k === 'install-help') return showInstallHelp();
     if (k === 'install-hint-off') { try { localStorage.setItem('iat-install-hint', 'off'); } catch (err) { /* not remembered */ } return renderInstallHint(); }
     if (k === 'onboarding') return showOnboarding(1);
-    if (k === 'goal-cancel') { UI.editGoal = null; return render(); }
     if (k === 'save-retry') { Store.blocked = null; Store.fails = 0; clearTimeout(Store.rt); if (!Store.queued) Store.queued = userData(); setSaved('Saving…'); return Store.flush(); }
     if (k === 'save-download') return downloadUnsaved();
     if (k === 'attn-focus') { const el = $('#attn'); if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const f = el.querySelector('button.what'); if (f) f.focus({ preventScroll: true }); } return; }
@@ -311,7 +310,7 @@ document.addEventListener('click', (e) => {
     if (k === 'import') { try { importText($('#io').value); } catch (err) { toast('Could not read that. Check it is valid JSON or CSV.'); } return; }
     if (k === 'restore') { try { const d = JSON.parse($('#io').value); if (!d || !Array.isArray(d.apps)) throw new Error('no apps'); restoreFrom(d, 'Restored from export'); } catch (err) { toast('Restore needs a JSON export from this tracker.'); } return; }
     if (k === 'delete') {
-      if (!confirmDel) { confirmDel = true; act.textContent = 'Click again to delete'; return; }
+      if (!act.closest('#deleteBar')) return askDelete(S.apps.find((x) => x.id === editing));
       checkpoint(); const a = S.apps.find((x) => x.id === editing); S.apps = S.apps.filter((x) => x.id !== editing); returnTo = null;
       /* Deleting means "gone": also hide the listing it came from, or it would come straight back into Today's queue as a new pick. */
       const src = a && scored().find((l) => (a.listingId && l.id === a.listingId) || (l.dup && l.dup.id === a.id)), hid = src && !S.dismissed.includes(listingKey(src));
@@ -373,8 +372,6 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'appForm') return submitForm(e);
-  const gf = e.target.closest('[data-goalform]');
-  if (gf) { e.preventDefault(); const k = gf.dataset.goalform, v = $('#g-' + k).value; if (k === 'daily') S.settings.dailyGoal = clampInt(v, 1, 20, 3); else { S.settings.weeklyGoal = clampInt(v, 1, 60, 10); const m = clampInt(($('#g-weeklyMax') || {}).value, 0, 80, 0); S.settings.weeklyMax = m > S.settings.weeklyGoal ? m : 0; } UI.editGoal = null; save(); render(); toast(`${k === 'daily' ? 'Daily' : 'Weekly'} goal: ${k === 'daily' ? S.settings.dailyGoal : goalText()} applications`); }
 });
 function settingChanged(msg, rerender) { save(); if (rerender !== false && route() === 'settings') render(); if (msg) toast(msg); }
 document.addEventListener('change', (e) => {
@@ -524,6 +521,7 @@ document.addEventListener('drop', (e) => {
 window.addEventListener('hashchange', (e) => {
   /* A page change with unsaved edits in the sheet goes back and asks first */
   if (drawerDirty()) { history.replaceState(null, '', e.oldURL); navSync(); askDiscard(); return; }
+  if (dlg.open && dlg.classList.contains('sent')) dlg.close(); // its links lead to a job page
   closeDrawer(true); render();
 });
 let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (route() === 'insights') fitChart(); const d = docked(); if (d !== wasDock) { wasDock = d; renderPeek(); } }, 120); });

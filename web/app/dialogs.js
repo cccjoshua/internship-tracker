@@ -190,7 +190,7 @@ function obSkills() {
 const clampInt = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Math.round(+v || d)));
 
 /* ---------- application panel ---------- */
-let editing = null, confirmDel = false, force = false, forceDates = false, returnTo = null, origStatus = 'saved', origApplied = '';
+let editing = null, force = false, forceDates = false, returnTo = null, origStatus = 'saved', origApplied = '';
 function roundRow(r) {
   return `<li data-round="${esc(r.id)}"><label class="field"><span>Date</span><input type="date" data-k="date" value="${esc(r.date)}"></label><label class="field"><span>Time</span><input type="time" data-k="time" value="${esc(r.time)}"></label>
     <label class="field"><span>Type</span><select data-k="kind">${opts(ROUND_KINDS.map((x) => [x, x]), ROUND_KINDS.includes(r.kind) ? r.kind : 'Other')}</select></label><label class="field"><span>With</span><input type="text" data-k="with" value="${esc(r.with)}" placeholder="Interviewer or team"></label>
@@ -207,7 +207,7 @@ function openDrawer(id, prefill) {
   const a = id ? S.apps.find((x) => x.id === id) : blankApp(prefill || {}); if (!a) return;
   if (dlg.open) dlg.close();
   if ($('#drawer').hidden) { const ae = document.activeElement; const host = ae && ae.closest ? ae.closest('[data-open]') : null; returnTo = host ? host.dataset.open : (ae && ae.id) || null; }
-  editing = id || null; confirmDel = false; force = false; forceDates = false; origStatus = a.status; origApplied = a.applied || '';
+  editing = id || null; force = false; forceDates = false; origStatus = a.status; origApplied = a.applied || '';
   const f = (k, l, type = 'text', cls = '', extra = '') => WRAP_F.includes(k)
     ? `<label class="field ${cls}"><span>${l}</span><textarea class="one" id="f-${k}" rows="1" ${extra}>${esc(a[k])}</textarea></label>`
     : `<label class="field ${cls}"><span>${l}</span><input id="f-${k}" type="${type}" value="${esc(a[k])}" ${extra}></label>`;
@@ -249,6 +249,18 @@ const WRAP_F = ['role', 'nextText', 'resume'];
 let drawerSnap = '';
 const drawerState = () => { const f = $('#appForm'); return f ? JSON.stringify([...f.querySelectorAll('input,select,textarea')].map((x) => x.type === 'checkbox' ? x.checked : x.value)) + '|' + f.querySelectorAll('li').length : ''; };
 function drawerDirty() { return !$('#drawer').hidden && !!drawerSnap && drawerState() !== drawerSnap; }
+/* Deleting asks once, in words, in the same bar as "Save your changes?". A button that only changed its own label read as done. */
+function askDelete(a) {
+  let bar = $('#deleteBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'deleteBar'; bar.className = 'discard'; bar.setAttribute('role', 'alertdialog'); bar.setAttribute('aria-labelledby', 'deleteT');
+    bar.innerHTML = '<span id="deleteT"></span><span class="grow"></span><button class="btn" type="button" data-delete-no>Keep it</button><button class="btn danger" type="button" data-action="delete">Delete application</button>';
+    ($('#drawer .dfoot') || $('#drawer')).before(bar);
+  }
+  bar.querySelector('#deleteT').innerHTML = `<b>Delete ${esc((a || {}).company || 'this application')}?</b> It is not deleted yet. You can undo it afterwards.`;
+  bar.hidden = false; bar.querySelector('[data-action="delete"]').focus();
+}
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-delete-no]')) { $('#deleteBar').hidden = true; const b = $('#drawer .dfoot [data-action="delete"]'); if (b) b.focus(); } });
 function askDiscard() {
   let bar = $('#discardBar');
   if (!bar) {

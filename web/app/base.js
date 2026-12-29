@@ -594,7 +594,7 @@ function findDup(company, role, url, exceptId) {
 }
 const inferTrack = (role) => { const t = C.inferTrack(role); return TRACKS.includes(t) ? t : ''; };
 /* Every listing scored under the current settings (cached until data or settings change). */
-const UI = { justSaved: new Set(), anOk: new Set(), anNow: new Set(), anStop: false, expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, editGoal: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
+const UI = { justSaved: new Set(), anOk: new Set(), anNow: new Set(), anStop: false, expanded: new Set(), limits: {}, attnAll: false, tableLimit: 25, scoredRev: 0, cache: null, select: false, selected: new Set(), closedNotice: null, baseline: null, peek: null, lastPick: null, anFailed: new Set(), anWhy: {}, anIds: null, anProg: null };
 /* The weekly goal, as one number or a range ("25–30"). The low end is the goal; the top end is only shown. */
 const goalTop = () => { const w = +S.settings.weeklyGoal || 0, m = +S.settings.weeklyMax || 0; return m > w ? m : w; };
 const goalText = () => { const w = +S.settings.weeklyGoal || 10, m = goalTop(); return m > w ? `${w}–${m}` : String(w); };
@@ -720,7 +720,12 @@ const band = (s) => { const top = +S.settings.topScore || 75, low = +S.settings.
 const BAND_WORD = { b1: 'strong', b2: 'okay', b3: 'low' };
 const resumeFor = (l) => (S.settings.resumes || DEFAULTS.resumes)[l.t || l.track] || 'SWE';
 /* Jobs sent, each counted once: two records of one requisition are one application. */
-const countSent = (test) => new Set(S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && test(h.d))).map((a) => C.jobRef(a.url) || a.id)).size;
+const sentJobs = (test) => {
+  const by = new Map();
+  for (const a of S.apps) if (a.history.some((h) => h.s === 'applied' && test(h.d))) { const k = C.jobRef(a.url) || a.id, had = by.get(k); if (!had || (CLOSED.includes(had.status) && !CLOSED.includes(a.status))) by.set(k, a); }
+  return [...by.values()];
+};
+const countSent = (test) => sentJobs(test).length;
 const appliedOn = (d) => countSent((x) => x === d);
 function weekStart() { const s = new Date(TODAY); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
 function appliedThisWeek() { const from = iso(weekStart()); return countSent((d) => d >= from && d <= iso(TODAY)); }
