@@ -55,19 +55,21 @@ const shoot = async (p, name) => { await p.evaluate(() => { const b = document.g
     await open(p, '#job/sx-demo6');
     await shoot(p, 'job-not-eligible.png'); shots.push('job-not-eligible.png');
 
-    // Resume editor and review, from a stubbed tailoring of the analyzed demo listing.
+    // Resume editor and review, from the demo person's starting resume (no Claude, real or stubbed).
     await open(p, '#job/sx-demo1/resume');
-    const tailor = p.locator('[data-jb="tailor"]').first();
-    if (await tailor.count()) {
-      await tailor.click();
-      await p.locator('#tlForm button[type="submit"]').click();
+    const start = p.locator('[data-jb="base"]').first();
+    if (await start.count()) {
+      await start.click();
       await p.locator('#rsPaper .paper, #rsPaper svg').first().waitFor({ timeout: 15000 });
-      await settle(p, 800);
-      await shoot(p, 'resume-editor.png'); shots.push('resume-editor.png');
       await p.click('[data-rspane="review"]');
       await p.locator('#rsScore .rscore').waitFor({ timeout: 15000 });
       await settle(p, 800);
       await shoot(p, 'resume-review.png'); shots.push('resume-review.png');
+      await p.click('[data-rspane="edit"]');
+      await settle(p, 800);
+      await p.evaluate(() => { const y = document.querySelector('#rsEditW').getBoundingClientRect().top; scrollBy(0, y - 130); });
+      await settle(p);
+      await shoot(p, 'resume-editor.png'); shots.push('resume-editor.png');
     }
     await ctx.close();
   }

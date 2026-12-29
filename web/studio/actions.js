@@ -250,7 +250,7 @@ async function jobAction(k) {
     if (!P.data || !P.data.basics.name) return I.toast('Fill in your Profile first.');
     if (ST.model) await saveVersion('Before reset to master', 'you');
     const tb = tbTailored(J.track), m = masterFor(J.track), A = st.job && st.job.analysis; if (A) m.bold = boldTerms(m, A.keywords, [], A.requiredSkills); const h = await fitOnePage(m, A && A.keywords); ST.model = m; ST.notes = null; ST.trimmed = h; await saveVersion(tb ? `${I.TRACK_NAME[J.track] || J.track} starting resume` : 'Starting resume', 'base'); I.render();
-    return I.toast(`Started from your ${tb ? (I.TRACK_NAME[J.track] || J.track) + ' starting' : 'master'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
+    return I.toast(`Started from your ${tb ? (I.TRACK_NAME[J.track] || J.track) + ' starting' : 'starting'} resume · free${h.length ? ' · trimmed to fit one page' : ''}`);
   }
   if (k === 'version') { await saveVersion('Saved by you', 'you'); I.render(); return I.toast('Version saved'); }
   if (k === 'compare') {
