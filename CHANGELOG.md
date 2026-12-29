@@ -2,6 +2,12 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.8.2 · Back goes up one level (Dec 30, 2026)
+
+- Back and Forward follow the levels of the app, as in Mac apps with a sidebar, instead of every click. A page in the sidebar is the top and dims both. From a job, Back leads to its list in one press, whatever steps or other jobs you looked at, and the top is never more than two presses away.
+- Forward returns to exactly what Back left, until you open something else. ⌘[ and ⌘] do the same.
+- Fix: pressing the sidebar page you were already on made the next page forget where it came from.
+
 ## 1.8.1 · One answer under the pointer (Dec 29, 2026)
 
 - The same kind of thing now answers the pointer in the same way on every page: rows and quiet controls get one pale blue tint, links an underline. Before, links alone answered in three ways, and 18 kinds of controls (segments, disclosure lines, section headers, names in tables) did not answer at all.

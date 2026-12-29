@@ -93,7 +93,7 @@ function renderInstallHint() {
 }
 
 /* Search palette (⌘K / Ctrl K, /): palette.js */
-function go(v) { if (route() === v) render(); else location.hash = v; }
+function go(v) { if (route() === v) render(); else { NAV.side = true; location.hash = v; } } // a page by name, as from the sidebar
 function showPalette() { if (window.IATPalette) window.IATPalette.open(); }
 
 /* First-run setup: four short steps. Step 2 asks what the eligibility checks need (they are the point of this tracker, and

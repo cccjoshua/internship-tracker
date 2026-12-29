@@ -3279,9 +3279,7 @@ dialog.menu{border-radius:var(--r-ctl);padding:5px;background:var(--surface)}
 @media (min-width:951px){
   .winnav{display:inline-flex;align-items:center;gap:2px;order:-1;flex:none;margin-left:-6px}
   .winnav .rail-tg{display:inline-flex;margin-right:6px}
-  /* beside Back, the name of the list reads as the path to this page: "New listings ›" */
-  #viewBack{flex-direction:row-reverse;padding-inline:8px 4px}
-  #viewBack svg{transform:scaleX(-1);color:var(--muted);width:10px;height:10px}
+  #viewBack{display:none} /* the toolbar's Back leads to the same place and names it */
   .rail{width:var(--rail-w)}
   body.rail-hidden .app{grid-template-columns:0 minmax(0,1fr)}
   body.rail-hidden .rail{visibility:hidden;transform:translateX(-100%)}
