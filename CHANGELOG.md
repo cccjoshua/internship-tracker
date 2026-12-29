@@ -6,6 +6,8 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 - The same kind of thing now answers the pointer in the same way on every page: rows and quiet controls get one pale blue tint, links an underline. Before, links alone answered in three ways, and 18 kinds of controls (segments, disclosure lines, section headers, names in tables) did not answer at all.
 - Rows under *Sent today* and *This week* are tinted, and the whole row opens the job.
+- The toolbar starts with a sidebar button, Back and Forward, as in Finder and Safari. The sidebar could already be hidden, but only with ⌃⌘S; the installed app had no way forward at all.
+- `npm run test:keyboard` walks every page with Tab: names, focus rings, target sizes, the reader's own text spacing, and dialogs that keep and return the focus.
 - Pages, menus, dialogs and side panels arrive with one curve and two speeds. Nothing plays under Reduce Motion.
 - `npm run test:hover` points at every kind of control and fails on a silent one; it runs in CI.
 

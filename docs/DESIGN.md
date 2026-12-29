@@ -133,7 +133,9 @@ extension uses the same artwork.
 **As a Mac app.** Installed from Safari (*File › Add to Dock*) or Chrome (*Install*), the tracker runs in its own
 window with its Dock icon; the icon's badge is the number due within 3 days (the same number as Dashboard's count).
 In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains how; it can be hidden for good.
-⌃⌘S hides the sidebar; a sidebar button then appears at the start of the toolbar.
+The toolbar starts with three buttons, as in Finder and Safari: **sidebar** (also ⌃⌘S; the choice is remembered), **Back** and
+**Forward**. They stay in the same place on every page, and are dimmed when there is nowhere to go. The sidebar slides in 0.2 s; nothing in
+a hidden sidebar takes the keyboard focus. If a save fails while it is hidden, the message above the page still says so.
 
 **Phone (760 px and narrower).** iOS layout.
 
@@ -172,10 +174,10 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   when something is due today or overdue. A date is shown in one panel only.
 - **Steps** are a joined, numbered path with a check for what is done. Separate rings are not used for steps: they read
   as options to choose from.
-- **Back** appears only on a page inside another one (a job), left of the title, as the name of the list it leads to:
-  "‹ New listings". It goes past the job's steps and other jobs to that list, at the scroll position you left. Pages in
+- **The way back to a list** appears only on a page inside another one (a job), left of the title, as the name of that list:
+  "New listings ›" ("‹ New listings" under 951 px). It goes past the job's steps and other jobs to that list, at the scroll position you left. Pages in
   the sidebar have none: the sidebar is the way between them, and the Dashboard is home. The one exception is a page
-  opened from a link on a job, which leads back to that job. The browser's own Back still retraces every step. A link to another site always opens its own tab and ends in ↗.
+  opened from a link on a job, which leads back to that job. Back and Forward in the toolbar, like the browser's own, retrace every step. A link to another site always opens its own tab and ends in ↗.
 - **Messages** that fade say the result and how many things to review, in one line. Anything the user must act on later
   is written on the page instead.
 - **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing

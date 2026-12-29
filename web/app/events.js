@@ -135,13 +135,21 @@ function setTheme(m) { try { localStorage.setItem('iat-theme', m); } catch (_) {
 function cycleTheme() { const order = ['system', 'light', 'dark']; const next = order[(order.indexOf(themeNow()) + 1) % 3]; setTheme(next); toast('Theme: ' + next); }
 
 /* ---------- events ---------- */
-/* ⌃⌘S hides or shows the sidebar, as in Mail and Finder; the choice is remembered on this Mac. */
+/* The button at the start of the toolbar and ⌃⌘S hide or show the sidebar, as in Mail and Finder; the choice is remembered on this Mac. */
+function railState() {
+  const off = document.body.classList.contains('rail-hidden'), b = $('#railTg');
+  b.setAttribute('aria-expanded', String(!off)); b.title = `${off ? 'Show' : 'Hide'} sidebar (⌃⌘S)`;
+}
+let railT = 0;
 function toggleRail(force) {
   const on = force === undefined ? !document.body.classList.contains('rail-hidden') : force;
-  document.body.classList.toggle('rail-hidden', on);
+  if (on && document.activeElement && document.activeElement.closest('.rail')) $('#railTg').focus({ preventScroll: true });
+  document.body.classList.add('rail-moving'); clearTimeout(railT); railT = setTimeout(() => document.body.classList.remove('rail-moving'), 260);
+  document.body.classList.toggle('rail-hidden', on); railState();
   try { localStorage.setItem('iat-rail-hidden', on ? '1' : ''); } catch (err) { /* private mode: not remembered */ }
 }
 try { if (localStorage.getItem('iat-rail-hidden')) document.body.classList.add('rail-hidden'); } catch (err) { /* nothing stored */ }
+railState();
 /* A row's menu, from its ⋯ button or (macOS) a right-click anywhere on the row, opened at the pointer. */
 function rowMenuItems(ref) {
   const it = menuFor(ref);

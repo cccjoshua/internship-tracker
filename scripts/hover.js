@@ -1,7 +1,7 @@
 /* Under the pointer: every kind of control on every page must answer when the pointer rests on it, and one kind answers
    in one way (docs/DESIGN.md, "Under the pointer"). What is selected or switched off already is left out: it stays as it is.
    Run: npm run test:hover   (the demo server must be on the port below) */
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const base = process.argv[2] || 'http://127.0.0.1:8767';
 const VIEWS = ['dashboard', 'inbox', 'board', 'table', 'contacts', 'insights', 'docs', 'profile', ...['search', 'goals', 'scoring', 'calendar', 'appearance', 'claude', 'sponsor', 'data', 'health'].map((x) => 'settings/' + x), 'JOB', 'JOB/analyze', 'JOB/resume', 'JOB/letter', 'JOB/apply', '+sent', '+edit', '+menu'];
 const SEL = ':is(#view,.rail,.titlebar,header,#dlg[open],#drawer:not([hidden])) :is(a[href],button,summary,[role="button"],tr[data-open],.stk)';
@@ -20,7 +20,7 @@ function looks(x) {
   return [x, row, x.closest('td') || (x.cells && x.cells[0]), ...x.querySelectorAll('b,.nx-l,.hit')].slice(0, 6).map(f).join('\n');
 }
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1440, height: 1000 } }), seen = new Set(), silent = [], errors = [];
+  const b = await engine.launch(), p = await b.newPage({ viewport: { width: 1440, height: 1000 } }), seen = new Set(), silent = [], errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + '/', { waitUntil: 'networkidle' });
   const job = await p.evaluate(() => { S.settings.toured = true; S.apps.push(blankApp({ company: 'Hovertest', role: 'Data Intern', status: 'applied', url: 'https://example.org/1', history: [{ s: 'applied', d: iso(TODAY) }] })); return (S.apps.find((a) => a.status === 'saved' && (kitOf(a) || {}).analyzed) || S.apps[0]).id; });

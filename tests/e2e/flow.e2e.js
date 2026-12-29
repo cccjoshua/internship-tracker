@@ -402,6 +402,15 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('.ag .panel-foot [data-ag-day=""]').click(); await p.waitForTimeout(200);
   assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
   await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
+  // The toolbar: hide the sidebar and keep it hidden after a reload; Back and Forward walk the steps
+  { await p.locator('#railTg').click(); await p.waitForTimeout(320);
+    assert.deepEqual(await p.evaluate(() => [document.querySelector('#railTg').getAttribute('aria-expanded'), getComputedStyle(document.querySelector('.rail')).visibility, document.documentElement.scrollWidth > innerWidth]), ['false', 'hidden', false]);
+    await p.evaluate(() => Store.settled()); await p.reload({ waitUntil: 'networkidle' }); assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.rail')).visibility), 'hidden', 'remembered');
+    await p.locator('#railTg').click(); await p.waitForTimeout(320); assert.ok(await p.locator('.rail').isVisible());
+    await p.evaluate(() => { location.hash = 'insights'; }); await p.waitForTimeout(300); assert.ok(await p.locator('#navFwd').isDisabled());
+    await p.locator('#navBack').click(); await p.waitForTimeout(300); assert.equal(await p.locator('#viewTitle').innerText(), 'Dashboard');
+    await p.locator('#navFwd').click(); await p.waitForTimeout(300); assert.equal(await p.locator('#viewTitle').innerText(), 'Insights');
+    await p.locator('#navBack').click(); await p.waitForTimeout(300); }
   // "Sent today" and "This week" list what was sent, and the list adds up to the number
   for (const [sel, k] of [['.pg-day', 'day'], ['.pg-week', 'week']]) {
     const shownN = parseInt(await p.locator(`${sel} [data-sent]`).innerText(), 10);

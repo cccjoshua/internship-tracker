@@ -3269,12 +3269,27 @@ dialog.menu{border-radius:var(--r-ctl);padding:5px;background:var(--surface)}
 .install-hint .ih-x{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:var(--r-sm);color:var(--muted)}
 .install-hint .ih-x:hover{background:var(--fill)}
 .install-hint .ih-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.rail-show{display:none}
+/* Start of the toolbar, as in a Mac window: sidebar, Back, Forward. The iPad bar has its own sidebar button; there and on a phone a swipe goes back. */
+.winnav{display:none}
+.winnav .btn{width:32px;height:32px;min-height:32px;padding:0;color:var(--ink);border-radius:var(--r-ctl)}
+.winnav .btn:focus-visible{border-radius:var(--r-ctl)}
+.winnav .btn:disabled{opacity:1;color:color-mix(in srgb,var(--muted) 55%,transparent);cursor:default;background:none}
+.winnav .rail-tg{display:none}
+.winnav .btn svg{width:20px;height:20px}
 @media (min-width:951px){
-  body.rail-hidden .app{grid-template-columns:minmax(0,1fr)}
-  body.rail-hidden .rail{display:none}
-  body.rail-hidden .rail-show{display:inline-flex;order:-1}
+  .winnav{display:inline-flex;align-items:center;gap:2px;order:-1;flex:none;margin-left:-6px}
+  .winnav .rail-tg{display:inline-flex;margin-right:6px}
+  /* beside Back, the name of the list reads as the path to this page: "New listings ›" */
+  #viewBack{flex-direction:row-reverse;padding-inline:8px 4px}
+  #viewBack svg{transform:scaleX(-1);color:var(--muted);width:10px;height:10px}
+  .rail{width:var(--rail-w)}
+  body.rail-hidden .app{grid-template-columns:0 minmax(0,1fr)}
+  body.rail-hidden .rail{visibility:hidden;transform:translateX(-100%)}
+  body.rail-moving .app{transition:grid-template-columns var(--t-move) var(--ease-out)}
+  body.rail-moving .rail{transition:transform var(--t-move) var(--ease-out),visibility var(--t-move)}
+  body.rail-moving main,body.rail-moving header.top{transition:padding var(--t-move) var(--ease-out),margin var(--t-move) var(--ease-out)}
 }
+@media (prefers-reduced-motion:reduce){body.rail-moving :is(.app,.rail,main,header.top){transition:none}}
 @media (max-width:950px){.install-hint{display:none}}
 /* pressed: macOS darkens a button while it is held */
 .btn:active:not(:disabled){filter:brightness(.92)}
