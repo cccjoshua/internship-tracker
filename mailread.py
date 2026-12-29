@@ -38,7 +38,7 @@ ROLE = (
     re.compile(r"\bapplication (?:for|to)\s+(?:the |our )?(?P<r>[^\n.;!?]{4,140})", re.I),
     re.compile(r"\bapplication (?:update|status|received|confirmation)\s*[:|-]\s*(?P<r>[^\n;!?]{4,140})", re.I),
 )
-ROLE_END = re.compile(r"\s*(?:[,(]?\s*(?:job|req(?:uisition)?)\s*(?:number|id|#|no\.?).*|,?\s*\(?\b(?:R|JR|REQ)?-?\d{5,}\b\)?.*|\s+(?:at|with|here at)\s+[A-Z].*|\s+(?:and|but|we|which|has|was|is)\s.*)$")
+ROLE_END = re.compile(r"\s*(?:[,(]?\s*(?i:job|req(?:uisition)?)\s*(?i:number|id|#|no\.?).*|,?\s*\(?\b(?:R|JR|REQ)?-?\d{5,}\b\)?.*|\s+(?:at|with|here at)\s+[A-Z].*|\s+(?:and|but|we|which|has|was|is)\s.*)$")
 JOBLIKE = re.compile(r"\bintern(?:ship)?\b|\bco-?op\b|engineer|developer|analyst|scientist|research|data|software|program", re.I)
 
 
@@ -99,10 +99,20 @@ def _company_in(company, hay, sender):
 FREEMAIL = re.compile(r"@(?:gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|aol|proton(?:mail)?|qq|163)\.|@[\w.-]*\.edu\b", re.I)
 
 
+# Application systems write for the employer from their own address (amfam@myworkday.com), often with no name shown.
+ATS_MAIL = re.compile(r"@(?:[\w-]+\.)*(?:myworkday|myworkdayjobs|greenhouse|greenhouse-mail|lever|ashbyhq|icims|smartrecruiters|jobvite|workablemail|workable|successfactors|avature|eightfold|oraclecloud|taleo|brassring|bamboohr|breezy|applytojob|rippling|ultipro|paylocity)\.(?:com|io|co|eu|net|ai|hr)$", re.I)
+
+
 def _wrote(a, body):
-    """The employer sent this: its name is in the sender's name or address, and the address is not a personal one."""
-    addr = str(body.get("from") or "")
-    return "@" in addr and not FREEMAIL.search(addr) and _company_in(a.get("company"), _words(body.get("fromName")), f"{body.get('fromName') or ''} {addr}")
+    """The employer sent this: its name is in the sender's name or address, or its application system sent it and the
+    subject or the first lines name the employer. A personal address never counts."""
+    addr = str(body.get("from") or "").strip()
+    if "@" not in addr or FREEMAIL.search(addr):
+        return False
+    if _company_in(a.get("company"), _words(body.get("fromName")), f"{body.get('fromName') or ''} {addr}"):
+        return True
+    first = " ".join(sentences(str(body.get("text") or "")[:3000])[:6])
+    return bool(ATS_MAIL.search(addr)) and _company_in(a.get("company"), _words(f"{body.get('subject') or ''} {first}"), "")
 
 
 def _ids(s):

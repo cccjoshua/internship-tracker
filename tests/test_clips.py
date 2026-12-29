@@ -213,6 +213,63 @@ class ClipTest(unittest.TestCase):
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/hooli/1", "company": "Acme Robotics", "role": "Hardware Intern"}, EXT)
         self.assertEqual(r["clip"]["status"], "applied")  # a different role at a known company is a new application
 
+    AMAT = "https://amat.wd1.myworkdayjobs.com/External/job/Santa-ClaraCA/Summer-2027-AI-Machine-Learning-Engineering-Intern_R2635961"
+
+    def test_one_requisition_is_one_job_whatever_its_address_or_the_employers_wording(self):
+        """Dec 29, 2026: an application sent on Workday was added a second time as "0001 Applied Materials, Inc"."""
+        server.write_state({"rev": 1, "apps": [
+            {"id": "old", "company": "Applied Materials", "role": "AI Intern", "status": "withdrawn", "url": self.AMAT + "-1", "history": [{"s": "saved", "d": "2026-12-01"}, {"s": "withdrawn", "d": "2026-12-02"}]},
+            {"id": "am", "company": "Applied Materials", "role": "AI/Machine Learning Engineering Intern", "status": "saved", "location": "Santa Clara, CA", "url": self.AMAT}]})
+        sent = {"company": "0001 Applied Materials, Inc", "role": "Summer 2027 AI/Machine Learning Engineering Intern- Master's/PhD (Santa Clara, CA)",
+                "url": "https://amat.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/Summer-2027-AI-Machine-Learning-Engineering-Intern_R2635961/apply/applyManually"}
+        code, r, _ = self.j("POST", "/api/clip/submitted", sent, EXT)
+        self.assertEqual((code, r["result"], r["match"]["id"]), (200, "marked", "am"))
+        # the same words without a number in the address still find it: the city and the degree are not part of the title
+        self.assertEqual(clips.near(server.load_state(), sent["company"], sent["role"], "https://amat.wd1.myworkdayjobs.com/x")["id"], "am")
+
+    def test_two_requisitions_with_one_title_stay_two_jobs(self):
+        server.write_state({"rev": 1, "apps": [{"id": "a", "company": "Acme", "role": "Data Intern", "status": "saved", "url": "https://acme.wd1.myworkdayjobs.com/x/job/Austin/Data-Intern_R-100001"}]})
+        code, r, _ = self.j("POST", "/api/clip/submitted", {"company": "0012 - Acme", "role": "Data Intern", "url": "https://acme.wd1.myworkdayjobs.com/x/job/Dallas/Data-Intern_R-100002/apply"}, EXT)
+        self.assertEqual((r["clip"]["company"], r["clip"]["url"]), ("Acme", "https://acme.wd1.myworkdayjobs.com/x/job/Dallas/Data-Intern_R-100002"))
+
+    def test_a_confirmation_that_names_no_job_asks_about_the_one_you_came_from(self):
+        server.write_state({"rev": 1, "apps": [{"id": "s", "company": "Sephora", "role": "Applied AI Intern", "status": "saved", "url": "https://jobs.sephora.com/USA/job/Applied-AI/1371172855/"},
+                                                  {"id": "w", "company": "J. Wagner", "role": "Analytics Intern", "status": "saved", "url": "https://careers.wagner-group.com/x/job/Analytics/1467977933/"}]})
+        form = {"company": "", "role": "Career Opportunities", "url": "https://career4.successfactors.com/career?company=x"}
+        clips.OPENED.clear()
+        self.assertEqual(self.j("POST", "/api/clip/submitted", form, EXT)[0], 422)  # nothing to go by: the person fills it in
+        self.assertEqual(self.j("POST", "/api/clip/opened", {"id": "s"}, EXT)[0], 403)  # only the tracker page says what you opened
+        self.assertEqual(self.j("POST", "/api/clip/opened", {"id": "s"})[0], 200)
+        r = self.j("POST", "/api/clip/submitted", form, EXT)[1]
+        self.assertEqual((r["result"], r["match"]["id"]), ("confirm", "s"))
+        self.assertEqual([c for c in clips.pending() if c.get("appId") == "s"], [])  # asked, not recorded
+        self.assertEqual(self.j("POST", "/api/clip/submitted", dict(form, company="Another Co"), EXT)[0], 422)  # the page names another employer
+        r = self.j("POST", "/api/clip/submitted", dict(form, hint={"company": "J. Wagner", "role": "Analytics Intern", "url": ""}), EXT)[1]
+        self.assertEqual(r["match"]["id"], "w")  # the posting read in Chrome comes before the last one opened
+        # Dec 29, 2026: a SuccessFactors page that names the job but no employer was added as a second record of Chiesi
+        q = {"company": "", "role": "Intern, Applied AI - Summer 2027", "url": "https://career2.successfactors.eu/portalcareer?_s.crb=x"}
+        clips.OPENED.clear()
+        r = self.j("POST", "/api/clip/check", q, EXT)[1]
+        self.assertEqual((r["match"]["id"], r["guess"]), ("s", True))
+        self.assertEqual(self.j("POST", "/api/clip/submitted", q, EXT)[1]["result"], "confirm")  # only the title agrees: asked
+        clips.opened("s")
+        self.assertEqual(self.j("POST", "/api/clip/submitted", q, EXT)[1]["result"], "marked")  # and you had just opened it: recorded
+        clips.ack([c["id"] for c in clips.pending()])
+        r = self.j("POST", "/api/clip/submitted", {"appId": "s"}, EXT)[1]
+        self.assertEqual((r["result"], [c["kind"] for c in clips.pending() if c.get("appId") == "s"]), ("marked", ["applied"]))
+        clips.OPENED.clear()
+
+    def test_an_application_system_writes_for_the_employer_it_names(self):
+        import mailread
+        app = {"id": "af", "company": "Globex Family Insurance", "role": "Data Analyst Intern", "status": "applied", "url": "", "history": [{"s": "applied", "d": "2026-10-13"}]}
+        mail = {"subject": "Summer 2027 Intern - Data Analyst at Globex Family Insurance", "from": "globex@myworkday.com", "fromName": "", "date": "2026-10-22",
+                "text": "Dear Sam, Thank you for your interest in the Summer 2027 Intern - Data Analyst position at Globex Family Insurance. While you were not selected to move forward, we appreciate your interest."}
+        r = mailread.read({"apps": [app]}, mail)
+        self.assertEqual((r["stage"], r["pick"], r["sure"]), ("rejected", "af", True))
+        self.assertFalse(mailread.read({"apps": [app]}, dict(mail, **{"from": "someone@myworkday.com.evil.example"}))["sure"])
+        self.assertFalse(mailread.read({"apps": [app]}, dict(mail, **{"from": "a.friend@gmail.com"}))["sure"])
+        self.assertEqual(mailread.role_in("", "Thank you for your application for Software Intern - CTJ (Job number: 200052634). We are glad."), "Software Intern - CTJ")
+
     def test_only_an_extension_you_allowed_is_answered(self):
         other = {"Origin": "chrome-extension://" + "b" * 32, "X-IAT-Client": "extension"}
         server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Intern", "status": "applied", "history": []}]})

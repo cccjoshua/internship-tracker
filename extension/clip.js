@@ -4,9 +4,10 @@ export const DEF_BASE = 'http://127.0.0.1:8765';
 
 /* Only these sites, and only after you turn the feature on and Chrome asks you once. */
 export const APPLY_SITES = ['https://*.greenhouse.io/*', 'https://*.lever.co/*', 'https://*.ashbyhq.com/*', 'https://*.myworkdayjobs.com/*', 'https://*.myworkdaysite.com/*',
-  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*'];
-export const JOB_SITES = [...APPLY_SITES, 'https://*.indeed.com/*', 'https://www.glassdoor.com/*', 'https://simplify.jobs/*', 'https://wellfound.com/*', 'https://builtin.com/*', 'https://www.workatastartup.com/*', 'https://www.ycombinator.com/*',
-  'https://*.oraclecloud.com/*', 'https://*.eightfold.ai/*', 'https://*.avature.net/*', 'https://*.bamboohr.com/*', 'https://*.paylocity.com/*', 'https://*.ultipro.com/*', 'https://*.breezy.hr/*', 'https://*.applytojob.com/*'];
+  'https://*.icims.com/*', 'https://*.smartrecruiters.com/*', 'https://*.jobvite.com/*', 'https://*.workable.com/*', 'https://*.joinhandshake.com/*', 'https://www.linkedin.com/*',
+  'https://*.successfactors.com/*', 'https://*.successfactors.eu/*', 'https://*.sapsf.com/*', 'https://*.oraclecloud.com/*', 'https://*.eightfold.ai/*', 'https://*.avature.net/*', 'https://*.amazon.jobs/*', 'https://apply.careers.microsoft.com/*',
+  'https://*.taleo.net/*', 'https://*.brassring.com/*', 'https://ats.rippling.com/*', 'https://*.bamboohr.com/*', 'https://*.paylocity.com/*', 'https://*.ultipro.com/*', 'https://*.breezy.hr/*', 'https://*.applytojob.com/*'];
+export const JOB_SITES = [...APPLY_SITES, 'https://*.indeed.com/*', 'https://www.glassdoor.com/*', 'https://simplify.jobs/*', 'https://wellfound.com/*', 'https://builtin.com/*', 'https://www.workatastartup.com/*', 'https://www.ycombinator.com/*'];
 export const MAIL_SITES = ['https://mail.google.com/*', 'https://outlook.live.com/*', 'https://outlook.office.com/*', 'https://outlook.office365.com/*', 'https://outlook.cloud.microsoft/*'];
 
 export const STAGE = { saved: 'To apply', applied: 'Applied', oa: 'Assessment', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn', missed: 'Missed deadline', ghosted: 'No response', expired: 'Expired' };

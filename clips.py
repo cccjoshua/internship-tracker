@@ -96,6 +96,62 @@ def url_key(u):
     return re.sub(r"/+$", "", re.sub(r"#.*$", "", u))
 
 
+# ---- which job is it? The employer's own number for it, read from the address. The same requisition has many addresses
+# (language folder, city spelling, an /apply/ step, a "-1" repost), so two addresses are compared by this number first.
+# web/core.js jobRef() is the same function; tests/test_parity.py keeps them identical.
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+REFS = (  # (name, host, address after the host, does the number need the host to be unique?)
+    ("workday", r"\.myworkday(?:jobs|site)\.com$", r"/job/(?:[^?#]*?)_([a-z]{0,4}[-_]?\d[\da-z]*(?:-\d+)*)(?:/|[?#]|$)", True),
+    ("lever", r"(?:^|\.)lever\.co$", rf"/({UUID})", False),
+    ("ashby", r"(?:^|\.)ashbyhq\.com$", rf"/({UUID})", False),
+    ("greenhouse", r"(?:^|\.)greenhouse\.io$", r"(?:/jobs/|[?&](?:token|gh_jid)=)(\d{4,})", False),
+    ("linkedin", r"(?:^|\.)linkedin\.com$", r"(?:/jobs/view/(?:[^/?#]*?-)?|[?&]currentjobid=)(\d{6,})", False),
+    ("handshake", r"(?:^|\.)joinhandshake\.com$", r"(?:/(?:jobs|job-search|stu/postings)/|[?&]jobid=)(\d{5,})", False),
+    ("smartrecruiters", r"(?:^|\.)smartrecruiters\.com$", r"/(\d{9,})", False),
+    ("icims", r"\.icims\.com$", r"/jobs/(\d+)", True),
+    ("jobvite", r"(?:^|\.)jobvite\.com$", r"/job/(\w{6,})", False),
+    ("workable", r"(?:^|\.)workable\.com$", r"/j/(\w{6,})", False),
+    ("amazon", r"(?:^|\.)amazon\.jobs$", r"/jobs/(\d{5,})", False),
+    ("oracle", r"\.oraclecloud\.com$", r"/job/(\d+)", True),
+    ("eightfold", r"\.eightfold\.ai$|^apply\.careers\.microsoft\.com$", r"(?:/careers/job/|[?&]pid=)(\d{6,})", True),
+    ("greenhouse", r"", r"[?&]gh_jid=(\d{4,})", False),
+    ("successfactors", r"", r"/job/[^/?#]+/(\d{8,})(?:/|[?#]|$)", True),
+)
+
+
+def job_ref(u):
+    """"workday:amat:r2635961" for every address of that requisition, or "" when the address carries no number."""
+    m = re.match(r"^https?://(?:www\.)?([^/?#:]+)(?::\d+)?([^\s]*)$", safe_url(u).lower())
+    if not m:
+        return ""
+    host, rest = m[1], m[2]
+    for name, h, path, per_host in REFS:
+        if h and not re.search(h, host):
+            continue
+        r = re.search(path, rest)
+        if r:
+            n = r[1]
+            if name == "workday":
+                n = re.sub(r"(\d{5,})-\d{1,2}$", r"\1", n)  # R-101704-1: the first repost of R-101704
+            return f"{name}:{host.split('.')[0] if name == 'workday' else host if per_host else ''}:{n}"
+        if h:
+            return ""
+    return ""
+
+
+def same_job(a, b):
+    """True or False when both addresses carry a number from the same system, None when that says nothing."""
+    x, y = job_ref(a), job_ref(b)
+    if not x or not y or x.rsplit(":", 1)[0] != y.rsplit(":", 1)[0]:
+        return None
+    return x == y
+
+
+def clean_company(name, url):
+    """Workday prints the employer's ledger number before its name: "0001 Applied Materials, Inc"."""
+    return re.sub(r"^\d{2,6}\s*[-–:]?\s+(?=[A-Za-z])", "", name or "") if job_ref(url).startswith("workday:") else (name or "")
+
+
 def listing_key(url, company, role):
     return url_key(url) or ("k:" + norm(company) + "|" + norm(role))
 
@@ -116,6 +172,8 @@ def canonical_url(u):
         m = re.search(r"/(?:jobs|job-search|stu/postings)/(\d+)", p.path) or re.search(r"(\d{5,})", urllib.parse.parse_qs(p.query).get("jobId", [""])[0])
         if m:
             return f"https://app.joinhandshake.com/jobs/{m.group(1)}"
+    if re.search(r"\.myworkday(?:jobs|site)\.com$", host):  # a step of the form is not the posting
+        p = p._replace(path=re.sub(r"/apply(?:/.*)?$", "", p.path, flags=re.I))
     q = [(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True) if not TRACKING.match(k)]
     return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), ""))
 
@@ -165,14 +223,21 @@ def ack(ids, saved_ids=None):
 # ---- what the extension asks
 def find(state, url, company, role):
     """An application you already track, or a clip still waiting for the page, that matches this job."""
+    company = clean_company(company, url)
     u, k = url_key(canonical_url(url) or url), norm(company) + "|" + norm(role)
-    for a in (state or {}).get("apps") or []:
-        if (u and url_key(a.get("url")) == u) or (norm(a.get("company")) + "|" + norm(a.get("role")) == k and norm(company)):
+
+    def hit(x):
+        same = same_job(x.get("url"), url)  # the employer's number decides; two numbers are two jobs, whatever the titles
+        return same if same is not None else (u and url_key(x.get("url")) == u) or (norm(x.get("company")) + "|" + norm(x.get("role")) == k and norm(company))
+
+    # An open application first: a closed copy of the same job must not hide it.
+    for a in sorted((state or {}).get("apps") or [], key=lambda a: a.get("status") in CLOSED):
+        if hit(a):
             hist = a.get("history") or []
             applied = next((h.get("d") for h in hist if h.get("s") == "applied"), "") or a.get("applied") or ""
             return {"id": a.get("id"), "status": a.get("status"), "company": a.get("company"), "role": a.get("role"), "applied": applied, "pending": False}
     for c in pending():
-        if (u and url_key(c.get("url")) == u) or (norm(c.get("company")) + "|" + norm(c.get("role")) == k and norm(company)):
+        if c.get("company") and "kind" not in c and hit(c):
             return {"id": c["id"], "status": c.get("status", "saved"), "company": c.get("company"), "role": c.get("role"), "applied": "", "pending": True}
     return None
 
@@ -243,6 +308,7 @@ def add(body, state):
     if not c["company"] or not c["role"]:
         raise ValueError("Company and role are required.")
     c["url"] = canonical_url(c["url"])
+    c["company"] = clean_company(c["company"], c["url"])
     c["posted"], c["deadline"] = _date(c["posted"]), _date(c["deadline"])
     c["status"] = "applied" if c["status"] == "applied" else "saved"
     desc = str(body.get("description") or "")[:60000]
@@ -264,6 +330,7 @@ def add(body, state):
 
 
 # ---- "I just submitted an application" (the extension saw a submit button pressed, then a confirmation)
+CLOSED = ("rejected", "withdrawn", "missed", "ghosted", "expired")
 ONWARD = ("applied", "oa", "interview", "offer", "rejected", "ghosted", "withdrawn", "expired")
 
 
@@ -288,10 +355,14 @@ def role_words(s):
     return out
 
 
-def near(state, company, role):
+DEGREE = {"master", "masters", "ms", "msc", "phd", "bachelor", "bachelors", "bs", "ba", "undergraduate", "graduate", "grad", "mba", "s"}
+
+
+def near(state, company, role, url=""):
     """The tracked application this company and role most likely mean, when the exact match fails: same company (suffixes
-    ignored, or one name inside the other) and role words that overlap by 60% or more. Only one clear winner counts."""
-    ck = co_key(company)
+    ignored, or one name inside the other) and role words that overlap by 60% or more, leaving out the degree and the
+    city some sites put in the title. Only one clear winner counts."""
+    ck = co_key(clean_company(company, url))
     if len(ck) < 3:
         return None
     rw, best, score, tie, close = role_words(role), None, 0.0, False, []
@@ -299,8 +370,11 @@ def near(state, company, role):
         ak = co_key(a.get("company"))
         if not ak or not (ak == ck or (min(len(ak), len(ck)) >= 4 and (ak in ck or ck in ak))):
             continue
-        aw = role_words(a.get("role"))
-        j = len(rw & aw) / max(1, len(rw | aw)) if rw else 0.0
+        if same_job(a.get("url"), url) is False:
+            continue  # both carry the employer's number and they differ: another job
+        aw, extra = role_words(a.get("role")), DEGREE | role_words(a.get("location"))
+        mine, aw = (rw - extra, aw - extra) if rw - extra and aw - extra else (rw, aw)
+        j = len(mine & aw) / max(1, len(mine | aw)) if mine else 0.0
         if j >= 0.6:
             close.append({"id": a.get("id"), "company": a.get("company"), "role": a.get("role"), "status": a.get("status")})
         if j > score:
@@ -316,16 +390,83 @@ def near(state, company, role):
     return {"id": best.get("id"), "status": best.get("status"), "company": best.get("company"), "role": best.get("role"), "applied": applied, "pending": False}
 
 
+# ---- the postings you opened from the tracker, newest last; memory only, forgotten after two hours
+OPENED = []
+OPEN_FOR = dt.timedelta(hours=2)
+
+
+def opened(app_id):
+    now = dt.datetime.now()
+    with LOCK:
+        OPENED[:] = [(i, t) for i, t in OPENED if i != app_id and now - t < OPEN_FOR][-9:] + [(str(app_id), now)]
+
+
+def by_role(state, role, hint=None):
+    """The page names the job but not the employer (SuccessFactors). (application, certain): certain when it is also the
+    posting you came from or opened from the tracker; otherwise the only saved job with that title, to be asked about."""
+    rw, fits = role_words(role), []
+    for a in (state or {}).get("apps") or []:
+        if a.get("status") != "saved" or not rw:
+            continue
+        extra = DEGREE | role_words(a.get("location"))
+        x, y = rw - extra, role_words(a.get("role")) - extra
+        if x and y and len(x & y) / len(x | y) >= 0.6:
+            fits.append(a)
+    h, now = hint if isinstance(hint, dict) else {}, dt.datetime.now()
+    recent = {i for i, t in OPENED if now - t < OPEN_FOR}
+    near_by = [a for a in fits if a.get("id") in recent or same_job(a.get("url"), str(h.get("url") or "")) or (h.get("url") and url_key(a.get("url")) == url_key(canonical_url(str(h["url"]))))]
+    a = near_by[0] if len(near_by) == 1 else fits[0] if len(fits) == 1 and not near_by else None
+    return (a and {"id": a["id"], "status": "saved", "company": a.get("company"), "role": a.get("role"), "applied": "", "pending": False}), len(near_by) == 1
+
+
+def likely(state, body):
+    """When the confirmation does not say which job it was: the posting you came from in Chrome (hint), else the saved
+    job you opened from the tracker last. It is only ever asked, never recorded: "Was it this one?" """
+    apps = [a for a in (state or {}).get("apps") or [] if a.get("status") == "saved"]
+    h = body.get("hint") if isinstance(body.get("hint"), dict) else {}
+    if h.get("role") or h.get("url"):
+        m = find({"apps": apps}, str(h.get("url") or ""), str(h.get("company") or ""), str(h.get("role") or "")) or near({"apps": apps}, str(h.get("company") or ""), str(h.get("role") or ""), str(h.get("url") or ""))
+        if m and not m.get("ambiguous") and not m.get("pending"):
+            return m
+    ck, now = co_key(str(body.get("company") or "")), dt.datetime.now()
+    for i, t in reversed(list(OPENED)):
+        a = next((x for x in apps if x.get("id") == i), None)
+        ak = co_key((a or {}).get("company"))
+        if a and now - t < OPEN_FOR and (not ck or ak == ck or (min(len(ak), len(ck)) >= 4 and (ak in ck or ck in ak))):
+            return {"id": a["id"], "status": "saved", "company": a.get("company"), "role": a.get("role"), "applied": "", "pending": False}
+    return None
+
+
+# A heading of the form or of the thank-you page, not a job title.
+NOT_A_ROLE = re.compile(r"^\W*(?:(?:career|job) opportunit(?:y|ies)|careers?|jobs?|(?:my |your |job |online )?application(?: (?:form|submitted|received|complete|questions|status))?|apply(?: now| online)?|(?:candidate|my) (?:profile|home|account|information|experience)"
+                        r"|sign in|log ?in|welcome\b.*|home|thank(?:s| you)\b.*|success|confirmation|congratulations\b.*|review(?: and submit)?|submit)\W*$", re.I)
+
+
+def real_role(role):
+    return "" if NOT_A_ROLE.match(role or "") else (role or "")
+
+
 def submitted(body, state):
     """Record a submitted application. Returns (result, match):
     "marked"  - a saved application (or a clip still waiting) is queued to become Applied today;
     "already" - it is already Applied or further along, so nothing changes;
     "ambiguous" - two or more tracked roles at this company fit equally well; nothing changes, the person picks;
-    "new"     - nothing matches: the caller adds it as a new clip with status Applied (needs company and role)."""
-    url, company, role = str(body.get("url") or ""), str(body.get("company") or "")[:120], str(body.get("role") or "")[:200]
-    m = find(state, url, company, role) or near(state, company, role)
+    "confirm" - the page does not name the job, but you just came from one: nothing changes until you say yes;
+    "new"     - nothing matches: the caller adds it as a new clip with status Applied (needs company and role).
+    appId: the job you confirmed on that question."""
+    url, company, role = str(body.get("url") or ""), str(body.get("company") or "")[:120], real_role(str(body.get("role") or "")[:200])
+    if body.get("appId"):
+        m = next(({"id": a["id"], "status": a.get("status"), "company": a.get("company"), "role": a.get("role"), "applied": a.get("applied") or "", "pending": False}
+                  for a in (state or {}).get("apps") or [] if a.get("id") == body["appId"]), None)
+    else:
+        m = find(state, url, company, role) or near(state, company, role, url)
+        if not m and role.strip() and not company.strip():
+            m, certain = by_role(state, role, body.get("hint"))
+            if m and not certain:
+                return "confirm", m
     if not m:
-        return "new", None
+        guess = None if company.strip() and role.strip() else likely(state, body)
+        return ("confirm", guess) if guess else ("new", None)
     if m.get("ambiguous"):
         return "ambiguous", m  # two tracked roles fit equally well: the person picks, nothing changes here
     with LOCK:
@@ -335,8 +476,8 @@ def submitted(body, state):
                 if c.get("id") == m["id"] and c.get("status") != "applied":
                     c["status"] = "applied"; _write(d)
             return "marked", m
-        if m["status"] in ONWARD:
-            return "already", m
+        if m["status"] in ONWARD and not (m["status"] in ("withdrawn", "missed", "expired") and not m["applied"]):
+            return "already", m  # closed before it was ever sent is not "already applied"
         if not any(c.get("kind") == "applied" and c.get("appId") == m["id"] for c in d["pending"]):
             d["pending"].append({"id": secrets.token_hex(6), "kind": "applied", "appId": m["id"], "company": m["company"], "role": m["role"],
                                  "url": canonical_url(url), "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})

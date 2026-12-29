@@ -124,6 +124,32 @@ class Parity(unittest.TestCase):
         js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(p=>c.countryOf(p)))))", places)
         self.assertEqual(js, [fetcher.country_of(p) for p in places])
 
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_job_number_from_an_address_is_the_same_on_both_sides(self):
+        import clips
+        u = "0a1b2c3d-1111-2222-3333-444455556666"
+        same = [["https://amat.wd1.myworkdayjobs.com/External/job/Santa-ClaraCA/AI-Intern_R2635961", "https://amat.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/AI-Intern_R2635961/apply/applyManually"],
+                ["https://gh.wd1.myworkdayjobs.com/gh/job/Palo-Alto/Web-Intern_R-101704-1", "https://gh.wd1.myworkdayjobs.com/gh/job/Palo-Alto/Web-Intern_R-101704"],
+                ["https://roche.wd3.myworkdayjobs.com/x/job/SF/Team_202612-132649-1", "https://roche.wd3.myworkdayjobs.com/en-US/x/job/SF/Team_202612-132649/apply"],
+                [f"https://jobs.lever.co/zoox/{u}/apply", f"https://jobs.lever.co/zoox/{u}?lever-source=x"], [f"https://jobs.ashbyhq.com/acme/{u}/application", f"https://jobs.ashbyhq.com/acme/{u}"],
+                ["https://www.pinterestcareers.com/jobs/?gh_jid=8138097", "https://boards.greenhouse.io/embed/job_app?token=8138097", "https://job-boards.greenhouse.io/pinterest/jobs/8138097"],
+                ["https://www.linkedin.com/jobs/view/data-intern-at-x-4123456789/", "https://www.linkedin.com/jobs/search/?currentJobId=4123456789"],
+                ["https://acme.eightfold.ai/careers/job/446721969461", "https://acme.eightfold.ai/careers?pid=446721969461&domain=acme.com"],
+                ["https://jobs.sephora.com/USA/job/San-Francisco-Intern,-AI-&-Automation-CA_519957/1371172855/?ats=successfactors", "https://jobs.sephora.com/job/x/1371172855"]]
+        none = ["", "not a link", "https://acme.com/careers", "https://jobs.lever.co/zoox", "https://acme.wd1.myworkdayjobs.com/careers", "https://simplify.jobs/tracker?id=3e0cefca", "https://jobs.paccar.com/job/Denton-Intern-TX-76205-7864/"]
+        differ = [("https://gh.wd1.myworkdayjobs.com/gh/job/P/A_R-101704-1", "https://gh.wd1.myworkdayjobs.com/gh/job/P/B_R-101707-2"),
+                  ("https://roche.wd3.myworkdayjobs.com/x/job/SF/A_202612-131522", "https://roche.wd3.myworkdayjobs.com/x/job/SF/B_202612-132649-1"),
+                  ("https://jobs.paccar.com/job/A-TX-76205-7864/1453564433/", "https://jobs.paccar.com/job/B-TX-76205-7864/1458178433/")]
+        flat = [x for g in same for x in g] + none + [x for p in differ for x in p]
+        js = run_node("const C=require('./web/core.js');const d=JSON.parse(require('fs').readFileSync(0));console.log(JSON.stringify(d.map(C.jobRef)))", flat)
+        self.assertEqual(js, [clips.job_ref(x) for x in flat])
+        for g in same:
+            self.assertEqual(len({clips.job_ref(x) for x in g}), 1, g)
+            self.assertTrue(clips.job_ref(g[0]), g)
+        self.assertEqual([clips.job_ref(x) for x in none], [""] * len(none))
+        for a, b in differ:
+            self.assertIs(clips.same_job(a, b), False)
+        self.assertIsNone(clips.same_job(same[0][0], same[3][0]))
 
 if __name__ == "__main__":
     unittest.main()

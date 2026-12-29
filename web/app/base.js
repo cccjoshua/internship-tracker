@@ -454,6 +454,12 @@ async function backfillFacts() {
     if (n) { save(); render(); }
   } catch (_) { /* offline: next visit */ }
 }
+/* Opening a posting from here tells the server which job it was. When a confirmation page later does not name the job,
+   the extension can ask "Was it this one?". */
+function noteOpened(url) {
+  const u = Store.mode === 'file' && urlKey(url), a = u && S.apps.find((x) => x.status === 'saved' && urlKey(x.url) === u);
+  if (a) fetch('api/clip/opened', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id }) }).catch(() => {});
+}
 /* Jobs sent from the Chrome extension wait on the server until this page adds them (one step, with Undo). */
 let clipping = false;
 async function ingestClips() {
@@ -470,7 +476,7 @@ async function ingestClips() {
          becomes Applied on that day (with the usual history entry, so ⌘Z undoes it); anything further along is left alone. */
       if (c.kind === 'applied') {
         const a = S.apps.find((x) => x.id === c.appId);
-        if (a && a.status === 'saved') { if (!added.length && !marked.length) checkpoint(); setStatus(a, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); a.submitSeen = c.at || ''; marked.push(a); }
+        if (a && !a.history.some((h) => h.s === 'applied') && (a.status === 'saved' || CLOSED.includes(a.status))) { if (!added.length && !marked.length) checkpoint(); setStatus(a, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); a.submitSeen = c.at || ''; marked.push(a); }
         skipped.push(c.id); continue;
       }
       /* Undo pressed on the extension's note: take that step back, only while it is still the latest one. */
@@ -496,7 +502,11 @@ async function ingestClips() {
         skipped.push(c.id); continue;
       }
       if (S.apps.some((a) => a.id === c.id)) continue;            // already added: the ack below confirms it once saved
-      if (findDup(c.company, c.role, c.url)) { skipped.push(c.id); continue; }
+      const twin = findDup(c.company, c.role, c.url);
+      if (twin) {
+        if (c.status === 'applied' && twin.status === 'saved') { if (!added.length && !marked.length) checkpoint(); setStatus(twin, 'applied', (c.at || '').slice(0, 10) || iso(TODAY)); marked.push(twin); }
+        skipped.push(c.id); continue;
+      }
       if (!added.length) checkpoint();
       const d = (c.at || '').slice(0, 10) || iso(TODAY);
       const a = blankApp({ id: c.id, company: c.company, role: c.role, track: c.track || inferTrack(c.role), trackAuto: !c.track || c.track === inferTrack(c.role), location: c.location, url: safeUrl(c.url), posted: c.posted, deadline: c.deadline,
@@ -571,14 +581,14 @@ const reached = (a, s) => a.history.some((h) => h.s === s) || a.status === s;
 const norm = (s) => (s || '').toLowerCase().replace(/\b(summer|fall|winter|spring|internship|intern|co-?op)\b|\b20\d\d\b/g, '').replace(/[^a-z0-9]/g, '');
 /* Same as norm() but keeps season and year: "Intern (Summer 2026)" and "(Summer 2027)" are different jobs. */
 const normStrict = (s) => (s || '').toLowerCase().replace(/\b(internship|intern|co-?op)\b/g, '').replace(/[^a-z0-9]/g, '');
-/* A duplicate is the same link, or the same company and title (season and year included) when one side has no link.
-   Two different links with the same title are different requisitions, not duplicates. */
+/* A duplicate is the same requisition number or the same link, or the same company and title (season and year included)
+   when one side has no link. Two different links with the same title are different requisitions, not duplicates. */
 function findDup(company, role, url, exceptId) {
   const k = norm(company) + '|' + normStrict(role), u = urlKey(url);
   return S.apps.find((a) => {
     if (a.id === exceptId) return false;
     const au = urlKey(a.url);
-    if (u && au) return u === au;
+    if (u && au) return u === au || C.sameJob(url, a.url) === true;
     return (norm(a.company) + '|' + normStrict(a.role)) === k;
   });
 }
@@ -709,9 +719,26 @@ function followUps() { const fu = +S.settings.followUpDays || 14, sd = +S.settin
 const band = (s) => { const top = +S.settings.topScore || 75, low = +S.settings.minScore || 55; return s >= top ? 'b1' : s >= low ? 'b2' : 'b3'; };
 const BAND_WORD = { b1: 'strong', b2: 'okay', b3: 'low' };
 const resumeFor = (l) => (S.settings.resumes || DEFAULTS.resumes)[l.t || l.track] || 'SWE';
-const appliedOn = (d) => S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && h.d === d)).length;
+/* Jobs sent, each counted once: two records of one requisition are one application. */
+const countSent = (test) => new Set(S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && test(h.d))).map((a) => C.jobRef(a.url) || a.id)).size;
+const appliedOn = (d) => countSent((x) => x === d);
 function weekStart() { const s = new Date(TODAY); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
-function appliedThisWeek() { const from = iso(weekStart()); return S.apps.filter((a) => a.history.some((h) => h.s === 'applied' && h.d >= from && h.d <= iso(TODAY))).length; }
+function appliedThisWeek() { const from = iso(weekStart()); return countSent((d) => d >= from && d <= iso(TODAY)); }
+/* Two records of the same requisition, as [keep, drop] pairs. The open one is kept, then the one that came from a listing. */
+function doubles() {
+  const by = new Map(); for (const a of S.apps) { const r = C.jobRef(a.url); if (r) by.set(r, (by.get(r) || []).concat(a)); }
+  const rank = (a) => (CLOSED.includes(a.status) ? 0 : 4) + (a.listingId ? 2 : 0) + (a.resume ? 1 : 0);
+  return [...by.values()].filter((g) => g.length > 1).flatMap((g) => { const [keep, ...rest] = g.slice().sort((x, y) => rank(y) - rank(x)); return rest.map((drop) => [keep, drop]); });
+}
+/* Keeps one record: what only the other one knows (the day it was sent, contacts, rounds, notes, a date) moves over first. */
+function mergeDouble(keep, drop) {
+  const sent = drop.history.find((h) => h.s === 'applied');
+  if (sent && !keep.history.some((h) => h.s === 'applied')) { if (keep.status === 'saved') setStatus(keep, 'applied', sent.d); else { keep.history.push({ s: 'applied', d: sent.d }); keep.history.sort((x, y) => x.d.localeCompare(y.d)); syncApplied(keep); } }
+  for (const k of ['contacts', 'rounds', 'answers']) if ((drop[k] || []).length && !(keep[k] || []).length) keep[k] = drop[k];
+  for (const k of ['deadline', 'location', 'pay', 'posted', 'nextText', 'nextDate']) if (!keep[k] && drop[k]) keep[k] = drop[k];
+  if (drop.submitSeen && !keep.submitSeen) keep.submitSeen = drop.submitSeen;
+  S.apps = S.apps.filter((a) => a !== drop);
+}
 /* Saved applications: you chose to apply. They lead today's queue (the saved workflow). */
 const savedOn = (a) => { const h = a.history.find((x) => x.s === 'saved'); return h ? h.d : (a.history[0] || {}).d || iso(TODAY); };
 const savedDays = (a) => Math.max(0, -daysFrom(savedOn(a)));

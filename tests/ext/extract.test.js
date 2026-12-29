@@ -6,6 +6,9 @@ const src = fs.readFileSync(path.join(__dirname, '../../extension/extract.js'), 
 
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 const CASES = [
+  /* The thank-you page of SuccessFactors (Dec 29): the title names the job, nothing names the employer. */
+  ['https://career2.successfactors.eu/portalcareer?_s.crb=x', `<html><head><title>Career Opportunities: Successfully Applied to Intern, Data Science &amp; Analytics - Summer 2027 (8046)</title></head><body><div>${'You have applied. We will review it and be in touch. '.repeat(8)}</div></body></html>`,
+    { role: 'Intern, Data Science & Analytics - Summer 2027', company: '', jobId: '8046', source: 'SuccessFactors', sigTerm: 'Summer 2027' }],
   /* Work-authorization wording and deadlines an F-1 student needs before saving (added in clipper 1.4.0). */
   ['https://careers.northwind-data.com/jobs/481', `<html><head><title>Data Analyst Intern - Northwind Data Careers</title></head><body><main><h1>Data Analyst Intern</h1>
     <section class="description"><p>Analyze product data with SQL.</p><p>This position is not eligible for visa sponsorship.</p><p>Applications close 1/31/27.</p>${'<p>Work with the analytics team on dashboards and reports.</p>'.repeat(8)}</section></main></body></html>`,
@@ -115,7 +118,7 @@ const CASES = [
       else { actual = got[k]; ok = actual === v; }
       if (!ok) { fail++; console.log(`FAIL ${new URL(url).hostname} ${k}: got ${JSON.stringify(actual)} want ${JSON.stringify(v)}`); }
     }
-    if (!want.embed0 && want.role !== '' && got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
+    if (!want.embed0 && want.role !== '' && !/portalcareer/.test(url) && got.description.length < 200) { fail++; console.log(`FAIL ${new URL(url).hostname} description too short (${got.description.length})`); }
     await p.close();
   }
   await b.close();

@@ -26,11 +26,11 @@ After an update, press the reload arrow on the extension's card in `chrome://ext
 
 Press the sliders icon. Chrome asks you once which sites to allow. Turning a switch off gives them back.
 
-**Job postings.** On the job sites below, the icon shows **+** on a posting you do not track and **✓** on one you do. For an internship, a small card shows the deciding facts with *Add to tracker*. What can rule you out comes first and in amber: a work permit for a job abroad, a language, a class year, no sponsorship. Close it and it stays away for that posting. It never adds a job by itself: opening a posting is not a decision to apply. It does record an application when you press Submit **and** the site confirms it in the same tab within 15 minutes.
+**Job postings.** On the job sites below, the icon shows **+** on a posting you do not track and **✓** on one you do. For an internship, a small card shows the deciding facts with *Add to tracker*. What can rule you out comes first and in amber: a work permit for a job abroad, a language, a class year, no sponsorship. Close it and it stays away for that posting. It never adds a job by itself: opening a posting is not a decision to apply. It does record an application when you press Submit **and** the site confirms it in the same tab within 15 minutes. The job is matched by its requisition number first, then by company and title. If the confirmation does not name the job, the card asks *Was it this job?* about the posting you came from, and records nothing until you say yes.
 
 **Email.** When you open a message, the tracker's rules read it. The update is applied only when all of these hold, and the note has *Undo*:
 
-- the employer wrote it (its name is in the sender's name or address, and the address is not a personal one),
+- the employer wrote it (its name is in the sender's name or address, or its application system sent a message that names it; a personal address never counts),
 - exactly one of your applications fits, by job number or by title,
 - it moves that application forward or closes it, and the email is not older than the application.
 
@@ -38,7 +38,7 @@ Anything else that looks like news asks you to choose. A message without words a
 
 ## Sites
 
-- **Job postings:** LinkedIn, Handshake, Indeed, Glassdoor, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, Oracle Cloud, Eightfold, Avature, BambooHR, Paylocity, UKG, Breezy, JazzHR, Wellfound, Work at a Startup, Y Combinator, Built In, Simplify. Applications are recorded on LinkedIn, Handshake, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite and Workable.
+- **Job postings:** LinkedIn, Handshake, Indeed, Glassdoor, Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, Jobvite, Workable, SuccessFactors, Oracle Cloud, Eightfold, Avature, Amazon, Microsoft, Taleo, BrassRing, Rippling, BambooHR, Paylocity, UKG, Breezy, JazzHR, Wellfound, Work at a Startup, Y Combinator, Built In, Simplify. Applications are recorded on all of them except Indeed, Glassdoor, Wellfound, Work at a Startup, Y Combinator, Built In and Simplify.
 - **Email:** Gmail and Outlook on the web.
 - **By pressing the icon:** any page. It reads the job data most career sites publish, then the site's own layout, then headings and the main text.
 
@@ -48,7 +48,7 @@ Anything else that looks like news asks you to choose. A message without words a
 |---|---|
 | `activeTab`, `scripting` | Read the page you pressed the icon on |
 | `contextMenus` | The right-click items |
-| `storage` | Your switches, the tracker's address, and a short fingerprint of the last 400 cards answered, so none comes back. No page or email is kept |
+| `storage` | Your switches, the tracker's address, and a short fingerprint of the last 400 cards answered, so none comes back. Until Chrome closes, the company, title and link of the last posting read in each tab. No page or email is kept |
 | `http://127.0.0.1/*`, `http://localhost/*` | Your own tracker. The extension talks to nothing else |
 | optional `https://*/*` | Never granted up front. Asked for the sites above when you turn a switch on, or for one job board in a frame |
 
@@ -65,4 +65,4 @@ The tracker answers only the extensions you allowed. An allowed one can add jobs
 | `extract.js`, `email.js` | Read one posting, or the open message |
 | `clip.js` | What they share: sites, what counts as a posting, wording, the shape of a saved job |
 
-Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 24 page layouts; `tests/test_clips.py` covers the server's side.
+Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 25 page layouts; `tests/test_clips.py` covers the server's side.

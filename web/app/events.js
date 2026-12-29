@@ -530,6 +530,7 @@ let rzT, wasDock = null; window.addEventListener('resize', () => { clearTimeout(
 function tick() { const n = new Date(); n.setHours(0, 0, 0, 0); if (+n !== +TODAY) { TODAY = n; takeDailySnapshot(); UI.cache = null; if ($('#drawer').hidden) render(); } notifyCheck(); }
 setInterval(tick, 60000);
 setInterval(() => { if (!document.hidden) checkRemote(); }, 90000);
+for (const ev of ['click', 'auxclick']) document.addEventListener(ev, (e) => { const l = e.target.closest && e.target.closest('a[target="_blank"][href^="http"]'); if (l) noteOpened(l.href); }, true);
 setInterval(() => { if (!document.hidden) ingestClips(); }, 15000);
 window.addEventListener('focus', () => ingestClips());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); checkRemote(); } });
