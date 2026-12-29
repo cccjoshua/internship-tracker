@@ -73,7 +73,15 @@ PROFILE = {
              {"id": "dw.1", "kind": "bullet", "text": "Built SQL Server stored procedures for an approval workflow used by 3 departments"},
              {"id": "dw.2", "kind": "bullet", "text": "Fixed 12 reported defects in a C# reporting service with the team lead"},
              {"id": "dw.3", "kind": "fact", "text": "Worked in a team of 5 engineers"},
-             {"id": "dw.4", "kind": "fact", "text": "Reduced report runtime by about half", "confirm": True}]}],
+             {"id": "dw.5", "kind": "bullet", "text": "Added input validation that blocks duplicate requests before they reach the approval queue"},
+             {"id": "dw.6", "kind": "bullet", "text": "Documented 8 API endpoints for the team that maintains the service"},
+             {"id": "dw.4", "kind": "fact", "text": "Reduced report runtime by about half", "confirm": True}]},
+        {"id": "ra", "org": "Lakeside Institute of Technology", "location": "Taipei, Taiwan", "title": "Undergraduate Research Assistant", "team": "Urban Data Lab",
+         "start": "Sep 2023", "end": "Jun 2024", "tech": "Python, pandas, SQL", "bestFor": ["DS", "DE", "DA"],
+         "points": [
+             {"id": "ra.1", "kind": "bullet", "text": "Cleaned 3 years of bus arrival records in pandas and loaded them into SQL tables for the lab"},
+             {"id": "ra.2", "kind": "bullet", "text": "Compared 4 regression models for arrival delay and reported where each one failed"},
+             {"id": "ra.3", "kind": "bullet", "text": "Wrote the data dictionary that 2 later student projects started from"}]}],
     "projects": [
         {"id": "pj1", "name": "Internship Tracker", "context": "Personal project", "start": "Sep 2026", "end": "Present",
          "tech": "Python, JavaScript, SQL", "bestFor": ["SWE", "DE", "DA"],
@@ -84,7 +92,12 @@ PROFILE = {
          "tech": "Python, pandas, scikit-learn, Tableau", "bestFor": ["DS", "DA"],
          "points": [
              {"id": "pj2.1", "kind": "bullet", "text": "Merged public time-series and air-quality datasets and clustered 50 regions with k-means"},
-             {"id": "pj2.2", "kind": "bullet", "text": "Presented the clusters in a Tableau dashboard to a class of 40 students"}]}],
+             {"id": "pj2.2", "kind": "bullet", "text": "Presented the clusters in a Tableau dashboard to a class of 40 students"}]},
+        {"id": "pj3", "name": "Library Seat Finder", "context": "Team project, 3 people", "start": "Feb 2024", "end": "Jun 2024",
+         "tech": "Python, JavaScript, SQL", "bestFor": ["SWE", "DE", "DA"],
+         "points": [
+             {"id": "pj3.1", "kind": "bullet", "text": "Built the SQL schema and queries behind a web page that shows free seats on 5 library floors"},
+             {"id": "pj3.2", "kind": "bullet", "text": "Tested the page with 12 students and fixed the 3 problems most of them reported"}]}],
     "leadership": [], "certifications": [], "languages": "English (professional), Mandarin (native)", "additional": [],
     "skills": [{"id": "s1", "label": "Languages", "value": "Python, SQL, JavaScript, C#"},
                {"id": "s2", "label": "Data", "value": "pandas, scikit-learn, Tableau, SQL Server"},
@@ -95,8 +108,8 @@ PROFILE = {
 }
 
 
-def analysis(degree_levels, grad_from, grad_to, status, evidence, req, pref, keywords, places, mode="onsite"):
-    return {"summary": "Synthetic analysis for the demo.", "audience": {"degreeLevels": degree_levels, "enrollment": "", "gradFrom": grad_from,
+def analysis(summary, degree_levels, grad_from, grad_to, status, evidence, req, pref, keywords, places, mode="onsite"):
+    return {"summary": summary, "audience": {"degreeLevels": degree_levels, "enrollment": "", "gradFrom": grad_from,
             "gradTo": grad_to, "gradText": "", "majors": [], "yearsExperience": None, "evidence": "Pursuing a BS or MS in Computer Science or a related field."},
             "timing": {"term": "Summer 2027", "start": "", "end": "", "duration": "12 weeks", "deadline": "", "evidence": ""},
             "location": {"workMode": mode, "places": places, "relocation": ""}, "pay": "$32–$40 per hour",
@@ -106,11 +119,13 @@ def analysis(degree_levels, grad_from, grad_to, status, evidence, req, pref, key
 
 
 JOBS = {
-    LISTINGS[0]["url"]: analysis(["Bachelor", "Master"], "", "", "cpt_opt_ok", "Students on CPT or OPT are welcome to apply.",
+    LISTINGS[0]["url"]: analysis("Joins the team that forecasts electricity demand; interns own one dashboard and the SQL behind it.",
+                                 ["Bachelor", "Master"], "", "", "cpt_opt_ok", "Students on CPT or OPT are welcome to apply.",
                                  ["SQL", "Python"], ["Tableau", "Statistics"],
                                  [("SQL", 3, "skill"), ("Python", 3, "skill"), ("Tableau", 2, "tool"), ("Data visualization", 2, "skill"),
                                   ("Statistics", 1, "skill"), ("Stakeholder communication", 1, "soft")], ["Houston, TX"]),
-    LISTINGS[5]["url"]: analysis(["Bachelor"], "2026-12", "2027-06", "no_sponsorship",
+    LISTINGS[5]["url"]: analysis("Reports on card payments for the finance team, mostly in SQL and Excel.",
+                                 ["Bachelor"], "2026-12", "2027-06", "no_sponsorship",
                                  "Applicants must be authorized to work in the United States now and in the future without sponsorship.",
                                  ["SQL", "Excel"], ["Tableau"], [("SQL", 3, "skill"), ("Excel", 3, "tool"), ("Tableau", 2, "tool")], ["Dallas, TX"]),
 }

@@ -82,7 +82,7 @@ function showInstallHelp() {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Use the tracker as a Mac app</h2>
     <p>Installed, it opens in its own window with a Dock icon, no address bar, and a Dock badge with what is due. Your data stays where it is.</p>
     <dl class="keys"><dt>Safari</dt><dd>File › Add to Dock…</dd><dt>Chrome</dt><dd>The install icon at the right end of the address bar, then Install</dd></dl>
-    <p class="sub">The server still has to be running (it starts at login if you set up the LaunchAgent in the README).</p>
+    <p class="sub">The server still has to be running (it starts at login if you set that up, see docs/SETUP.md).</p>
     <div class="mfoot"><span class="spacer"></span><button class="btn primary" type="button" data-close>Done</button></div></div>`);
   $('[data-close]', dlg).focus();
 }

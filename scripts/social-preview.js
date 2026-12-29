@@ -23,8 +23,8 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 </style>
 <div class="l"><img class="mark" src="${img('web/mark-120.png')}" alt="">
   <h1>Internship<br>Tracker</h1>
-  <p>Every application knows its next step. Ranks postings, checks eligibility, tailors one-page resumes.</p>
-  <div class="tags"><span>Python</span><span>JavaScript</span><span>Claude API</span><span>WCAG 2.2 AA</span></div></div>
+  <p>Is this internship open to an international student? Checks each posting and shows the sentence it went by.</p>
+  <div class="tags"><span>Python</span><span>JavaScript</span><span>Claude API</span><span>Chrome extension</span></div></div>
 <div class="r"><img class="shot" src="${img('docs/screenshots/dashboard.png')}" alt=""></div>`;
 
 (async () => {

@@ -1,6 +1,6 @@
 # Features
 
-The README keeps the four ideas that matter most. This page lists everything else the app does.
+The [README](../README.md) keeps the ideas that matter most. This page lists everything else the app does.
 
 ## By step
 

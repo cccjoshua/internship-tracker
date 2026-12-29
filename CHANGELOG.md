@@ -4,13 +4,15 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 
 ## 1.8 · One job, one record (Dec 29, 2026)
 
-**The extension (2.2). Reload it after the update, then press *Allow them* once for the new sites.** On Dec 29 I sent five applications: one was recorded correctly, one was added a second time by the extension, and three on SuccessFactors were not noticed.
-- **A job is its requisition number, not its address.** Workday shows one job under many addresses and calls the employer "0001 Applied Materials, Inc". The number in the address now decides, on 14 application systems; two numbers are two jobs, even with one title.
+**The extension (2.2). Reload it after the update, then press *Allow them* once for the new sites.** The version before could add a job a second time, and did not notice applications sent on SuccessFactors.
+- **A job is its requisition number, not its address.** Workday shows one job under many addresses and can put a company code before the employer's name. The number in the address now decides, on 14 application systems; two numbers are two jobs, even with one title.
 - **Applications are recorded on 24 application systems instead of 10**, SuccessFactors, Oracle, Eightfold, Avature, Amazon, Microsoft and Taleo among them.
 - **When the thank-you page does not name the job, it asks.** *Was it this job?* names the posting you just opened from the tracker or read in Chrome. Nothing changes until you say yes.
 - SuccessFactors' "Successfully Applied to ..." is read as the job's title and matched to the saved job, also when you press the icon there.
 - Buttons and confirmations inside web components (SmartRecruiters) are seen. Words that were on the page before you pressed prove nothing.
 - Email: a message from the employer's application system (`name@myworkday.com`) counts as the employer's when it names the employer.
+
+**The project page.** The README is an overview now; [setup](docs/SETUP.md) and [architecture](docs/ARCHITECTURE.md) have their own pages. The demo's made-up student has a full resume.
 
 **The tracker.**
 - *Sent today* and *This week* count a job once, even if it has two records. Settings › Data check finds such pairs and *Keep one* merges them, with Undo.

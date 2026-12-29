@@ -98,7 +98,7 @@ class ServerTest(unittest.TestCase):
         for path in ("/", "/app/base.js", "/studio/jobs.js", "/core.js", "/styles.css", "/mark-40.png", "/favicon.ico", "/site.webmanifest"):
             self.assertEqual(self.req("GET", path)[0], 200, path)
         self.assertEqual(self.req("GET", "/mark-40.png")[1]["Content-Type"], "image/png")
-        for path in ("/server.py", "/data/tracker.json", "/../server.py", "/fonts/../server.py", "/tests/test_server.py", "/.git/config", "/app/../../server.py", "/scripts/a11y.js", "/app/missing.js", "/docs/demo.gif", "/extension/icons/icon16.png"):
+        for path in ("/server.py", "/data/tracker.json", "/../server.py", "/fonts/../server.py", "/tests/test_server.py", "/.git/config", "/app/../../server.py", "/scripts/a11y.js", "/app/missing.js", "/docs/social-preview.png", "/extension/icons/icon16.png"):
             self.assertEqual(self.req("GET", path)[0], 404, path)
         _, headers, _ = self.req("GET", "/")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")

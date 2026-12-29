@@ -2,7 +2,7 @@
 
 *Chia-Chun (Joshua) Chang · Rice University MCS · Sep–Dec 2026*
 
-This note explains the problem, the main design decisions and their trade-offs, and what I would do next. The README covers features and setup.
+This note explains the problem, the main design decisions and their trade-offs, and what I would do next. The [README](../README.md) is the overview; [SETUP.md](SETUP.md) covers installation.
 
 ## 1. Problem
 
@@ -23,7 +23,7 @@ Job boards sort by recency, spreadsheets and Notion get messy, and an LLM asked 
 | v2 (Sep–Oct 2026) | Scheduled AI agent with MCP connectors filtering into Notion | Automation helped, but Notion became cluttered and each run cost tokens |
 | v3 (Oct 27, 2026 →) | Local web app + Chrome extension; rules rank, Claude reads and drafts | Separate what must be explainable (ranking, eligibility) from what benefits from a language model (reading postings, writing) |
 
-v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a final pass that removed features (see [CHANGELOG.md](../CHANGELOG.md)).
+v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a data-safety pass, the scheduled refresh and scoring, a macOS-style redesign, Claude features, a resume standard based on Rice career-center guidance, scoring v2, work authorization for F-1 students, and a pass that removed features before 1.0. Versions 1.4 to 1.8 followed by Dec 29: a new look, the checks measured below, a redesigned Chrome extension, larger and plainer pages, and one record per job (see [CHANGELOG.md](../CHANGELOG.md)).
 
 ## 3. Key decisions and trade-offs
 
@@ -54,7 +54,7 @@ v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a d
 ### Local-first
 - **Decision.** One Python standard-library server on 127.0.0.1 and plain files in `data/`. No account, no cloud database, no framework or build step.
 - **Why.** The data is personal (Profile, applications, resumes). Keeping it local removed whole classes of problems: authentication, hosting cost, and sending personal data to third parties.
-- **Trade-off.** It cannot be shown as a live website. The README offers a demo mode with synthetic data and stubbed Claude answers instead.
+- **Trade-off.** There is no hosted version to sign in to. `python3 server.py --demo` runs it on synthetic data with stubbed Claude answers, and `npm run build:demo` builds a static copy that any web server can show.
 
 ### Cost control
 - Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Posting analysis uses the cheapest model on boilerplate-trimmed text and is cached per job. Tailoring can run on a Claude Pro plan through Claude Code at no API cost.
@@ -71,19 +71,19 @@ Before 1.0 I went through every feature and asked whether I could explain and de
 
 E-Verify, H-1B cap and the after-the-internship rating stayed, folded into one *Work authorization* card, because they answer a real question for an F-1 student.
 
-## 5. Results (Dec 17, 2026)
+## 5. Results (Dec 2026)
 
-- 18,223 listings in the feed narrowed to 105 that fit my Profile, refreshed every 2 hours.
+- 18,223 listings in the feed narrowed to 105 that fit my Profile (Dec 17), refreshed every 2 hours.
 - In daily use for my own search since October 2026; 22 earlier applications were migrated from Notion.
 - Each tailored resume is one page, cites its sources, passes the ATS check, and the version sent is kept for interview prep.
-- About 17,500 lines of Python, JavaScript and CSS; 270+ automated tests (unit, regression, Python–JavaScript parity, Playwright end-to-end) run in GitHub Actions without secrets.
+- 203 Python and 112 JavaScript tests (version 1.8), plus browser flows in Chromium and WebKit, run in GitHub Actions without secrets.
 
 ## 6. How it was built
 
-I designed the product, wrote the requirements, chose the filtering rules and scoring weights, and review and test every change while using the app daily. The code was written with Claude Code as an AI pair programmer.
+I designed the product, wrote the requirements, chose the filtering rules and scoring weights, and test the app in daily use. The code was written with Claude Code as an AI pair programmer.
 
 ## 7. What I would do next
 
 - **Calibrate the weights** against real outcomes once enough applications have replies (the app already logs score vs. outcome).
 - **More sources** than one public feed, through the Chrome extension's queue or official job-board APIs.
-- **A hosted read-only demo** built from the synthetic data, so the app can be tried without cloning it.
+- **Measure the eligibility rules on new postings**, with labels made by a person. The current set was used to write the rules, so it cannot show how they do on wording they have not seen.
