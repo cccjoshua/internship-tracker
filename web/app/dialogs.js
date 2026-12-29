@@ -93,7 +93,7 @@ function renderInstallHint() {
 }
 
 /* Search palette (⌘K / Ctrl K, /): palette.js */
-function go(v) { if (route() === v) render(); else location.hash = v; }
+function go(v) { if (route() === v) render(); else { NAV.side = true; location.hash = v; } } // a page by name, as from the sidebar
 function showPalette() { if (window.IATPalette) window.IATPalette.open(); }
 
 /* First-run setup: four short steps. Step 2 asks what the eligibility checks need (they are the point of this tracker, and
@@ -280,7 +280,7 @@ document.addEventListener('click', (e) => {
 function closeDrawer(force) {
   if ($('#drawer').hidden) return;
   if (force !== true && drawerDirty()) { askDiscard(); return false; }
-  drawerSnap = ''; $('#drawer').hidden = true; $('#scrim').hidden = true; $('#app').inert = false; editing = null;
+  UI.unsureNew = ''; drawerSnap = ''; $('#drawer').hidden = true; $('#scrim').hidden = true; $('#app').inert = false; editing = null;
   if (pendingExt) { const p = pendingExt; pendingExt = null; applyExternal(p.d, p.msg); } else render();
   const id = returnTo; returnTo = null; if (!id) return;
   const el = $(`.card[data-open="${CSS.escape(id)}"],td button[data-open="${CSS.escape(id)}"],[data-open="${CSS.escape(id)}"]`) || document.getElementById(id); if (el) el.focus();
@@ -338,6 +338,7 @@ function submitForm(e) {
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
   a.url = url; a.priority = +g('priority') || 2; a.history = hist; a.status = st;
   if (!hist.some((h) => h.s === 'applied') && appliedIn && st !== 'saved') a.applied = appliedIn; else syncApplied(a);
+  if (isNew && UI.unsureNew) answerUnsure(UI.unsureNew); // the application Chrome could not place is this one
   save(); returnTo = a.id; closeDrawer(true);
   const back = $(`.card[data-open="${CSS.escape(a.id)}"],td button[data-open="${CSS.escape(a.id)}"]`); if (back) back.focus();
   toast(isNew ? `${a.company} added` : 'Changes saved', true);

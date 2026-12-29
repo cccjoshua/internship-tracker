@@ -206,6 +206,23 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#s-health').isVisible(), 'Data check pane opens');
   step('applying froze the resume as Submitted; the page says so; Data check runs');
 
+  // Settings › About: the version, an update check that runs only on a press, and a report that carries the version.
+  let asked = 0; await p.route('**/api/update-check', (r) => { asked++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ latest: '99.0', newer: true, git: true, url: 'https://github.com/cccjoshua/internship-tracker/releases/latest' }) }); });
+  await p.goto(base + '/#settings/about', { waitUntil: 'networkidle' }); await p.waitForFunction(() => /Internship Tracker \d+\.\d+/.test(document.querySelector('#s-about').innerText));
+  assert.equal(asked, 0, 'nothing is asked of GitHub until the button is pressed');
+  assert.match(decodeURIComponent(await p.locator('#s-about a', { hasText: 'Report a problem' }).getAttribute('href')), /Internship Tracker \d+\.\d+/, 'the report names the version');
+  await p.click('#updCheck'); await p.waitForFunction(() => /Version 99\.0 is out/.test(document.querySelector('#s-about [role=status]').innerText));
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'updCheck', 'focus stays on the button');
+  await p.unroute('**/api/update-check');
+  // Clearing everything asks in words, can be refused, and can be undone.
+  await p.goto(base + '/#settings/data', { waitUntil: 'networkidle' });
+  const all = await p.evaluate(() => window.IAT.S.apps.length); assert.ok(all > 0);
+  await p.click('[data-action="clear-all"]'); assert.match(await p.locator('dialog[open]').innerText(), /Clear all applications\?[\s\S]*Profile, resumes and cover letters stay/);
+  await p.click('dialog[open] [data-close]'); assert.equal(await p.evaluate(() => window.IAT.S.apps.length), all, 'Keep them changes nothing');
+  await p.click('[data-action="clear-all"]'); await p.click('[data-action="clear-yes"]'); assert.equal(await p.evaluate(() => window.IAT.S.apps.length), 0);
+  await p.click('#toast button'); await p.waitForFunction((n) => window.IAT.S.apps.length === n, all); await p.waitForTimeout(700);
+  step('About shows the version and checks for updates only on a press; clearing everything asks first and can be undone');
+
   // Employer checks: mark an employer enrolled in E-Verify from the preview; every row for it shows the tag; it is saved.
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const firstRow = p.locator('.lrow').first();
@@ -402,15 +419,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.locator('.ag .panel-foot [data-ag-day=""]').click(); await p.waitForTimeout(200);
   assert.equal(await p.locator('.ag-g [aria-pressed="true"]').count(), 0, 'All dates clears the day');
   await p.evaluate(([id, t, d]) => { const I = window.IAT, a = I.S.apps.find((x) => x.id === id); a.nextText = t; a.nextDate = d; I.save(); I.render(); }, keepD);
-  // The toolbar: hide the sidebar and keep it hidden after a reload; Back and Forward walk the steps
+  // The toolbar: hide the sidebar and keep it hidden after a reload
   { await p.locator('#railTg').click(); await p.waitForTimeout(320);
     assert.deepEqual(await p.evaluate(() => [document.querySelector('#railTg').getAttribute('aria-expanded'), getComputedStyle(document.querySelector('.rail')).visibility, document.documentElement.scrollWidth > innerWidth]), ['false', 'hidden', false]);
     await p.evaluate(() => Store.settled()); await p.reload({ waitUntil: 'networkidle' }); assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.rail')).visibility), 'hidden', 'remembered');
     await p.locator('#railTg').click(); await p.waitForTimeout(320); assert.ok(await p.locator('.rail').isVisible());
-    await p.evaluate(() => { location.hash = 'insights'; }); await p.waitForTimeout(300); assert.ok(await p.locator('#navFwd').isDisabled());
-    await p.locator('#navBack').click(); await p.waitForTimeout(300); assert.equal(await p.locator('#viewTitle').innerText(), 'Dashboard');
-    await p.locator('#navFwd').click(); await p.waitForTimeout(300); assert.equal(await p.locator('#viewTitle').innerText(), 'Insights');
-    await p.locator('#navBack').click(); await p.waitForTimeout(300); }
+    }
   // "Sent today" and "This week" list what was sent, and the list adds up to the number
   for (const [sel, k] of [['.pg-day', 'day'], ['.pg-week', 'week']]) {
     const shownN = parseInt(await p.locator(`${sel} [data-sent]`).innerText(), 10);
@@ -462,11 +476,25 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await go(J[0]); assert.equal(await backTo(), 'New listings'); assert.equal(await y(), 0, 'a new page starts at the top');
   await go(J[0] + '/resume'); await go(J[1]); assert.equal(await backTo(), 'New listings', 'past the steps and the other job, to the list');
   await p.reload({ waitUntil: 'networkidle' }); assert.equal(await backTo(), 'New listings', 'Back still works after a reload');
-  await p.locator('#viewBack').click(); await p.waitForTimeout(600);
+  await p.locator('#navBack').click(); await p.waitForTimeout(600);
   assert.equal(await p.evaluate(() => location.hash), '#inbox'); assert.equal(await y(), y0, 'back where you were on the page'); assert.equal(await backTo(), '');
-  await go(J[0]); await go('profile'); assert.ok(await backTo(), 'a link on a job page leads back to that job'); await p.locator('#viewBack').click(); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => location.hash), '#' + J[0]);
+  await go(J[0]); await go('profile'); assert.ok(await backTo(), 'a link on a job page leads back to that job'); await p.locator('#navBack').click(); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => location.hash), '#' + J[0]);
   await p.locator('[data-nav="profile"]').first().click(); await p.waitForTimeout(300); assert.equal(await backTo(), '', 'the sidebar starts fresh');
-  { const q = await p.context().browser().newPage(); /* its own context: WebKit refuses a second page where clipboard access was asked for */ await q.goto(base + '/#' + J[0], { waitUntil: 'networkidle' }); assert.ok(await q.evaluate(() => !document.querySelector('#viewBack').hidden && document.querySelector('#viewBack').getAttribute('href').startsWith('#')), 'opened in a new tab: Back leads to its list'); await q.close(); }
+  /* Back is one level up, never the whole trail; Forward undoes it until something else is opened */
+  { const st = () => p.evaluate(() => [location.hash, document.querySelector('#navBack').disabled, document.querySelector('#navFwd').disabled]), tap = async (id) => { await p.locator(id).click(); await p.waitForTimeout(450); };
+    for (const n of ['inbox', 'insights', 'docs', 'inbox']) { await p.locator(`[data-nav="${n}"]`).first().click(); await p.waitForTimeout(200); assert.deepEqual((await st()).slice(1), [true, true], n + ' is the top: both dimmed'); }
+    await go(J[0]); await go(J[0] + '/resume'); await go(J[0] + '/letter'); await go(J[1]); await go(J[1] + '/apply');
+    await tap('#navBack'); assert.deepEqual(await st(), ['#inbox', true, false], 'five pages of jobs are one level: one press to the list');
+    await tap('#navFwd'); assert.deepEqual(await st(), ['#' + J[1] + '/apply', false, true], 'Forward returns to the step you left');
+    for (let i = 0; i < 4; i++) { await go('profile'); await go(J[0]); } await go('profile');
+    let n = 0; while (!(await st())[1] && n < 9) { await tap('#navBack'); n++; } assert.equal(n, 2, 'to and fro between a job and the Profile does not pile up'); assert.equal((await st())[0], '#inbox');
+    await tap('#navFwd'); assert.equal((await st())[0], '#' + J[0]); await tap('#navFwd'); assert.equal((await st())[0], '#profile'); await tap('#navBack');
+    await p.reload({ waitUntil: 'networkidle' }); assert.deepEqual((await st()).slice(1), [false, false], 'both survive a reload'); await tap('#navBack');
+    await p.locator('[data-nav="inbox"]').first().click(); /* the page you are on: nothing happens, and nothing is remembered wrongly */ await go(J[1]); assert.equal(await backTo(), 'New listings'); assert.ok((await st())[2], 'opening something else ends Forward');
+    await p.keyboard.press(await p.evaluate(() => IS_MAC) ? 'Meta+BracketLeft' : 'Control+BracketLeft'); await p.waitForTimeout(400); assert.equal((await st())[0], '#inbox', 'the keyboard does the same');
+    await p.goBack().catch(() => {}); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => typeof NAV.i), 'number'); }
+  { const q = await p.context().browser().newPage(); /* its own context: WebKit refuses a second page where clipboard access was asked for */ await q.goto(base + '/#' + J[0], { waitUntil: 'networkidle' }); assert.ok(await q.evaluate(() => !document.querySelector('#viewBack').hidden && document.querySelector('#viewBack').getAttribute('href').startsWith('#')), 'opened in a new tab: Back leads to its list');
+    await q.locator('#navBack').click(); await q.waitForTimeout(400); assert.ok(await q.locator('#navBack').isDisabled()); await q.locator('#navFwd').click(); await q.waitForTimeout(400); assert.equal(await q.evaluate(() => location.hash), '#' + J[0], 'and Forward to the job'); await q.close(); }
   await p.locator('[data-nav="inbox"]').first().click(); await p.waitForTimeout(300);
   await p.locator('.skip').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
   assert.equal(await p.evaluate(() => location.hash + document.activeElement.id), '#inboxview', 'Skip to content stays on the page');

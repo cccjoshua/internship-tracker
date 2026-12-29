@@ -256,7 +256,10 @@ R.dashboard = () => {
   /* Housekeeping never competes with today's work: one line, opened when you want it. Something wrong opens it by itself. */
   const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad');
   const tidyList = tidy.length ? `<details class="tidy"${tidyOpen ? ' open' : ''}><summary>To tidy up <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';
-  const attPanel = items.length || tidy.length ? `<section class="panel a-att" id="attn">${items.length ? `<h2>Needs attention <small>today</small></h2>${todo}` : ''}${tidyList}</section>` : '';
+  /* An application that went out without a job to its name comes first: nothing else can find it later. */
+  const uns = sentUnsure();
+  const unsList = uns.length ? `<ul class="todo">${uns.map((x) => { const co = x.company || (x.options[0] || {}).company || ''; return `<li class="u-soon"><span class="kind">Sent</span><button class="what" type="button" tabindex="-1" data-unsure="${esc(x.id)}"><b>${esc(co || 'An application')}</b><span>Which job was it? Sent ${fmt(x.at.slice(0, 10))}${x.role ? ' · ' + esc(x.role) : ''}</span></button><span class="mini"><button class="btn sm" type="button" id="uq-${esc(x.id)}" data-unsure="${esc(x.id)}" aria-haspopup="menu" aria-label="Choose the job for the application sent ${fmt(x.at.slice(0, 10))}${co ? ' to ' + esc(co) : ''}">Choose job ${CHEV_DOWN}</button></span></li>`; }).join('')}</ul>` : '';
+  const attPanel = items.length || tidy.length || uns.length ? `<section class="panel a-att" id="attn">${items.length || uns.length ? `<h2>Needs attention <small>today</small></h2>${unsList}${items.length ? todo : ''}` : ''}${tidyList}</section>` : '';
   const head = '<h2 class="sr">Today</h2>', urgent = items.length > 0 || tidy.some((t) => t.tone === 'bad');
   /* Until the first application is sent: a checklist read from what is really there, so a finished step ticks itself. */
   if (!applied) return `<div class="dashwrap">${notices}<div class="dash v3">

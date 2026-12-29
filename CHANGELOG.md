@@ -2,6 +2,34 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.9.0 · Ready for other people (Dec 30, 2026)
+
+A check of the whole app as if it were about to be published: hostile requests, damaged files, a full disk, a new user, 1,500 applications.
+
+**Your data**
+- A save has to say which version it changes. Before, a request without one replaced everything.
+- Data a browser cannot read (`NaN`) is refused instead of saved, and so are two applications with one id.
+- Losing five or more applications at once is always copied to the backups first. Backups are written whole or not at all, and a cut-off one is not offered.
+- *Clear all data* is *Clear all applications*, says what goes and what stays, and asks in words.
+
+**Applications Chrome saw go out**
+- When the extension cannot tell which job an application was for, it asks on the job site, and that card closes with the page. The Dashboard now keeps asking (*Which job was it?*) for two weeks, and the answer counts on the day you sent it.
+
+**When something goes wrong**
+- With about 500 open applications, a request at every start grew past its limit and never ended. It now goes in parts.
+- A refused upload, a full disk, a folder that cannot be written and a port in use each say what happened and what to do.
+- Twenty windows asking at the same moment are all answered. Before, some were turned away.
+- A stalled connection is let go after 30 seconds. A posting larger than 25 MB is refused. The log is cut at 2 MB.
+- An update waits until Claude has finished what it is writing.
+
+**New**
+- Settings › About: the version, *Check for updates* (asks GitHub only when pressed), *Report a problem*, and the [privacy policy](PRIVACY.md).
+
+**Back and Forward**
+- They follow the levels of the app, as in Mac apps with a sidebar, instead of every click. A page in the sidebar is the top and dims both. From a job, Back leads to its list in one press, whatever steps or other jobs you looked at, and the top is never more than two presses away.
+- Forward returns to exactly what Back left, until you open something else. ⌘[ and ⌘] do the same.
+- Fix: pressing the sidebar page you were already on made the next page forget where it came from.
+
 ## 1.8.1 · One answer under the pointer (Dec 29, 2026)
 
 - The same kind of thing now answers the pointer in the same way on every page: rows and quiet controls get one pale blue tint, links an underline. Before, links alone answered in three ways, and 18 kinds of controls (segments, disclosure lines, section headers, names in tables) did not answer at all.

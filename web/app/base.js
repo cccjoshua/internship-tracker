@@ -447,10 +447,13 @@ async function backfillFacts() {
   const todo = S.apps.filter((a) => typeof a.score !== 'number' && !CLOSED.includes(a.status));
   if (!todo.length) return;
   try {
-    const r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: todo.map((a) => ({ key: listingKey(a), company: a.company })) }) });
-    if (!r.ok) return;
-    const got = (await r.json()).facts || {}; let n = 0;
-    for (const a of todo) { const f = got[listingKey(a)]; if (f) { applyFacts(a, f); n++; } }
+    let n = 0;
+    for (let i = 0; i < todo.length; i += 200) { // the server answers up to 300 at a time
+      const part = todo.slice(i, i + 200), r = await fetch('api/facts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: part.map((a) => ({ key: listingKey(a), company: a.company })) }) });
+      if (!r.ok) break;
+      const got = (await r.json()).facts || {};
+      for (const a of part) { const f = got[listingKey(a)]; if (f) { applyFacts(a, f); n++; } }
+    }
     if (n) { save(); render(); }
   } catch (_) { /* offline: next visit */ }
 }
@@ -460,6 +463,26 @@ function noteOpened(url) {
   const u = Store.mode === 'file' && urlKey(url), a = u && S.apps.find((x) => x.status === 'saved' && urlKey(x.url) === u);
   if (a) fetch('api/clip/opened', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id }) }).catch(() => {});
 }
+/* Applications Chrome saw go out without knowing which job they were. Hidden once one of the jobs it could be (or, when the
+   page named only the employer, any job there) is marked Applied on that day: you already answered it in the tracker. */
+let UNSURE = [];
+const sentUnsure = () => UNSURE.filter((x) => { const d = x.at.slice(0, 10), ids = x.options.map((o) => o.id); return !S.apps.some((a) => a.applied === d && (ids.includes(a.id) || (!ids.length && x.company && companyKey(a.company) === companyKey(x.company)))); });
+function setUnsure(list) { const was = JSON.stringify(UNSURE); UNSURE = list; if (JSON.stringify(list) !== was) render(); }
+async function answerUnsure(id, appId) {
+  const r = await fetch('api/clips/sent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, appId: appId || '' }) }).catch(() => null);
+  if (!r || !r.ok) { const e = r ? await r.json().catch(() => ({})) : {}; toast(e.error || 'Could not save that answer. Is the tracker running?'); if (!r) return; }
+  setUnsure(UNSURE.filter((x) => x.id !== id)); if (r.ok && appId) await ingestClips();
+}
+/* Jobs it can be: the ones the extension found, then your other saved jobs at that employer or opened lately. */
+function unsureMenu(el, x) {
+  const ids = x.options.map((o) => o.id), at = (a) => (x.company && companyKey(a.company) === companyKey(x.company) ? 0 : 1);
+  const jobs = [...ids.map((i) => S.apps.find((a) => a.id === i)).filter(Boolean), ...S.apps.filter((a) => a.status === 'saved' && !ids.includes(a.id)).sort((a, b) => at(a) - at(b) || (b.history[0] || {}).d.localeCompare((a.history[0] || {}).d))].slice(0, 8);
+  menuAt(el, `Sent ${fmt(x.at.slice(0, 10))}. Which job was it?`, [...jobs.map((a) => ({ value: a.id, label: a.company, hint: a.role })), { value: '+', label: 'Another job…', sep: true }, { value: '-', label: 'Not an application', quiet: true }], (v) => {
+    if (v === '-') return answerUnsure(x.id);
+    if (v === '+') { UI.unsureNew = x.id; return openDrawer(null, { company: x.company, role: x.role, url: x.url, status: 'applied', applied: x.at.slice(0, 10) }); }
+    return answerUnsure(x.id, v);
+  }, { align: 'right' });
+}
 /* Jobs sent from the Chrome extension wait on the server until this page adds them (one step, with Undo). */
 let clipping = false;
 async function ingestClips() {
@@ -467,7 +490,7 @@ async function ingestClips() {
   clipping = true;
   try {
     const r = await fetch('api/clips?look=' + (document.documentElement.getAttribute('data-theme') || 'system'), { cache: 'no-store' }); if (!r.ok) return;
-    const d = await r.json(), list = d.pending || []; if ((d.asking || []).length) askExtension(d.asking[0]);
+    const d = await r.json(), list = d.pending || []; setUnsure(d.unsure || []); if ((d.asking || []).length) askExtension(d.asking[0]);
     if (d.build) { ingestClips.build = ingestClips.build || d.build; if (d.build !== ingestClips.build) { const b = $('#reloadNew'); if (b.hidden) { b.hidden = false; toast('The tracker was updated. Reload this page to use the new version', false); } } }
     if (!list.length) return;
     const added = [], skipped = [], marked = [], mailed = new Map(), undone = new Set();

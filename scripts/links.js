@@ -6,7 +6,7 @@ const engine = require('playwright')[process.env.BROWSER || 'chromium'];
 const fs = require('fs'), path = require('path');
 const BASE = process.argv[2] || 'http://127.0.0.1:8767', ROOT = path.join(__dirname, '..');
 const VIEWS = ['dashboard', 'insights', 'inbox', 'board', 'table', 'contacts', 'docs', ...['basics', 'prefs', 'auth', 'education', 'experience', 'projects', 'leadership', 'skills', 'rules', 'letters', 'io'].map((x) => 'profile/' + x),
-  ...['search', 'goals', 'calendar', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health'].map((x) => 'settings/' + x), ...['analyze', 'resume', 'letter', 'apply'].flatMap((x) => ['job/sx-demo1/' + x, 'job/demo-app-1/' + x]), 'job/sx-demo6/analyze'];
+  ...['search', 'goals', 'calendar', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health', 'about'].map((x) => 'settings/' + x), ...['analyze', 'resume', 'letter', 'apply'].flatMap((x) => ['job/sx-demo1/' + x, 'job/demo-app-1/' + x]), 'job/sx-demo6/analyze'];
 (async () => {
   const b = await engine.launch(), bad = new Set(), inside = new Map(); let out = 0;
   const p = await b.newPage({ viewport: { width: 1440, height: 1000 } }); let at = '';

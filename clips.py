@@ -325,6 +325,8 @@ def add(body, state):
     with LOCK:
         d = _read()
         d["pending"].append(c)
+        if c["status"] == "applied":
+            _forget(d, c["url"])
         _write(d)
     return c, None
 
@@ -446,7 +448,56 @@ def real_role(role):
     return "" if NOT_A_ROLE.match(role or "") else (role or "")
 
 
-def submitted(body, state):
+# ---- applications that went out, with nobody saying which job they were
+UNSURE_DAYS, UNSURE_MAX = 14, 20
+
+
+def _forget(d, url="", app_id="", item=""):
+    """Drop the questions that this answer settles. True when something was dropped."""
+    u, had = canonical_url(url) if url else "", d.get("unsure") or []
+    left = [x for x in had if not (x["id"] == item or (u and x["url"] == u) or (app_id and any(o["id"] == app_id for o in x["options"])))]
+    if len(left) != len(had):
+        d["unsure"] = left
+        return True
+    return False
+
+
+def wait_for_answer(body, match=None):
+    """The card on the job site asks which job was sent, and it closes with the page. The question is kept here too, and
+    the Dashboard asks it until you answer, so an application that went out is never lost."""
+    m = match or {}
+    options = [{"id": str(o["id"]), "role": str(o.get("role") or "")[:200], "company": str(o.get("company") or m.get("company") or body.get("company") or "")[:120]}
+               for o in (m.get("options") or ([m] if m.get("id") else []))][:6]
+    c = {"id": secrets.token_hex(6), "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "company": str(body.get("company") or "").strip()[:120],
+         "role": real_role(str(body.get("role") or "")[:200]), "url": canonical_url(str(body.get("url") or "")), "options": options}
+    with LOCK:
+        d = _read()
+        same = lambda x: x["at"][:10] == c["at"][:10] and (x["url"], x["company"], x["role"]) == (c["url"], c["company"], c["role"])
+        d["unsure"] = ([x for x in d.get("unsure") or [] if not same(x)] + [c])[-UNSURE_MAX:]
+        _write(d)
+
+
+def unsure():
+    old = (dt.datetime.now() - dt.timedelta(days=UNSURE_DAYS)).isoformat()
+    return [x for x in _read().get("unsure") or [] if x["at"][:19] >= old[:19]]
+
+
+def settle(item, app_id, state):
+    """Answered on the Dashboard: one of your jobs (it becomes Applied on the day it was sent), or none of them."""
+    x = next((x for x in unsure() if x["id"] == item), None)
+    if not x:
+        raise ValueError("That question was already answered.")
+    if app_id:
+        res, _ = submitted({"appId": app_id}, state, at=x["at"])
+        if res not in ("marked", "already"):
+            raise ValueError("That job is no longer in your tracker.")
+    with LOCK:
+        d = _read()
+        if _forget(d, item=item):
+            _write(d)
+
+
+def submitted(body, state, at=None):
     """Record a submitted application. Returns (result, match):
     "marked"  - a saved application (or a clip still waiting) is queued to become Applied today;
     "already" - it is already Applied or further along, so nothing changes;
@@ -480,7 +531,8 @@ def submitted(body, state):
             return "already", m  # closed before it was ever sent is not "already applied"
         if not any(c.get("kind") == "applied" and c.get("appId") == m["id"] for c in d["pending"]):
             d["pending"].append({"id": secrets.token_hex(6), "kind": "applied", "appId": m["id"], "company": m["company"], "role": m["role"],
-                                 "url": canonical_url(url), "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+                                 "url": canonical_url(url), "at": at or dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            _forget(d, url, m["id"] if body.get("appId") else "")
             _write(d)
     return "marked", m
 

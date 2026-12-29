@@ -4,6 +4,8 @@ const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROW
 const assert = require('node:assert/strict');
 const base = process.argv[2] || 'http://127.0.0.1:8783';
 const step = (m) => console.log('✓ apply: ' + m);
+/* Safari reports a request cut off by a reload as a page error, so a page is left only once it has gone quiet. */
+const quiet = async (p) => { await p.waitForLoadState('networkidle'); await p.waitForTimeout(700); };
 
 (async () => {
   const b = await engine.launch(), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
@@ -67,9 +69,28 @@ const step = (m) => console.log('✓ apply: ' + m);
   assert.equal(await p.evaluate(() => S.apps.length), apps0, 'the deleted application is back');
   step('a full backup downloads as one file and restores everything');
 
+  /* Chrome saw applications go out and nobody answered its card: the Dashboard asks which job each one was. */
+  const EXT = 'a'.repeat(32), ext = (path, d) => p.request.post(base + path, { headers: { Origin: 'chrome-extension://' + EXT, 'Content-Type': 'application/json' }, data: d });
+  await ext('/api/clip/hello', {}); await p.request.post(base + '/api/clip/extensions', { headers: { Origin: base, 'Content-Type': 'application/json' }, data: { id: EXT, allow: true } });
+  const sv = await p.evaluate(async () => { const a = S.apps.find((x) => x.status === 'saved'); const t = Object.assign(JSON.parse(JSON.stringify(a)), { id: 'twin-1', role: a.role + ' - Platform', url: '' }); S.apps.push(t); save(); await Store.settled(); return { id: a.id, company: a.company }; });
+  assert.equal((await ext('/api/clip/submitted', { url: 'https://jobs.example.com/thanks', company: '', role: '' })).status(), 422);
+  assert.equal((await ext('/api/clip/submitted', { url: 'https://jobs.example.com/two', company: '', role: '' })).status(), 422);
+  await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await quiet(p); await p.reload({ waitUntil: 'networkidle' }); await p.locator('#attn .mini [data-unsure]').first().waitFor();
+  assert.equal(await p.locator('#attn .mini [data-unsure]').count(), 2); assert.match(await p.locator('#attn').innerText(), /Which job was it\?/);
+  await p.locator('#attn .mini [data-unsure]').first().click(); await p.locator('#menu [data-mi]').first().waitFor();
+  const at = await p.locator('#menu [data-mi]').evaluateAll((L, c) => L.findIndex((x) => x.textContent.includes(c)), sv.company); assert.ok(at >= 0, 'your saved jobs are offered');
+  await p.locator('#menu [data-mi]').nth(at).click(); await p.waitForFunction((c) => S.apps.some((a) => a.company === c && a.status === 'applied' && a.applied === iso(TODAY)), sv.company);
+  assert.equal(await p.locator('#attn .mini [data-unsure]').count(), 1, 'the answered one is gone');
+  await p.locator('#attn .mini [data-unsure]').click(); await p.locator('#menu [data-mi]', { hasText: 'Another job' }).click(); await p.locator('#drawer #f-company').waitFor(); await p.keyboard.press('Escape'); assert.equal(await p.locator('#attn .mini [data-unsure]').count(), 1, 'closing the form keeps the question');
+  await p.locator('#attn .mini [data-unsure]').click(); await p.locator('#menu [data-mi]', { hasText: 'Another job' }).click(); await p.locator('#drawer #f-company').fill('Fern Street Labs'); await p.locator('#drawer #f-role').fill('Data Intern');
+  await p.locator('#drawer button[type=submit]').click(); await p.waitForFunction(() => S.apps.some((a) => a.company === 'Fern Street Labs' && a.status === 'applied' && a.applied === iso(TODAY)));
+  await p.evaluate(() => Store.settled()); assert.equal(await p.locator('[data-unsure]').count(), 0);
+  assert.deepEqual((await (await p.request.get(base + '/api/clips')).json()).unsure, [], 'nothing is asked again after a reload');
+  step('an application Chrome could not place is asked about on the Dashboard: one of your jobs, or a new one');
+
   /* The choice of list or board on a phone is its own */
-  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(base + '/#dashboard'); await p.reload({ waitUntil: 'networkidle' });
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(base + '/#dashboard'); await quiet(p); await p.reload({ waitUntil: 'networkidle' });
   assert.equal(await p.evaluate(() => appsView()), 'table', 'a phone starts with the list');
-  assert.deepEqual(errors, [], 'no page errors');
+  await quiet(p); assert.deepEqual(errors, [], 'no page errors');
   await b.close(); console.log('Apply E2E passed');
 })().catch((e) => { console.error(e); process.exit(1); });

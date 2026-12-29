@@ -186,12 +186,22 @@ def http_get(url, headers=None, timeout=20, public_only=False):
     if public_only:
         check_public_url(url)
         with _PUBLIC_OPENER.open(req, timeout=timeout) as r:
-            return r.status, r.headers, _decoded(r.headers, r.read())
+            return r.status, r.headers, _decoded(r.headers, _capped(r), MAX_PAGE)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.status, r.headers, _decoded(r.headers, r.read())
 
 
-def _decoded(headers, body):
+MAX_PAGE = 25 * 1024 * 1024  # no job posting is this long; a link that never ends must not fill the memory
+
+
+def _capped(r):
+    body = r.read(MAX_PAGE + 1)
+    if len(body) > MAX_PAGE:
+        raise ValueError("the page is larger than 25 MB")
+    return body
+
+
+def _decoded(headers, body, cap=0):
     """Undo gzip/deflate. Some sites (amazon.jobs) compress even when not asked, and the raw bytes read as "site code",
     so the posting looked unreadable and Analyze failed every time."""
     import gzip
@@ -199,6 +209,11 @@ def _decoded(headers, body):
     enc = ((headers.get("Content-Encoding") if headers else "") or "").lower()
     try:
         if "gzip" in enc or body[:2] == b"\x1f\x8b":
+            if cap:  # a small file can unpack to gigabytes
+                out = zlib.decompressobj(zlib.MAX_WBITS | 16).decompress(body, cap + 1)
+                if len(out) > cap:
+                    raise ValueError("the page is larger than 25 MB")
+                return out
             return gzip.decompress(body)
         if "deflate" in enc:
             try:

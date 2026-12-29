@@ -13,6 +13,7 @@ const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 
     let body; try { body = await r.json(); } catch (_) { return; }
     const sent = q.postData() || '', k = `${q.method()} ${u.pathname.slice(1)}${u.search}${sent ? '#' + hash(sent) : ''}`;
     if (q.method() === 'PUT' || /^POST api\/(ai|submitted|clip|fetch)/.test(k)) return;
+    if (u.pathname === '/api/about') body = { ...body, data: 'data', system: 'Online demo' };
     answers[k] = { status: r.status(), body };
   });
   await p.goto(base, { waitUntil: 'networkidle' });

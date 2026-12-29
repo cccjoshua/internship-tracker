@@ -36,7 +36,7 @@ function render() {
   $('#tools').hidden = !['board', 'table', 'inbox'].includes(v);
   $('#clearF').hidden = !filtersOn();
   /* Badges count only what needs you: items due today or overdue, open applications (To apply + In progress), and top-priority listings. */
-  const nAtt = attentionItems().filter((i) => i.n < 1).length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
+  const nAtt = attentionItems().filter((i) => i.n < 1).length + sentUnsure().length, nAct = S.apps.filter((a) => !CLOSED.includes(a.status)).length, nNow = listingPicks().length;
   const badge = (id, n, tip) => { const el = $(id); el.textContent = n || ''; el.title = n ? tip : ''; el.classList.remove('hot'); };
   { const nCt = contactList().filter((x) => x.due).length; badge('#nContacts', nCt, `${plural(nCt, 'contact')} to follow up with`); }
   if ('setAppBadge' in navigator) { try { (nAtt ? navigator.setAppBadge(nAtt) : navigator.clearAppBadge()).catch(() => {}); } catch (err) { /* no badge here */ } } // the Dock icon, once installed
@@ -52,7 +52,7 @@ function render() {
   if (v === lastView && h === lastHash) { if (!navScroll()) window.scrollTo(0, y); }
   else if (lastHash !== null) window.scrollTo(0, 0);
   lastHash = h;
-  if (v === 'settings' && Store.mode === 'file') loadBackups();
+  if (v === 'settings' && Store.mode === 'file') { loadBackups(); loadAbout(); }
   if (v === 'insights') fitChart();
   for (const f of HOOKS.afterRender) f(v);
   if (!['inbox', 'dashboard', 'table', 'board'].includes(v)) UI.peek = null;

@@ -16,6 +16,7 @@ Design rules
 Uses only the Python standard library. Claude Pro tasks run the locally installed Claude Code CLI (`claude -p`).
 """
 import datetime as dt
+import functools
 import glob
 import hashlib
 import json
@@ -353,6 +354,29 @@ def claude_code(refresh=False):
 LIMIT_RE = re.compile(r"usage limit|rate limit|limit reached|out of (extra )?usage|5-hour|weekly limit|resets? (at|in)", re.I)
 
 
+_BUSY = {"n": 0}
+_BUSY_LOCK = threading.Lock()
+
+
+def busy():
+    """Is Claude writing something right now? An update waits for it (server.py, code_watcher)."""
+    return _BUSY["n"] > 0
+
+
+def _counted(fn):
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with _BUSY_LOCK:
+            _BUSY["n"] += 1
+        try:
+            return fn(*a, **k)
+        finally:
+            with _BUSY_LOCK:
+                _BUSY["n"] -= 1
+    return run
+
+
+@_counted
 def run_pro(task, system, user, schema, target, model, timeout=420):
     """One structured-output call through Claude Code signed in with your Claude plan (no API cost).
     Isolated: --safe-mode (no CLAUDE.md, hooks, plugins or MCP servers), no tools, no saved session, empty working folder."""
@@ -519,6 +543,7 @@ def _run(c, task, system, user, schema, target, model, max_tokens, cache_system,
     return run_api(task, system, user, schema, target, model, max_tokens, cache_system, cache_at)
 
 
+@_counted
 def run_api(task, system, user, schema, target, model=None, max_tokens=None, cache_system=True, cache_at=-1):
     """One structured-output call on the Claude API. Returns (parsed JSON, usage row)."""
     k, _ = api_key()

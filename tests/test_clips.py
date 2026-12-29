@@ -213,6 +213,31 @@ class ClipTest(unittest.TestCase):
         code, r, _ = self.j("POST", "/api/clip/submitted", {"url": "https://jobs.lever.co/hooli/1", "company": "Acme Robotics", "role": "Hardware Intern"}, EXT)
         self.assertEqual(r["clip"]["status"], "applied")  # a different role at a known company is a new application
 
+    def test_an_application_nobody_placed_is_asked_about_until_it_is_answered(self):
+        """The card on the job site closes with its page. Before, an unanswered one was lost."""
+        server.write_state({"rev": 1, "apps": [
+            {"id": "b", "company": "Initech", "role": "Software Engineer Intern - Backend", "status": "saved"},
+            {"id": "c", "company": "Initech", "role": "Software Engineer Intern - Frontend", "status": "saved"}]})
+        two = {"url": "https://initech.wd5.myworkdayjobs.com/x", "company": "Initech", "role": "Software Engineer Intern"}
+        for _ in range(2):  # the confirmation page seen twice is one question
+            self.assertEqual(self.j("POST", "/api/clip/submitted", two, EXT)[1]["result"], "ambiguous")
+        self.assertEqual(self.j("POST", "/api/clip/submitted", {"url": "https://jobs.example.com/done", "company": "", "role": ""}, EXT)[0], 422)
+        q = self.j("GET", "/api/clips")[1]["unsure"]
+        self.assertEqual([(x["company"], sorted(o["id"] for o in x["options"])) for x in q], [("Initech", ["b", "c"]), ("", [])])
+        self.assertEqual(self.j("POST", "/api/clips/sent", {"id": q[0]["id"], "appId": "b"}, EXT)[0], 403)  # the page answers, not an extension
+        self.assertEqual(self.j("POST", "/api/clips/sent", {"id": q[0]["id"], "appId": "gone"})[0], 409)
+        self.assertEqual(self.j("POST", "/api/clips/sent", {"id": q[0]["id"], "appId": "b"})[0], 200)
+        d = self.j("GET", "/api/clips")[1]
+        self.assertEqual([(c["kind"], c["appId"], c["at"]) for c in d["pending"]], [("applied", "b", q[0]["at"])])  # on the day it was sent
+        self.assertEqual([x["id"] for x in d["unsure"]], [q[1]["id"]])
+        self.assertEqual(self.j("POST", "/api/clips/sent", {"id": q[0]["id"], "appId": "b"})[0], 409)  # answered already
+        # filled in through the extension's form: the same address answers the question
+        self.assertEqual(self.j("POST", "/api/clip", {"company": "Hooli", "role": "Data Intern", "url": "https://jobs.example.com/done", "status": "applied"}, EXT)[0], 200)
+        self.assertEqual(self.j("GET", "/api/clips")[1]["unsure"], [])
+        self.j("POST", "/api/clip/submitted", {"url": "https://jobs.example.com/x", "company": "", "role": ""}, EXT)
+        d = clips._read(); d["unsure"][0]["at"] = "2020-01-01T00:00:00+00:00"; clips._write(d)
+        self.assertEqual(clips.unsure(), [])  # two weeks are enough
+
     AMAT = "https://amat.wd1.myworkdayjobs.com/External/job/Santa-ClaraCA/Summer-2027-AI-Machine-Learning-Engineering-Intern_R2635961"
 
     def test_one_requisition_is_one_job_whatever_its_address_or_the_employers_wording(self):

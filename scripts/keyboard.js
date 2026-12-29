@@ -6,7 +6,7 @@
    Run: npm run test:keyboard */
 const engine = require('playwright')[process.env.BROWSER || 'chromium'];
 const base = process.argv[2] || 'http://127.0.0.1:8767';
-const VIEWS = ['dashboard', 'inbox', 'board', 'table', 'contacts', 'insights', 'docs', 'profile', 'settings/search', 'settings/scoring', 'settings/claude', 'settings/data', 'JOB', 'JOB/resume', 'JOB/letter', 'JOB/apply'];
+const VIEWS = ['dashboard', 'inbox', 'board', 'table', 'contacts', 'insights', 'docs', 'profile', 'settings/search', 'settings/scoring', 'settings/claude', 'settings/data', 'settings/about', 'JOB', 'JOB/resume', 'JOB/letter', 'JOB/apply'];
 const TAB = process.env.BROWSER === 'webkit' ? 'Alt+Tab' : 'Tab'; // Safari reaches links with Option-Tab
 (async () => {
   const b = await engine.launch(), bad = new Set(); let stops = 0;

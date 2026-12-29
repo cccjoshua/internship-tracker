@@ -83,6 +83,7 @@ The product, the requirements, the filter rules, the scoring weights and the dec
 | [Setup guide](docs/SETUP.md) | Install, Chrome extension, Claude costs, your data |
 | [Features](docs/FEATURES.md) | Everything the app does |
 | [Chrome extension](extension/README.md) | Supported sites, permissions, privacy |
+| [Privacy policy](PRIVACY.md) | What is stored, what leaves your computer, how to delete it |
 | [Design system](docs/DESIGN.md) · [Writing standard](docs/WRITING.md) | How it looks, and the career guides behind the resume rules |
 | [Changelog](CHANGELOG.md) | Milestones |
 
