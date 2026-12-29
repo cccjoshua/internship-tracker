@@ -4,6 +4,8 @@
 
 **Tells an international student whether an internship is worth an evening, and shows the sentence it went by.**
 
+**[Open the online demo](https://cccjoshua.github.io/internship-tracker/)** (made-up data, nothing to install)
+
 [![tests](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/cccjoshua/internship-tracker/actions/workflows/tests.yml)
 [![release](https://img.shields.io/github/v/release/cccjoshua/internship-tracker)](https://github.com/cccjoshua/internship-tracker/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -24,6 +26,8 @@ Is the job open to my degree? Does my graduation date fit? Can I work there? Wil
 | **Runs on** | your own computer: no account, no cloud database, nothing to install but Python 3.9+ |
 
 ## Try it in a minute
+
+Open the [online demo](https://cccjoshua.github.io/internship-tracker/), or run it on your own computer:
 
 ```bash
 git clone https://github.com/cccjoshua/internship-tracker.git && cd internship-tracker

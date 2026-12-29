@@ -54,7 +54,7 @@ v3 itself took about 150 commits over seven weeks (Oct 27 – Dec 17, 2026): a d
 ### Local-first
 - **Decision.** One Python standard-library server on 127.0.0.1 and plain files in `data/`. No account, no cloud database, no framework or build step.
 - **Why.** The data is personal (Profile, applications, resumes). Keeping it local removed whole classes of problems: authentication, hosting cost, and sending personal data to third parties.
-- **Trade-off.** There is no hosted version to sign in to. `python3 server.py --demo` runs it on synthetic data with stubbed Claude answers, and `npm run build:demo` builds a static copy that any web server can show.
+- **Trade-off.** There is no hosted version to sign in to. `python3 server.py --demo` runs it on synthetic data with stubbed Claude answers, and an [online demo](https://cccjoshua.github.io/internship-tracker/) shows a static copy with the same made-up data.
 
 ### Cost control
 - Every Claude call is a button with a cost estimate, checked against a monthly budget before it runs. Posting analysis uses the cheapest model on boilerplate-trimmed text and is cached per job. Tailoring can run on a Claude Pro plan through Claude Code at no API cost.
