@@ -133,7 +133,9 @@ extension uses the same artwork.
 **As a Mac app.** Installed from Safari (*File › Add to Dock*) or Chrome (*Install*), the tracker runs in its own
 window with its Dock icon; the icon's badge is the number due within 3 days (the same number as Dashboard's count).
 In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains how; it can be hidden for good.
-⌃⌘S hides the sidebar; a sidebar button then appears at the start of the toolbar.
+The toolbar starts with three buttons, as in Finder and Safari: **sidebar** (also ⌃⌘S; the choice is remembered), **Back** and
+**Forward**. They stay in the same place on every page, and are dimmed when there is nowhere to go. The sidebar slides in 0.2 s; nothing in
+a hidden sidebar takes the keyboard focus. If a save fails while it is hidden, the message above the page still says so.
 
 **Phone (760 px and narrower).** iOS layout.
 
@@ -172,10 +174,10 @@ In a browser tab on a Mac, a one-line tip at the bottom of the sidebar explains 
   when something is due today or overdue. A date is shown in one panel only.
 - **Steps** are a joined, numbered path with a check for what is done. Separate rings are not used for steps: they read
   as options to choose from.
-- **Back** appears only on a page inside another one (a job), left of the title, as the name of the list it leads to:
-  "‹ New listings". It goes past the job's steps and other jobs to that list, at the scroll position you left. Pages in
+- **The way back to a list** appears only on a page inside another one (a job), left of the title, as the name of that list:
+  "New listings ›" ("‹ New listings" under 951 px). It goes past the job's steps and other jobs to that list, at the scroll position you left. Pages in
   the sidebar have none: the sidebar is the way between them, and the Dashboard is home. The one exception is a page
-  opened from a link on a job, which leads back to that job. The browser's own Back still retraces every step. A link to another site always opens its own tab and ends in ↗.
+  opened from a link on a job, which leads back to that job. Back and Forward in the toolbar, like the browser's own, retrace every step. A link to another site always opens its own tab and ends in ↗.
 - **Messages** that fade say the result and how many things to review, in one line. Anything the user must act on later
   is written on the page instead.
 - **Date marks** differ in shape as well as color: square interview, filled diamond deadline, hollow diamond a listing
@@ -240,6 +242,23 @@ The Dashboard answers "what do I do now?" before anything else.
 - Housekeeping is one closed line, *To tidy up*. Bulk actions share one menu, *Do several at once*.
 - Until the first application is sent, *Get started* shows five steps and explains only the next one. A step ticks itself
   from the data.
+
+## Under the pointer
+
+One kind of thing answers in one way, on every page. `npm run test:hover` points at every kind of control, fails on a
+silent one, and checks that rows take the same tint everywhere.
+
+| What it is | Pointing at it | Pressing it |
+|---|---|---|
+| A row that opens something (listings, applications, Up next, Sent today) | pale tint of the action color, `--row-hover` | selection color, `--sel` |
+| A quiet control (sidebar, segments, filters, disclosure lines, column heads, the numbers on the Dashboard) | the same pale tint; without padding of its own, it reaches 4 px past the words | `--fill-2` |
+| A button | one step darker | darker, and 3 % smaller |
+| A text link | underline | |
+| A board card | lifted by a shadow, it can be dragged | |
+| What is selected or off | no change | |
+
+Effects take 0.15 s (`--t-quick`), sheets and dialogs arrive in 0.2 s (`--t-move`, `--ease-out`). Nothing moves or changes
+size when pointed at. On touch screens the effects stay away, so none sticks after a tap.
 
 ## An answer to every press
 
@@ -330,7 +349,7 @@ Grouped by the question the user has: where listings come from (New listings), h
 
 ## Motion and accessibility
 
-- Transitions are 150–200 ms with `--ease`; all motion stops under `prefers-reduced-motion`.
+- Transitions are `--t-quick` (0.15 s) with `--ease`, entrances `--t-move` (0.2 s) with `--ease-out`; all motion stops under `prefers-reduced-motion`.
 - Every view works from the keyboard, with a visible focus ring in the action color.
 - WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast), plus 2.5.8
   (targets) and 2.4.11 (the sticky toolbar and top bar never cover the focused control: the page keeps scroll padding
