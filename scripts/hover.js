@@ -37,7 +37,8 @@ function looks(x) {
         const at = await e.evaluate((x) => { const r = x.getClientRects()[0], q = [r.x + Math.min(8, r.width / 2), r.y + r.height / 2], t = document.elementFromPoint(...q); return t && (t === x || x.contains(t) || (x.matches('tr') && t.closest('tr') === x)) ? q : null; });
         if (!at) continue; // under a sticky bar or folded away: another one of its kind may be free
         const before = await e.evaluate(looks); await p.mouse.move(...at); await p.waitForTimeout(210);
-        const after = await e.evaluate(looks), hand = await e.evaluate((x) => getComputedStyle(x).cursor); seen.add(k);
+        const after = await e.evaluate(looks), hand = await e.evaluate((x) => { const c = getComputedStyle(x).cursor; return c === 'auto' && x.matches('a[href]') ? 'pointer' : c; }); // WebKit says auto for a link and shows the hand
+        seen.add(k);
         if (before === after || !['pointer', 'grab'].includes(hand)) silent.push(`${k} on ${v}${before === after ? ' does not answer' : ` has the ${hand} cursor`}`);
       } catch (_) { /* gone since the list was made */ }
     }
