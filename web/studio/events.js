@@ -128,7 +128,7 @@ document.addEventListener('click', async (e) => {
     try {
       if (k === 'save') { const v = $('#aiKey').value.trim(); if (!v) return I.toast('Paste your API key first.'); AI.status = await api('POST', 'api/ai/key', { key: v }); I.render(); return I.toast('API key saved on your Mac'); }
       if (k === 'remove') {
-        // Not undoable: ask for a second click, as Clear all data does.
+        // Not undoable: ask for a second click, because the undo step does not hold it.
         if (!ai.dataset.armed) { ai.dataset.armed = '1'; ai.textContent = 'Click again to remove'; setTimeout(() => { if (ai.isConnected) { delete ai.dataset.armed; ai.textContent = 'Remove'; } }, 3000); return; }
         AI.status = await api('POST', 'api/ai/key', { key: '' }); I.render(); return I.toast('API key removed');
       }

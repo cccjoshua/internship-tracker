@@ -52,7 +52,7 @@ Anything else that looks like news asks you to choose. A message without words a
 | `http://127.0.0.1/*`, `http://localhost/*` | Your own tracker. The extension talks to nothing else |
 | optional `https://*/*` | Never granted up front. Asked for the sites above when you turn a switch on, or for one job board in a frame |
 
-The tracker answers only the extensions you allowed. An allowed one can add jobs and change a stage. It cannot read your applications, Profile or backups. A web page cannot press the card's buttons: only a real press counts.
+The tracker answers only the extensions you allowed. An allowed one can add jobs and change a stage. It cannot read your applications, Profile or backups. A web page cannot press the card's buttons: only a real press counts. The full policy is in [PRIVACY.md](../PRIVACY.md).
 
 ## Files
 

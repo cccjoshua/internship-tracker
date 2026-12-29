@@ -206,6 +206,23 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#s-health').isVisible(), 'Data check pane opens');
   step('applying froze the resume as Submitted; the page says so; Data check runs');
 
+  // Settings › About: the version, an update check that runs only on a press, and a report that carries the version.
+  let asked = 0; await p.route('**/api/update-check', (r) => { asked++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ latest: '99.0', newer: true, git: true, url: 'https://github.com/cccjoshua/internship-tracker/releases/latest' }) }); });
+  await p.goto(base + '/#settings/about', { waitUntil: 'networkidle' }); await p.waitForFunction(() => /Internship Tracker \d+\.\d+/.test(document.querySelector('#s-about').innerText));
+  assert.equal(asked, 0, 'nothing is asked of GitHub until the button is pressed');
+  assert.match(decodeURIComponent(await p.locator('#s-about a', { hasText: 'Report a problem' }).getAttribute('href')), /Internship Tracker \d+\.\d+/, 'the report names the version');
+  await p.click('#updCheck'); await p.waitForFunction(() => /Version 99\.0 is out/.test(document.querySelector('#s-about [role=status]').innerText));
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'updCheck', 'focus stays on the button');
+  await p.unroute('**/api/update-check');
+  // Clearing everything asks in words, can be refused, and can be undone.
+  await p.goto(base + '/#settings/data', { waitUntil: 'networkidle' });
+  const all = await p.evaluate(() => window.IAT.S.apps.length); assert.ok(all > 0);
+  await p.click('[data-action="clear-all"]'); assert.match(await p.locator('dialog[open]').innerText(), /Clear all applications\?[\s\S]*Profile, resumes and cover letters stay/);
+  await p.click('dialog[open] [data-close]'); assert.equal(await p.evaluate(() => window.IAT.S.apps.length), all, 'Keep them changes nothing');
+  await p.click('[data-action="clear-all"]'); await p.click('[data-action="clear-yes"]'); assert.equal(await p.evaluate(() => window.IAT.S.apps.length), 0);
+  await p.click('#toast button'); await p.waitForFunction((n) => window.IAT.S.apps.length === n, all); await p.waitForTimeout(700);
+  step('About shows the version and checks for updates only on a press; clearing everything asks first and can be undone');
+
   // Employer checks: mark an employer enrolled in E-Verify from the preview; every row for it shows the tag; it is saved.
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
   const firstRow = p.locator('.lrow').first();

@@ -8,7 +8,30 @@
 /* Four groups, as in System Settings: your search (feed, scoring), your routine (goals, notifications), Claude, and
    your data (the sponsorship records scores rely on, the data check, backups). Each setting lives in the pane about
    what it changes, so nothing has to be looked for in two places. */
-const SECTIONS = [['search', 'New listings', 'Every day'], ['goals', 'Goals'], ['calendar', 'Notifications'], ['appearance', 'Appearance'], ['claude', 'Claude', 'Advanced'], ['scoring', 'Scoring'], ['sponsor', 'Sponsorship data'], ['data', 'Your data', 'Data'], ['health', 'Data check']];
+const SECTIONS = [['search', 'New listings', 'Every day'], ['goals', 'Goals'], ['calendar', 'Notifications'], ['appearance', 'Appearance'], ['claude', 'Claude', 'Advanced'], ['scoring', 'Scoring'], ['sponsor', 'Sponsorship data'], ['data', 'Your data', 'Data'], ['health', 'Data check'], ['about', 'About']];
+/* Settings › About: which version this is, whether a newer one is out (asked only on a press), and where to write when
+   something is wrong. The report opens on GitHub with the version filled in; you see and send it yourself. */
+const ABOUT = { d: null, up: null, busy: false };
+async function loadAbout() {
+  if (ABOUT.d || Store.mode !== 'file') return;
+  try { const r = await fetch('api/about', { cache: 'no-store' }); if (r.ok) { ABOUT.d = await r.json(); redrawAbout(); } } catch (_) { /* the pane says it could not be read */ }
+}
+function redrawAbout() { const el = $('#s-about'); if (!el) return; const hid = el.hidden, f = document.activeElement && document.activeElement.id; el.outerHTML = aboutPanel(); $('#s-about').hidden = hid; if (f && document.getElementById(f)) document.getElementById(f).focus(); }
+async function checkUpdate() {
+  if (ABOUT.busy) return; ABOUT.busy = true; redrawAbout();
+  try { const r = await fetch('api/update-check', { method: 'POST' }); ABOUT.up = await r.json(); } catch (_) { ABOUT.up = { error: 'Could not reach the tracker. Is it running?' }; }
+  ABOUT.busy = false; redrawAbout();
+}
+function aboutPanel() {
+  const d = ABOUT.d, u = ABOUT.up, gh = 'https://github.com/' + ((d && d.repo) || 'cccjoshua/internship-tracker');
+  const body = d ? `What happened:\n\n\nWhat you expected:\n\n\nSteps to see it again:\n1. \n\nInternship Tracker ${d.version} · ${d.system} · Python ${d.python}\n(Please leave out names, emails and anything private.)` : '';
+  const say = !u ? 'Asks GitHub for the newest version. Nothing about you is sent.' : u.error ? u.error : u.newer ? `Version ${u.latest} is out.${u.git ? ' To update, run git pull in the tracker folder; it restarts by itself.' : ' Download it, then move your data folder into the new copy.'}` : 'You have the newest version.';
+  return `<section class="panel" id="s-about"><h2>About</h2>
+    <p><b>Internship Tracker${d ? ' ' + esc(d.version) : ''}</b><br><span class="sub">${d ? `${esc(d.system)} · Python ${esc(d.python)}` : Store.mode === 'file' ? 'Reading the version…' : 'Runs in this browser only'}</span></p>
+    <div class="field"><span>Updates</span><div class="row"><button class="btn" type="button" id="updCheck" data-action="check-update"${ABOUT.busy ? ' aria-disabled="true"' : ''}>${ABOUT.busy ? 'Checking…' : 'Check for updates'}</button>${u && u.newer ? link(u.url, 'See what is new ↗', 'btn ghost') : ''}</div><span class="hint" role="status">${esc(say)}</span></div>
+    <div class="field"><span>Help</span><div class="row">${link(gh + '/issues/new?title=&body=' + encodeURIComponent(body), 'Report a problem ↗', 'btn')}${link(gh + '/blob/main/docs/SETUP.md', 'Setup guide ↗', 'btn ghost')}</div><span class="hint">Opens a form on GitHub with the version filled in. You read it and send it yourself.</span></div>
+    <div class="field"><span>Privacy</span><span class="hint">Your data stays on this computer, in ${d ? esc(d.data) : 'the data folder'}. There is no account, no tracking and no server of ours. Text goes to Claude only when you ask Claude for something.</span><div class="row">${link(gh + '/blob/main/PRIVACY.md', 'Privacy policy ↗', 'btn ghost')}${link(gh + '/blob/main/LICENSE', 'License (MIT) ↗', 'btn ghost')}</div></div></section>`;
+}
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
@@ -82,7 +105,7 @@ R.settings = () => {
     <input type="file" id="fileImport" accept=".json,.csv,application/json,text/csv" hidden><input type="file" id="fileRestore" accept=".json,application/json" hidden>
     <details class="why"><summary>Paste text instead</summary><div class="field" style="margin-top:8px"><textarea id="io" rows="5" aria-label="Paste JSON or CSV" placeholder="Paste a JSON backup, or CSV with a header row"></textarea>
       <div class="row"><button class="btn sm" type="button" data-action="import">Import pasted</button><button class="btn sm" type="button" data-action="restore">Restore pasted</button><button class="btn sm ghost" type="button" data-action="copy-data">Copy current data</button></div></div></details>
-    <div class="row" style="border-top:1px solid var(--line);padding-top:12px">${S.apps.some((a) => !a.sample) ? '' : '<button class="btn ghost" type="button" data-action="load-samples">Load example data</button>'}<span style="margin-left:auto"></span><button class="btn ghost danger" type="button" data-action="clear-all">Clear all data</button></div>
+    <div class="row" style="border-top:1px solid var(--line);padding-top:12px">${S.apps.some((a) => !a.sample) ? '' : '<button class="btn ghost" type="button" data-action="load-samples">Load example data</button>'}<span style="margin-left:auto"></span><button class="btn ghost danger" type="button" data-action="clear-all">Clear all applications…</button></div>
     ${S.dismissed.length ? `<div class="row"><span class="empty">${plural(S.dismissed.length, 'dismissed listing')} stay hidden.</span><button class="btn sm ghost" type="button" data-action="undismiss">Show them again</button></div>` : ''}
     ${Store.mode === 'file' ? `<div class="field"><span>Chrome extension</span><ul class="snaps" id="extList"><li class="empty">Loading…</li></ul></div>` : ''}
     ${Store.mode === 'file' ? `<div class="field"><span>Backups on your computer</span><ul class="snaps" id="bkList"><li class="empty">Loading…</li></ul></div>`
@@ -92,6 +115,8 @@ R.settings = () => {
   <section class="panel" id="s-appearance"><h2>Appearance</h2>
     <label class="field" style="max-width:240px"><span>Theme</span><select id="p-theme">${opts([['system', 'Match the system'], ['light', 'Light'], ['dark', 'Dark']], themeNow())}</select></label>
     <div class="row"><button class="btn sm" type="button" data-action="tour">Take the tour</button><button class="btn sm ghost" type="button" data-action="onboarding">Run the setup guide again</button></div></section>
+
+  ${aboutPanel()}
   </div></div>`;
 };
 function rankMap() { const m = new Map(); visibleListings().filter((l) => !l.dup).sort((a, b) => b.total - a.total).forEach((l, i) => m.set(l.id, i)); return m; }

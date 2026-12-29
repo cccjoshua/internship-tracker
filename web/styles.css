@@ -100,6 +100,7 @@ textarea.auto{overflow:hidden}
 .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .todo li{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);border-radius:6px}
 .todo li:first-child{border-top:0}
+.todo+.todo{border-top:.5px solid var(--line)}
 .todo li:hover{background:var(--sunk)}
 .todo .what{all:unset;cursor:pointer;min-width:0;display:block}
 .todo .what:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}

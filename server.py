@@ -28,12 +28,15 @@ Uses only the Python standard library (Python 3.8+).
 """
 import argparse
 import datetime as dt
+import errno
 import hashlib
 import http.server
 import json
 import os
+import platform
 import re
 import shutil
+import socket
 import socketserver
 import subprocess
 import sys
@@ -52,6 +55,8 @@ import resume_export
 import safeio
 import search
 
+VERSION = "1.9.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
 PAGE = "internship-tracker.html"
@@ -193,6 +198,23 @@ def prune_backups(now=None):
             os.remove(os.path.join(BACKUPS, name))
 
 
+def copy_whole(src, dst):
+    """A copy that is there completely or not at all, also when the computer stops halfway."""
+    with open(src, "rb") as f:
+        safeio.write_bytes(dst, f.read())
+
+
+def readable_backup(name):
+    """A copy cut short by a crash of an older version is not offered for a restore."""
+    try:
+        with open(os.path.join(BACKUPS, name), "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 16))
+            return f.read().rstrip().endswith(b"}")
+    except OSError:
+        return False
+
+
 def backup(force=False):
     """Copy the current state into backups/ if forced or the last backup is old enough."""
     if not os.path.exists(STATE):
@@ -204,7 +226,7 @@ def backup(force=False):
         return
     target = os.path.join(BACKUPS, f"tracker-{now:%Y-%m-%d-%H%M%S}.json")
     if not os.path.exists(target):
-        shutil.copy2(STATE, target)
+        copy_whole(STATE, target)
     prune_backups(now)
 
 
@@ -602,6 +624,7 @@ def validate_state(data):
     apps = data.get("apps")
     if not isinstance(apps, list):
         return ["apps: must be a list"]
+    ids = set()
     for i, a in enumerate(apps):
         where = f"apps[{i}]"
         if not isinstance(a, dict):
@@ -609,6 +632,10 @@ def validate_state(data):
             continue
         if not isinstance(a.get("id"), str) or not a.get("id"):
             out.append(f"{where}.id: must be a non-empty string")
+        elif a["id"] in ids:
+            out.append(f"{where}.id: used twice")
+        else:
+            ids.add(a["id"])
         if a.get("status") not in STATUSES:
             out.append(f'{where}.status: {json.dumps(a.get("status"))} is not a known stage')
         for k in _STR_FIELDS:
@@ -673,6 +700,8 @@ def save_profile(data, base):
             base = None if base is None else int(base)
         except (TypeError, ValueError):
             raise ai.AIError("Invalid baseRev.")
+        if base is None and cur:
+            raise ai.AIError("Not saved: the request does not say which version it changes. Reload the page.", 428)
         if base is not None and base != rev:
             return False, cur
         if cur:
@@ -684,7 +713,7 @@ def save_profile(data, base):
             stamp = dt.datetime.now()
             last = names[-1] if names else ""
             if not last or stamp - dt.datetime.strptime(last[8:-5], "%Y-%m-%d-%H%M%S") >= BACKUP_EVERY:
-                shutil.copy2(PROFILE, os.path.join(d, f"profile-{stamp:%Y-%m-%d-%H%M%S}.json"))
+                copy_whole(PROFILE, os.path.join(d, f"profile-{stamp:%Y-%m-%d-%H%M%S}.json"))
                 for old in names[:-59]:  # keep 60
                     os.remove(os.path.join(d, old))
         data["rev"] = rev + 1
@@ -707,11 +736,83 @@ BODY_TYPES = ((("key", "url", "text", "company", "role", "track", "format", "ins
               (("added", "skipped", "ids"), list, "a list"))
 
 
+def parse_json(raw):
+    """JSON as browsers read it. Python alone would accept NaN and Infinity, save them, and no browser could open the
+    file again; and it gives up on data nested thousands of levels deep with an error of its own."""
+    def no(x):
+        raise ValueError(f"{x} is not allowed in JSON")
+    try:
+        return json.loads(raw.decode("utf-8"), parse_constant=no)
+    except RecursionError:
+        raise ValueError("the data is nested too deeply")
+
+
+def home_short(p):
+    """~/internship-tracker/data: how people write it, and without the user name in a screenshot."""
+    home = os.path.expanduser("~")
+    return "~" + p[len(home):] if p.startswith(home + os.sep) else p
+
+
+def newer(a, b):
+    """Is version a newer than b? "1.10" is newer than "1.9"; anything unreadable is not."""
+    n = lambda v: [int(x) for x in re.findall(r"\d+", str(v or ""))[:3]]
+    x, y = n(a), n(b)
+    size = max(len(x), len(y))
+    return bool(x) and x + [0] * (size - len(x)) > y + [0] * (size - len(y))
+
+
+def check_update():
+    """Only when you press the button in Settings › About: asks GitHub for the newest release. Nothing about you is sent."""
+    try:
+        d = json.loads(fetcher.http_get(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=10)[2])
+        tag = str(d.get("tag_name") or "").lstrip("v")
+    except Exception as e:
+        print(f"Update check: {e}", flush=True)
+        return {"error": "GitHub did not answer. Check your connection and try again."}
+    return {"latest": tag[:20], "newer": newer(tag, VERSION), "url": f"https://github.com/{REPO}/releases/latest", "git": os.path.isdir(os.path.join(ROOT, ".git"))}
+
+
+class Stalled(Exception):
+    """The sender stopped in the middle of an upload."""
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "InternshipTracker"
     sys_version = ""
+    timeout = 30  # seconds without a byte: a stalled upload must not hold a thread for good (Claude's own calls are not affected)
+    taken = 0     # bytes of this request's body already read
+
+    def _take(self, n):
+        self.taken = n
+        try:
+            return self.rfile.read(n)
+        except socket.timeout:  # its own class before Python 3.10, then a name for TimeoutError
+            raise Stalled()
+
+    def _drain(self):
+        """Read what is left of a refused upload. Closing on a sender mid-way drops the connection, and the page would
+        show "could not reach the tracker" instead of the reason."""
+        left = min(max(self._length() - self.taken, 0), 32 * 1024 * 1024)
+        try:
+            while left > 0:
+                got = len(self.rfile.read(min(left, 65536)))
+                if not got:
+                    break
+                left -= got
+        except OSError:
+            pass
+        self.taken = self._length()
+
+    def send_error(self, code, message=None, explain=None):
+        """The base class answers in HTML; every answer here is JSON."""
+        try:
+            self._json(code, {"error": message or "Not supported."})
+        except (OSError, AttributeError):  # AttributeError: the request was so broken that it has no headers yet
+            self.close_connection = True
 
     def _send(self, code, body, ctype, extra=None):
+        if code >= 400 and self.command in ("POST", "PUT"):
+            self._drain()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")
@@ -800,7 +901,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
                ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello")}
-        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("POST", "/api/clip/opened"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
+        page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("POST", "/api/clips/sent"), ("POST", "/api/clip/opened"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
         if not (self._ext_origin() if (method, path) in ext else self._same_origin()):
@@ -820,7 +921,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 look = re.search(r"[?&]look=(light|dark|system)\b", self.path)
                 if look:
                     clips.LOOK["v"] = look[1]
-                return self._json(200, {"pending": clips.pending(), "asking": clips.asking(), "build": web_build()}) or True
+                return self._json(200, {"pending": clips.pending(), "asking": clips.asking(), "unsure": clips.unsure(), "build": web_build()}) or True
             b = self._body(200 * 1024)
             if path == "/api/clip/opened":  # you opened this job's posting from the tracker
                 clips.opened(str(b.get("id") or "")[:40])
@@ -832,6 +933,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._json(200, {"allowed": clips.decide(b.get("id"), bool(b.get("allow")))}) or True
                 except ValueError as e:
                     return self._json(400, {"error": str(e)}) or True
+            if path == "/api/clips/sent":  # "which job did you send?" answered on the Dashboard
+                try:
+                    clips.settle(str(b.get("id") or ""), str(b.get("appId") or "")[:40], load_state() or {})
+                except ValueError as e:
+                    return self._json(409, {"error": str(e)}) or True
+                return self._json(200, {"ok": True}) or True
             if path == "/api/clips/ack":
                 # "added": clips the page turned into applications; removed only once tracker.json has them.
                 # "skipped": duplicates the page chose not to add.
@@ -883,9 +990,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 # becomes Applied today; a job not in the tracker is added as Applied and its posting read in the background.
                 b = dict(b, role=clips.real_role(str(b.get("role") or "")))
                 res, m = clips.submitted(b, state)
+                if res in ("confirm", "ambiguous"):
+                    clips.wait_for_answer(b, m)
                 if res != "new":
                     return self._json(200, {"result": res, "match": m}) or True
                 if not str(b.get("company") or "").strip() or not str(b.get("role") or "").strip():
+                    clips.wait_for_answer(b)
                     return self._json(422, {"result": "needs", "error": "The page did not say which job this was."}) or True
                 b = dict(b, status="applied", fetchText=True, description="",
                          notes="Recorded as applied by the Chrome extension when you submitted the application.")
@@ -958,6 +1068,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if LISTINGS_NOTICE["text"]:
                     d = dict(d, notice=LISTINGS_NOTICE["text"])
                 return self._json(200, d)
+            if path == "/api/about":
+                return self._json(200, {"version": VERSION, "repo": REPO, "python": sys.version.split()[0],
+                                        "system": f"macOS {platform.mac_ver()[0]}" if platform.mac_ver()[0] else platform.system(), "data": home_short(DATA_DIR)})
             if path == "/api/fetch/status":
                 return self._json(200, fetch_status())
             if path == "/api/profile":
@@ -1004,7 +1117,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(200, {"job": ai.load_job(key), "resume": ai.load_resume(key), "letter": ai.load_resume(key, "letter")})
             if path == "/api/backups":
                 out = []
-                for name in list_backups():
+                for name in filter(readable_backup, list_backups()):
                     t = _backup_time(name)
                     label = t.strftime("%b %d, %Y %H:%M:%S") if len(name) > len("tracker-YYYY-MM-DD.json") else t.strftime("%b %d, %Y")
                     out.append({"name": name, "label": label, "size": os.path.getsize(os.path.join(BACKUPS, name))})
@@ -1032,7 +1145,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if length <= 0 or length > limit:
             raise ai.AIError("Body is empty or too large.", 413)
         try:
-            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            data = parse_json(self._take(length))
         except ValueError as e:
             raise ai.AIError(f"Invalid JSON: {e}")
         if not isinstance(data, dict):
@@ -1063,7 +1176,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if length <= 0 or length > 600 * 1024 * 1024:
                     raise ai.AIError("The file is empty or larger than 600 MB.", 413)
                 try:
-                    meta = import_lca(self.rfile.read(length), urllib.parse.unquote(self.headers.get("X-Filename") or ""))
+                    meta = import_lca(self._take(length), urllib.parse.unquote(self.headers.get("X-Filename") or ""))
                 except (ValueError, KeyError, OSError) as e:
                     raise ai.AIError(f"Could not read that file: {e}.")
                 except Exception as e:  # a corrupt .xlsx (zipfile.BadZipFile, ParseError)
@@ -1074,7 +1187,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if length <= 0 or length > 80 * 1024 * 1024:
                     raise ai.AIError("The file is empty or larger than 80 MB.", 413)
                 try:
-                    meta = import_h1b(self.rfile.read(length), urllib.parse.unquote(self.headers.get("X-Filename") or ""))
+                    meta = import_h1b(self._take(length), urllib.parse.unquote(self.headers.get("X-Filename") or ""))
                 except ValueError as e:
                     raise ai.AIError(f"Could not read that file: {e}.")
                 return self._json(200, {"ok": True, "h1b": meta, "status": ai.status()}) or True
@@ -1223,7 +1336,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if length <= 0 or length > fullbackup.MAX_ZIP:
                 return self._json(413, {"error": "The file is empty or larger than 200 MB."})
             try:
-                content = fullbackup.read(self.rfile.read(length))
+                content = fullbackup.read(self._take(length))
                 bad = validate_state(content["tracker.json"])
                 if bad or not isinstance(content.get("profile.json", {}), dict):
                     raise fullbackup.BadBackup("The applications in this backup have the wrong shape. Nothing was changed.")
@@ -1237,7 +1350,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # posting text, degree levels, H-1B record, sponsorship wording), so the page can give them a priority.
             if not self._same_origin():
                 return self._json(403, {"error": "Cross-origin requests are not allowed."})
-            b = self._body(64 * 1024)
+            b = self._body(512 * 1024)
             out = {}
             for it in (b.get("items") or [])[:300]:
                 key = str((it or {}).get("key") or "")
@@ -1253,6 +1366,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(403, {"error": "Cross-origin requests are not allowed."})
             text = str((self._body(256 * 1024) or {}).get("text") or "")
             return self._json(200, {"skills": sorted(k for k, r in fetcher.SKILL_RE.items() if r.search(text))})
+        if self._path() == "/api/update-check":
+            if not self._same_origin():
+                return self._json(403, {"error": "Cross-origin requests are not allowed."})
+            return self._json(200, check_update())
         if self._path() != "/api/fetch":
             return self._json(404, {"error": "Not found."})
         if not self._same_origin():
@@ -1277,7 +1394,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if length <= 0 or length > MAX_BODY:
             return self._json(413, {"error": "Not saved: the data is empty or larger than 20 MB.", "hint": "Download your unsaved changes and remove large notes or attachments."})
         try:
-            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            data = parse_json(self._take(length))
         except ValueError as e:
             return self._json(400, {"error": f"Invalid data: {e}", "hint": "The page sent something that is not JSON. Reload the page; your last saved version is unchanged."})
         problems = validate_state(data)
@@ -1297,9 +1414,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Corrupt as e:
                 return self._json(503, {"error": str(e)})
             rev = int(current.get("rev", 0) or 0)
+            if base is None and current:
+                return self._json(428, {"error": "Not saved: the request does not say which version it changes.", "hint": "Reload the page. Your last saved version is unchanged."})
             if base is not None and int(base) != rev:
                 return self._json(409, {"error": "Changed in another tab.", "rev": rev, "state": current})
-            backup(force=self.headers.get("X-Backup") == "1")
+            had, has = len(current.get("apps") or []), len(data["apps"])  # losing many at once is always copied first, whoever asks
+            backup(force=self.headers.get("X-Backup") == "1" or had - has >= 5)
             data["rev"] = rev + 1
             data["savedAt"] = dt.datetime.now().isoformat(timespec="seconds")
             write_state(data)
@@ -1316,6 +1436,18 @@ def _guarded(method):
             return method(self)
         except (BrokenPipeError, ConnectionResetError):
             pass  # the browser went away
+        except Stalled:
+            self.close_connection = True
+        except ai.AIError as e:
+            self._json(e.code, {"error": str(e)})
+        except OSError as e:
+            traceback.print_exc()
+            full = e.errno in (errno.ENOSPC, errno.EDQUOT)
+            try:
+                self._json(507 if full else 500, {"error": "Not saved: the disk is full." if full else f"Not saved: the data folder could not be written ({e.strerror or e}).",
+                                                  "hint": "Free some space, then try again. Your last saved version is unchanged." if full else "Check that the data folder still exists and can be written."})
+            except Exception:
+                pass
         except Exception:
             traceback.print_exc()
             try:
@@ -1332,11 +1464,28 @@ for _name in ("do_GET", "do_HEAD", "do_POST", "do_PUT", "do_OPTIONS"):
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    request_queue_size = 128  # the default of 5 turned callers away when a page, its tabs and the extension asked at once
     daemon_threads = True
     allow_reuse_address = True
 
 
 CODE = ("server.py", "ai.py", "clips.py", "mailread.py", "fullbackup.py", "fetcher.py", "resume_export.py", "fontmetrics.py", "search.py", "safeio.py")
+
+
+def trim_log(path=None, limit=2 * 1024 * 1024, keep=256 * 1024):
+    """launchd appends to one log for ever. At each start, a log over 2 MB is cut to its last 256 KB, in place."""
+    for p in [path] if path else [os.path.join(ROOT, "server.log"), os.path.join(DATA_DIR, "server.log")]:
+        try:
+            if os.path.getsize(p) > limit:
+                with open(p, "r+b") as f:
+                    f.seek(-keep, os.SEEK_END)
+                    f.readline()
+                    tail = f.read()
+                    f.seek(0)
+                    f.write(tail)
+                    f.truncate()
+        except OSError:
+            pass
 
 
 def code_watcher():
@@ -1348,6 +1497,10 @@ def code_watcher():
         try:
             if stamp() != first:
                 time.sleep(2)  # let a multi-file update finish
+                for _ in range(300):  # and let Claude finish what is being written: a call that is cut off is paid for and lost
+                    if not ai.busy():
+                        break
+                    time.sleep(1)
                 print("Code changed; exiting so launchd restarts the server with it.", flush=True)
                 os._exit(0)
         except OSError:
@@ -1379,10 +1532,19 @@ def main():
         configure(args.data)
     if not os.path.exists(os.path.join(WEB, PAGE)):
         sys.exit(f"web/{PAGE} is missing: run server.py from a full copy of the repository")
+    trim_log()
+    url = f"http://127.0.0.1:{args.port}/"
+    try:
+        httpd = Server(("127.0.0.1", args.port), Handler)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        if os.getppid() == 1:
+            time.sleep(30)  # launchd starts it again; no need to try every ten seconds
+        sys.exit(f"Port {args.port} is already in use. If the tracker is already running, open {url}\nOtherwise choose another port: python3 server.py --port {args.port + 10}")
     migrate_files()
     backup(force=False)
-    url = f"http://127.0.0.1:{args.port}/"
-    with Server(("127.0.0.1", args.port), Handler) as httpd:
+    with httpd:
         print(f"Internship Tracker running at {url}  (Ctrl+C to stop)", flush=True)
         print(f"Data folder: {DATA_DIR}", flush=True)
         if not args.no_browser:

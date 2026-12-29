@@ -301,10 +301,12 @@ document.addEventListener('click', (e) => {
     if (k === 'load-samples') { checkpoint(); const n = addSamples(); save(); render(); return toast(n ? `Added ${n} example items` : 'Example data is already loaded', !!n); }
     if (k === 'undismiss') { checkpoint(); S.dismissed = []; UI.scoredRev++; save(); render(); return toast('Dismissed listings are shown again', true); }
     if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
+    if (k === 'check-update') return checkUpdate();
     if (k === 'clear-all') {
-      if (act.dataset.armed) { checkpoint(true); S.apps = []; S.manualListings = []; S.dismissed = []; S.dismissLog = []; UI.scoredRev++; save(true); render(); return toast('All applications cleared. A backup was saved first.', true); }
-      act.dataset.armed = '1'; act.textContent = 'Click again to clear all'; setTimeout(() => { if (act.isConnected) { delete act.dataset.armed; act.textContent = 'Clear all data'; } }, 3000); return;
+      const n = S.apps.length + S.manualListings.length; if (!n && !S.dismissed.length) return toast('There is nothing to clear');
+      return openDialog(`<div class="mbody"><h2 id="dlgTitle">Clear all applications?</h2><p>This removes ${plural(S.apps.length, 'application')} with their dates, notes and contacts, and the listings you added or hid. Your Profile, resumes and cover letters stay.</p><p class="sub">A backup is saved first, and you can undo it.</p><div class="mfoot"><button class="btn" type="button" data-close>Keep them</button><button class="btn danger" type="button" data-action="clear-yes">Clear all</button></div></div>`);
     }
+    if (k === 'clear-yes') { dlg.close(); checkpoint(true); S.apps = []; S.manualListings = []; S.dismissed = []; S.dismissLog = []; UI.scoredRev++; save(true); render(); return toast('All applications cleared. A backup was saved first.', true); }
     if (k === 'refresh') return startRefresh();
     if (k === 'degree-hidden') return showDegreeHidden();
     if (k === 'cleanup') return showCleanup();
@@ -352,6 +354,7 @@ document.addEventListener('click', (e) => {
     if (fu.dataset.fu === 'done') { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } else a.snoozeUntil = rel(7);
     save(); render(); return toast(fu.dataset.fu === 'done' ? `${a.company}: follow-up logged` : `${a.company}: snoozed until ${fmt(a.snoozeUntil)}`, true);
   }
+  const uq = t.closest('[data-unsure]'); if (uq) { const x = UNSURE.find((y) => y.id === uq.dataset.unsure); return x ? unsureMenu(uq, x) : undefined; }
   const ms = t.closest('[data-missed]');
   if (ms) { const a = S.apps.find((x) => x.id === ms.dataset.missed); if (!a) return; checkpoint(); setStatus(a, 'missed'); save(); render(); return toast(`${a.company} moved to Closed (missed deadline)`, true); }
   const bk = t.closest('[data-bk]');
