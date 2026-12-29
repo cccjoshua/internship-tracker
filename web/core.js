@@ -1470,7 +1470,42 @@
     const doubt = !!d && (s ? d.slice(0, s.length) > s : !!y && d.slice(0, 4) > y[1]);
     return { date: doubt ? '' : d, stated: d, doubt };
   }
-  return { ROLE_NAME, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  /* Which job is it? The employer's own number for it, read from the address: the same requisition has many addresses
+     (language folder, city spelling, an /apply/ step, a "-1" repost). clips.py job_ref() is the same function; tests/test_parity.py keeps them identical. */
+  const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  const REFS = [ // [name, host, address after the host, does the number need the host to be unique?]
+    ['workday', /\.myworkday(?:jobs|site)\.com$/, /\/job\/(?:[^?#]*?)_([a-z]{0,4}[-_]?\d[\da-z]*(?:-\d+)*)(?:\/|[?#]|$)/, true],
+    ['lever', /(?:^|\.)lever\.co$/, new RegExp(`/(${UUID})`), false],
+    ['ashby', /(?:^|\.)ashbyhq\.com$/, new RegExp(`/(${UUID})`), false],
+    ['greenhouse', /(?:^|\.)greenhouse\.io$/, /(?:\/jobs\/|[?&](?:token|gh_jid)=)(\d{4,})/, false],
+    ['linkedin', /(?:^|\.)linkedin\.com$/, /(?:\/jobs\/view\/(?:[^/?#]*?-)?|[?&]currentjobid=)(\d{6,})/, false],
+    ['handshake', /(?:^|\.)joinhandshake\.com$/, /(?:\/(?:jobs|job-search|stu\/postings)\/|[?&]jobid=)(\d{5,})/, false],
+    ['smartrecruiters', /(?:^|\.)smartrecruiters\.com$/, /\/(\d{9,})/, false],
+    ['icims', /\.icims\.com$/, /\/jobs\/(\d+)/, true],
+    ['jobvite', /(?:^|\.)jobvite\.com$/, /\/job\/(\w{6,})/, false],
+    ['workable', /(?:^|\.)workable\.com$/, /\/j\/(\w{6,})/, false],
+    ['amazon', /(?:^|\.)amazon\.jobs$/, /\/jobs\/(\d{5,})/, false],
+    ['oracle', /\.oraclecloud\.com$/, /\/job\/(\d+)/, true],
+    ['eightfold', /\.eightfold\.ai$|^apply\.careers\.microsoft\.com$/, /(?:\/careers\/job\/|[?&]pid=)(\d{6,})/, true],
+    ['greenhouse', null, /[?&]gh_jid=(\d{4,})/, false],
+    ['successfactors', null, /\/job\/[^/?#]+\/(\d{8,})(?:\/|[?#]|$)/, true],
+  ];
+  function jobRef(u) {
+    const m = /^https?:\/\/(?:www\.)?([^/?#:]+)(?::\d+)?([^\s]*)$/.exec(String(u || '').trim().toLowerCase()); if (!m) return '';
+    for (const [name, h, path, perHost] of REFS) {
+      if (h && !h.test(m[1])) continue;
+      const r = path.exec(m[2]);
+      if (r) return `${name}:${name === 'workday' ? m[1].split('.')[0] : perHost ? m[1] : ''}:${name === 'workday' ? r[1].replace(/(\d{5,})-\d{1,2}$/, '$1') : r[1]}`;
+      if (h) return '';
+    }
+    return '';
+  }
+  /* true or false when both addresses carry a number from the same system, null when that says nothing. */
+  function sameJob(a, b) {
+    const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
+    return !x || !y || sys(x) !== sys(y) ? null : x === y;
+  }
+  return { ROLE_NAME, jobRef, sameJob, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
