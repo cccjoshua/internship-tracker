@@ -2,6 +2,13 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.8.1 · One answer under the pointer (Dec 29, 2026)
+
+- The same kind of thing now answers the pointer in the same way on every page: rows and quiet controls get one pale blue tint, links an underline. Before, links alone answered in three ways, and 18 kinds of controls (segments, disclosure lines, section headers, names in tables) did not answer at all.
+- Rows under *Sent today* and *This week* are tinted, and the whole row opens the job.
+- Pages, menus, dialogs and side panels arrive with one curve and two speeds. Nothing plays under Reduce Motion.
+- `npm run test:hover` points at every kind of control and fails on a silent one; it runs in CI.
+
 ## 1.8 · One job, one record (Dec 29, 2026)
 
 **The extension (2.2). Reload it after the update, then press *Allow them* once for the new sites.** The version before could add a job a second time, and did not notice applications sent on SuccessFactors.

@@ -241,6 +241,23 @@ The Dashboard answers "what do I do now?" before anything else.
 - Until the first application is sent, *Get started* shows five steps and explains only the next one. A step ticks itself
   from the data.
 
+## Under the pointer
+
+One kind of thing answers in one way, on every page. `npm run test:hover` points at every kind of control, fails on a
+silent one, and checks that rows take the same tint everywhere.
+
+| What it is | Pointing at it | Pressing it |
+|---|---|---|
+| A row that opens something (listings, applications, Up next, Sent today) | pale tint of the action color, `--row-hover` | selection color, `--sel` |
+| A quiet control (sidebar, segments, filters, disclosure lines, column heads, the numbers on the Dashboard) | the same pale tint; without padding of its own, it reaches 4 px past the words | `--fill-2` |
+| A button | one step darker | darker, and 3 % smaller |
+| A text link | underline | |
+| A board card | lifted by a shadow, it can be dragged | |
+| What is selected or off | no change | |
+
+Effects take 0.15 s (`--t-quick`), sheets and dialogs arrive in 0.2 s (`--t-move`, `--ease-out`). Nothing moves or changes
+size when pointed at. On touch screens the effects stay away, so none sticks after a tap.
+
 ## An answer to every press
 
 Within 0.4 seconds, something a person can see changes. `npm run test:feedback` presses every kind of button on 23 pages
@@ -330,7 +347,7 @@ Grouped by the question the user has: where listings come from (New listings), h
 
 ## Motion and accessibility
 
-- Transitions are 150–200 ms with `--ease`; all motion stops under `prefers-reduced-motion`.
+- Transitions are `--t-quick` (0.15 s) with `--ease`, entrances `--t-move` (0.2 s) with `--ease-out`; all motion stops under `prefers-reduced-motion`.
 - Every view works from the keyboard, with a visible focus ring in the action color.
 - WCAG 2.2 AA, checked by `npm run test:a11y` (axe-core, 12 views × light, dark, increased contrast), plus 2.5.8
   (targets) and 2.4.11 (the sticky toolbar and top bar never cover the focused control: the page keeps scroll padding
