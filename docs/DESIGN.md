@@ -198,6 +198,9 @@ a hidden sidebar takes the keyboard focus. If a save fails while it is hidden, t
 - **Takeaway line**: one sentence in a soft gray box under the numbers it comes from, saying what to do. One per card at most.
 - **Empty state**: centered in a card: one line symbol, a title, one sentence on what will appear and when, one
   button that gets there. Every page uses it, so a new user never meets a blank page.
+- **Order**: every list has one rule a person can check by reading down the column, and it is written on the page (a section's
+  gray qualifier, a board column's second line, the page subtitle). What has a date comes first, then what waits, the longest
+  wait first. Groups follow the chosen order: a list sorted by newest is grouped by posting date, never by match.
 - **Tables** (Applications › List): sortable column titles; right-click a title to show or hide columns (Company · Role
   always shows). A date cell shows the short form ("Jan 31", "3d ago") and the whole date on hover.
 - **Glossary**: every term a new user may not know, in one sheet (? › Glossary, or search "glossary"). Add a term
@@ -317,6 +320,7 @@ Four groups, each named for what is in it:
 - No pane has the name of a page in the app's sidebar, since both lists are on screen together.
 - One line icon a row, in the accent color. The only number is on Data check, for what needs a look.
 - 701 to 1,080 px: the groups stand side by side above the pane. A phone: one menu with the same groups.
+- Profile uses the same component (`sectionNav`): You, On your resume, How Claude writes, Your data.
 
 ## Form answers
 

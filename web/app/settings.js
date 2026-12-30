@@ -26,13 +26,14 @@ const PANE_ICON = {
   appearance: '<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor"/>',
   about: '<circle cx="8" cy="8" r="5.8"/><path d="M8 7.4v3.6M8 4.9v.2"/>',
 };
-/* The list of panes: a grouped sidebar beside the pane, and on a phone one menu with the same groups. */
-function settingsNav(pane) {
-  const groups = []; for (const [k, l, g] of SECTIONS) { if (g) groups.push([g, []]); groups[groups.length - 1][1].push([k, l]); }
-  const n = HOOKS.dataCheckCount ? HOOKS.dataCheckCount() : 0;
-  return `<nav class="stoc" aria-label="Settings sections">${groups.map(([g, L], i) => `<div class="stoc-grp" role="group" aria-labelledby="stg-${i}"><span class="stoc-g" id="stg-${i}">${g}</span>${L.map(([k, l]) => `<a href="#settings/${k}" data-stoc="${k}"${k === pane ? ' aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${PANE_ICON[k]}</svg><span>${l}</span>${k === 'health' && n ? `<span class="n">${n}<span class="vh"> to check</span></span>` : ''}</a>`).join('')}</div>`).join('')}
-    <label class="stoc-m"><span class="vh">Settings section</span><select id="setPick">${groups.map(([g, L]) => `<optgroup label="${g}">${L.map(([k, l]) => `<option value="${k}"${k === pane ? ' selected' : ''}>${l}${k === 'health' && n ? ` (${n} to check)` : ''}</option>`).join('')}</optgroup>`).join('')}</select></label></nav>`;
+/* The list of panes in Settings and Profile: a grouped sidebar beside the pane, and on a phone one menu with the same groups.
+   sections: [key, label, group title on its first entry]; n(key): what needs a look there. */
+function sectionNav({ label, base, attr, sections, icons, current, n, what }) {
+  const groups = []; for (const [k, l, g] of sections) { if (g) groups.push([g, []]); groups[groups.length - 1][1].push([k, l, n(k)]); }
+  return `<nav class="stoc" aria-label="${label}">${groups.map(([g, L], i) => `<div class="stoc-grp" role="group" aria-labelledby="stg-${i}"><span class="stoc-g" id="stg-${i}">${g}</span>${L.map(([k, l, c]) => `<a href="#${base}/${k}" ${attr}="${k}"${k === current ? ' aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg><span>${l}</span>${c ? `<span class="n">${c}<span class="vh"> ${what}</span></span>` : ''}</a>`).join('')}</div>`).join('')}
+    <label class="stoc-m"><span class="vh">${label}</span><select id="secPick" data-secpick>${groups.map(([g, L]) => `<optgroup label="${g}">${L.map(([k, l, c]) => `<option value="#${base}/${k}"${k === current ? ' selected' : ''}>${l}${c ? ` (${c} ${what})` : ''}</option>`).join('')}</optgroup>`).join('')}</select></label></nav>`;
 }
+const settingsNav = (pane) => sectionNav({ label: 'Settings sections', base: 'settings', attr: 'data-stoc', sections: SECTIONS, icons: PANE_ICON, current: pane, n: (k) => (k === 'health' && HOOKS.dataCheckCount ? HOOKS.dataCheckCount() : 0), what: 'to check' });
 /* Settings › About: which version this is, whether a newer one is out (asked only on a press), and where to write when
    something is wrong. The report opens on GitHub with the version filled in; you see and send it yourself. */
 const ABOUT = { d: null, up: null, busy: false };

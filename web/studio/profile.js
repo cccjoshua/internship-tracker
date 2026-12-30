@@ -138,7 +138,20 @@ function completeness(p) {
 }
 /* Profile is facts about you and what you want; Settings is how the app works (DESIGN.md §21). Grouped: about you,
    what goes on a resume, how resumes and letters are written, your file. */
-const PF_SECTIONS = [['basics', 'Basics'], ['prefs', 'What I am looking for'], ['auth', 'Work authorization'], ['education', 'Education', 1], ['experience', 'Experience'], ['projects', 'Projects'], ['leadership', 'Leadership'], ['skills', 'Skills'], ['rules', 'Resume rules', 1], ['cover', 'Cover letters'], ['tools', 'Import / export', 1]];
+const PF_SECTIONS = [['basics', 'Basics', 'You'], ['prefs', 'What I am looking for'], ['auth', 'Work authorization'], ['education', 'Education', 'On your resume'], ['experience', 'Experience'], ['projects', 'Projects'], ['leadership', 'Leadership'], ['skills', 'Skills'], ['rules', 'Resume rules', 'How Claude writes'], ['cover', 'Cover letters'], ['tools', 'Import / export', 'Your data']];
+const PF_ICON = {
+  basics: '<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-2.7 2.7-4.2 5.2-4.2s4.6 1.5 5.2 4.2"/>',
+  prefs: '<circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="2.4"/>',
+  auth: '<rect x="3" y="1.9" width="10" height="12.2" rx="1.5"/><circle cx="8" cy="6.8" r="2.2"/><path d="M6 11.5h4"/>',
+  education: '<path d="M1.6 6.2 8 3.2l6.4 3L8 9.2z"/><path d="M4.4 7.6v3.3c1 1 2.2 1.5 3.6 1.5s2.600-.5 3.600-1.500V7.600"/>',
+  experience: '<rect x="2" y="5" width="12" height="8.300" rx="1.300"/><path d="M5.700 5V3.700A1.100 1.100 0 0 1 6.800 2.600h2.400a1.100 1.100 0 0 1 1.100 1.100V5M2 8.800h12"/>',
+  projects: '<path d="M2 12.700V3.800h4.200l1.500 1.700H14v7.200z"/>',
+  leadership: '<path d="M4 14V2.500h7.800L10.200 5.500l1.600 3H4"/>',
+  skills: '<path d="M5.500 4.500 2 8l3.500 3.500M10.500 4.500 14 8l-3.500 3.500"/>',
+  rules: '<path d="m2.300 4.300 1.100 1.100 1.900-2.100M2.300 10.700l1.100 1.100 1.900-2.100M7.800 4.500h5.900M7.800 11h5.900"/>',
+  cover: '<rect x="2" y="3.500" width="12" height="9" rx="1.300"/><path d="m2.500 4.600 5.500 4.100 5.500-4.100"/>',
+  tools: '<path d="M5 13V3.500M2.500 6 5 3.500 7.500 6M11 3v9.500M8.500 10l2.500 2.500 2.500-2.500"/>',
+};
 /* Identifiers and short values stay single-line; everything else wraps (DESIGN.md §13). */
 const NOWRAP = /(phone|email|linkedin|github|website|link|FileName|\.start|\.end|gpa|graduation|signoff)$/i;
 const fld = (path, label, o = {}) => {

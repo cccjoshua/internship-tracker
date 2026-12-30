@@ -206,6 +206,31 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.ok(await p.locator('#s-health').isVisible(), 'Data check pane opens');
   step('applying froze the resume as Submitted; the page says so; Data check runs');
 
+  // The order of each list is what the page says it is.
+  const before = await p.evaluate(() => { const back = { apps: JSON.stringify(S.apps), ui: JSON.stringify(S.ui) }; const day = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() - n); return iso(d); };
+    const mk = (id, status, n, o = {}) => Object.assign(JSON.parse(JSON.stringify(S.apps[0])), { id, company: id, url: '', status, track: 'DE', applied: day(n), deadline: '', nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', followLog: [], rounds: [], contacts: [], resume: '', history: [{ s: 'applied', d: day(n) }].concat(status === 'applied' || status === 'interview' ? [] : [{ s: status, d: day(1) }]) }, o);
+    S.apps = [mk('Wait 15', 'applied', 15, { priority: 3 }), mk('New 2', 'applied', 2), mk('Wait 25', 'applied', 25, { priority: 1 }), mk('Meet', 'interview', 9, { rounds: [{ kind: 'Technical', date: day(-3), time: '10:00', with: '', notes: '' }] }), mk('Meet today', 'interview', 9, { rounds: [{ kind: 'Technical', date: day(0), time: '23:00', with: '', notes: '' }] }), mk('No', 'rejected', 30), mk('Gone', 'ghosted', 40)];
+    S.ui.sorts = {}; S.ui.stage = 'open'; S.ui.layout = 'table'; S.ui.tsec = {}; return back; });
+  await p.evaluate(() => { location.hash = 'table'; render(); }); await p.waitForSelector('.t-active');
+  const cos = (sel) => p.$$eval(sel + ' td.co > button', (L) => L.map((b) => b.textContent));
+  assert.deepEqual(await cos('.t-active'), ['Meet today', 'Meet', 'Wait 25', 'Wait 15', 'New 2'], 'dates first, then the longest wait');
+  assert.match(await p.locator('.tsec.s-active .hint').innerText(), /longest wait first/); assert.equal(await p.locator('.t-active .chip.tag').count(), 0, 'the role is text, not a label');
+  await p.click('[data-stage="all"]'); assert.ok(await p.locator('.t-closed').isVisible(), 'All shows the closed ones');
+  await p.click('[data-stage="closed"]'); await p.click('[data-cwhy="ghosted"]'); assert.deepEqual(await cos('.t-closed'), ['Gone']); assert.equal(await p.evaluate(() => document.activeElement.dataset.cwhy), 'ghosted'); await p.click('[data-cwhy=""]'); assert.equal((await cos('.t-closed')).length, 2);
+  await p.evaluate(() => { location.hash = 'dashboard'; render(); }); await p.waitForSelector('#attn');
+  assert.deepEqual(await p.$$eval('#attn .todo b', (L) => L.map((b) => b.textContent)), ['Meet today', 'Wait 25', 'Wait 15'], 'today before every follow-up');
+  await p.evaluate((b) => { S.apps = JSON.parse(b.apps); S.ui = JSON.parse(b.ui); save(); location.hash = 'inbox'; render(); }, before); await p.waitForSelector('.lsec');
+  await p.evaluate(() => { const L = scored().filter((l) => !l.dup && !['low', 'blocked'].includes(action(l)[0])).slice(0, 4); [20, 5, 30, 9].forEach((n, i) => { const x = L[i] && F.listings.find((l) => l.id === L[i].id); if (x) { const d = new Date(TODAY); d.setDate(d.getDate() + n); x.deadline = iso(d); } }); UI.scoredRev++; });
+  for (const [name, key, sub] of [['Newest first', 'posted', 'Newest first'], ['Deadline soonest', 'deadline', 'Closing soonest first']]) {
+    await p.click('[data-action="view-menu"]'); await p.locator('#menu [data-mi]', { hasText: name }).click(); assert.equal(await p.locator('header.top').getByText(sub, { exact: true }).count(), 1);
+    const seen = await p.evaluate((k) => [...document.querySelectorAll('.lsec')].filter((x) => { const h = x.querySelector('[data-sec]'); return h && h.dataset.sec !== 'low'; }).flatMap((x) => [...x.querySelectorAll('.lrow')].map((r) => (scored().find((l) => 'l:' + l.id === r.dataset.ref) || {})[k] || '')).filter(Boolean), key);
+    assert.ok(seen.length > 1, name + ': ' + seen.length); assert.deepEqual(seen, seen.slice().sort((x, y) => (key === 'posted' ? y.localeCompare(x) : x.localeCompare(y))), name + ' is in order from the top of the page');
+  }
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('.lrow .l2')].filter((x) => /Deadline .*due /.test(x.textContent)).length), 0, 'a deadline is named once');
+  await p.click('[data-action="view-menu"]'); assert.equal(await p.locator('#menu [aria-checked="true"]').count(), 1); await p.locator('#menu [data-mi]', { hasText: 'Best match first' }).click(); await p.evaluate(() => Store.settled());
+  await p.setViewportSize({ width: 390, height: 844 }); await p.click('.top-acts a[href="#contacts"]'); await p.waitForFunction(() => location.hash === '#contacts'); await p.goto(base + '/#profile', { waitUntil: 'networkidle' }); await p.selectOption('#secPick', '#profile/skills'); await p.locator('#s-skills').waitFor({ state: 'visible' }); await p.setViewportSize({ width: 1280, height: 860 });
+  step('each list keeps the order it names: applications, needs attention, listings by date and by deadline; Closed by how it ended; Contacts and Profile on a phone');
+
   // The Settings sidebar: named groups, a pane for every entry with the same title, and no name used twice on screen.
   await p.goto(base + '/#settings', { waitUntil: 'networkidle' });
   const panes = await p.$$eval('.stoc a[data-stoc]', (L) => L.map((a) => [a.dataset.stoc, a.querySelector('span').textContent])), pages = await p.$$eval('.nav .lbl', (L) => L.map((x) => x.textContent));
@@ -213,7 +238,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   for (const [k, l] of panes) { await p.click(`.stoc a[data-stoc="${k}"]`); assert.equal(await p.$eval(`#s-${k} h2`, (h) => h.firstChild.textContent.trim()), l, k); assert.deepEqual(await p.$$eval('.sbody > section', (L) => L.filter((x) => x.offsetParent).map((x) => x.id)), ['s-' + k]); assert.ok(!pages.includes(l), l + ' is also a page of the app'); }
   assert.equal(await p.locator('.sbody > section').count(), panes.length, 'no pane without an entry');
   await p.goto(base + '/#settings/outcomes', { waitUntil: 'networkidle' }); assert.ok(await p.locator('#s-scoring').isVisible(), 'an old link still opens its pane');
-  await p.setViewportSize({ width: 390, height: 844 }); await p.selectOption('#setPick', 'sponsor'); assert.ok(await p.locator('#s-sponsor #p-hide').isVisible() && !(await p.locator('.stoc a').first().isVisible()), 'on a phone one menu changes the pane'); assert.match(p.url(), /settings\/sponsor/);
+  await p.setViewportSize({ width: 390, height: 844 }); await p.selectOption('#secPick', '#settings/sponsor'); assert.ok(await p.locator('#s-sponsor #p-hide').isVisible() && !(await p.locator('.stoc a').first().isVisible()), 'on a phone one menu changes the pane'); assert.match(p.url(), /settings\/sponsor/);
   await p.setViewportSize({ width: 1280, height: 860 });
   step('Settings: four named groups, one pane an entry, no name shared with a page, one menu on a phone');
 
