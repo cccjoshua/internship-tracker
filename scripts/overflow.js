@@ -3,7 +3,7 @@
    A line that ends in "…" is allowed only when the whole text is one hover away (title) or opens on click. */
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const BASE = process.argv[2] || 'http://127.0.0.1:8767';
-const VIEWS = ['dashboard', 'insights', 'inbox', 'board', 'table', 'contacts', 'profile', 'docs', ...['search', 'goals', 'calendar', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health', 'about'].map((x) => 'settings/' + x),
+const VIEWS = ['dashboard', 'insights', 'inbox', 'board', 'table', 'contacts', 'profile', 'docs', ...['search', 'goals', 'calendar', 'notify', 'extension', 'appearance', 'claude', 'scoring', 'sponsor', 'data', 'health', 'about'].map((x) => 'settings/' + x),
   ...(process.env.JOBS ? process.env.JOBS.split(',').flatMap((x) => ['analyze', 'resume', 'letter', 'apply'].map((y) => `job/${x}/${y}`)) : ['job/sx-demo1/analyze', 'job/sx-demo1/resume', 'job/sx-demo1/letter', 'job/sx-demo1/apply', 'job/sx-demo6/analyze'])];
 const WIDTHS = [320, 390, 820, 1100, 1440, 2200]; // 320: what WCAG 1.4.10 asks for, and a laptop at 400% zoom
 const check = () => {

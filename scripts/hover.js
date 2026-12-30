@@ -3,7 +3,7 @@
    Run: npm run test:hover   (the demo server must be on the port below) */
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const base = process.argv[2] || 'http://127.0.0.1:8767';
-const VIEWS = ['dashboard', 'inbox', 'board', 'table', 'contacts', 'insights', 'docs', 'profile', ...['search', 'goals', 'scoring', 'calendar', 'appearance', 'claude', 'sponsor', 'data', 'health', 'about'].map((x) => 'settings/' + x), 'JOB', 'JOB/analyze', 'JOB/resume', 'JOB/letter', 'JOB/apply', '+sent', '+edit', '+menu'];
+const VIEWS = ['dashboard', 'inbox', 'board', 'table', 'contacts', 'insights', 'docs', 'profile', ...['search', 'goals', 'scoring', 'calendar', 'notify', 'extension', 'appearance', 'claude', 'sponsor', 'data', 'health', 'about'].map((x) => 'settings/' + x), 'JOB', 'JOB/analyze', 'JOB/resume', 'JOB/letter', 'JOB/apply', '+sent', '+edit', '+menu'];
 const SEL = ':is(#view,.rail,.titlebar,header,#dlg[open],#drawer:not([hidden])) :is(a[href],button,summary,[role="button"],tr[data-open],.stk)';
 
 /* The words that name a kind: its tag, its classes without states, and where it lives when it has no class. */

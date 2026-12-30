@@ -4,7 +4,7 @@
    Run on demo data with the AI stub (npm run test:feedback): it changes data. */
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const BASE = process.argv[2] || 'http://127.0.0.1:8767';
-const VIEWS = ['dashboard', 'board', 'table', 'inbox', 'contacts', 'insights', 'docs', 'profile', 'settings/search', 'settings/scoring', 'settings/goals', 'settings/calendar', 'settings/claude', 'settings/sponsor', 'settings/health', 'settings/about', 'settings/data', 'settings/appearance',
+const VIEWS = ['dashboard', 'board', 'table', 'inbox', 'contacts', 'insights', 'docs', 'profile', 'settings/search', 'settings/scoring', 'settings/goals', 'settings/calendar', 'settings/notify', 'settings/extension', 'settings/claude', 'settings/sponsor', 'settings/health', 'settings/about', 'settings/data', 'settings/appearance',
   'job/demo-app-1/analyze', 'job/demo-app-1/resume', 'job/demo-app-1/letter', 'job/demo-app-1/apply', 'job/sx-demo1/analyze', 'job/sx-demo1/resume', 'job/sx-demo1/letter', 'job/sx-demo1/apply'];
 /* A selected tab or a pressed segment says so already; pressing it again rightly does nothing. */
 const SKIP = (b) => b.matches('[aria-current],[aria-pressed="true"],[aria-selected="true"],:disabled') || !!b.closest('dialog:not([open]),[hidden],[inert]');

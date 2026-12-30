@@ -14,6 +14,8 @@ const step = (m) => console.log('✓ palette: ' + m);
   if (await p.locator('dialog#dlg[open]').count()) await p.keyboard.press('Escape');
   const MOD = (await p.evaluate(() => /Mac/.test(navigator.platform))) ? 'Meta' : 'Control';
   const isOpen = () => p.evaluate(() => !!document.querySelector('dialog#pal[open]'));
+  /* It fades out for 120 ms, longer on a busy machine: wait for the state, not for a time. */
+  const closed = () => p.waitForFunction(() => !document.querySelector('dialog#pal[open]'), null, { timeout: 3000 });
   const active = () => p.evaluate(() => { const id = document.getElementById('palIn').getAttribute('aria-activedescendant'); const o = id && document.getElementById(id); return o ? o.querySelector('.pal-t').textContent : null; });
   const groups = () => p.$$eval('#palList .pal-h', (hs) => hs.map((h) => h.firstChild.textContent));
 
@@ -25,11 +27,11 @@ const step = (m) => console.log('✓ palette: ' + m);
   assert.equal(await p.getAttribute('#palList', 'role'), 'listbox');
   assert.ok((await groups()).includes('Actions') && (await groups()).includes('Go to'), 'empty state shows Go to and Actions');
   assert.ok(await p.locator('#palList [role=option]').count() <= 8, 'empty state has at most 8 rows');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await closed();
   assert.ok(!(await isOpen()), 'Esc closes');
   await p.locator('.rail-search').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
   assert.ok(await isOpen(), 'sidebar Search opens');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await closed();
   assert.equal(await p.evaluate(() => document.activeElement.className), 'rail-search', 'focus returns to the trigger');
   await p.locator('main h1').click(); await p.keyboard.press('/'); assert.ok(await isOpen(), '/ opens when not typing');
   step('opens from ⌘K, / and the sidebar; Esc closes and restores focus');
@@ -64,7 +66,7 @@ const step = (m) => console.log('✓ palette: ' + m);
   await p.fill('#palIn', 'juniper'); await p.keyboard.press('Enter'); await p.waitForTimeout(250);
   assert.ok(!(await isOpen()), 'closes after running');
   assert.ok(await p.locator('#drawer').isVisible(), 'Enter opens the application');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await closed();
   step('Enter opens the application');
 
   // ⌘↵ opens the posting of the active row

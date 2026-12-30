@@ -1,7 +1,7 @@
 /* Guided tour (DESIGN.md §17): coach marks that walk a first-time user through the daily workflow, page by page.
    Each step names one place on screen, says what it is for and what to do there. The highlighted element stays
    visible through a cut-out; everything else is dimmed. Keyboard: → / Enter next, ← back, Esc ends. On a phone, or
-   when a step's element is hidden, the card is centred instead. Started after the first-run setup, from Settings › Appearance,
+   when a step's element is hidden, the card is centred instead. Started after the first-run setup, from Settings › About,
    from the shortcuts sheet (?) and from Search ("Take the tour"). */
 (() => {
   'use strict';
@@ -22,8 +22,8 @@
     { view: 'board', job: true, sel: '.jsteps', title: 'One job, four steps',
       body: 'Analyze checks your match and eligibility. Resume is tailored from your Profile. The cover letter is optional. Apply starts with one person to write to, then gives the answers forms ask for.' },
     { view: 'dashboard', sel: '.rail-search', title: 'Find anything, keep a copy',
-      body: `${MOD} K searches jobs, contacts and settings; ? lists every shortcut. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.`, last: true,
-      alt: { sel: '.top-acts [data-action="palette"]', title: 'Find anything, keep a copy', body: 'Search finds jobs, contacts and settings. Once a month, download a full backup in Settings › Your data. To see this again, search “tour”.' } },
+      body: `${MOD} K searches jobs, contacts and settings; ? lists every shortcut. Once a month, download a full backup in Settings › Backup and export. To see this again, search “tour”.`, last: true,
+      alt: { sel: '.top-acts [data-action="palette"]', title: 'Find anything, keep a copy', body: 'Search finds jobs, contacts and settings. Once a month, download a full backup in Settings › Backup and export. To see this again, search “tour”.' } },
   ];
   let i = 0, root = null, ring = null, card = null, lastFocus = null, raf = 0;
   const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };

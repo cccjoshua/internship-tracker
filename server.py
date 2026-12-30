@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.9.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.9.1"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -351,7 +351,7 @@ def strong_new(listings, user):
 
 
 def notify_strong(listings, user):
-    """A Mac notification for new strong matches (Settings › Listings feed). Silent elsewhere and in tests."""
+    """A Mac notification for new strong matches (Settings › Notifications). Silent elsewhere and in tests."""
     st = (user or {}).get("settings") or {}
     if st.get("notifyNew") is False or sys.platform != "darwin" or os.environ.get("IAT_NO_NOTIFY"):
         return None
@@ -417,7 +417,7 @@ def reminder_lines(user, today):
 
 
 def daily_reminder(user, now):
-    """Once a day after REMIND_HOUR, one Mac notification with what is due (Settings › Goals and reminders).
+    """Once a day after REMIND_HOUR, one Mac notification with what is due (Settings › Notifications).
     Works with the window closed, since the server sends it. Silent elsewhere, in tests and when there is nothing."""
     st = (user or {}).get("settings") or {}
     if st.get("remindDue") is False or sys.platform != "darwin" or os.environ.get("IAT_NO_NOTIFY") or now.hour < REMIND_HOUR:

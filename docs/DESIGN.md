@@ -232,7 +232,7 @@ A solid ring is a measured Fit and a dashed ring an estimate; New listings says 
 - Cents below $100 an hour ($37.50), whole dollars at or above it. A range uses an en dash: $45–$49/hr. Other currencies keep their symbol (CA$29–CA$69/hr) and are never mixed into a USD comparison.
 - Never let one outlier speak for the set: yearly ranges above $100/hr are job-code bands, marked with a dotted underline and left out of comparisons; whatever is left out is counted in the sentence under the chart.
 - Charts are HTML positioned by percent, not a scaled SVG, so labels stay at the caption size at any width. Every chart has a sentence that says what it shows.
-- The user's floor (Settings › Goals) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
+- The user's floor (Settings › Listings feed) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
 
 ## One thing to do
 
@@ -299,11 +299,24 @@ beside a word that says the same thing.
 - Options most people never change sit behind one closed line (`more()` in `web/app/base.js`), which stays open while
   you work in it.
 - The page keeps 1,240 px at most, so a row's button stays near its name on a large display.
-- The sidebar has three groups: an overview, the jobs, and you. Settings has three: every day, advanced, data.
+- The sidebar has three groups: an overview, the jobs, and you. Settings has four (below).
 
 ## Settings layout
 
-Grouped by the question the user has: where listings come from (New listings), how they're ranked (Scoring), my pace (Goals), what reaches me outside the app (Notifications), the writer (Claude), outside data (Sponsorship data), and health and files (Data check, Your data), then Appearance. A setting lives in exactly one pane.
+Four groups, each named for what is in it:
+
+| Group | Panes |
+|---|---|
+| Job search | Listings feed, Scoring, Visa sponsorship, Goals |
+| Connections | Claude, Chrome extension, Calendar |
+| Your data | Backup and export, Data check |
+| App | Notifications, Appearance, About |
+
+- A setting lives in exactly one pane, the one its name promises. Everything about visas is in Visa sponsorship, whether it hides, deducts or counts.
+- A group is never called *Advanced*, *General* or *Other*: those say who a setting is for, not what it is.
+- No pane has the name of a page in the app's sidebar, since both lists are on screen together.
+- One line icon a row, in the accent color. The only number is on Data check, for what needs a look.
+- 701 to 1,080 px: the groups stand side by side above the pane. A phone: one menu with the same groups.
 
 ## Form answers
 

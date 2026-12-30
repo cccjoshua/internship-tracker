@@ -264,7 +264,7 @@ document.addEventListener('click', (e) => {
 /* ---------- data cleanup: keep the counts honest ----------
    1) Applied with no reply for 30+ days (and not snoozed): close as "No response" in one step, with Undo.
    2) Open applications without any score: no posting text was saved, so they cannot be scored; link to their job page. */
-/* "Quiet" means the same everywhere: no reply for staleDays (Settings › Goals and reminders, default 45). */
+/* "Quiet" means the same everywhere: no reply for staleDays (Settings › Goals, default 45). */
 const quietLimit = () => Math.max(14, +S.settings.staleDays || 45);
 function cleanupLists() {
   const REPLY = ['oa', 'interview', 'offer', 'rejected'];

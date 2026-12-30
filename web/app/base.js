@@ -124,7 +124,7 @@ function payHtml(text, src) {
   const L = C.payLabel(t);
   if (!L) return `<span class="pay" title="${esc(src || 'Pay as the posting states it')}">${esc(t.length > 40 ? t.slice(0, 39) + '…' : t)}</span>`;
   const floor = +S.settings.minHourly || 0, low = floor > 0 && L.currency === 'USD' && !L.jobCode && L.hi < floor;
-  const tip = [`${src || 'From the posting'}: “${t}”`, L.note, low ? `Below the lowest you’d take ($${floor}/hr, Settings › Goals)` : ''].filter(Boolean).join(' · ');
+  const tip = [`${src || 'From the posting'}: “${t}”`, L.note, low ? `Below the lowest you’d take ($${floor}/hr, Settings › Listings feed)` : ''].filter(Boolean).join(' · ');
   return `<span class="pay${L.jobCode ? ' pay-jc' : ''}${low ? ' pay-low' : ''}" title="${esc(tip)}">${esc(L.short)}${low ? '<span class="vh"> (below your lowest)</span>' : ''}</span>`;
 }
 /* The salary guide's suggestion, shown as the Expected pay field's placeholder (the field itself stays yours). */
@@ -362,14 +362,14 @@ function saveIssue(x) {
   if (!el) { el = document.createElement('div'); el.id = 'saveIssue'; el.className = 'saveissue'; el.setAttribute('role', 'alert'); $('#banner').after(el); }
   const stuck = x.kind === 'rejected' || x.kind === 'corrupt';
   el.innerHTML = `<div class="si-t"><b>${esc(x.msg || 'Not saved')}</b>${x.hint ? `<span>${esc(x.hint)}</span>` : ''}${(x.problems || []).length ? `<details><summary>Details</summary><ul>${x.problems.slice(0, 8).map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>` : ''}</div>
-    <div class="si-a">${x.kind === 'corrupt' ? '<a class="btn sm" href="#settings/data">Open Settings › Your data</a>' : ''}${stuck ? '<button class="btn sm" type="button" data-action="save-download">Download unsaved changes</button>' : ''}<button class="btn sm tint" type="button" data-action="save-retry">Retry now</button></div>`;
+    <div class="si-a">${x.kind === 'corrupt' ? '<a class="btn sm" href="#settings/data">Open Settings › Backup and export</a>' : ''}${stuck ? '<button class="btn sm" type="button" data-action="save-download">Download unsaved changes</button>' : ''}<button class="btn sm tint" type="button" data-action="save-retry">Retry now</button></div>`;
   el.hidden = false;
 }
 function downloadUnsaved() {
   const d = Store.queued || userData(), n = new Date(), p2 = (x) => String(x).padStart(2, '0'), stamp = `${iso(n)}-${p2(n.getHours())}${p2(n.getMinutes())}`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
   a.download = `tracker-unsaved-${stamp}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast('Downloaded. Restore it later in Settings › Your data.');
+  toast('Downloaded. Restore it later in Settings › Backup and export.');
 }
 /* Sidebar footer: short text ("Saved · 5:52 PM"); the full detail is in the tooltip. */
 function setSaved(t, warn) {
@@ -699,7 +699,7 @@ function staleSaved() {
     const d = a.posted || ((a.history || []).find((h) => h.s === 'saved') || {}).d || ''; return { a, n: d ? -daysFrom(d) : null };
   }).filter((x) => x.n !== null && x.n > m && !(x.a.deadline && daysFrom(x.a.deadline) >= 0)).sort((x, y) => y.n - x.n);
 }
-/* Once a day (off by default: the Dashboard asks first; Settings › New listings): close those as “Missed deadline”, with Undo. Nothing is deleted:
+/* Once a day (off by default: the Dashboard asks first; Settings › Goals): close those as “Missed deadline”, with Undo. Nothing is deleted:
    they stay in Closed and in your statistics, and reopen from their ⋯ menu. A future deadline keeps a job open. */
 function autoTidy() {
   if (S.settings.autoCloseOld !== true || !maxPostAge()) return;
@@ -854,7 +854,7 @@ const VIEWS = {
 };
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
+const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, dataCheckCount: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
