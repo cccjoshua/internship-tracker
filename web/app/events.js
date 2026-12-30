@@ -224,6 +224,7 @@ document.addEventListener('click', (e) => {
   }
   const sk = t.closest('[data-skip-app]');
   if (sk) { const a = S.apps.find((x) => x.id === sk.dataset.skipApp); if (!a) return; checkpoint(); setStatus(a, 'withdrawn'); a.notes = ((a.notes || '') + ` Decided not to apply on ${fmt(iso(TODAY))}.`).trim(); save(); render(); return toast(`${a.company}: not applying · moved to Closed`, true); }
+  const cw = t.closest('[data-cwhy]'); if (cw) { UI.closedWhy = cw.dataset.cwhy; UI.limits['tsec-closed'] = 0; render(); const b = $(`[data-cwhy="${UI.closedWhy}"]`); if (b) b.focus(); return; }
   const sf = t.closest('[data-stage]'); if (sf) { S.ui.stage = sf.dataset.stage; save(); render(); const b = $(`[data-stage="${sf.dataset.stage}"]`); if (b) b.focus(); return; }
   const ts = t.closest('[data-tsec]'); if (ts) { const k = ts.dataset.tsec; S.ui.tsec = Object.assign({}, S.ui.tsec, { [k]: ts.getAttribute('aria-expanded') !== 'true' }); save(); render(); const b = $(`[data-tsec="${k}"]`); if (b) b.focus(); return; }
   const tr = t.closest('[data-trackl]'); if (tr) return trackListings([tr.dataset.trackl], 'saved');
@@ -280,12 +281,11 @@ document.addEventListener('click', (e) => {
     if (k === 'clear-filters') { S.ui.q = ''; S.ui.track = ''; S.ui.sponsor = ''; $('#q').value = ''; $('#fTrack').value = ''; $('#fSponsor').value = ''; save(); render(); return; }
     if (k === 'theme') return cycleTheme();
     if (k === 'view-menu') {
-      const on = (b) => (b ? '✓ ' : '\u2003 ');
       return menuAt(t.closest('[data-action]'), 'View', [
-        { value: 'score', label: on(!['newest', 'deadline'].includes(S.ui.lsort)) + 'Best match first', hint: 'analyzed, then estimated' }, { value: 'deadline', label: on(S.ui.lsort === 'deadline') + 'Deadline soonest', hint: 'nearest first' }, { value: 'newest', label: on(S.ui.lsort === 'newest') + 'Newest first' },
-        { value: 'hide', label: on(S.settings.hideNoSponsor) + 'Hide listings without sponsorship', sep: true },
-        { value: 'select', label: '\u2003 Select several…', hint: 'save or dismiss many at once', sep: true },
-        { value: 'watch', label: '\u2003 Watch a company…', hint: 'know when it opens' }], (v) => {
+        { value: 'score', on: !['newest', 'deadline'].includes(S.ui.lsort), label: 'Best match first', hint: 'grouped by match' }, { value: 'deadline', on: S.ui.lsort === 'deadline', label: 'Deadline soonest', hint: 'grouped by when they close' }, { value: 'newest', on: S.ui.lsort === 'newest', label: 'Newest first', hint: 'grouped by when they were posted' },
+        { value: 'hide', on: !!S.settings.hideNoSponsor, label: 'Hide listings without sponsorship', sep: true },
+        { value: 'select', label: 'Select several…', on: false, hint: 'save or dismiss many at once', sep: true },
+        { value: 'watch', label: 'Watch a company…', on: false, hint: 'know when it opens' }], (v) => {
         if (v === 'watch') return watchDialog('');
         if (v === 'score' || v === 'newest' || v === 'deadline') { S.ui.lsort = v; save(); return render(); }
         if (v === 'hide') { S.settings.hideNoSponsor = !S.settings.hideNoSponsor; save(); render(); return toast(S.settings.hideNoSponsor ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
@@ -420,7 +420,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
   if (t.id === 'p-notify') { S.settings.notifyNew = t.checked; save(); return toast(t.checked ? 'Mac notifications on for new strong matches' : 'Mac notifications off'); }
-  if (t.id === 'setPick') { history.replaceState(history.state, '', '#settings/' + t.value); return applySettingsPane(t.value); }
+  if (t.dataset.secpick !== undefined) { const a = t.closest('nav').querySelector(`a[href="${t.value}"]`); if (a) a.click(); return; }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }

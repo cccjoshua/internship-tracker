@@ -104,7 +104,7 @@ R.insights = () => {
   const goalW = Math.max(0, +S.settings.weeklyGoal || 0);
   UI.week = { wk, goalW, stacked: true, marks, sel: selKey };
   const last4 = wk.slice(-4).reduce((t, w) => t + w.c, 0), pace = Math.round(last4 / 4 * 10) / 10, next = Math.round(pace * 4);
-  const ahead = season.dec >= RATE_MIN_N && season.adv ? ` If that continues, the next ${next} would bring about <b>${Math.round(next * season.advR)}</b> assessments or interviews.` : '';
+  const ahead = season.dec >= RATE_MIN_N && season.adv ? ` If that continues, the next ${next} would bring about <b>${Math.round(next * season.advR)}</b> ${Math.round(next * season.advR) === 1 ? 'assessment or interview' : 'assessments or interviews'}.` : '';
   const paceLine = `You sent <b>${pace}</b> a week on average over the last 4 weeks.${goalW ? ` Your goal is ${goalText()}.` : ''}${ahead}`;
   const activity = `<section class="panel chart"><h2>Sent each week <small>last ${W} weeks</small></h2>
     <div id="weekChart" class="chartbox">${weekSvg(880)}</div>

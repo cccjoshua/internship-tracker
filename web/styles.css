@@ -2455,9 +2455,7 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
   .ins-fp td.fpc{min-width:0}
   .fpl-t{max-width:none}
 }
-.stoc .stoc-gap{display:block;height:12px}
 @media (max-width:820px){
-  .stoc .stoc-gap{display:none}
 }
 /* A Needs attention row with three actions puts them on a second line, so the company and the task stay readable */
 .todo li:has(>.mini>:nth-child(3)){grid-template-columns:82px minmax(0,1fr)}
@@ -3253,7 +3251,8 @@ dialog.menu{border-radius:var(--r-ctl);padding:5px;background:var(--surface)}
   .top-acts .btn.icon svg{width:22px;height:22px}
   .tools,body.dock header.top .tools{display:flex;flex-wrap:wrap;gap:8px}
   .tools #q,body.dock header.top .tools>input{flex:1 1 100%;width:100%;max-width:none}
-  .tools select,body.dock header.top .tools>select{flex:1 1 auto}
+  .tools select,body.dock header.top .tools>select{flex:1 1 44%;min-width:0;padding-right:26px;text-overflow:ellipsis}
+  .tools #fSponsor,body.dock header.top .tools>#fSponsor{flex-basis:50%}
   /* a list group's Analyze button moves under its title instead of covering it */
   .lsec-hrow.has-ab,.lsec-hrow.single.has-ab{display:flex;flex-direction:column;align-items:flex-start}
   .lsec-hrow.has-ab>.lsec-h,.lsec-hrow.single.has-ab>.lsec-h{padding-right:40px}
@@ -4083,12 +4082,20 @@ tbody td,.tmatch li,.todo li,.lrow{transition:background-color var(--t-quick) va
 .stoc .stoc-grp>a:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-text)}
 .stoc .stoc-m{display:none}
 @media (max-width:1080px){
-  .settings:not(.pf) .stoc{display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:space-between;gap:16px}
+  .settings .stoc{display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:space-between;gap:16px}
   .stoc .stoc-grp+.stoc-grp{margin-top:0}
 }
 @media (max-width:700px){
-  .settings:not(.pf) .stoc{display:block}
+  .settings .stoc{display:block}
   .stoc .stoc-grp{display:none}
   .stoc .stoc-m{display:block}
   .stoc .stoc-m select{width:100%;min-height:44px}
 }
+
+/* ---------- Lists that say how they are ordered ---------- */
+.trk{color:var(--muted);font-weight:400;font-size:var(--t-callout)}
+td.co .sub2 .trk{font-size:inherit}
+.board .col-s{margin:-4px 4px 8px;color:var(--muted);font-size:var(--t-callout)}
+.why-bar{padding:10px 12px;border-top:1px solid var(--line)}
+.menu button.mk{padding-left:30px;position:relative}
+.menu button.mk[aria-checked="true"]::before{content:"";position:absolute;left:12px;top:12px;width:9px;height:5px;border:solid currentColor;border-width:0 0 1.7px 1.7px;transform:rotate(-45deg)}

@@ -2,6 +2,25 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.9.2 · Every list says how it is ordered (Dec 30, 2026)
+
+Each page was looked at with 118 applications and 150 listings, as in a real season.
+
+**Order**
+- Applications › List: interviews and steps with a date come first, then follow-ups, the longest wait first. Before, an interview in three days stood below fifteen follow-ups, and the waits (20, 18, 16, 15, 20 days) were not in order. The section says which order it uses, and so does each column of the board.
+- Dashboard › Needs attention: an interview today comes before every follow-up, and all rows share one layout.
+- New listings: *Newest first* groups by when a job was posted, and *Deadline soonest* by when it closes. Before, both kept the match groups, so the newest listing was not first.
+
+**Easier to tell apart**
+- *Closed* can show one ending at a time: rejected, withdrawn, no response, missed deadline or posting closed. *All* now opens the closed ones too; it looked the same as *Open*.
+- Rows start with the job title. The role is plain text after it instead of a gray label in front. Dates in *Closed* are dates, not "24 days ago".
+- *Resume* says what was made here (*Tailored*, *Submitted*) or nothing. "SWE base" stood there even when no resume had been made.
+- A listing that closes soon names its deadline once, not twice.
+- Profile has the same grouped sidebar as Settings.
+
+**On a phone**
+- Contacts has a button at the top; it could only be reached through search. The two filters share a row, and the Profile sections are one menu.
+
 ## 1.9.1 · Settings, sorted (Dec 30, 2026)
 
 - Four groups named for what is in them: *Job search*, *Connections*, *Your data*, *App*. Before, *Every day* and *Advanced* did not say what they held, and *About* sat under *Data*.

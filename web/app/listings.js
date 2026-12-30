@@ -39,18 +39,31 @@ R.inbox = () => {
   const A = appsMatchingFilters();
   const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications ›</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
   if (!L.length && A.length) return head + `<div style="margin-top:12px">${appsSec}<p class="empty" style="margin:12px 4px">No new listings match. Only the applications above do.</p></div>`;
-  if (!L.length) return head + `<div class="panel" style="margin-top:12px"><p class="empty">${filtersOn() ? `Nothing matches${S.ui.q ? ` “${esc(S.ui.q.trim())}”` : ''}. Search looks at company, role, location, track, skills and sponsorship; every word has to match.` : 'No listings yet. Refresh now, or widen the window in Settings › New listings.'}</p>${filtersOn() ? '<div class="row"><button class="btn sm" type="button" data-action="clear-filters">Clear search and filters</button></div>' : '<div class="row"><button class="btn sm tint" type="button" data-action="refresh">Refresh now</button><a class="btn sm" href="#settings/search">Listings feed settings</a></div>'}</div>`;
+  if (!L.length) return head + `<div class="panel" style="margin-top:12px"><p class="empty">${filtersOn() ? `Nothing matches${S.ui.q ? ` “${esc(S.ui.q.trim())}”` : ''}. Search looks at company, role, location, track, skills and sponsorship; every word has to match.` : 'No listings yet. Refresh now, or widen the window in Settings › Listings feed.'}</p>${filtersOn() ? '<div class="row"><button class="btn sm" type="button" data-action="clear-filters">Clear search and filters</button></div>' : '<div class="row"><button class="btn sm tint" type="button" data-action="refresh">Refresh now</button><a class="btn sm" href="#settings/search">Listings feed settings</a></div>'}</div>`;
   const topS = +S.settings.topScore || 75, minS = +S.settings.minScore || 55, open = S.ui.sec || {};
   const rest = L;
   const fOn = filtersOn();
+  /* The groups follow the order you chose: Best match groups by match, Newest by when it was posted, Deadline by when it closes.
+     Before, "Newest first" still kept the match groups, so the newest listing was not first. */
+  const weak = ['low', 'Weaker matches', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak match` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false];
+  const fair = rest.filter((l) => !gone(l) && !['low', 'blocked'].includes(action(l)[0])), age = (l) => { const n = daysFrom(l.posted); return n === null ? 1e9 : -n; };
+  const byDate = S.ui.lsort === 'newest' ? [
+    ['d-today', 'Posted today', '', fair.filter((l) => age(l) <= 0), true],
+    ['d-week', 'Last 7 days', 'newest first', fair.filter((l) => age(l) > 0 && age(l) <= 7), true],
+    ['d-old', 'Earlier', 'newest first', fair.filter((l) => age(l) > 7), true],
+  ] : S.ui.lsort === 'deadline' ? [
+    ['c-week', 'Closing within 7 days', 'soonest first', fair.filter((l) => dlKey(l) <= 7), true],
+    ['c-later', 'Closing later', 'soonest first', fair.filter((l) => dlKey(l) > 7 && dlKey(l) !== Infinity), true],
+    ['c-none', 'No deadline listed', 'best match first', fair.filter((l) => dlKey(l) === Infinity), false],
+  ] : null;
   const groups = fOn ? [['results', 'Results', [S.ui.q ? `“${S.ui.q.trim()}”` : '', S.ui.track ? TRACK_NAME[S.ui.track] || S.ui.track : '', S.ui.sponsor ? SPONSOR[S.ui.sponsor] : ''].filter(Boolean).join(' · '), L, true]] : away ? [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew), true],
     ['abroad', 'Open now', 'best match first', rest.filter((l) => !gone(l) && !l.isNew), true],
-  ].filter((g) => g[3].length) : [
+  ].filter((g) => g[3].length) : byDate ? [...byDate, weak].filter((g) => g[3].length) : [
     ['new', 'New since the last refresh', '', rest.filter((l) => !gone(l) && l.isNew && !['low', 'blocked'].includes(action(l)[0])), true],
     ['top', 'Best matches', UI.cut ? `top ${+S.settings.topShare || 15}% today, or a strong match` : `match ${topS}+`, rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'now' && (!stayOnly() || staysOk(l))), true],
     ['more', 'Worth a look', '', rest.filter((l) => !gone(l) && !l.isNew && action(l)[0] === 'tailor'), false],
-    ['low', 'Weaker matches', UI.cut ? `bottom ${+S.settings.lowShare || 25}% today, not eligible, or a weak match` : `below ${minS}`, rest.filter((l) => !gone(l) && ['low', 'blocked'].includes(action(l)[0])), false],
+    weak,
   ].filter((g) => g[3].length);
   const vis = [];
   const ws = fOn ? '' : watchSection();
@@ -59,7 +72,7 @@ R.inbox = () => {
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
     if (k === 'results') return `<section class="lsec" aria-label="Search results"><div class="lsec-h"><span>${plural(items.length, 'result')}</span><span class="hint">${esc(hint)}${items.some((l) => l.dup) ? ' · already-tracked jobs last' : ''}</span><button class="btn sm ghost" type="button" data-action="clear-filters" style="margin-left:auto">Clear search</button></div>
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
-    const ab = ['new', 'top', 'more', 'results'].includes(k) ? analyzeBar(items) : '';
+    const ab = k !== 'low' && k !== 'abroad' ? analyzeBar(items) : '';
     return `<section class="lsec" aria-label="${esc(title)}"><div class="lsec-hrow${ab ? ' has-ab' : ''}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>${ab}</div>
       ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}${ws ? '<div style="height:12px"></div>' + ws : ''}</div>`;
@@ -209,7 +222,7 @@ function analyzeBar(items) {
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
-  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
+  const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity || (n <= 7 && !l.dup && action(l)[0] !== 'blocked') ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
   return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', match ' + l.total)}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
     ${ring(l.total, l.kind, l.id)}

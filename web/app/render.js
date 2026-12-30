@@ -103,7 +103,7 @@ function applySettingsPane(k) {
   const box = $('.settings'); if (!box) return; box.dataset.pane = k;
   $$('.sbody > section[id^="s-"]').forEach((sec) => { sec.hidden = sec.id !== 's-' + k; });
   $$('.stoc a').forEach((a) => (a.dataset.stoc === k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  const m = $('#setPick'); if (m) m.value = k;
+  const m = $('#secPick'); if (m) m.value = '#settings/' + k;
 }
 let tocObs = null;
 /* Settings: panes. Profile (a long form): the section list follows the scroll position. */

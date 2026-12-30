@@ -848,7 +848,7 @@ const VIEWS = {
   board: ['Applications', () => 'Drag a card to change its stage'],
   table: ['Applications', () => 'Everything you saved or sent'],
   insights: ['Insights', () => 'What is working so far'],
-  inbox: ['New listings', () => 'Best matches first'],
+  inbox: ['New listings', () => ({ newest: 'Newest first', deadline: 'Closing soonest first' })[S.ui.lsort] || 'Best matches first'],
   contacts: ['Contacts', () => 'People who can help you get in'],
   settings: ['Settings', () => 'Changes save right away. Undo with ' + (IS_MAC ? '⌘Z' : 'Ctrl+Z') + '.'],
 };

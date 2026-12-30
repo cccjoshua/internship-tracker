@@ -12,7 +12,7 @@ function attentionItems() {
     if (a.status === 'saved' && a.deadline) { const n = daysFrom(a.deadline); if (n !== null && n <= 7) items.push({ a, kind: n < 0 ? 'Missed?' : 'Deadline', n, text: (n < 0 ? 'Deadline passed ' : 'Apply by ') + fmt(a.deadline), missed: n < 0 }); }
     if (a.nextText && a.nextDate) { const n = daysFrom(a.nextDate); if (n !== null && n <= 7) items.push({ a, kind: 'Next step', n, text: a.nextText }); }
     for (const c of a.contacts || []) { const n = c.followUp ? daysFrom(c.followUp) : null; if (n !== null && n <= 3) items.push({ a, kind: 'Contact', n, text: `Follow up with ${c.name || 'your contact'}${c.title ? ' (' + c.title + ')' : ''}` }); }
-    for (const r of upcomingRounds(a)) { const n = daysFrom(r.date); if (n <= 7) items.push({ a, kind: 'Interview', n, text: `${r.kind}${r.time ? ' at ' + r.time : ''}${r.with ? ' with ' + r.with : ''}` }); }
+    for (const r of upcomingRounds(a)) { const n = daysFrom(r.date); if (n <= 7) items.push({ a, kind: 'Interview', n: n > 0 ? n : n - 0.1, d: n, text: `Interview: ${r.kind}${r.time ? ' at ' + r.time : ''}${r.with ? ' with ' + r.with : ''}` }); }
     for (const r of a.rounds || []) { const n = daysFrom(r.date); if (n !== null && n < 0 && n >= -3 && !String(r.notes || '').trim()) items.push({ a, kind: 'Debrief', n: 0.4, text: `How did the ${r.kind || 'interview'} go? Note the questions while you remember them`, debrief: true }); }
   }
   const ssd = +S.settings.savedStaleDays || 7;
@@ -21,7 +21,7 @@ function attentionItems() {
     if (d >= ssd && !items.some((i) => i.a === a)) items.push({ a, kind: 'Saved', n: 0.6, text: `Saved ${d} days ago, not applied yet`, saved: true });
   }
   for (const p of S.people || []) { const n = p.followUp ? daysFrom(p.followUp) : null; if (n !== null && n <= 3) items.push({ p, a: null, kind: 'Contact', n, text: `Follow up with ${p.name || 'your contact'}${p.title ? ' (' + p.title + ')' : ''}` }); }
-  fuGroups().forEach((G, i) => items.push({ a: G.g[0], G, kind: G.close ? 'Close' : 'Follow up', n: -0.5 + i / 1000, fu: true, fuRank: i,
+  fuGroups().forEach((G, i) => items.push({ a: G.g[0], G, kind: G.close ? 'Close' : 'Follow up', n: 0.45 - G.q / 1e5, fu: true, fuRank: i,
     text: `No reply for ${G.q} days${G.followed ? ' after your follow-up' : ''}${G.g.length > 1 ? ` · ${G.g.length} roles` : ''}${G.c && G.c.name ? ' · ' + G.c.name : ''}` }));
   for (const a of staleApps()) items.push({ a, kind: 'No reply', n: 0.5, text: `Silent for ${quietDays(a)} days`, stale: true });
   return items.sort((x, y) => x.n - y.n);
@@ -50,12 +50,14 @@ function card(a) {
   return `<li class="card ${urgency(a)}${peekCls('a:' + a.id)}" draggable="true" data-id="${a.id}" data-open="${a.id}" data-ref="a:${a.id}" tabindex="0" aria-label="${esc(a.company + ', ' + a.role + ', ' + LABEL[a.status])}">
     <div class="card-top"><strong title="${esc(a.company)}">${esc(a.company)}</strong>${cardScore(a)}</div>
     <div class="role" title="${esc(a.role)}">${esc(a.role)}</div>
-    <div class="chips">${a.track ? `<span class="chip tag">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
+    <div class="chips">${a.track ? `<span class="trk">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${+a.priority === 3 ? '<span class="chip tag hi" title="You marked this high priority">High priority</span>' : ''}${a.sponsor !== 'unknown' ? spChip(a.sponsor) : ''}${CLOSED.includes(a.status) ? stChip(a.status) : ''}</div>
     <div class="meta">${meta}</div>
     ${a.status === 'saved' ? `<div class="qacts">${primaryFor('a:' + a.id, 'btn sm').replace('btn sm tint', 'btn sm plain')}${moreBtn('a:' + a.id, a.company)}</div>` : ''}
     <select class="move" data-status-for="${a.id}" aria-label="Move ${esc(a.company)} to stage">${opts(STAGES, a.status)}</select></li>`;
 }
 const COL_LIMIT = 6;
+/* What the order of a column is, in words, since a board has no column titles to sort by. */
+const COL_ORDER = { saved: 'Soonest deadline first', applied: 'Newest first', closed: 'Last closed first' };
 function colSort(s) {
   if (s === 'saved') return (x, y) => (x.deadline || '9').localeCompare(y.deadline || '9') || y.priority - x.priority;
   if (s === 'applied') return (x, y) => (y.applied || lastDate(y) || '').localeCompare(x.applied || lastDate(x) || '') || y.priority - x.priority; // newest first; follow-ups are flagged on the card and in Needs attention
@@ -76,7 +78,7 @@ R.board = () => {
     const name = s === 'closed' ? 'Closed' : LABEL[s];
     if (s === 'closed' && !S.ui.closedOpen) return `<section class="col collapsed s-closed" data-drop="closed" aria-label="Closed, ${items.length} applications, collapsed"><h2><span class="dot"></span>Closed<span class="count">${items.length}</span></h2><button class="colbtn" type="button" data-action="closed-toggle">Show</button></section>`;
     const lim = UI.limits['col-' + s] || COL_LIMIT, vis = items.slice(0, lim);
-    return `<section class="col s-${s}${items.length ? '' : ' is-empty'}" data-drop="${s}" aria-label="${name}, ${items.length} applications"><h2><span class="dot"></span>${name}<span class="count">${items.length}</span></h2>${items.length ? `<ul class="cards">${vis.map(card).join('')}</ul>` : '<p class="empty">None</p>'}${items.length > lim ? `<button class="colbtn" type="button" data-more="col-${s}">Show ${items.length - lim} more</button>` : ''}${s === 'closed' ? '<button class="colbtn" type="button" data-action="closed-toggle">Hide closed</button>' : ''}</section>`;
+    return `<section class="col s-${s}${items.length ? '' : ' is-empty'}" data-drop="${s}" aria-label="${name}, ${items.length} applications"><h2><span class="dot"></span>${name}<span class="count">${items.length}</span></h2>${items.length > 1 ? `<p class="col-s">${COL_ORDER[s] || 'Next date first'}</p>` : ''}${items.length ? `<ul class="cards">${vis.map(card).join('')}</ul>` : '<p class="empty">None</p>'}${items.length > lim ? `<button class="colbtn" type="button" data-more="col-${s}">Show ${items.length - lim} more</button>` : ''}${s === 'closed' ? '<button class="colbtn" type="button" data-action="closed-toggle">Hide closed</button>' : ''}</section>`;
   }).join('')}</div>`;
 };
 function emptyState() {
@@ -84,27 +86,30 @@ function emptyState() {
     <div class="row"><a class="btn tint" href="#inbox">Browse new listings</a><button class="btn" type="button" data-action="add">Add one by hand</button><a class="btn ghost" href="#settings/data">Import</a></div></div>`;
 }
 
-/* One computed "what happens next" per application. rank: lower = sooner. */
+/* One computed "what happens next" per application. r is the order of the list (lower = higher up): a dated step or interview within
+   a week, or overdue; an offer; a stage with no next step; then follow-ups and silent ones, the longest wait first; then the rest by
+   date. Before, an interview in three days stood below every follow-up. */
+const soonR = (n) => (n <= 7 ? n - 4000 : n);
 function nextAction(a) {
   const fu = +S.settings.followUpDays || 14, sd = +S.settings.staleDays || 45;
   if (CLOSED.includes(a.status)) return { t: LABEL[a.status], s: fmt(lastDate(a)), c: 'mut', r: 1e5 };
   const r = upcomingRounds(a)[0], rn = r ? daysFrom(r.date) : null;
   const step = a.nextText && a.nextDate ? daysFrom(a.nextDate) : null;
-  if (r && (step === null || rn <= step)) return { t: `Interview: ${r.kind}`, s: `${fmt(r.date)}${r.time ? ' ' + r.time : ''} · ${dueText(rn)}`, c: rn <= 3 ? 'soon' : '', r: rn };
-  if (step !== null) return { t: a.nextText, s: `${fmt(a.nextDate)} · ${dueText(step)}`, c: step < 0 ? 'hot' : step <= 3 ? 'soon' : '', r: step };
+  if (r && (step === null || rn <= step)) return { t: `Interview: ${r.kind}`, s: `${fmt(r.date)}${r.time ? ' ' + r.time : ''} · ${dueText(rn)}`, c: rn <= 3 ? 'soon' : '', r: soonR(rn) };
+  if (step !== null) return { t: a.nextText, s: `${fmt(a.nextDate)} · ${dueText(step)}`, c: step < 0 ? 'hot' : step <= 3 ? 'soon' : '', r: soonR(step) };
   if (a.status === 'saved') {
     if (a.deadline) { const n = daysFrom(a.deadline); return n < 0 ? { t: 'Deadline passed', s: `${fmt(a.deadline)} · mark missed?`, c: 'hot', r: n } : { t: 'Apply by ' + fmt(a.deadline), s: dueText(n), c: n <= 3 ? 'hot' : n <= 7 ? 'soon' : '', r: n }; }
     return { t: 'Apply', s: 'no deadline listed', c: '', r: 30 };
   }
   if (a.status === 'applied') {
     const q = quietDays(a), snz = snoozed(a);
-    if (!snz && q >= sd) return { t: 'No reply · close?', s: `silent ${q} days`, c: 'soon', r: 0.5 };
-    if (!snz && q >= fu) return { t: 'Follow up', s: `no reply for ${q} days`, c: 'soon', r: -0.5 };
+    if (!snz && q >= sd) return { t: 'No reply · close?', s: `silent ${q} days`, c: 'soon', r: -500 - q };
+    if (!snz && q >= fu) return { t: 'Follow up', s: `no reply for ${plural(q, 'day')}`, c: 'soon', r: -1500 - q };
     const base = snz ? a.snoozeUntil : (() => { const d = parse(maxDate(lastDate(a), a.followedUp)) || new Date(TODAY); d.setDate(d.getDate() + fu); return iso(d); })();
     return { t: a.followedUp ? `Followed up ${fmt(a.followedUp)}` : 'Waiting for reply', s: `follow up ${fmt(base)}`, c: '', r: 60 + (daysFrom(base) || 0) };
   }
-  if (a.status === 'offer') return { t: 'Respond to offer', s: 'add the reply deadline as next step', c: 'soon', r: 2 };
-  return { t: 'Add the next step', s: `${LABEL[a.status]} · ${ago(lastDate(a))}`, c: 'soon', r: 5 };
+  if (a.status === 'offer') return { t: 'Respond to offer', s: 'add the reply deadline as next step', c: 'soon', r: -3000 };
+  return { t: 'Add the next step', s: `${LABEL[a.status]} · ${ago(lastDate(a))}`, c: 'soon', r: -2500 };
 }
 /* Applications › List: separate sections, because Saved and Applied rows need different columns. */
 const TSEC = {
@@ -122,7 +127,7 @@ function sortVal(a, key) {
   switch (key) {
     case 'status': return ORDER[a.status]; case 'action': return nextAction(a).r * 10 - a.priority; case 'sponsor': return ({ yes: 0, no: 1, unknown: 2 })[a.sponsor];
     case 'score': return appScore(a) ? -appScore(a).n : ''; case 'deadline': return a.deadline || ''; case 'saved': return savedOn(a);
-    case 'closed': return lastDate(a) || ''; case 'applied': return sentOn(a) || ''; case 'resume': return (a.resume || resumeFor(a)).toLowerCase(); default: return String(a[key] || '').toLowerCase();
+    case 'closed': return lastDate(a) || ''; case 'applied': return sentOn(a) || ''; case 'resume': return resumeWord(a).toLowerCase(); default: return String(a[key] || '').toLowerCase();
   }
 }
 function sortRows(rows, { key, dir }) {
@@ -133,11 +138,13 @@ function sortRows(rows, { key, dir }) {
 }
 const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
 /* What resume this application has, from the job page (not a file name you once typed). */
+const resumeMade = (a) => { const k = kitOf(a); return k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Starting resume') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : ''; };
+const resumeWord = (a) => resumeMade(a) || a.resume || '';
 const resumeCell = (a) => {
-  const k = kitOf(a), st = k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Starting resume') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : '';
-  return `<td class="rs" title="${esc(a.resume || resumeFor(a) + ' starting resume')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : `<span class="rs-base">${esc(resumeFor(a))} base</span>`}</td>`;
+  const k = kitOf(a), st = resumeMade(a);
+  return `<td class="rs" title="${esc(st ? 'Made here, on the job page' : a.resume ? 'The file name you entered' : 'No resume made here for this job')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : a.resume ? esc(a.resume) : '<span class="na-s">—</span>'}</td>`;
 };
-const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${a.track ? `<span class="chip tag">${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${esc(a.role)}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
+const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}${a.track ? `<span class="trk"> · ${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;
 /* Each cell carries its column name, so a phone can show a row as a card ("Deadline  Dec 23") instead of a clipped table.
    The first cell (company and role) and the actions cell need no label. */
@@ -168,7 +175,7 @@ function rowFor(k, a) {
     return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="${peekCls('a:' + a.id).trim()}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td>
       <td class="na"><span class="na-t ${na.c}">${esc(na.t)}</span><span class="na-s">${esc(na.s)}</span></td>${resumeCell(a)}<td class="vi">${visIcon(a.sponsor)}</td></tr>`;
   }
-  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${appliedCell(a)}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
+  return `<tr data-open="${a.id}" data-ref="a:${a.id}" class="closed${peekCls('a:' + a.id)}">${coCell(a)}${scoreCell(a)}${stCell(a)}<td class="dt" title="${esc(fullDate(sentOn(a)))}">${sentOn(a) ? fmt(sentOn(a)) : '<span class="na-s">—</span>'}</td><td class="dt" title="${esc(fullDate(lastDate(a)))}">${fmt(lastDate(a))}</td>${resumeCell(a)}</tr>`;
 }
 /* Columns: right-click a column header to show or hide columns, as in Finder's list view (Company · Role always shows). */
 const HIDEABLE = [['score', 'Match'], ['status', 'Status'], ['deadline', 'Deadline'], ['saved', 'Saved'], ['applied', 'Applied'], ['action', 'Next action'], ['closed', 'Closed on'], ['resume', 'Resume'], ['sponsor', 'Visa']];
@@ -185,6 +192,13 @@ function columnsMenu(x, y) {
     toast(`${HIDEABLE.find(([c]) => c === k)[1]} ${n.has(k) ? 'hidden' : 'shown'} · right-click a column title to change`);
   });
 }
+/* Closed holds five different endings; one press shows one of them. Only when there are at least two kinds. */
+function closedWhy(L) {
+  const n = {}; L.forEach((a) => { n[a.status] = (n[a.status] || 0) + 1; });
+  const has = CLOSE_REASONS.filter(([k]) => n[k]); if (has.length < 2) return null;
+  const on = n[UI.closedWhy] ? UI.closedWhy : '';
+  return { on, html: `<div class="why-bar"><div class="stagef" role="group" aria-label="How it ended">${[['', 'All'], ...has].map(([k, l]) => `<button type="button" data-cwhy="${k}" aria-pressed="${k === on}">${l}<span class="c">${k ? n[k] : L.length}</span></button>`).join('')}</div></div>` };
+}
 R.table = () => {
   if (!S.apps.length) return emptyState();
   applyColHide();
@@ -193,16 +207,16 @@ R.table = () => {
     <span class="grow"></span><button class="btn sm ghost" type="button" data-action="export-csv">Export CSV</button>${layoutCtl('table')}</div>`;
   const secs = STAGE_SECS[stage], single = secs.length === 1;
   return bar + `<div class="tsecs">${secs.map((k) => {
-    const T = TSEC[k], sort = (S.ui.sorts || {})[k] || T.def, rows = sortRows(all.filter(T.filter), sort);
+    const T = TSEC[k], sort = (S.ui.sorts || {})[k] || T.def, whole = all.filter(T.filter), why = k === 'closed' ? closedWhy(whole) : null, rows = sortRows(why && why.on ? whole.filter((a) => a.status === why.on) : whole, sort);
     /* The Visa column only when at least one row says something: a column of dashes is noise. */
     const noVisa = k === 'active' && !rows.some((a) => a.sponsor === 'yes' || a.sponsor === 'no'), cols = noVisa ? T.cols.filter((c) => c[0] !== 'sponsor') : T.cols;
-    const open = single || ((S.ui.tsec || {})[k] !== undefined ? S.ui.tsec[k] : k !== 'closed'), lim = UI.limits['tsec-' + k] || 25, shown = rows.slice(0, lim);
+    const open = single || ((S.ui.tsec || {})[k] !== undefined ? S.ui.tsec[k] : k !== 'closed' || stage === 'all'), lim = UI.limits['tsec-' + k] || 25, shown = rows.slice(0, lim);
     /* One standard for list sections (DESIGN.md §25): a card whose top row holds the title, count, explanation, the
        section's action and the fold arrow, exactly like New listings. With one section shown there is nothing to fold. */
     const ab = k === 'todo' && open ? analyzeAppsBtn(rows) : '';
-    const inner = `<span>${T.title}</span> <span class="cnt">${rows.length}</span><span class="hint">${T.hint}</span>`;
+    const inner = `<span>${T.title}</span> <span class="cnt">${whole.length}</span><span class="hint">${k === 'active' && sort.key === 'action' && sort.dir > 0 ? 'interviews and dated steps first, then follow-ups, longest wait first' : T.hint}</span>`;
     const head = single ? `<div class="lsec-h">${inner}</div>` : `<button class="lsec-h" type="button" data-tsec="${k}" aria-expanded="${open}">${inner}<span class="car" aria-hidden="true">›</span></button>`;
-    const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>${k === 'todo' && open ? needsYou(rows) : ''}`;
+    const hrow = `<div class="lsec-hrow${ab ? ' has-ab' : ''}${single ? ' single' : ''}">${head}${ab}</div>${k === 'todo' && open ? needsYou(rows) : ''}${why && open ? why.html : ''}`;
     if (!open) return `<section class="tsec lsec s-${k}" aria-label="${T.title}">${hrow}</section>`;
     const table = rows.length ? `<div class="tablewrap"><table class="t-${k}"><thead><tr>${cols.map(([c, l]) => c ? `<th scope="col" data-col="${c}" aria-sort="${sort.key === c ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}:${c}">${l} ${sort.key === c ? `<span class="arr" aria-hidden="true">${sort.dir > 0 ? '↑' : '↓'}</span>` : ''}</button></th>` : `<th scope="col"><span class="sr">Actions</span></th>`).join('')}</tr></thead>
       <tbody>${shown.map((a) => cellLabels(noVisa ? rowFor(k, a).replace(/<td class="vi">[\s\S]*?<\/td>/, '') : rowFor(k, a), cols)).join('')}</tbody></table>${rows.length > lim ? `<button class="more" type="button" data-more="tsec-${k}" style="display:block;width:100%;box-sizing:border-box">Show ${Math.min(25, rows.length - lim)} more of ${rows.length - lim}</button>` : ''}</div>`

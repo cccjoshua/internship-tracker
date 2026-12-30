@@ -25,7 +25,7 @@ function rProfile() {
   const want = location.hash.split('/')[1], active = PF_SECTIONS.some(([k]) => k === want) ? want : 'basics';
   const sec = (id, title, sub, body) => `<section class="panel" id="s-${id}" ${id === active ? '' : 'hidden'}><h2>${title}${sub ? ` <small>${sub}</small>` : ''}</h2>${body}</section>`;
   return `<div class="settings pf">
-  <nav class="stoc" aria-label="Profile sections">${PF_SECTIONS.map(([k, l, gap]) => { const n = PT_SECS.includes(k) ? (p[k] || []).reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0) : 0; return `${gap ? '<span class="stoc-gap" aria-hidden="true"></span>' : ''}<a href="#profile/${k}" data-pftoc="${k}"${k === active ? ' aria-current="page"' : ''}>${l}${n ? ` <span class="toc-n" title="${n} to confirm">${n}</span>` : ''}</a>`; }).join('')}</nav>
+  ${I.sectionNav({ label: 'Profile sections', base: 'profile', attr: 'data-pftoc', sections: PF_SECTIONS, icons: PF_ICON, current: active, what: 'to confirm', n: (k) => (PT_SECS.includes(k) ? (p[k] || []).reduce((m, e) => m + e.points.filter((x) => x.confirm).length, 0) : 0) })}
   <div class="sbody">
   <div class="pf-top panel"><div class="pf-status">
     <div><b>${cm.missing.length ? `${cm.total - cm.missing.length} of ${cm.total} essentials filled` : 'All essentials filled'}</b>${cm.confirm ? ` <span class="warn-t">· ${plural(cm.confirm, 'point', 'points')} to confirm</span>` : ''}
