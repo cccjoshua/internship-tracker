@@ -1521,7 +1521,7 @@ button.src:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 .rs-editw{border-radius:var(--r-row)}
 .rs-editw>summary{cursor:pointer;padding:8px 0;font-size:var(--t-body)}
 .pv-hit{fill:transparent;cursor:pointer}
-.pv-hit:hover{fill:rgba(0,113,227,.09)}
+.pv-hit:hover{fill:color-mix(in srgb,var(--accent) 9%,transparent)}
 .pv-tip{margin:-4px 0 0;text-align:center}
 .rs-one{margin:8px 0 0}
 .rs-kwd{margin-top:10px;font-size:var(--t-callout)}
@@ -1619,7 +1619,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs-seg.sm button{font-size:var(--t-callout);padding:2px 10px}
 .rs-tabbar{position:sticky;top:0;z-index:4;margin:-8px 0-4px;padding:8px 0 6px;background:var(--surface);box-shadow:0 .5px 0 var(--line)}
 .rs-badge{min-width:18px;padding:0 5px;border-radius:999px;font-size:var(--t-caption);font-weight:600;line-height:17px;text-align:center;font-variant-numeric:tabular-nums;background:var(--fill-2);color:var(--muted)}
-.rs-badge.good{background:rgba(52,199,89,.16);color:var(--good)}
+.rs-badge.good{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
 .rs-badge.warn{background:var(--hl-soft);color:var(--warn)}
 .rs-tab-page{display:none!important}
 .rs-pane{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -1651,7 +1651,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .rs-canvas.actual .rs-paper svg.pg{width:816px;max-width:none}
 .rs-canvas.actual .rs-paper{width:max-content}
 .rs-paper .pv-hit{fill:transparent;cursor:text}
-.rs-paper .pv-hit:hover{fill:rgba(0,113,227,.07)}
+.rs-paper .pv-hit:hover{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
 .rs-right .pv-tip{margin:0;text-align:center}
 #rsPageNote:empty{display:none}
 #rsPageNote .notice{margin:0}
@@ -1664,7 +1664,7 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
   .rs-actions{justify-content:flex-start}
   .rs-canvas{padding:10px}
 }
-.rs-paper .pv-hit.cur{fill:rgba(0,113,227,.12)}
+.rs-paper .pv-hit.cur{fill:color-mix(in srgb,var(--accent) 12%,transparent)}
 /* The page column and the editor adapt to their own width, not the window's */
 .rs-right,.rs-left{container-type:inline-size}
 .rs-shead{flex-wrap:nowrap;gap:4px}
@@ -2003,7 +2003,7 @@ details.panel[open]>summary{margin-bottom:8px}
 /* The header "+ Add application" steps down to secondary when the page already has its own primary action. */
 body:has(#view .btn.primary) #addBtn:hover{filter:none}
 /* Secondary text a shade deeper in light mode so it stays at 4.5:1 on grey cards and the page background. */
-:root{--btn2-text:#0058B0}
+:root{--btn2-text:var(--accent-text)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--btn2-text:var(--tint-text)}
 }
@@ -2782,7 +2782,7 @@ div.rv-opts{padding:8px 0}
 .wa-set .field{margin:0}
 .wa-add-r{align-self:flex-start;font-size:var(--t-body)}
 .wa-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.wa-act .stagef.sm button{min-height:28px;padding:0 10px;font-size:var(--t-body)}
+.wa-act .stagef.sm button{padding:0 10px}
 .wa-unit{font-size:var(--t-body);color:var(--muted);padding:0 8px 0 2px;align-self:center}
 .wa-cost{margin:-2px 0 0}
 .wa-out{display:flex;flex-direction:column;gap:8px}
@@ -4099,3 +4099,30 @@ td.co .sub2 .trk{font-size:inherit}
 .why-bar{padding:10px 12px;border-top:1px solid var(--line)}
 .menu button.mk{padding-left:30px;position:relative}
 .menu button.mk[aria-checked="true"]::before{content:"";position:absolute;left:12px;top:12px;width:9px;height:5px;border:solid currentColor;border-width:0 0 1.7px 1.7px;transform:rotate(-45deg)}
+
+/* ---------- One size for each kind of control ----------
+   Measured on every page by scripts/consistency.js: a field, a button or a segment is the same wherever it stands. */
+b,strong,#viewTitle,#pkTitle{font-weight:600}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.wa-title),select:not(.stsel){height:var(--h-ctl);min-height:var(--h-ctl);padding-block:0;box-sizing:border-box}
+.field>input:not([type=checkbox]):not([type=radio]),.field>select{align-self:start}
+.field:has(>input[type=number])>input{align-self:center}
+.row>.btn,.field .btn{align-self:center}
+.btn.danger:not(.ghost){font-weight:500}
+.btn.xs,.btn.sm.icon{border-radius:var(--r-sm)}
+.btn.lg,.panel .btn.lg{font-size:var(--t-body)}
+.stagef button,.stagef.sm button,.segctl>a,.segctl>button,.ins-seg button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;height:26px;padding-block:0;font-size:var(--t-body);font-weight:400}
+.stagef button[aria-pressed="true"],.segctl>a[aria-current],.segctl>button[aria-pressed="true"],.ins-seg button[aria-pressed="true"]{font-weight:500}
+.card .chips .chip{border-radius:999px}
+h3.sub-h{font-size:var(--t-headline);font-weight:600}
+h3.sub-h small{font-size:var(--t-callout);font-weight:400;color:var(--muted)}
+.sbody>.panel,.pf .sbody>.panel{padding-inline:16px}
+@media (pointer:coarse),(max-width:760px){
+  .btn.xs{min-height:var(--h-ctl-sm)}
+  .stagef button,.stagef.sm button,.segctl>a,.segctl>button,.ins-seg button{min-height:36px;height:36px}
+  .btn.sm.icon,.btn.sm.icon.more-btn{width:40px;height:40px;min-height:40px}
+}
+.sbody>.panel>:is(p.empty,p.sub)+.field{margin-top:12px}
+@media (max-width:760px){
+  .sbody>.panel>h2 small{display:block;margin:4px 0 0}
+  .settings .field>span .hint,.settings .field>.hint{margin-left:0}
+}

@@ -219,6 +219,18 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.click('[data-stage="closed"]'); await p.click('[data-cwhy="ghosted"]'); assert.deepEqual(await cos('.t-closed'), ['Gone']); assert.equal(await p.evaluate(() => document.activeElement.dataset.cwhy), 'ghosted'); await p.click('[data-cwhy=""]'); assert.equal((await cos('.t-closed')).length, 2);
   await p.evaluate(() => { location.hash = 'dashboard'; render(); }); await p.waitForSelector('#attn');
   assert.deepEqual(await p.$$eval('#attn .todo b', (L) => L.map((b) => b.textContent)), ['Meet today', 'Wait 25', 'Wait 15'], 'today before every follow-up');
+  // One number, one name: every page, the file and the server agree.
+  await p.evaluate(() => { const d = new Date(TODAY); d.setDate(d.getDate() + 2); S.apps.find((a) => a.id === 'Wait 25').snoozeUntil = iso(d); S.ui.insRange = 'all'; save(); return Store.settled(); });
+  const srv = (await (await p.request.get(base + '/api/state')).json()).apps, count = (...k) => srv.filter((a) => k.includes(a.status)).length;
+  const nums = async (h, sel) => { await p.evaluate((x) => { location.hash = x; render(); }, h); await p.waitForSelector(sel); return p.$$eval(sel, (L) => L.map((x) => +(x.textContent.match(/\d+/) || [0])[0])); };
+  assert.deepEqual(await nums('table', '.stagef [data-stage]'), [count('applied', 'interview'), 0, count('applied', 'interview'), count('rejected', 'ghosted'), srv.length]);
+  assert.deepEqual(await nums('board', '.board .col h2 .count'), [0, count('applied'), 0, count('interview'), 0, count('rejected', 'ghosted')]);
+  assert.equal(await p.$eval('.nav a[data-nav="apps"] .n, .nav a[href="#apps"] .n', (x) => +x.textContent.match(/\d+/)[0]), count('applied', 'interview'));
+  assert.match(await p.evaluate(() => { location.hash = 'settings/data'; render(); return $('#s-data h2').textContent; }), new RegExp('^Backup and export ' + srv.length + ' applications'));
+  await p.evaluate(() => { location.hash = 'dashboard'; render(); }); await p.waitForSelector('#attn'); const due = await p.locator('#attn .todo li', { hasText: 'No reply for' }).count();
+  await p.evaluate(() => { location.hash = 'insights'; render(); }); await p.waitForSelector('.ins-acts'); assert.match(await p.locator('.ins-acts').innerText(), new RegExp(`^${due} to follow up`), 'Insights asks for what the Dashboard shows; one put off until later is not asked for'); assert.equal(due, 1);
+  await p.evaluate(() => { const d = new Date(TODAY); d.setDate(d.getDate() + 2); S.apps.find((a) => a.id === 'Wait 15').snoozeUntil = iso(d); render(); }); assert.match(await p.locator('.ins-acts').innerText(), /2 to follow up from .*the day you chose/);
+  assert.equal(await p.evaluate(() => fileTail('Ana_Lee_Resume_Acme.docx') + '|' + fileTail('my cv.pdf')), 'Acme.docx|my cv.pdf');
   await p.evaluate((b) => { S.apps = JSON.parse(b.apps); S.ui = JSON.parse(b.ui); save(); location.hash = 'inbox'; render(); }, before); await p.waitForSelector('.lsec');
   await p.evaluate(() => { const L = scored().filter((l) => !l.dup && !['low', 'blocked'].includes(action(l)[0])).slice(0, 4); [20, 5, 30, 9].forEach((n, i) => { const x = L[i] && F.listings.find((l) => l.id === L[i].id); if (x) { const d = new Date(TODAY); d.setDate(d.getDate() + n); x.deadline = iso(d); } }); UI.scoredRev++; });
   for (const [name, key, sub] of [['Newest first', 'posted', 'Newest first'], ['Deadline soonest', 'deadline', 'Closing soonest first']]) {
@@ -229,6 +241,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.lrow .l2')].filter((x) => /Deadline .*due /.test(x.textContent)).length), 0, 'a deadline is named once');
   await p.click('[data-action="view-menu"]'); assert.equal(await p.locator('#menu [aria-checked="true"]').count(), 1); await p.locator('#menu [data-mi]', { hasText: 'Best match first' }).click(); await p.evaluate(() => Store.settled());
   await p.setViewportSize({ width: 390, height: 844 }); await p.click('.top-acts a[href="#contacts"]'); await p.waitForFunction(() => location.hash === '#contacts'); await p.goto(base + '/#profile', { waitUntil: 'networkidle' }); await p.selectOption('#secPick', '#profile/skills'); await p.locator('#s-skills').waitFor({ state: 'visible' }); await p.setViewportSize({ width: 1280, height: 860 });
+  step('the sidebar, List, Board, Settings, Insights and the server give the same numbers; Insights asks for what the Dashboard shows');
   step('each list keeps the order it names: applications, needs attention, listings by date and by deadline; Closed by how it ended; Contacts and Profile on a phone');
 
   // The Settings sidebar: named groups, a pane for every entry with the same title, and no name used twice on screen.

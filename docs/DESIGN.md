@@ -76,7 +76,7 @@ gets the iOS sizes. Change a token, never a rule.
 
 - These are the macOS sizes, one step larger: the app is read in a browser window, not in a native one.
 - 12 px is the smallest text anywhere, checked on every screen by `npm run test:overflow`. The one exception is the phone tab bar's 10 pt labels, which is iOS's own size.
-- Headings 600; body 400; 500 only for the default button, the selected segment and tab-bar labels. No bold for
+- Headings 600; body 400; 500 only for buttons with a fill, the selected segment and tab-bar labels. No bold for
   selection: a selected row or sidebar item is shown by its tint.
 - Body line height about 1.4. Numbers use tabular figures.
 - Labels are sentence case. No all-caps labels with letter spacing.
@@ -102,6 +102,8 @@ Corners are concentric: an inner shape is rounder than nothing and less round th
 | `--h-ctl-sm` | 28 px | 36 pt | small row buttons |
 | `--h-bar` | 56 px | | the toolbar |
 
+- One height for each kind of control, wherever it stands: a button or field 32, a small button 28, a row's text button (`xs`) 24,
+  a segment 26. On touch: 44, 36, 36, 36, and 40 for a row's icon button. Checked on every page by `npm run test:consistency`.
 - 4 px grid. Sidebar 232 px; content padding 28 px (16 px under 951 px); 16 px between sections; card padding 16 px.
 - Cards are white with a 1 px `--line` border and no shadow. Only sheets, menus, the palette and the preview float.
 
