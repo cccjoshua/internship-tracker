@@ -2,6 +2,7 @@
    Details and settings stay one press away. */
 import { extractJob } from './extract.js';
 import { MAIL_HOST, readEmail } from './email.js';
+import { readForm } from './form.js';
 import { DEF_BASE, JOB_SITES, MAIL_SITES, MAIL_STAGES, STAGE, call, clipBody, day, deciding, isList, isOffline, payText } from './clip.js';
 
 const $ = (s) => document.querySelector(s);
@@ -193,9 +194,34 @@ async function readEmbed() {
     if (!f) { fail('The frame could not be read. Open the posting in its own tab.'); return; }
     const page = S.job; S.embedUrl = f.url || src; S.job = Object.assign({}, f, { company: f.company || page.company, from: Object.assign({}, f.from) });
     if (!f.company) S.job.from.company = page.from.company;
-    S.embedOffer = false; show('embed', false); fill(S.job); draw(); await check();
+    S.embedOffer = false; show('embed', false); fill(S.job); draw(); await check(); await formCheck();
     if (S.autoRead && S.claude && needsClaude()) readWithClaude();
   } catch (e) { fail('Chrome blocked the frame: ' + e.message); }
+}
+
+/* ---------- an application form ----------
+   Finds the questions about work authorization, shows the answer your Profile gives and why, and says when the form has
+   another one. It reads the form and changes nothing on it. The questions stay in the browser. */
+async function formCheck() {
+  if (S.mail || !S.tab || !S.online || !/^https?:/.test(S.tab.url || '') || S.tab.url.startsWith(S.base)) return;
+  let found = [];
+  for (const target of [{ tabId: S.tab.id, allFrames: true }, { tabId: S.tab.id }]) { // a frame Chrome does not let us read: then the page alone
+    try { await chrome.scripting.executeScript({ target, files: ['authq.js'] }); found = (await chrome.scripting.executeScript({ target, func: readForm })).flatMap((r) => (r.result && r.result.questions) || []); break; } catch (_) { /* next */ }
+  }
+  if (!found.length) { show('wa', false); return; }
+  let A; try { const r = await api('/api/clip/answers', { form: 1 }); if (!r.prefs) return; A = self.IATAuthQ.answers(r.prefs, r.workAuth); } catch (_) { return; }
+  let bad = 0;
+  $('#waList').replaceChildren(...found.map((q) => {
+    const a = A[q.kind], v = a.value || '', is = self.IATAuthQ.compare(q.now, a), li = el('li'); if (is === 'differs') bad++;
+    li.append(el('span', 'q', q.question), el('b', v.length > 30 ? 'long' : '', v || (q.kind === 'unclear' ? 'Your call' : 'Not in Profile')));
+    if (is) li.append(el('small', is === 'differs' ? 'warn-t' : 'yes', is === 'differs' ? `The form says “${q.now}”` : 'The form says the same'));
+    li.append(el('small', '', a.why));
+    if (q.type === 'text' && v) { const b = el('button', 'btn', 'Copy'); b.type = 'button'; b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Not copied'; } }); li.append(b); }
+    return li;
+  }));
+  text('waT', `${found.length} work-authorization question${found.length === 1 ? '' : 's'} on this page`);
+  text('waBad', bad === 1 ? 'One answer on the form is not what your Profile says. Check it before you submit.' : `${bad} answers on the form are not what your Profile says. Check them before you submit.`); show('waBad', bad > 0);
+  text('waNote', 'From your Profile. You choose the answers on the form yourself.'); show('wa'); if (S.view === 'none') show('none', false);
 }
 
 /* ---------- an open email ----------
@@ -267,9 +293,9 @@ function tip() {
 /* ---------- start ---------- */
 async function answer() {
   if (S.mail) { await showMail(); return; }
-  if (S.view !== 'f') return;
+  if (S.view !== 'f') { await formCheck(); return; }
   draw(); if (!val('company') || !val('role')) $('#edit').open = true;
-  await check(); if (S.autoRead && S.claude && needsClaude()) readWithClaude();
+  await Promise.all([check(), formCheck()]); if (S.autoRead && S.claude && needsClaude()) readWithClaude();
   if (!val('company') || !val('role')) (val('company') ? $('#role') : $('#company')).focus();
 }
 /* Not running, or not allowed yet: keep looking, so the popup is ready the moment you fix it. */

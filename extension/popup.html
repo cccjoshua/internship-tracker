@@ -84,6 +84,14 @@
     </details>
   </form>
 
+  <!-- An application form that asks about work authorization -->
+  <section id="wa" hidden>
+    <h2 id="waT"></h2>
+    <p class="notice warn" id="waBad" hidden></p>
+    <ul class="group" id="waList"></ul>
+    <p class="sub" id="waNote"></p>
+  </section>
+
   <div class="tip" id="tip" hidden><span id="tipT"></span><button class="btn" type="button" id="tipOn">Turn on</button></div>
 </main>
 
@@ -113,6 +121,7 @@
     <div class="row"><span>Shortcut</span><kbd id="kbd">Alt+Shift+J</kbd></div>
   </div>
 </section>
+<script src="authq.js"></script>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

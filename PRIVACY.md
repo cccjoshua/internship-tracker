@@ -1,6 +1,6 @@
 # Privacy policy
 
-Internship Tracker and its Chrome extension. Last changed December 30, 2026.
+Internship Tracker and its Chrome extension. Last changed December 31, 2026.
 
 **In short:** the tracker runs on your own computer. There is no account, no server of ours, no analytics and no ads. Nobody but you can see your data, and it is never sold or shared.
 
@@ -31,7 +31,8 @@ Nothing else is sent. If you never connect Claude, no text of yours leaves the c
 ## The Chrome extension
 
 - **What it handles:** the page you press its button on; and, only if you turn on the two switches, job postings and submitted applications on the job sites listed in [its README](extension/README.md), and the email you open in Gmail or Outlook on the web.
-- **What it is for:** adding that job to your tracker, or updating an application. Nothing else.
+- **On an application form**, when you press its button, it also reads the questions about work authorization and the answer chosen for each, and compares them with your Profile. That happens in your browser. The questions and answers are not stored or sent anywhere, not even to your tracker, and nothing on the form is changed.
+- **What it is for:** adding that job to your tracker, updating an application, or checking those answers. Nothing else.
 - **Where it goes:** to the tracker on your own computer (`127.0.0.1`). The extension talks to no other address.
 - **What it keeps:** your switches, the tracker's address, and short fingerprints of the last 400 cards you answered. Until Chrome closes, also the company, title and link of the last posting in each tab. Emails are read once to suggest a status, and never stored or sent to Claude.
 - Its use of what it reads follows the Chrome Web Store User Data Policy, including the Limited Use requirements.

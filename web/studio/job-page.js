@@ -53,21 +53,15 @@ function applyPanel(J, st, appliedOn) {
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
     rIssues ? `Resume check ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} suggested <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && ST.model && !isTailored() ? `Not tailored to this posting yet. <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
-  /* The questions application forms actually ask, in their order: four short work-authorization answers, the longer
+  /* The questions application forms actually ask, in their order: short work-authorization answers, the longer
      explanations for free-text boxes, then school and contact details. Each copies exactly what goes in the box. */
   const wa = Object.assign({ status: 'F-1' }, I.S.settings.workAuth || {}), wp = C.workAuthPlan(wa, I.iso(new Date()));
-  const f1 = wa.status === 'F-1' && pr.usCitizen !== true;
   const my = (d) => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
-  const yn = (v) => v === null || v === undefined ? '' : v ? 'Yes' : 'No';
-  const authShort = [
-    ['Authorized to work in the U.S.?', pr.usCitizen === true || pr.cptOpt === true ? 'Yes' : '', f1 && pr.cptOpt === true ? 'F-1: CPT now, OPT after graduation' : ''],
-    ['Need sponsorship now or in the future?', yn(pr.needsSponsorship), f1 && pr.needsSponsorship ? 'H-1B after OPT' : ''],
-    ['U.S. citizen or permanent resident?', pr.usCitizen === true ? 'Yes' : f1 ? 'No' : ''],
-    ['Visa status', pr.usCitizen === true ? '' : f1 ? 'F-1' : '']].filter((r) => r[1]);
-  const authLong = (f1 && wa.programEnd ? [
-    ['Explain your work authorization', `I am an F-1 student: I can intern on CPT without sponsorship and work after graduating on OPT${wa.stem ? ' (up to three years with the STEM extension)' : ''}; I would need H-1B sponsorship after that.`],
-    ['Sponsorship for this internship?', 'No. The internship is authorized through CPT (Curricular Practical Training).'],
-    ['Authorized to work until', wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : '']] : [['Explain your work authorization', pr.authStatement]]).filter((r) => r[1]);
+  /* The same rules the Chrome extension shows beside a form's questions (authq.js). */
+  const AQ = window.IATAuthQ.answers(pr, wa), f1 = AQ.status.value === 'F-1';
+  const authShort = ['authorized', 'sponsor', 'sponsorNow', 'unrestricted', 'citizen', 'status'].map((k) => [AQ[k].label, AQ[k].value, AQ[k].note]).filter((r) => r[1]);
+  const authLong = [[AQ.explain.label, AQ.explain.value],
+    ['Authorized to work until', f1 && wa.programEnd && wp.authEnd ? `${my(wp.authEnd)} on ${wa.stem ? 'OPT and STEM OPT' : 'OPT'}, before any H-1B` : '']].filter((r) => r[1]);
   const school = [['Graduation', ymLong(pr.graduation)], ['Availability', (p.coverLetter || {}).availability || pr.availability]].filter((r) => r[1]);
   const contact = [['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter((r) => r[1]);
   const answers = [...authShort, ...authLong, ...school, ...contact];

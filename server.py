@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.9.3"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.10.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -900,7 +900,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _clip(self, method, path):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
-               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello")}
+               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello"), ("POST", "/api/clip/answers")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("POST", "/api/clips/sent"), ("POST", "/api/clip/opened"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
@@ -928,6 +928,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True}) or True
             if path == "/api/clip/hello":
                 return self._json(200, {"ok": True, "allowed": True}) or True
+            if path == "/api/clip/answers":  # what the work-authorization answers need, and nothing else of the Profile
+                try:
+                    pr = (read_checked(PROFILE) or {}).get("preferences") or {}
+                    wa = ((load_state() or {}).get("settings") or {}).get("workAuth") or {}
+                except Corrupt as e:
+                    return self._json(503, {"error": str(e)}) or True
+                return self._json(200, {"prefs": {k: pr[k] for k in ("usCitizen", "needsSponsorship", "cptOpt", "needsCptOpt", "stemOpt", "authStatement") if k in pr},
+                                        "workAuth": {k: wa[k] for k in ("status", "programEnd", "stem") if k in wa}}) or True
             if path == "/api/clip/extensions":
                 try:
                     return self._json(200, {"allowed": clips.decide(b.get("id"), bool(b.get("allow")))}) or True

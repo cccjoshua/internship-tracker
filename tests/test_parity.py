@@ -125,6 +125,17 @@ class Parity(unittest.TestCase):
         self.assertEqual(js, [fetcher.country_of(p) for p in places])
 
     @unittest.skipUnless(NODE, "node not installed")
+    def test_a_preferred_place_is_a_whole_word_on_both_sides(self):
+        yes = [("CA", "San Jose, CA"), ("ca", "Los Angeles, CA 90001"), ("CA", "California"), ("TX", "Austin TX"), ("TX", "TX - Dallas"), ("TX", "Houston, Texas"), ("NY", "New York City"),
+               ("Remote", "Remote in USA"), ("Seattle", "Seattle, WA"), ("San Francisco", "San Francisco, CA"), ("IN", "Fishers, IN"), ("SF", "South SF")]
+        no = [("CA", "Chicago, IL"), ("NY", "Sunnyvale, CA"), ("CO", "San Francisco, CA"), ("IN", "Remote in USA"), ("IN", "Austin, TX"), ("OR", "New York, NY or Remote"), ("DE", "Denver, CO"),
+              ("ME", "Rome, Italy"), ("LA", "Atlanta, GA"), ("York", "Yorktown, VA"), ("", "Austin, TX"), ("TX", "")]
+        js = run_node("const C=require('./web/core.js');const d=JSON.parse(require('fs').readFileSync(0));console.log(JSON.stringify(d.map(([p,x])=>C.placeHit(p,x))))", yes + no)
+        self.assertEqual(js, [fetcher.place_hit(*x) for x in yes + no])
+        for x, got in zip(yes + no, js):
+            self.assertEqual(got, x in yes, x)
+
+    @unittest.skipUnless(NODE, "node not installed")
     def test_job_number_from_an_address_is_the_same_on_both_sides(self):
         import clips
         u = "0a1b2c3d-1111-2222-3333-444455556666"

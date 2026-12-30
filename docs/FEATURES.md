@@ -53,6 +53,7 @@ Simplify publishes how its resume score and keyword matching work in general ter
 ## Tracking
 
 - Board and list views; an application opens in a preview beside the list, where status, next step, dates and notes are edited in place.
+- On an application form, the extension shows your answer to each work-authorization question and why, and warns when the form says something else. It fills in nothing.
 - The extension updates an application from the email you open: a clear one is applied with Undo, an unclear one asks. On job sites it recognizes a posting and shows the deciding facts with *Add to tracker*. Both are off until you turn them on.
 - Apply starts with one person at the company: alumni and recruiter searches and a short message to copy, or *Apply without one*.
 - Write several resumes: up to ten tailored drafts from one dialog, with the cost first and every draft left for you to review.

@@ -30,6 +30,7 @@ search.py, safeio.py  hidden-listings search; atomic file writes
 
 web/               the page: plain scripts in load order, no framework, no build step
   internship-tracker.html   shell; styles.css   one stylesheet, design tokens on :root (light and dark)
+  authq.js          work-authorization questions and their answers (the extension has the same file)
   core.js           priority score, fit and eligibility, keyword coverage, fact checks, three-way merge (pure, unit-tested)
   app/              base (state, storage, helpers), dashboard, agenda, back navigation, contacts, insights, applications, listings, settings,
                     render, dialogs, events, boot
@@ -59,6 +60,6 @@ BROWSER=webkit npm run test:overflow           # the same in WebKit, Safari's en
 ```
 
 - `tests/fixtures/jobs.json` is a fixed set of synthetic postings: eligible, weak, ineligible for five different reasons, and too thin to score. Its labels are provisional judgments written during the review. Tests check verdicts, ranking order, score ranges, monotonicity and determinism.
-- `submit.e2e.js` loads the real extension: postings, emails, submitted applications, Undo, and an accessibility scan of every popup state.
+- `submit.e2e.js` loads the real extension: postings, emails, application forms, submitted applications, Undo, and an accessibility scan of every popup state.
 - The end-to-end test runs this flow: search → save → analyze → tailor → edit → switch jobs mid-save → cover letter → review → export .docx/.pdf → edit after export → mark applied → reload.
 - GitHub Actions (`.github/workflows/tests.yml`) runs these without secrets or network data, in Chromium and in WebKit.
