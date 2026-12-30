@@ -150,6 +150,20 @@
   const degreeExcluded = (l, degree) => { const d = DEG_NAME[degree]; if (!d) return false; const ds = degreesOf(l).filter((x) => KNOWN_DEG.indexOf(x) >= 0); return ds.length > 0 && ds.indexOf(d) < 0; };
   /* Simplify's feed lists internships only; a clipped or hand-added listing counts as one when its title says so. */
   const listingIsInternship = (l) => l.source === 'simplify' || /\bintern(ship)?s?\b|\bco-?op\b/i.test(String(l.role || ''));
+  /* A preferred place fits a location as whole words, never inside another word: "CA" was found in "Chicago" and "NY" in
+     "Sunnyvale". A two-letter state code counts after a comma ("Austin, TX"), at either end in capitals ("Austin TX",
+     "TX - Dallas"), or as the state's name. Same rule as fetcher.place_hit (tests/test_parity.py). */
+  const STATE_NAMES = { al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california', co: 'colorado', ct: 'connecticut', de: 'delaware', dc: 'district of columbia', fl: 'florida', ga: 'georgia', hi: 'hawaii', id: 'idaho', il: 'illinois', in: 'indiana', ia: 'iowa', ks: 'kansas', ky: 'kentucky', la: 'louisiana', me: 'maine', md: 'maryland', ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri', mt: 'montana', ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey', nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio', ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina', sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah', vt: 'vermont', va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming' };
+  const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function placeHit(place, loc) {
+    const p = String(place || '').toLowerCase().trim(), raw = String(loc || '').trim(), x = raw.toLowerCase();
+    if (!p) return false;
+    if (Object.prototype.hasOwnProperty.call(STATE_NAMES, p)) {
+      const P = p.toUpperCase();
+      return new RegExp(',\\s*' + p + '(?![a-z0-9])').test(x) || new RegExp('^' + P + '(?![A-Za-z0-9])|[\\s/-]' + P + '$').test(raw) || new RegExp('(^|[^a-z])' + STATE_NAMES[p] + '($|[^a-z])').test(x);
+    }
+    return new RegExp('(^|[^a-z0-9])' + reEsc(p) + '($|[^a-z0-9])').test(x);
+  }
   const locationsOf = (l) => Array.isArray(l.locations) && l.locations.length ? l.locations : (l.location ? [l.location] : []);
   const num = (x, d) => { const n = Number(x); return Number.isFinite(n) ? n : d; };
 
@@ -202,8 +216,8 @@
     const degree = (!degs.length || degs.indexOf("Master's") >= 0) ? 1.0 : degs.indexOf("Bachelor's") >= 0 ? 0.7 : 0.0;
 
     const places = s.places.map((p) => String(p).toLowerCase().trim()).filter(Boolean);
-    const locs = locationsOf(l).map((x) => String(x).toLowerCase());
-    const hit = locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
+    const locs = locationsOf(l).map(String);
+    const hit = locs.some((x) => places.some((p) => placeHit(p, x)));
     const location = hit ? 1.0 : 0.5;
 
     /* Outside the U.S. (every place names another country): CPT/OPT do not apply, so it needs a local work permit
@@ -644,14 +658,14 @@
     notes.role = `${ROLE_NAME[track] || track}${s.targets.indexOf(track) >= 0 ? ' is a role you want' : ' is not one of the roles you want'}`;
     // location
     const L = a.location || {}, mode = L.workMode || 'unknown';
-    const places = s.places.map((p) => String(p).toLowerCase()), locs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map((x) => String(x).toLowerCase());
+    const places = s.places.map((p) => String(p).toLowerCase()), locs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map(String);
     const regions = (Array.isArray(pref.regions) ? pref.regions : []).map((r) => String(r).toLowerCase());
     if (!locs.length && mode === 'unknown') { v.location = null; notes.location = 'Location not stated'; }
     else {
-      const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => x.indexOf(p) >= 0 || (p === 'tx' && x.indexOf('texas') >= 0)));
+      const preferred = (mode === 'remote' && places.some((p) => p.indexOf('remote') >= 0)) || locs.some((x) => places.some((p) => placeHit(p, x)));
       const cs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map(countryOf);
       const usLike = cs.indexOf('United States') >= 0 || (mode === 'remote' && !locs.length);
-      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || (r === 'europe' && cs.some((c) => EUROPE.indexOf(c) >= 0)) || locs.some((x) => x.indexOf(r) >= 0) || cs.some((c) => c && c.toLowerCase() === r));
+      const inRegion = regions.some((r) => (/united states|^us\b|^usa\b/.test(r) && usLike) || (r === 'europe' && cs.some((c) => EUROPE.indexOf(c) >= 0)) || locs.some((x) => placeHit(r, x)) || cs.some((c) => c && c.toLowerCase() === r));
       const unsure = !preferred && !inRegion && cs.some((c) => !c); // the place names no country we know: unknown, not "outside"
       v.location = preferred ? 1 : inRegion ? 0.7 : unsure || !regions.length ? null : 0.3;
       notes.location = (mode !== 'unknown' ? mode[0].toUpperCase() + mode.slice(1) + ' · ' : '') + (preferred ? 'a preferred place' : inRegion ? 'in a place you want' : unsure ? 'country not stated' : regions.length ? 'outside the places you want' : 'add the places you want in Profile');
@@ -1505,7 +1519,7 @@
     const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
     return !x || !y || sys(x) !== sys(y) ? null : x === y;
   }
-  return { ROLE_NAME, jobRef, sameJob, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

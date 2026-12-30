@@ -16,6 +16,7 @@ After an update, press the reload arrow on the extension's card in `chrome://ext
 
 - **On a posting:** the role, the company, and what decides whether it is worth your time: work authorization, visa history, term, deadline and pay. *Add to tracker* or *Already applied* saves it. Everything it read is under *Edit details*, which opens by itself when the company or role is missing.
 - **On a job you track:** its stage, *Open in tracker*, and *Mark as Applied*.
+- **On an application form:** each question about work authorization, the answer your Profile gives and why, and a warning when the form says something else. It reads the form and never fills in or sends anything. It knows radio buttons, Yes/No buttons, lists, Workday's own lists and text boxes, on questions asked in English.
 - **On an email in Gmail or Outlook:** what it says, with the sentence it went by, and the application it means. One press updates it, and *Undo* takes it back.
 - **When its rules are unsure:** *Read with Claude* fills in what is missing (about $0.002). Nothing goes to Claude until you press it, unless you turn on *Read unclear pages*.
 - **When a company page shows its job board in a frame:** *Read it*. Chrome asks once to allow that one site.
@@ -52,7 +53,7 @@ Anything else that looks like news asks you to choose. A message without words a
 | `http://127.0.0.1/*`, `http://localhost/*` | Your own tracker. The extension talks to nothing else |
 | optional `https://*/*` | Never granted up front. Asked for the sites above when you turn a switch on, or for one job board in a frame |
 
-The tracker answers only the extensions you allowed. An allowed one can add jobs and change a stage. It cannot read your applications, Profile or backups. A web page cannot press the card's buttons: only a real press counts. The full policy is in [PRIVACY.md](../PRIVACY.md).
+The tracker answers only the extensions you allowed. An allowed one can add jobs, change a stage and read your work-authorization answers. It cannot read your applications, the rest of your Profile or your backups. A web page cannot press the card's buttons: only a real press counts. The full policy is in [PRIVACY.md](../PRIVACY.md).
 
 ## Files
 
@@ -63,6 +64,7 @@ The tracker answers only the extensions you allowed. An allowed one can add jobs
 | `watch.js` | On allowed sites: notices another posting or email |
 | `submitted.js` | On application sites: a submit, then its confirmation |
 | `extract.js`, `email.js` | Read one posting, or the open message |
+| `form.js`, `authq.js` | Read the work-authorization questions on a form, and the rules that answer them (the same file as `web/authq.js`) |
 | `clip.js` | What they share: sites, what counts as a posting, wording, the shape of a saved job |
 
-Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 25 page layouts; `tests/test_clips.py` covers the server's side.
+Tests: `tests/e2e/submit.e2e.js` loads this extension into Chromium; `tests/ext/` has 25 page layouts and a form with nine questions; `tests/test_clips.py` covers the server's side.

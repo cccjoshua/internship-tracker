@@ -2,6 +2,18 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.10.0 · Check a form before you send it (Dec 31, 2026)
+
+**Work-authorization questions on application forms**
+- Press the extension's button on an application form. It shows each question about work authorization or sponsorship, the answer your Profile gives, and why. When the form already says something else, a warning says so.
+- It reads the form and changes nothing on it. An earlier branch filled the answers in; that was dropped, because choosing Yes or No takes one press, knowing which is right is the hard part, and Workday's lists could not be filled anyway.
+- A question that asks two things at once, or says "not", is marked *Your call* instead of answered.
+- Form answers on the job page and the extension use the same rules (`authq.js`). Two common questions are new there: sponsorship for this internship, and working without restriction. Your own wording from Profile now comes first.
+- Reload the extension once in `chrome://extensions` (2.3.0).
+
+**Preferred places**
+- A place counts only as a whole word. "CA" was found in "Chicago", "NY" in "Sunnyvale" and "CO" in "San Francisco", which raised their match. A state's name and its two letters count as the same place.
+
 ## 1.9.3 · One system (Dec 31, 2026)
 
 Every page, pane, job step, dialog and form was measured, on a computer and a phone: 74 screens, about 4,500 pieces of text and 700 buttons.

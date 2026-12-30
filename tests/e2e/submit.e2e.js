@@ -28,6 +28,11 @@ const PAGES = {
   'https://boards.greenhouse.io/acmerobotics/jobs/4001/confirmation': page('Thank you', '<main><h1>Thank you for applying.</h1><p>Your application has been received.</p></main>'),
   // Lever: a description only, and an Apply button that leads nowhere yet (no confirmation): must record nothing
   'https://jobs.lever.co/globex/77': page('Globex - Data Analyst Intern', `<div class="posting-headline"><h2>Data Analyst Intern</h2></div>${JD}<button id="apply">Apply</button>`),
+  // an application form that asks about work authorization, with one answer already wrong
+  'https://jobs.lever.co/globex/77/apply': page('Globex - Data Analyst Intern', `<h2>Submit your application</h2><form onsubmit="window.sent=1;return false"><label for="fn">Full name</label><input id="fn">
+    <div><div>Are you legally authorized to work in the United States?</div><label><input type="radio" name="a" value="Yes" checked> Yes</label><label><input type="radio" name="a" value="No"> No</label></div>
+    <div><div>Will you now or in the future require visa sponsorship?</div><label><input type="radio" name="s" value="Yes"> Yes</label><label><input type="radio" name="s" value="No" checked> No</label></div>
+    <div><label for="ex">Please explain your work authorization</label><textarea id="ex"></textarea></div><button>Submit application</button></form>`),
   // Gmail: a thread with an older message, and the one on screen; and a list with no message open
   'https://mail.google.com/mail/u/0/1': page('Inbox', `<h2 class="hP">Application Update: Data Analyst Intern</h2>
     <div class="adn"><span class="gD" email="me@example.com" name="Me">Me</span><span class="g3" title="Dec 1, 2026, 9:00 AM">Dec 1</span><div class="a3s">Hello, I applied last week.</div></div>
@@ -317,6 +322,15 @@ const PAGES = {
     /* it fits: nothing wider than the popup, no text cut */
     for (const q of [p2, p3]) assert.ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     step('The popup shows one job and one main button; a tracked job opens or moves to Applied');
+
+    /* 4f. An application form: the answers from the Profile beside its questions, a warning where they differ, and nothing changed */
+    const af = await open('https://jobs.lever.co/globex/77/apply'), was = await af.evaluate(() => document.forms[0].outerHTML), p5 = await popOn(af);
+    await p5.locator('#wa').waitFor({ timeout: 6000 }); await shot(p5, 'popup-form');
+    assert.match(await p5.locator('#waT').innerText(), /^3 work-authorization questions/); assert.match(await p5.locator('#waBad').innerText(), /^One answer on the form/);
+    const wl = await p5.locator('#waList li').allInnerTexts(); assert.match(wl[0], /Yes[\s\S]*The form says the same/); assert.match(wl[1], /Yes[\s\S]*The form says “No”/); assert.match(wl[2], /F-1 CPT/, 'your own wording');
+    assert.equal(await af.evaluate(() => document.forms[0].outerHTML), was); assert.deepEqual(await af.evaluate(() => [window.sent, document.querySelector('[name=s]:checked').value, document.getElementById('ex').value]), [undefined, 'No', '']);
+    assert.ok(await p5.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.ok(await p1.locator('#wa').isHidden(), 'a posting without a form shows none');
+    step('An application form: your answers beside its questions, a warning where they differ, and the form left as it was');
 
     /* 5. tracker not running -> a clear note, nothing lost silently */
     await sw.evaluate(() => new Promise((r) => chrome.storage.sync.set({ base: 'http://127.0.0.1:9' }, r)));

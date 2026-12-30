@@ -298,7 +298,7 @@ class ClipTest(unittest.TestCase):
     def test_only_an_extension_you_allowed_is_answered(self):
         other = {"Origin": "chrome-extension://" + "b" * 32, "X-IAT-Client": "extension"}
         server.write_state({"rev": 1, "apps": [{"id": "x1", "company": "Acme", "role": "Data Intern", "status": "applied", "history": []}]})
-        for p, b in (("/api/clip/hello", {"hello": 1}), ("/api/clip", {"company": "A", "role": "B"}), ("/api/clip/stage", {"appId": "x1", "stage": "rejected"}), ("/api/clip/email", {"subject": "x"})):
+        for p, b in (("/api/clip/hello", {"hello": 1}), ("/api/clip", {"company": "A", "role": "B"}), ("/api/clip/stage", {"appId": "x1", "stage": "rejected"}), ("/api/clip/email", {"subject": "x"}), ("/api/clip/answers", {"form": 1})):
             code, r, _ = self.j("POST", p, b, other)
             self.assertEqual((code, r.get("needsApproval")), (403, True), p)
         self.assertEqual(clips.pending(), [])
@@ -311,6 +311,17 @@ class ClipTest(unittest.TestCase):
         self.j("POST", "/api/clip/extensions", {"id": "b" * 32, "allow": False})
         self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, other)[0], 403)
         self.assertEqual(self.j("POST", "/api/clip/hello", {"hello": 1}, EXT)[0], 200)
+
+    def test_form_answers_carry_only_work_authorization(self):
+        server.write_state({"rev": 1, "apps": [], "settings": {"workAuth": {"status": "F-1", "programEnd": "2028-05-15", "stem": True, "optStart": "2028-06-01"}, "places": ["TX"]}})
+        with open(os.path.join(self.tmp, "profile.json"), "w", encoding="utf-8") as f:
+            json.dump({"rev": 1, "basics": {"name": "Sam Lee", "email": "sam@example.com"}, "preferences": {"usCitizen": False, "needsSponsorship": True, "cptOpt": True, "graduation": "2028-05", "authStatement": "On F-1."}}, f)
+        code, r, _ = self.j("POST", "/api/clip/answers", {"form": 1}, EXT)
+        self.assertEqual(code, 200)
+        self.assertEqual({k: r[k] for k in ("prefs", "workAuth")}, {"prefs": {"usCitizen": False, "needsSponsorship": True, "cptOpt": True, "authStatement": "On F-1."}, "workAuth": {"status": "F-1", "programEnd": "2028-05-15", "stem": True}})
+        self.assertNotIn("Sam", json.dumps(r))
+        self.assertEqual(self.j("POST", "/api/clip/answers", {"form": 1}, {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.j("GET", "/api/clip/answers", headers=EXT)[0], 404)
 
     def test_your_data_is_read_by_the_tracker_page_only(self):
         for p in ("/api/state", "/api/profile", "/api/backup/full", "/api/studio/docs"):

@@ -92,7 +92,7 @@ The product, the requirements, the filter rules, the scoring weights and the dec
 - **PDF fonts.** The PDF export uses the standard Times/Helvetica fonts. It refuses text they can't show (Chinese, Japanese, emoji) rather than printing "?". Use `.docx` for those. Accented Latin letters work in both formats.
 - **Layout.** Line breaks match between the preview, `.docx` and `.pdf` because they share font metrics, but Word, Pages and other viewers may still differ slightly. Text in the PDF is selectable. ATS compatibility is not guaranteed.
 - **Accessibility.** axe-core reports no WCAG 2.2 A/AA violations on 12 views in light, dark and increased contrast, or on the extension's popup. That is an automated scan with keyboard spot checks. No one has tested it with VoiceOver, and WebKit runs in CI, not Safari on a Mac.
-- **Extension.** It reads English emails and the page layouts of the listed sites; a redesign of a site can break its reader until it is updated. It is loaded by hand, not from the Chrome Web Store.
+- **Extension.** It reads English emails and form questions, and the page layouts of the listed sites; a redesign of a site can break its reader until it is updated. It is loaded by hand, not from the Chrome Web Store.
 - **Data sources.** Listing data depends on the public SimplifyJobs feed and on each employer's page. Eligibility is only as good as the posting's wording and your Profile answers.
 - **Outcome stats.** "Score vs. outcomes" is descriptive and doesn't predict interviews or offers.
 

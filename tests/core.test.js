@@ -580,3 +580,37 @@ test('the first message to a contact is short, asks for a talk and never for a j
   assert.match(C.introMessage({ company: 'Acme', role: 'Data Analyst' }, null, null), /a student\. I'm applying for the Data Analyst internship at Acme/);
   assert.match(C.introMessage({ company: 'Acme', role: '' }, me, null), /applying for an internship at Acme/);
 });
+
+/* ---- work-authorization questions on application forms (authq.js) ---- */
+const AQ = require('../web/authq.js');
+test('the page and the extension share one copy of the form-answer rules', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  assert.equal(read('web/authq.js'), read('extension/authq.js'), 'copy web/authq.js to extension/authq.js');
+});
+test('form questions: each wording is read as the question it asks, or left alone', () => {
+  for (const [q, want] of [['Are you legally authorized to work in the United States?','authorized'],['Will you now or in the future require sponsorship for employment visa status (e.g. H-1B)?','sponsor'],
+['Are you a U.S. citizen or lawful permanent resident?','citizen'],['Are you authorized to work in the U.S. without restriction?','unrestricted'],['Are you authorized to work in the U.S. without sponsorship?','unrestricted'],['Are you legally authorized to work in the US without company sponsorship?','unrestricted'],
+['Do you currently require visa sponsorship?','sponsorNow'],['If yes, please explain your sponsorship needs','explain'],['What is your current visa status?','status'],
+['Are you a U.S. citizen, permanent resident, or otherwise authorized to work in the United States?','unclear'],['I am authorized to work in the U.S. and will not require sponsorship','unclear'],
+['I do not require sponsorship now or in the future','unclear'],['Are you authorized to work in the US and will you require sponsorship?','unclear'],['Are you a citizen of Cuba, Iran, North Korea, Syria?',null],
+['Are you a citizen or national of an embargoed country?',null],['How did you hear about us?',null],['Are you authorized to work in the country where this job is located?',null],['Will you work on CPT or OPT?','optcpt'],
+['Do you have unrestricted work authorization in the United States?','unrestricted'],['Are you at least 18 years old?',null],['Do you require accommodation for the interview?',null],['Are you a U.S. person as defined by ITAR?','citizen'],
+['Will you require immigration sponsorship to continue working in the United States after OPT?','sponsor'],['Can you work in the U.S. without the need for employer sponsorship now or in the future?','unrestricted'],['Do you need relocation assistance or sponsorship of professional dues?',null],
+['Would you like to opt in to text messages?',null],['Do you opt-out of data sharing?',null],['Do you know any of us personally?',null],['Are you a permanent resident of Texas?',null],['Permanent resident address',null],['Are you able to work on site in Austin?',null],['Are you eligible to work in the United States?','authorized'],
+['Have you ever been convicted of a crime?',null],['What is your citizenship status?','status'],['Do you need a visa to visit our office?',null],['Do you now, or will you in the future, require sponsorship to work in the US?','sponsor']]) assert.equal(AQ.classify(q), want, q);
+});
+test('form answers: an F-1 student, a citizen, and a Profile that says nothing', () => {
+  const v = (p, w) => Object.fromEntries(Object.values(AQ.answers(p, w)).filter((a) => a.value).map((a) => [a.kind, a.value]));
+  const f1 = v({ usCitizen: false, needsSponsorship: true, cptOpt: true }, { status: 'F-1', programEnd: '2028-05-15', stem: true });
+  assert.deepEqual([f1.authorized, f1.sponsor, f1.sponsorNow, f1.unrestricted, f1.citizen, f1.status], ['Yes', 'Yes', 'No', 'No', 'No', 'F-1']);
+  assert.match(f1.explain, /CPT .* STEM extension\); I would need H-1B sponsorship after that\.$/);
+  assert.equal(v({ cptOpt: true, authStatement: 'My words.' }, {}).explain, 'My words.', 'your own wording wins');
+  assert.equal(v({ cptOpt: null, needsSponsorship: null }, { status: 'F-1', programEnd: '2028-05-15' }).authorized, undefined, 'not claimed until the Profile says so');
+  assert.deepEqual(v({ usCitizen: true }, {}), { authorized: 'Yes', sponsor: 'No', sponsorNow: 'No', unrestricted: 'Yes', citizen: 'Yes', optcpt: 'No' });
+  assert.deepEqual(v({}, {}), {}); assert.deepEqual(v({ usCitizen: null, needsSponsorship: null, cptOpt: null }, { status: 'F-1' }), {});
+});
+test('form answers: what the form says now is compared only when that is certain', () => {
+  const A = AQ.answers({ usCitizen: false, needsSponsorship: true, cptOpt: true }, { status: 'F-1' }), c = (k, now) => AQ.compare(now, A[k]);
+  assert.deepEqual([c('sponsor', 'No'), c('sponsor', 'Yes'), c('sponsor', ''), c('authorized', 'Yes, I am a U.S. citizen'), c('authorized', 'No'), c('status', 'H-1B'), c('status', 'F-1 CPT'), c('status', 'Other'), c('sponsorNow', 'Yes'), c('unclear', 'Yes')],
+    ['differs', 'same', '', '', 'differs', 'differs', 'same', '', '', '']);
+});

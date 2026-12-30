@@ -329,6 +329,8 @@ Four groups, each named for what is in it:
 - Three short lists (Visa, Experience, About you) instead of one long one, because a form asks for them at different steps.
 - A row is question, answer, copy. The whole row copies, and the row says *Copied*; the word is not repeated on each line.
 - A long answer goes under its question. No fold inside a fold.
+- The extension shows the same answers beside a form's questions: question, answer, then what the form says (green when it agrees, amber when not), then why. It never writes on the form.
+- The rules are in `authq.js`. A question that is not certain gets *Your call*, not a guess.
 
 ## Analyzing a list
 

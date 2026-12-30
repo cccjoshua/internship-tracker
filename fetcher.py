@@ -1068,6 +1068,22 @@ REGION_WORDS = {
 }
 
 
+STATE_NAMES = {"al": "alabama", "ak": "alaska", "az": "arizona", "ar": "arkansas", "ca": "california", "co": "colorado", "ct": "connecticut", "de": "delaware", "dc": "district of columbia", "fl": "florida", "ga": "georgia", "hi": "hawaii", "id": "idaho", "il": "illinois", "in": "indiana", "ia": "iowa", "ks": "kansas", "ky": "kentucky", "la": "louisiana", "me": "maine", "md": "maryland", "ma": "massachusetts", "mi": "michigan", "mn": "minnesota", "ms": "mississippi", "mo": "missouri", "mt": "montana", "ne": "nebraska", "nv": "nevada", "nh": "new hampshire", "nj": "new jersey", "nm": "new mexico", "ny": "new york", "nc": "north carolina", "nd": "north dakota", "oh": "ohio", "ok": "oklahoma", "or": "oregon", "pa": "pennsylvania", "ri": "rhode island", "sc": "south carolina", "sd": "south dakota", "tn": "tennessee", "tx": "texas", "ut": "utah", "vt": "vermont", "va": "virginia", "wa": "washington", "wv": "west virginia", "wi": "wisconsin", "wy": "wyoming"}
+
+
+def place_hit(place, loc):
+    """Does a preferred place fit this location? Whole words only: "CA" is not in "Chicago". Same rule as placeHit in web/core.js."""
+    p, raw = str(place or "").lower().strip(), str(loc or "").strip()
+    x = raw.lower()
+    if not p:
+        return False
+    if p in STATE_NAMES:
+        P = p.upper()
+        return bool(re.search(r",\s*" + p + r"(?![a-z0-9])", x) or re.search("^" + P + r"(?![A-Za-z0-9])|[\s/-]" + P + r"\Z", raw)
+                    or re.search("(^|[^a-z])" + STATE_NAMES[p] + r"(\Z|[^a-z])", x))
+    return bool(re.search("(^|[^a-z0-9])" + re.escape(p) + r"(\Z|[^a-z0-9])", x))
+
+
 def region_ok(locations, regions):
     """Is any location inside one of your regions (Profile → Regions)? No regions set: the United States."""
     regions = [str(r).lower() for r in (regions or []) if r] or ["united states"]
@@ -1309,8 +1325,8 @@ def components(l, settings=None, today=None):
     degree = 1.0 if (not degs or "Master's" in degs) else 0.7 if "Bachelor's" in degs else 0.0
     places = [str(p).lower().strip() for p in s["places"] if str(p).strip()]
     locs = l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else [])
-    locs = [str(x).lower() for x in locs]
-    hit = any(p in x or (p == "tx" and "texas" in x) for x in locs for p in places)
+    locs = [str(x) for x in locs]
+    hit = any(place_hit(p, x) for x in locs for p in places)
     location = 1.0 if hit else 0.5
     # Outside the U.S.: CPT/OPT do not apply, so it needs a local work permit unless your Profile lists the country.
     abroad = foreign_only(l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else []))
