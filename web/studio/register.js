@@ -11,7 +11,7 @@ I.VIEWS.job = { get 0() { const J = resolveJob(curId()); return J ? J.company : 
 I.R.profile = rProfile;
 I.R.job = rJob;
 I.HOOKS.settings = rSettings;
-I.HOOKS.dataCheck = dataCheckPanel;
+I.HOOKS.dataCheck = dataCheckPanel; I.HOOKS.dataCheckCount = dataCheckCount;
 I.HOOKS.sponsorData = sponsorPanel;
 I.HOOKS.postingChecks = postingChecksField;
 I.HOOKS.fitWeights = fitWeightsField;

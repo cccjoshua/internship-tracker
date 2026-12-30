@@ -420,6 +420,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
   if (t.id === 'p-notify') { S.settings.notifyNew = t.checked; save(); return toast(t.checked ? 'Mac notifications on for new strong matches' : 'Mac notifications off'); }
+  if (t.id === 'setPick') { history.replaceState(history.state, '', '#settings/' + t.value); return applySettingsPane(t.value); }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }

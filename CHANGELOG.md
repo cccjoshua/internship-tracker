@@ -2,6 +2,15 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.9.1 · Settings, sorted (Dec 30, 2026)
+
+- Four groups named for what is in them: *Job search*, *Connections*, *Your data*, *App*. Before, *Every day* and *Advanced* did not say what they held, and *About* sat under *Data*.
+- No setting page shares its name with a page of the app: *New listings* is now *Listings feed*. *Sponsorship data*, *Your data* and *Data check* no longer sound alike.
+- Things are where their name says. The Chrome extension and the calendar have their own page. Everything about visas is together: hiding, points taken off, and the public records. Lowest pay moved from Goals to the feed, and the tour from Appearance to About.
+- *Backup and export* is in four steps: back up, export, import, start over. *Add* and *Replace* say what an import does.
+- One icon a row, and a number on *Data check* when something needs a look. On a phone the list is one grouped menu instead of a block of words.
+- The keyboard's focus ring stays inside its row instead of touching the one above.
+
 ## 1.9.0 · Ready for other people (Dec 30, 2026)
 
 A check of the whole app as if it were about to be published: hostile requests, damaged files, a full disk, a new user, 1,500 applications.

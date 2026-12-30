@@ -38,8 +38,8 @@ Nothing else is sent. If you never connect Claude, no text of yours leaves the c
 
 ## Seeing, moving and deleting your data
 
-- **See or move it:** Settings › Your data › *Download full backup* (.zip), or *Export CSV*.
-- **Delete the applications:** Settings › Your data › *Clear all applications*. Backups stay in `data/backups/` until you delete them.
+- **See or move it:** Settings › Backup and export › *Download full backup* (.zip), or *Export CSV*.
+- **Delete the applications:** Settings › Backup and export › *Clear all applications*. Backups stay in `data/backups/` until you delete them.
 - **Delete everything:** double-click `uninstall.command`, move the folder to the Trash, and remove the extension in Chrome. No copy exists anywhere else.
 
 ## Questions

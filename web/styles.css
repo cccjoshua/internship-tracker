@@ -4065,8 +4065,30 @@ tbody td,.tmatch li,.todo li,.lrow{transition:background-color var(--t-quick) va
   :is(.linkbtn,.pg h2 a,.nx-steps a):hover{color:var(--accent-text)}
   #view :is(p,span,.sub,li)>a:not([class]):hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
   .pg .sv:hover{background:var(--row-hover)}
-  .btn.ghost.danger:hover{background:color-mix(in srgb,var(--bad-soft) 100%,var(--bad) 8%)}
+  .btn.danger:hover,.btn.ghost.danger:hover{background:color-mix(in srgb,var(--bad-soft) 100%,var(--bad) 8%)}
 }
 :is(.nav a:not([aria-current]),.stoc a:not([aria-current]),.segctl a:not([aria-current]),.segctl button:not([aria-pressed="true"]),.stagef button:not([aria-pressed="true"]),.rs-seg button:not([aria-pressed="true"],[aria-selected="true"]),.dlpair button,.lsec-h,.colbtn,.rail-help,th button,summary,.pg .sv):active{background:var(--fill-2)}
 :is(.sn-row,.tmatch li,.todo li,.lrow):active:not(:has(:is(.btn,.linkbtn,select,input):active)),tbody tr[data-open]:active:not(:has(:is(.btn,.linkbtn,select,input):active)) td{background:var(--sel)}
 @media (prefers-reduced-motion:reduce){:is(.nav a,.brand,.stoc a,.segctl a,.segctl button,.stagef button,.rs-seg button,.dlpair button,.lsec-h,.colbtn,.rail-help,.ans-c,th button,summary,.pg .sv,.linkbtn,.sn-row,.ag-c,.ag-l button,.ag-l a),tbody td,.tmatch li,.todo li,.lrow{transition:none}}
+
+/* ---------- Settings: the list of panes ----------
+   Named groups with one icon a row, like the app's own sidebar. Between 701 and 1,080 px the groups stand side by side above the pane;
+   on a phone they are one menu, so the pane itself starts near the top. */
+.stoc .stoc-grp{display:flex;flex-direction:column;gap:1px}
+.stoc .stoc-grp+.stoc-grp{margin-top:14px}
+.stoc .stoc-grp>.stoc-g{display:block;padding:0 10px 4px}
+.stoc .stoc-grp>a{display:flex;align-items:center;gap:9px;min-height:30px;padding:4px 10px}
+.stoc .stoc-grp>a>svg{width:16px;height:16px;flex:none;color:var(--accent-text)}
+.stoc .stoc-grp>a>.n{margin-left:auto;color:var(--muted);font-size:var(--t-callout);font-weight:400;font-variant-numeric:tabular-nums}
+.stoc .stoc-grp>a:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-text)}
+.stoc .stoc-m{display:none}
+@media (max-width:1080px){
+  .settings:not(.pf) .stoc{display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:space-between;gap:16px}
+  .stoc .stoc-grp+.stoc-grp{margin-top:0}
+}
+@media (max-width:700px){
+  .settings:not(.pf) .stoc{display:block}
+  .stoc .stoc-grp{display:none}
+  .stoc .stoc-m{display:block}
+  .stoc .stoc-m select{width:100%;min-height:44px}
+}

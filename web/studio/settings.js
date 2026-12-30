@@ -56,6 +56,7 @@ function dataChecks() {
   }
   return out;
 }
+const dataCheckCount = () => dataChecks().filter((x) => x.sev !== 'info').length;
 function dataCheckPanel() {
   if (!DOCS.list && !DOCS.loading) loadDocs();
   const L = dataChecks(), SEV = { err: ['bad', 'Fix'], warn: ['warn', 'Check'], info: ['', 'Note'] };
@@ -119,12 +120,14 @@ function rSettings() {
 }
 
 /* ---------- settings: data the scores rely on, each in the pane about what it affects ---------- */
-/* Sponsorship data: DOL filings (current) and USCIS approvals (past), the two records behind every H-1B count. */
-function sponsorPanel() {
+/* Visa sponsorship: what a listing that does not sponsor costs, then DOL filings (current) and USCIS approvals (past), the two records behind every H-1B count. */
+function sponsorPanel(rules) {
   const st = AI.status;
-  if (!st) return `<section class="panel" id="s-sponsor"><h2>Sponsorship data</h2><p class="empty">Start the local server (python3 server.py) to import sponsorship data.</p></section>`;
+  if (!st) return `<section class="panel" id="s-sponsor"><h2>Visa sponsorship</h2>${rules}<p class="empty">Start the local server (python3 server.py) to import sponsorship data.</p></section>`;
   const h = st.h1b || {}, hc = importControls('h1b', 'Import a USCIS file…', 'ghost');
-  return `<section class="panel" id="s-sponsor"><h2>Sponsorship data</h2>
+  return `<section class="panel" id="s-sponsor"><h2>Visa sponsorship</h2>
+    ${rules}
+    <h3 class="sub-h">Past sponsorship</h3>
     <p class="sub">Which employers have sponsored tech roles before, from two public records. Past sponsorship is a hint, not a promise. Data check tells you when a newer file is worth importing.</p>
     ${lcaField(st.lca || {})}
     <div class="field"><span>USCIS H-1B approvals <span class="hint">past years, USCIS</span></span>

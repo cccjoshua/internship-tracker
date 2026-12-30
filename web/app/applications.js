@@ -225,7 +225,7 @@ function evidence(l) {
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No visa history found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
   const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
-  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Sponsorship data imports the Department of Labor’s newer H-1B filings."' : '';
+  const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Visa sponsorship imports the Department of Labor’s newer H-1B filings."' : '';
   return h || fl ? `<div class="ev"><span${stale}>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {
