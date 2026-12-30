@@ -41,7 +41,7 @@ function rProfile() {
     ${fld('preferences.headline', 'One-line headline', { cls: 'full', ph: 'e.g. MS Computer Science student building data pipelines and dashboards' })}`)}
 
   ${sec('prefs', 'What I am looking for', 'used by your match, the eligibility checks and Claude', `
-    <div class="field"><span>Roles ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${t} <span class="sub">${I.TRACK_NAME[t]}</span></label>`).join('')}</div></div>
+    <div class="field"><span>Roles ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${I.TRACK_NAME[t]}</label>`).join('')}</div></div>
     ${I.strategyField ? I.strategyField() : ''}
     <div class="field"><span>Job types</span>${checks('preferences.jobTypes', ['Internship', 'Co-op', 'Part-time', 'New grad (full-time)'])}</div>
     <div class="field"><span>Regions</span>${checks('preferences.regions', ['United States', 'Canada', 'Europe', 'Japan', 'Taiwan', 'Remote only'])}</div>

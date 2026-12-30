@@ -139,10 +139,12 @@ function sortRows(rows, { key, dir }) {
 const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
 /* What resume this application has, from the job page (not a file name you once typed). */
 const resumeMade = (a) => { const k = kitOf(a); return k && k.resume ? (k.resumeSubmitted ? 'Submitted' : k.resume === 'ai' ? 'Tailored' : 'Starting resume') + (k.resumeEditedSinceSubmit ? ' · edited since' : !k.resumeSubmitted && k.resumeExported ? ' · exported' : '') : ''; };
+/* "Your_Name_Resume_Company.docx": the part every file shares goes, or a narrow column shows the same words in every row. */
+const fileTail = (f) => f.replace(/^.*?_(?:Resume|CV)_(?=.)/i, '');
 const resumeWord = (a) => resumeMade(a) || a.resume || '';
 const resumeCell = (a) => {
   const k = kitOf(a), st = resumeMade(a);
-  return `<td class="rs" title="${esc(st ? 'Made here, on the job page' : a.resume ? 'The file name you entered' : 'No resume made here for this job')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : a.resume ? esc(a.resume) : '<span class="na-s">—</span>'}</td>`;
+  return `<td class="rs" title="${esc(st ? 'Made here, on the job page' : a.resume ? a.resume : 'No resume made here for this job')}">${st ? `<span class="${k.resumeEditedSinceSubmit ? 'warn-t' : ''}">${esc(st)}</span>` : a.resume ? esc(fileTail(a.resume)) : '<span class="na-s">—</span>'}</td>`;
 };
 const coCell = (a) => `<td class="co ${urgency(a)}"><button type="button" data-peek="a:${a.id}" aria-controls="peek" aria-expanded="${UI.peek === 'a:' + a.id}" title="${esc(a.company + ', ' + a.role)}">${esc(a.company)}</button><span class="sub2">${esc(a.role)}${a.track ? `<span class="trk"> · ${esc(TRACK_NAME[a.track] || a.track)}</span>` : ''}${payOf(a) ? ` · ${payHtml(payOf(a), a.pay ? 'Pay you entered' : 'From the posting')}` : ''}</span>${empTags(a.company).length ? `<span class="emp-tags">${empTagsHtml(a.company)}</span>` : ''}</td>`;
 const stCell = (a) => `<td><span class="stwrap s-${a.status}"><span class="dot" aria-hidden="true"></span><select class="stsel" data-status-for="${a.id}" aria-label="Status for ${esc(a.company)}">${opts(STAGES, a.status)}</select></span></td>`;

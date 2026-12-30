@@ -223,9 +223,10 @@ R.dashboard = () => {
       return s && nSv > 1 ? `Best match of your ${nSv} saved jobs.` : nSv > 1 ? `You saved it ${savedDays(x.a)} days ago, the longest of your ${nSv} saved jobs.` : 'Your only saved job. Finish it before you save more.'; }
     return x.l.kind === 'fit' ? 'Best match among new listings.' : 'Looks like the best match among new listings. Save it to check how well it fits.';
   };
-  const what = (x) => { if (x.l) return ''; const k = kitOf(x.a) || {}; const st = [['Analyze', !!k.analyzed], ['Resume', !!k.resume], ['Contact', !needsPerson(x.a)], ['Apply', false]], at = st.findIndex(([, d]) => !d);
+  const what = (x) => { if (x.l) return ''; const k = kitOf(x.a) || {}; /* The same four steps, in the same order, as the job page. The letter is optional, so it is never the step to do now. */
+    const st = [['Analyze', !!k.analyzed], ['Resume', !!k.resume], ['Cover letter', !!k.letter], ['Apply', false]], at = st.findIndex(([l, d]) => !d && l !== 'Cover letter');
     /* A numbered path, joined up and with a check for what is done: separate rings read as choices to pick from. */
-    return `<ol class="nx-steps" aria-label="Steps for this job">${st.map(([l, d], i) => `<li class="${d ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><a href="${jobHref(x.a.id, ['analyze', 'resume', 'apply', 'apply'][i])}"><span class="nx-n" aria-hidden="true">${d ? '✓' : i + 1}</span><span class="nx-l">${l}</span>${d ? '<span class="sr"> done</span>' : ''}</a></li>`).join('')}</ol>`; };
+    return `<ol class="nx-steps" aria-label="Steps for this job">${st.map(([l, d], i) => `<li class="${d ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><a href="${jobHref(x.a.id, ['overview', 'resume', 'letter', 'apply'][i])}"><span class="nx-n" aria-hidden="true">${d ? '✓' : i + 1}</span><span class="nx-l">${l}</span>${d ? '<span class="sr"> done</span>' : ''}</a></li>`).join('')}</ol>`; };
   const nextUp = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
     return `<div class="nx-wrap"><span class="nx-tab">Do this next</span><div class="nextup${peekCls(ref)}" data-ref="${esc(ref)}"><div class="nx-top">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>

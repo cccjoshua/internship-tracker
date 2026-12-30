@@ -2,6 +2,23 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.9.3 · One system (Dec 31, 2026)
+
+Every page, pane, job step, dialog and form was measured, on a computer and a phone: 74 screens, about 4,500 pieces of text and 700 buttons.
+
+**One size for each kind of control**
+- Fields were 28, 32, 36 or 38 px high depending on the page; all are 32. Two kinds of segmented control are one. Small buttons, tags and subheads have the same corners, weight and size everywhere.
+- Three leftovers of an older blue are gone. Settings and Profile cards have the same margins.
+- `npm run test:consistency` measures all of it and fails on anything out of line. It runs with every change.
+
+**Pages that did not agree**
+- Insights asked to follow up on applications you had put off until a later day, and its button led to a Dashboard with nothing to do. Both use one rule now, and Insights names the day.
+- The four steps on the Dashboard (*Analyze, Resume, Contact, Apply*) are the ones on the job page (*Analyze, Resume, Cover letter, Apply*).
+- Roles are written in full in Profile, as everywhere else.
+
+**Easier to read**
+- The Resume column shows the part of a file name that differs, not the same first words in every row. The full name is in the tooltip.
+
 ## 1.9.2 · Every list says how it is ordered (Dec 30, 2026)
 
 Each page was looked at with 118 applications and 150 listings, as in a real season.
