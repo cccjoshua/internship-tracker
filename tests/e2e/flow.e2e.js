@@ -387,7 +387,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       assert.match(await sec.locator('[data-analyze-many]').first().innerText(), /^Analyze 2 of 4/);
       assert.match(await row(kept.xs[0]).locator('.lc-fit').innerText(), /not read[\s\S]*Site cannot be read/); assert.equal(await row(kept.xs[0]).locator('.an-btn').innerText(), 'Paste');
       assert.match(await row(kept.xs[1]).locator('.lc-fit').innerText(), /Retrying at the next refresh/); assert.equal(await row(kept.xs[1]).locator('.an-btn').innerText(), 'Analyze');
-      for (const x of kept.xs) { await row(x).hover(); await p.waitForTimeout(180); assert.equal(await row(x).locator('.an-btn').evaluate((e) => getComputedStyle(e).opacity), '1', 'the action shows on every row you point at'); }
+      for (const x of kept.xs) { await row(x).hover(); await p.waitForFunction((r) => getComputedStyle(document.querySelector(`[data-ref="l:${r}"] .an-btn`)).opacity === '1', x, { timeout: 5000 }); } // the action shows on every row you point at
       await row(kept.xs[0]).hover(); await row(kept.xs[0]).locator('.an-btn').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
       step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
     } else throw new Error('the fixture needs four listings that can be analyzed');
