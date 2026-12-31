@@ -365,6 +365,12 @@ Four groups, each named for what is in it:
 - Bars in one list have one length. A full bar means full marks, whatever the row is worth; the points stand beside it.
 - *No visa record* is not *does not sponsor*. A number is shown only when the record is surely this employer's.
 
+## Read, not read, nothing to measure
+
+Three states, three pictures, never mixed: a solid ring is a measured match; a dashed ring is an estimate from wording we
+have read; a crossed-out page is a posting nobody has read, with no number at all. A posting that names no skills keeps
+its dashed ring after the analysis and says so, and its bars are the estimate's, so they add up to the number above them.
+
 ## Analyzing a list
 
 - Every row that can still be measured has one action in the same place: *Analyze*, or *Paste* when its site cannot be read.

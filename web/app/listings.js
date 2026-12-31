@@ -34,7 +34,7 @@ R.inbox = () => {
   const head = places + `<div class="inbox-head" role="group" aria-label="Listings">
     <div class="ih-l"><span class="g g1"><b>${nNew.toLocaleString('en-US')}</b> listing${nNew === 1 ? '' : 's'}</span><span class="g g2">${hidden ? `<span class="sg">${hidden} without sponsorship hidden</span>` : ''}${degreeHiddenAll().length ? `<span class="sg"><button type="button" class="linkbtn" data-action="degree-hidden" title="Listings that name degree levels other than the one you are pursuing (e.g. Bachelor's only) are left out. Check them here.">${degreeHiddenAll().length} hidden, other degrees</button></span>` : ''}${exN ? `<span class="sg"><details class="why exl"><summary>${exN.toLocaleString('en-US')} filtered out</summary><div class="parts">${ex.map(([k, n]) => `<span>${esc(k)} <b>${n.toLocaleString('en-US')}</b></span>`).join('')}<p class="sub">Search them with ${MOD} K, then “Search hidden listings”.</p></div></details></span>` : ''}</span><span class="g g3"><span class="sub fetch-line">${fetchSummary()}</span>
       <button class="btn icon sm plain" type="button" data-action="refresh" ${refreshing ? 'disabled' : ''} aria-label="${refreshing ? 'Refreshing' : 'Refresh listings now'}" title="${refreshing ? 'Refreshing…' : 'Refresh now'}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="${refreshing ? 'spin' : ''}"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5V5h-2.5"/></svg></button></span></div>
-    <span class="ring-key" title="Match compares the full posting with your Profile. An estimated match uses only what the listing says."><i aria-hidden="true"></i>Match <i class="est" aria-hidden="true"></i>Estimated match</span>
+    <span class="ring-key" title="Match compares the full posting with your Profile. An estimated match uses only the posting’s wording: press Analyze to measure it."><i aria-hidden="true"></i>Match <i class="est" aria-hidden="true"></i>Estimate, not analyzed</span>
     ${UI.select ? '' : `<button class="btn sm" type="button" data-action="view-menu" aria-haspopup="menu">View: ${S.ui.lsort === 'newest' ? 'Newest' : S.ui.lsort === 'deadline' ? 'Deadline' : 'Best match'}${S.settings.hideNoSponsor ? ' · sponsorship only' : ''}${CHEV_DOWN}</button>`}</div>`;
   const A = appsMatchingFilters();
   const appsSec = A.length ? `<section class="lsec" aria-label="Matching applications"><div class="lsec-h"><span>In your Applications</span> <span class="cnt">${A.length}</span><span class="hint">saved or in progress · they no longer appear as new listings</span><a class="btn sm ghost" href="#table" style="margin-left:auto">Open Applications ›</a></div>${A.slice(0, 10).map(srow).join('')}${A.length > 10 ? `<a class="more" href="#table">See all ${A.length} in Applications</a>` : ''}</section>` : '';
@@ -71,7 +71,7 @@ R.inbox = () => {
      from the top, in the order you see them. */
   if (!fOn && !away && !byDate) for (const g of groups) if (g[0] !== 'low') { const at = [[], [], []]; for (const l of g[3]) at[canPaste(l) ? 2 : canAnalyze(l) && textMissing(l) ? 1 : 0].push(l); g[3] = at.flat(); }
   const cut = (items) => { const i = items.findIndex(canPaste); return !fOn && !away && !byDate && i > 0 && items.slice(i).every(canPaste) ? items[i] : null; };
-  const rowsOf = (k, items) => { const at = k === 'low' ? null : cut(items); return (l) => (l === at ? `<p class="lsec-cut"><b>${plural(items.length - items.indexOf(l), 'posting')} this tool cannot read</b> <span>The site shows it only in a browser. Open one, copy the description and use Paste.</span></p>` : '') + lrow(l); };
+  const rowsOf = (k, items) => { const at = k === 'low' ? null : cut(items); return (l) => (l === at ? `<p class="lsec-cut"><b>${plural(items.length - items.indexOf(l), 'posting')} to open in Chrome</b> <span>Open one and press the Internship Tracker button there. The match comes back to its row.</span></p>` : '') + lrow(l); };
   const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
     const isOpen = k === 'results' || (open[k] !== undefined ? open[k] : def), lim = UI.limits['sec-' + k] || (k === 'results' ? 50 : 25);
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
@@ -160,9 +160,9 @@ function fitCol(l) {
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
-  if (mute) return `<span class="lc lc-fit">${top}<span class="lc2" title="The analysis found no skills in the posting to compare with yours, so there is no measured match. Open the job to read what it asks for.">Analyzed: too little to measure</span></span>`;
+  if (mute) return `<span class="lc lc-fit">${top}<span class="lc2" title="The posting names no skills to compare with yours. Everything else counts as usual, and your usual skills match stands in.">Analyzed, still an estimate</span></span>`;
   if (unread) return `<span class="lc lc-fit">${top}${needsText(l)
-    ? '<span class="lc2" title="This site does not show its postings to other programs. Copy the description from the posting and paste it on the job page.">Site cannot be read</span>'
+    ? '<span class="lc2" title="This site does not show its postings to other programs. Open it in Chrome and press the Internship Tracker button, or paste the description from the ⋯ menu.">Open it in Chrome</span>'
     : '<span class="lc2" title="The site was busy or did not answer. The next refresh tries again, up to 3 times a day.">Retrying at the next refresh</span>'}</span>`;
   return `<span class="lc lc-fit">${top}${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
@@ -203,6 +203,8 @@ const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && !l.permit && !(
 /* The posting's own text is missing; needsText: and trying again will not bring it, so its row offers Paste where the others offer Analyze. */
 const textMissing = (l) => l.source === 'simplify' && !l.textRead && l.kind !== 'fit' && !(kitOf(l) || {}).analyzed;
 const needsText = (l) => (textMissing(l) && (l.textTries || 0) >= 3) || UI.anFailed.has(l.id);
+/* No match, not even an estimate, stands on its row: nothing of the posting was read. */
+const unreadable = (l) => !l.dup && textMissing(l);
 const canPaste = (l) => !l.dup && !l.permit && l.kind !== 'fit' && !(kitOf(l) || {}).analyzed && needsText(l);
 /* Applications › To apply: the same one-click analysis for saved jobs not read yet (DESIGN.md §24). */
 const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}).analyzed;
@@ -239,14 +241,14 @@ function analyzeBar(items) {
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
   const facts = [l.isNew && !l.dup ? '<span class="new-t">New</span>' : '', decisive(l), `<span>${esc(firstLoc(usFirst(l)))}</span>`, Array.isArray(l.months) && l.months[0] > 4 ? `<span title="Longer than a summer: it runs into the fall semester">${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months</span>` : '', (kitOf(l) || {}).pay ? payHtml(kitOf(l).pay) : '', l.posted ? `<span title="Posted ${esc(fullDate(l.posted))}">${ago(l.posted)}</span>` : '', (() => { const n = dlKey(l); return n === Infinity || (n <= 7 && !l.dup && action(l)[0] !== 'blocked') ? '' : `<span class="${n <= 7 ? 'due soon' : 'due'}">due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : esc(new Date(l.deadline + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`; })()].filter(Boolean).slice(0, 6);
-  return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + ', match ' + l.total)}">
+  return `<article class="lrow${UI.select ? ' sel' : ''}${picked ? ' picked' : ''}${peekCls(ref)}" data-ref="${esc(ref)}" aria-label="${esc(l.company + ', ' + l.role + (unreadable(l) ? ', not read' : ', match ' + l.total))}">
     ${UI.select ? (sel ? `<input type="checkbox" data-pick="${esc(l.id)}" ${picked ? 'checked' : ''} aria-label="Select ${esc(l.company)}">` : '<span></span>') : ''}
-    ${ring(l.total, l.kind, l.id)}
+    ${lring(l, l.id)}
     <button class="lmain" type="button" ${sel ? `data-picktoggle="${esc(l.id)}" aria-pressed="${picked}"` : `data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"`}>
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? '' : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : canPaste(l) ? `<a class="btn sm ghost an-btn" href="#job/${esc(encodeURIComponent(l.id))}/paste" title="${esc(UI.anWhy[l.id] || 'This site cannot be read automatically. Paste the description and it is analyzed from that.')}" aria-label="Paste the description of ${esc(l.role)}">Paste</a>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? '' : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : canPaste(l) ? `<a class="btn sm ghost an-btn" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener" title="${esc(UI.anWhy[l.id] || 'Opens the posting. Press the Internship Tracker button in Chrome there, then “Analyze this posting”.')}" aria-label="Open the posting of ${esc(l.role)}">Open ↗</a>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -413,6 +415,7 @@ function peekMatch(a, l) {
   const v = a ? eligOf(a) : l.fit, m = a ? appScore(a) : { n: l.total, kind: l.kind }, facts = a ? freeFacts(a) : null;
   const sc = v && v.total !== null ? null : l ? l : facts ? estimateOf(factsListing(a, facts)) : null, f = v && v.total !== null ? v : sc ? sc.fit : null;
   if (!m || !f) return `<section class="pk-sec"><h3>Match</h3><p class="sub">No posting text saved yet, so there is nothing to compare. Analyze the job, or paste the description on its page.</p></section>`;
+  if (l && unreadable(l)) return '<section class="pk-sec"><h3>Match</h3><p class="sub">Not read yet, so there is no match to show. Open the posting in Chrome and press the Internship Tracker button, or paste the description on the job page.</p></section>';
   const b = matchBars(f, (p) => (p.k === 'skills' && p.v !== null ? '' : p.note)), was = l && m.kind === 'fit' && typeof l.est === 'number' ? `estimated ${l.est} before` : '';
   const x = sc || {}, sl = l || Object.assign({ source: 'extension' }, facts || {}, sc ? { matched: sc.matched, missing: sc.missing, flags: sc.flags } : { matched: [...f.skills.reqHit, ...f.skills.optHit], missing: [...f.skills.reqMiss, ...f.skills.optMiss], flags: [] });
   const cap = f.total !== null && f.total < b.sum ? `<p class="sub">${b.sum} points, limited to ${f.total}: ${capWhy(f)}.</p>` : m.kind === 'est' ? shiftNote(b.sum, m.n) : '';

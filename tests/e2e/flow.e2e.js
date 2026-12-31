@@ -388,12 +388,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
     if (kept.xs.length === 4) {
       const sec = p.locator('.lsec[aria-label="New since the last refresh"]'), row = (id) => sec.locator(`[data-ref="l:${id}"]`);
       assert.match(await sec.locator('[data-analyze-many]').first().innerText(), /^Analyze 2 of 4/);
-      assert.match(await row(kept.xs[0]).locator('.lc-fit').innerText(), /not read[\s\S]*Site cannot be read/); assert.equal(await row(kept.xs[0]).locator('.an-btn').innerText(), 'Paste');
+      assert.match(await row(kept.xs[0]).locator('.lc-fit').innerText(), /not read[\s\S]*Open it in Chrome/); assert.equal(await row(kept.xs[0]).locator('.an-btn').innerText(), 'Open ↗'); assert.equal(await row(kept.xs[0]).locator('.est').count(), 0, 'no number for a posting nobody read');
       assert.match(await row(kept.xs[1]).locator('.lc-fit').innerText(), /Retrying at the next refresh/); assert.equal(await row(kept.xs[1]).locator('.an-btn').innerText(), 'Analyze');
-      assert.deepEqual(await sec.locator('.lrow').evaluateAll((L) => L.map((e) => e.dataset.ref.slice(2)).slice(-2)), [kept.xs[1], kept.xs[0]], 'what Analyze skips comes last'); assert.match(await sec.locator('.lsec-cut').innerText(), /^1 posting this tool cannot read/);
+      assert.deepEqual(await sec.locator('.lrow').evaluateAll((L) => L.map((e) => e.dataset.ref.slice(2)).slice(-2)), [kept.xs[1], kept.xs[0]], 'what Analyze skips comes last'); assert.match(await sec.locator('.lsec-cut').innerText(), /^1 posting to open in Chrome/);
       for (const x of kept.xs) { await row(x).hover(); await p.waitForFunction((r) => getComputedStyle(document.querySelector(`[data-ref="l:${r}"] .an-btn`)).opacity === '1', x, { timeout: 5000 }); } // the action shows on every row you point at
-      await row(kept.xs[0]).hover(); await row(kept.xs[0]).locator('.an-btn').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
-      step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
+      await row(kept.xs[0]).hover(); await p.evaluate((i) => { location.hash = 'job/' + encodeURIComponent(i); }, kept.xs[0]); await p.locator('.step-hero h2', { hasText: 'Open this posting in Chrome' }).waitFor({ timeout: 5000 }); await p.locator('.step-hero [data-jb="paste"]').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
+      step('New listings: each row offers Analyze or Open, and the button says how many of the section it covers');
     } else throw new Error('the fixture needs four listings that can be analyzed');
     await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); Object.assign(S.settings, { lowShare: C.DEFAULTS.lowShare, minScore: C.DEFAULTS.minScore }); UI.scoredRev++; render(); }, kept.c);
     /* One standard: estimates are checked against every job that has both a free reading and an analysis, applications included. */

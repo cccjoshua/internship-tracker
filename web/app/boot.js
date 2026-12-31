@@ -31,7 +31,7 @@ document.addEventListener('click', (e) => {
 window.IAT = {
   ringH, ringSvg, more, appScore, skillsNow, estimateOf, factsListing, freeFacts, matchBars, capWhy, shiftNote, estRange,
   $, $$, esc, clone, uid, iso, parse, fmt, ago, daysFrom, plural, safeUrl, urlKey, norm, listingKey, inferTrack,
-  R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, band, link, eff, stChip, opts,
+  R, VIEWS, HOOKS, UI, copyText, render, route, go, toast, save, scored, visibleListings, resumeFor, ring, lring, unreadable, band, link, eff, stChip, opts,
   sectionNav, trackListings, openDrawer, workAuthPane, strategyField, resumeVersionsField, loadKit, cleanupLists, sponsorRecords, empTagsHtml, employerChecks, withLegal, kitOf, kitAll: () => KIT, kitRev: () => KIT_REV, jobIdForKey: (key) => { const a = S.apps.find((x) => listingKey(x) === key); if (a) return a.id; const l = scored().find((x) => listingKey(x) === key); return l ? (l.dup ? l.dup.id : l.id) : null; }, appForKey: (key) => S.apps.find((x) => listingKey(x) === key) || null, checkpoint, setStatus, menuAt, openDialog, dlg, settingChanged, appliedOn, refreshFeed: () => checkRemote(),
   LABEL, STAGES, TRACKS, TRACK_NAME, CLOSED, DEFAULTS,
   get S() { return S; }, get F() { return F; }, Store,

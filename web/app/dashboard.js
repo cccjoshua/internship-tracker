@@ -208,7 +208,7 @@ R.dashboard = () => {
     const bits = x.a ? [siteDown(x.a) ? '<span class="q-warn">Site is down</span>' : x.a.deadline ? `<span class="due ${dueCls(daysFrom(x.a.deadline))}">Apply by ${fmt(x.a.deadline)}</span>` : `<span>Saved ${savedAgo(x.a)}</span>`, fitWarn(x.a)]
       : [x.l.permit ? `<span class="q-warn">Needs a ${esc(x.l.abroad.join(' / '))} work permit</span>` : x.l.deadline ? `<span class="due ${dueCls(daysFrom(x.l.deadline))}">Closes ${fmt(x.l.deadline)}</span>` : `<span>${esc(firstLoc(x.l.location) || '')}</span>`,
         x.l.alsoAt ? `<button class="linkbtn q-also" type="button" data-watch-show="${esc(x.l.company)}" aria-label="${x.l.alsoAt} more at ${esc(x.l.company)}">${x.l.alsoAt} more here ›</button>` : ''];
-    return `<li class="${x.a ? 'qsaved' : ''}${peekCls(ref)}" data-ref="${esc(ref)}">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}<button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}${x.a ? '<span class="sr">, saved</span>' : x.l.isNew ? ' <span class="new-t">New</span>' : ''}</b><span title="${esc(y.role)}">${esc(y.role)}</span></button>${side(bits)}${acts(primaryFor(ref), ref, y.company)}</li>`; };
+    return `<li class="${x.a ? 'qsaved' : ''}${peekCls(ref)}" data-ref="${esc(ref)}">${x.a ? savedBadge(x.a) : lring(x.l)}<button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}${x.a ? '<span class="sr">, saved</span>' : x.l.isNew ? ' <span class="new-t">New</span>' : ''}</b><span title="${esc(y.role)}">${esc(y.role)}</span></button>${side(bits)}${acts(primaryFor(ref), ref, y.company)}</li>`; };
   /* As many as today's goal still asks for (at least four), so the list reads as a plan and not a backlog. */
   const dG = Math.max(1, +S.settings.dailyGoal || 3), dDone = appliedOn(iso(TODAY));
   const QMAX = Math.max(4, Math.min(8, dG - dDone)), shownQ = picks.slice(0, QMAX);
@@ -228,7 +228,7 @@ R.dashboard = () => {
     /* A numbered path, joined up and with a check for what is done: separate rings read as choices to pick from. */
     return `<ol class="nx-steps" aria-label="Steps for this job">${st.map(([l, d], i) => `<li class="${d ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><a href="${jobHref(x.a.id, ['overview', 'resume', 'letter', 'apply'][i])}"><span class="nx-n" aria-hidden="true">${d ? '✓' : i + 1}</span><span class="nx-l">${l}</span>${d ? '<span class="sr"> done</span>' : ''}</a></li>`).join('')}</ol>`; };
   const nextUp = (x) => { const y = x.a || x.l, ref = (x.a ? 'a:' : 'l:') + x.id;
-    return `<div class="nx-wrap"><span class="nx-tab">Do this next</span><div class="nextup${peekCls(ref)}" data-ref="${esc(ref)}"><div class="nx-top">${x.a ? savedBadge(x.a) : ring(x.l.total, x.l.kind)}
+    return `<div class="nx-wrap"><span class="nx-tab">Do this next</span><div class="nextup${peekCls(ref)}" data-ref="${esc(ref)}"><div class="nx-top">${x.a ? savedBadge(x.a) : lring(x.l)}
       <button class="what" type="button" data-peek="${esc(ref)}" aria-controls="peek" aria-expanded="${UI.peek === ref}"><b>${esc(y.company)}</b><span>${esc(y.role)}</span></button></div>
       <p class="nx-why">${esc(why(x))} ${x.a ? fitWarn(x.a) : ''}</p>${what(x)}
       <div class="nx-acts">${primaryFor(ref, 'btn primary')}${moreBtn(ref, y.company)}</div></div></div>`; };

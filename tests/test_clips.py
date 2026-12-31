@@ -41,6 +41,24 @@ class ClipTest(unittest.TestCase):
         self.httpd.server_close()
         shutil.rmtree(self.tmp)
 
+    def test_a_posting_only_a_browser_can_show_goes_to_its_listing(self):
+        with open(os.path.join(self.tmp, "listings.json"), "w", encoding="utf-8") as f:
+            json.dump({"listings": [{"id": "sx-1", "source": "simplify", "company": "Globex", "role": "Software Developer Intern", "url": "https://careers.ibm.com/en_US/careers/JobDetail?jobId=128497", "textRead": False, "textTries": 3},
+                                    {"id": "sx-2", "source": "simplify", "company": "Globex", "role": "Software Developer Intern", "url": "https://careers.ibm.com/en_US/careers/JobDetail?jobId=128498", "textRead": False}]}, f)
+        here = {"url": "https://careers.ibm.com/careers/JobDetail?lang=en&jobId=128498", "company": "Globex", "role": "Software Developer Intern"}
+        row = self.j("POST", "/api/clip/check", here, EXT)[1]["listing"]
+        self.assertEqual((row["id"], row["analyzed"], row["read"]), ("sx-2", False, False), "by the employer's number, not by the title")
+        jd = "What you will do: build services in Python and SQL. Requirements: pursuing a degree in Computer Science. " * 8
+        code, r, _ = self.j("POST", "/api/clip/read", dict(here, description=jd, analyze=False), EXT)
+        self.assertEqual((code, r["id"], r["analyzing"]), (200, "sx-2", False))
+        rec = ai.load_job("https://careers.ibm.com/en_us/careers/jobdetail?jobid=128498")
+        self.assertEqual((rec["textSource"], "Python" in rec["text"]), ("extension", True))
+        self.assertTrue(self.j("POST", "/api/clip/check", here, EXT)[1]["listing"]["read"])
+        self.assertEqual(clips.pending(), [], "nothing was added to the applications")
+        self.assertEqual(self.j("POST", "/api/clip/read", dict(here, description="Sign in to continue"), EXT)[0], 422)
+        self.assertEqual(self.j("POST", "/api/clip/read", {"url": "https://acme.com/jobs/9", "company": "Acme", "role": "Chef", "description": jd}, EXT)[0], 404)
+        self.assertEqual(self.j("POST", "/api/clip/read", dict(here, description=jd), {"Origin": "https://evil.example"})[0], 403)
+
     def test_a_wrong_type_is_a_400_not_a_server_error(self):
         for path, body, h in (("/api/clip/check", {"url": 5}, EXT), ("/api/clip", {"company": ["x"], "role": "y", "url": "https://x.com"}, EXT), ("/api/clips/ack", {"added": True}, None),
                               ("/api/ai/key", {"key": {"a": 1}}, None), ("/api/resume/fit", {"resume": "x"}, None), ("/api/job/text", {"key": "k", "text": 5}, None)):

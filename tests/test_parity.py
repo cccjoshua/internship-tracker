@@ -128,6 +128,10 @@ class Parity(unittest.TestCase):
                 ["https://www.pinterestcareers.com/jobs/?gh_jid=8138097", "https://boards.greenhouse.io/embed/job_app?token=8138097", "https://job-boards.greenhouse.io/pinterest/jobs/8138097"],
                 ["https://www.linkedin.com/jobs/view/data-intern-at-x-4123456789/", "https://www.linkedin.com/jobs/search/?currentJobId=4123456789"],
                 ["https://acme.eightfold.ai/careers/job/446721969461", "https://acme.eightfold.ai/careers?pid=446721969461&domain=acme.com"],
+                ["https://careers.ibm.com/en_US/careers/JobDetail?jobId=128497", "https://careers.ibm.com/careers/JobDetail?utm=x&jobId=128497&lang=en"],
+                ["https://siemens.avature.net/en_US/externaljobs/JobDetail/531804", "https://siemens.avature.net/externaljobs/JobDetail/Burlington-Software-Developer-Intern/531804?src=a"],
+                ["https://barge.csod.com/ux/ats/careersite/4/requisition/1698/application?c=barge", "https://barge.csod.com/ux/ats/careersite/4/home/requisition/1698?c=barge"],
+                ["https://myjobs.adp.com/acme/cx/job-details?reqId=5001237071406", "https://myjobs.adp.com/acme/cx/job-details?lang=en&reqId=5001237071406"],
                 ["https://jobs.sephora.com/USA/job/San-Francisco-Intern,-AI-&-Automation-CA_519957/1371172855/?ats=successfactors", "https://jobs.sephora.com/job/x/1371172855"]]
         none = ["", "not a link", "https://acme.com/careers", "https://jobs.lever.co/zoox", "https://acme.wd1.myworkdayjobs.com/careers", "https://simplify.jobs/tracker?id=3e0cefca", "https://jobs.paccar.com/job/Denton-Intern-TX-76205-7864/"]
         differ = [("https://gh.wd1.myworkdayjobs.com/gh/job/P/A_R-101704-1", "https://gh.wd1.myworkdayjobs.com/gh/job/P/B_R-101707-2"),

@@ -2,6 +2,15 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.14.0 · Not analyzed, not readable, and nothing to measure are three things (Dec 31, 2026)
+
+- **A posting nobody has read shows no number.** Some career sites (IBM, Avature, Cornerstone) show a posting only in a browser. Its row wore a dashed ring with a guess, like a posting that only waits for *Analyze*. It now shows a crossed-out page and says why.
+- **One press reads it from Chrome.** Open the posting, press the Internship Tracker button, then *Analyze this posting*. The match comes back to its row in New listings, and nothing is added to your applications. The button on such a row is *Open*; pasting the description is still in the ⋯ menu.
+- **A posting that names no skills keeps a number.** The job page said there was not enough information and guessed that the text was cut. It now shows the estimate and says that the posting names no tools or languages.
+- The key above the list reads *Match* and *Estimate, not analyzed*.
+- Two addresses of one Avature, Cornerstone or ADP posting are recognized as the same job.
+- Reload the extension once in `chrome://extensions` (2.4.0).
+
 ## 1.13.0 · Apply, easier to read, and a calmer sign of work (Dec 31, 2026)
 
 - **Apply starts with what you send.** Resume, cover letter, *Open the posting* and *I applied* are one card at the top; before, the button was the last thing on the page. Each document says where it stands in a few words, and a mark always says what still needs a look.
