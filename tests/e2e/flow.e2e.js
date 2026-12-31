@@ -535,12 +535,25 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       { const r = await p.locator('.lsec-ab[data-analyze-many]').first().boundingBox(), at = () => p.locator('.lsec-ab[data-analyze-many]').first().evaluate((e) => { const k = e.getBoundingClientRect(); return k.top + k.height / 2; }), y0 = await at(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(250); const y1 = await at(); await p.mouse.move(5, 5); await p.mouse.up(); assert.ok(Math.abs(y1 - y0) < 1, `moved ${y1 - y0} px when pressed`); }
       await p.locator('.lsec-ab[data-analyze-many]').first().click(); await p.locator('.est.an-now').first().waitFor({ timeout: 4000 });
       assert.equal(await p.locator('.an-run').count(), 1, 'one place counts'); assert.equal(await p.locator('.an-spin').count(), 0, 'no spinners in the list'); assert.equal(await cols(), c0, 'no column moves');
-      assert.ok(await p.evaluate(() => { const b = document.querySelector('#netbar'); return !b || b.hidden; }), 'no second bar at the top');
+      assert.ok(await p.evaluate(() => { const b = document.querySelector('#working'); return !b || b.hidden; }), 'no second sign in the corner');
       await p.locator('.an-run').waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(900);
       assert.ok(await p.locator('.lrow .est').count() < n0, 'measured rings replace the estimates'); assert.equal(await cols(), c0); assert.ok(most <= 3);
     }
     if (await p.locator('.lsec-ab[data-analyze-many]').count()) { // Stop: what is being read finishes, nothing new starts, and the page is quiet again
       await p.locator('.lsec-ab[data-analyze-many]').first().click(); const stop = p.locator('[data-an-stop]').first(); if (await stop.count()) { await stop.click(); await p.locator('.an-run').waitFor({ state: 'detached', timeout: 15000 }); assert.equal(await p.locator('.est.an-now,.est.an-wait').count(), 0); }
+    }
+    { /* work that runs while you are on another page: a capsule in the corner names it, and leaves when it is done */
+      await p.route('**/api/ai/tailor', async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"x"}' }); });
+      await p.evaluate(() => { location.hash = 'insights'; fetch('api/ai/tailor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company: 'Acme' }) }); });
+      const w = p.locator('#working'); await w.waitFor({ timeout: 3000 }); assert.match(await w.innerText(), /Writing the resume · Acme/); assert.equal(await p.locator('#netbar').count(), 0);
+      await w.waitFor({ state: 'hidden', timeout: 6000 }); await p.unroute('**/api/ai/tailor');
+    }
+    { /* Apply: the two presses that send it come first, and pay is one sentence and one strip */
+      const id = await p.evaluate(() => { let n = 0; for (const a of S.apps) if (n < 8) a.pay = `$${28 + 2 * n++}/hr`; const a = S.apps[0]; a.pay = '$45/hr'; return a.id; });
+      await p.evaluate((i) => { location.hash = 'job/' + encodeURIComponent(i) + '/apply'; }, id); await p.locator('.kit-card').waitFor({ timeout: 6000 });
+      assert.ok(await p.evaluate(() => document.querySelector('.kit-card').getBoundingClientRect().top < document.querySelector('.ans').getBoundingClientRect().top && !!document.querySelector('.kit-card .kit-go')), 'what you send is first');
+      assert.equal(await p.locator('.pay-cmp').count(), 1); assert.match(await p.locator('.pay-say').innerText(), /^More than any of your other \d+ jobs with pay\.$/);
+      assert.equal(await p.locator('.pay-ask').innerText(), '$45');
     }
     /* the tracker was updated while this page was open */
     assert.ok(await p.locator('#reloadNew').isHidden()); await p.route('**/api/clips?*', async (r) => { const x = await r.fetch(), d = await x.json(); await r.fulfill({ response: x, json: Object.assign(d, { build: 'newer' }) }); });

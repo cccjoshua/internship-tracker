@@ -47,6 +47,31 @@ async function checkUpdate() {
   try { const r = await fetch('api/update-check', { method: 'POST' }); ABOUT.up = await r.json(); } catch (_) { ABOUT.up = { error: 'Could not reach the tracker. Is it running?' }; }
   ABOUT.busy = false; redrawAbout();
 }
+/* What is new, in plain words, grouped by what you do with it. Kept short: the full record is CHANGELOG.md. The version
+   here is the newest one described; tests/test_release.py keeps it with server.py's. */
+const NEWS = { v: '1.13', since: 'since December 30', groups: [
+  ['Your match', '<circle cx="8" cy="8" r="5.8"/><path d="M8 8V2.2A5.8 5.8 0 0 1 13.2 10.5z"/>', [
+    ['One score for every job', 'Estimated or analyzed, a match has the same six parts and the same weights.', '#settings/scoring', 'Weights'],
+    ['Where you stand', 'How your jobs spread from weak to strong, what costs points, and which skills would add the most.', '#insights', 'Insights'],
+    ['Estimates say how sure they are', 'They are checked against the jobs you analyzed, and show a likely range.', '', ''],
+  ]],
+  ['New listings', '<path d="M2 9.5 4 3h8l2 6.5V13H2z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>', [
+    ['Facts from the right employer', 'Visa records of companies with similar names no longer mix. Jobs for undergraduates only are hidden.', '#inbox', 'New listings'],
+    ['More postings are read', 'Five more kinds of career site. Every row offers Analyze, or Paste when a site cannot be read.', '', ''],
+    ['Skills at a glance', 'One block per skill, filled for yours, and a mark beside what it says about sponsorship.', '', ''],
+  ]],
+  ['Applying', '<path d="M4 1.8h5.2L12.5 5v9.2H4z"/><path d="m6 9.2 1.5 1.5 2.8-3.2"/>', [
+    ['What you send comes first', 'Resume, cover letter, the posting and “I applied” are one card at the top of Apply.', '', ''],
+    ['Pay in one line', 'Where this job’s pay sits among your other jobs.', '', ''],
+    ['Check a form before you send it', 'The Chrome extension compares a form’s work-authorization answers with your Profile. It changes nothing on the form.', '#settings/extension', 'Extension'],
+  ]],
+  ['Look and feel', '<path d="M8 1.8v2.4M8 11.8v2.4M1.8 8h2.4M11.8 8h2.4M3.6 3.6l1.7 1.7M10.7 10.7l1.7 1.7M12.4 3.6l-1.7 1.7M5.3 10.7l-1.7 1.7"/>', [
+    ['A calmer sign that something is running', 'One small ring where you pressed. On another page, a capsule in the corner names the work and takes you back.', '', ''],
+    ['Every list says how it is ordered', 'What needs you first is at the top.', '#table', 'Applications'],
+  ]],
+] };
+const newsPanel = () => `<div class="news" id="s-news" tabindex="-1"><h3 class="nw-h">What’s new <small>version ${NEWS.v}, ${NEWS.since}</small></h3>
+  ${NEWS.groups.map(([g, ic, L]) => `<div class="nw-g"><h4><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>${g}</h4><ul>${L.map(([t, d, h, l]) => `<li><b>${t}</b><span>${d}${h ? ` <a href="${h}">${l} ›</a>` : ''}</span></li>`).join('')}</ul></div>`).join('')}</div>`;
 function aboutPanel() {
   const d = ABOUT.d, u = ABOUT.up, gh = 'https://github.com/' + ((d && d.repo) || 'cccjoshua/internship-tracker');
   const body = d ? `What happened:\n\n\nWhat you expected:\n\n\nSteps to see it again:\n1. \n\nInternship Tracker ${d.version} · ${d.system} · Python ${d.python}\n(Please leave out names, emails and anything private.)` : '';
@@ -55,7 +80,8 @@ function aboutPanel() {
     <p><b>Internship Tracker${d ? ' ' + esc(d.version) : ''}</b><br><span class="sub">${d ? `${esc(d.system)} · Python ${esc(d.python)}` : Store.mode === 'file' ? 'Reading the version…' : 'Runs in this browser only'}</span></p>
     <div class="field"><span>Updates</span><div class="row"><button class="btn" type="button" id="updCheck" data-action="check-update"${ABOUT.busy ? ' aria-disabled="true"' : ''}>${ABOUT.busy ? 'Checking…' : 'Check for updates'}</button>${u && u.newer ? link(u.url, 'See what is new ↗', 'btn ghost') : ''}</div><span class="hint" role="status">${esc(say)}</span></div>
     <div class="field"><span>Help</span><div class="row">${link(gh + '/issues/new?title=&body=' + encodeURIComponent(body), 'Report a problem ↗', 'btn')}<button class="btn" type="button" data-action="tour">Take the tour</button><button class="btn" type="button" data-action="onboarding">Run setup again</button>${link(gh + '/blob/main/docs/SETUP.md', 'Read the manual ↗', 'btn plain')}</div><span class="hint">Report a problem opens a form on GitHub with the version filled in. You read it and send it yourself.</span></div>
-    <div class="field"><span>Privacy</span><span class="hint">Your data stays on this computer, in ${d ? esc(d.data) : 'the data folder'}. There is no account, no tracking and no server of ours. Text goes to Claude only when you ask Claude for something.</span><div class="row">${link(gh + '/blob/main/PRIVACY.md', 'Privacy policy ↗', 'btn plain')}${link(gh + '/blob/main/LICENSE', 'License (MIT) ↗', 'btn plain')}</div></div></section>`;
+    <div class="field"><span>Privacy</span><span class="hint">Your data stays on this computer, in ${d ? esc(d.data) : 'the data folder'}. There is no account, no tracking and no server of ours. Text goes to Claude only when you ask Claude for something.</span><div class="row">${link(gh + '/blob/main/PRIVACY.md', 'Privacy policy ↗', 'btn plain')}${link(gh + '/blob/main/LICENSE', 'License (MIT) ↗', 'btn plain')}</div></div>
+    ${newsPanel()}</section>`;
 }
 const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;

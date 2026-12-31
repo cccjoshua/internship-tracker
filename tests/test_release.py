@@ -156,6 +156,8 @@ class Release(unittest.TestCase):
             top = re.search(r"^## (\d+\.\d+(?:\.\d+)?) ", f.read(), re.M)[1]
         self.assertFalse(server.newer(top, server.VERSION) or server.newer(server.VERSION, top), "VERSION in server.py is the newest heading in CHANGELOG.md")
         self.assertEqual(self.req("GET", "/api/about")[1]["version"], server.VERSION)
+        with open(os.path.join(ROOT, "web", "app", "settings.js"), encoding="utf-8") as f:
+            self.assertEqual(re.search(r"NEWS = \{ v: '([\d.]+)'", f.read())[1], ".".join(server.VERSION.split(".")[:2]), "What's new in Settings › About describes this version")
         self.assertEqual(self.req("POST", "/api/update-check", b"", {"Origin": "https://evil.example"})[0], 403)
         for tag, want in (("v99.0", True), ("v1.0.0", False), ("v" + server.VERSION, False)):
             with mock.patch.object(fetcher, "http_get", return_value=(200, {}, json.dumps({"tag_name": tag}).encode())) as g:

@@ -239,6 +239,17 @@ A solid ring is a measured Fit and a dashed ring an estimate; New listings says 
 - Charts are HTML positioned by percent, not a scaled SVG, so labels stay at the caption size at any width. Every chart has a sentence that says what it shows.
 - The user's floor (Settings › Listings feed) marks, it never filters: a ↓ after the figure in --warn, and a solid --warn line on the chart.
 
+The Apply step answers "is this good pay?" in a sentence, then shows it in one strip: the light bar runs from your lowest
+to your highest other job with pay, the darker part is the middle half, the tick is the middle one, and this job lies on
+top. Fewer than five to compare: no strip. One mark per application was tried and read as noise at fifty.
+
+## Work in progress
+
+One small ring, where you pressed. A job that takes longer has a card that says what Claude is doing. Only when neither
+is on the screen does a capsule appear in the corner: what is running, for which company, the seconds after five, and a
+press takes you there. There is no bar across the page: nobody knows how far along a reply is, and a moving line says
+"page loading".
+
 ## One thing to do
 
 The Dashboard answers "what do I do now?" before anything else.

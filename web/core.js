@@ -1151,7 +1151,7 @@
     if (f.everify === 'no') neg.push('Not found in E-Verify, so no STEM OPT extension');
     if (neg.length) return { level: 'unlikely', label: 'Unlikely to stay', reasons: neg };
     const pos = [], capEx = f.cap === 'exempt' || f.cap === 'likely', many = (lca !== null && lca >= 10) || (h1b !== null && h1b >= 10);
-    if (capEx) pos.push(f.cap === 'exempt' ? 'Cap-exempt: no H-1B lottery' : 'Likely cap-exempt (a school): no H-1B lottery');
+    if (capEx) pos.push(f.cap === 'exempt' ? 'No H-1B lottery (cap-exempt)' : 'Likely no H-1B lottery: a school');
     if (lca !== null && lca > 0) pos.push(`${lca.toLocaleString('en-US')} tech H-1B filings in 12 months`);
     else if (h1b !== null && h1b > 0) pos.push(`${h1b.toLocaleString('en-US')} H-1B approvals`);
     if (f.everify === 'yes') pos.push('Enrolled in E-Verify: STEM OPT possible');

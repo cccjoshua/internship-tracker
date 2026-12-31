@@ -70,7 +70,7 @@ document.addEventListener('click', (e) => {
   const [f, v] = b.dataset.empSet.split(':'), company = b.dataset.emp;
   if (f === 'legal') { setEmployer(company, { legal: '', sp: '' }); return toast(`${company}: records use the listed name again`, true); }
   setEmployer(company, f === 'everify' ? { everify: v, everifyAt: v ? iso(TODAY) : '' } : { cap: v });
-  const what = f === 'everify' ? (v === 'yes' ? 'enrolled in E-Verify' : v === 'no' ? 'not found in E-Verify' : 'E-Verify not checked') : (v === 'exempt' ? 'cap-exempt' : v === 'subject' ? 'in the H-1B lottery' : 'H-1B cap from the name');
+  const what = f === 'everify' ? (v === 'yes' ? 'enrolled in E-Verify' : v === 'no' ? 'not found in E-Verify' : 'E-Verify not checked') : (v === 'exempt' ? 'no H-1B lottery' : v === 'subject' ? 'in the H-1B lottery' : 'H-1B cap from the name');
   toast(`${company}: ${what}`, true);
 });
 

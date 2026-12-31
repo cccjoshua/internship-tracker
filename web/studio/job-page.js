@@ -44,11 +44,11 @@ function applyPanel(J, st, appliedOn) {
   const p = P.data || normProfile(null), pr = p.preferences, b = p.basics, a = st.job && st.job.analysis, id = esc(encodeURIComponent(J.id));
   const rs = ST.model ? rsScore(ST.model, J) : null, rIssues = rs && rs.total !== null && rs.total < 80 ? rs.fixes.length : 0;
   const unv = checkCount(ST.model);
-  const ks = a && ST.model ? C.keywordScore(resumeText(ST.model), a.keywords || []).score : null;
   const pages = (f) => !f ? '' : f.pages === 1 ? `<span class="pos">One page</span>` : `<span class="neg">${f.pages} pages</span>`;
-  const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn ? EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>') : EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')) : ''}</span>
-    <div class="kit-b"><b>${label}</b><span class="sub">${model ? `${esc(file)} · ${state}` : state}</span>${warn && warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}</div>
-    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn ${edit === 'resume' && !appliedOn ? 'primary' : 'sm'}" href="#job/${id}/${edit}">${make}</a>`}</div></div>`;
+  /* One tile a document: where it stands in a few words, what still needs a look, and its files. */
+  const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn.length ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn.length ? EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>') : EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')) : ''}</span>
+    <div class="kit-b"><b>${label}</b><span class="sub">${state}</span>${warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}
+    <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download the ${label.toLowerCase()}" title="${esc(file)}"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn ${edit === 'resume' && !appliedOn ? 'primary' : 'sm'}" href="#job/${id}/${edit}">${make}</a>`}</div></div></div>`;
   const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
   const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
     rIssues ? `Resume check ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} suggested <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
@@ -66,10 +66,15 @@ function applyPanel(J, st, appliedOn) {
   const contact = [['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['GitHub', b.github], ['Website', b.website && b.website !== b.github ? b.website : '']].filter((r) => r[1]);
   const answers = [...authShort, ...authLong, ...school, ...contact];
   const sv = submittedOf(st.resume);
-  const kit = `<section class="panel"><h2>Your application kit</h2>
-    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">saved ${esc(when(sv.at))}, when you applied · read it again before an interview</span></div><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div>` : ''}
-    ${doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, `${isTailored() ? 'tailored for ' + esc(J.company) : 'starting resume'}${ST.fit ? ' · ' + pages(ST.fit) : ''}${(() => { const r = rsScore(ST.model, J); return r && r.total !== null ? ` · resume score ${r.total}` : ''; })()}${ks !== null ? ` · ${ks}% of keywords` : ''}`, rWarn, 'jb', 'resume', 'Build the resume')}
-    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? `${LT.notes && LT.notes.model ? 'written by Claude' : 'draft'} · ${pages(LT.fit)}` : 'Optional. Send one if the posting asks.', [], 'lt', 'letter', 'Write one')}</section>`;
+  /* First on the page: what you send, and the two presses that send it. The form itself is on the company's site, so opening
+     the posting comes before the answers below, and nothing has to be scrolled for. */
+  const go = appliedOn
+    ? `<div class="kit-go done"><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">You are reminded to follow up after ${+I.S.settings.followUpDays || 14} days without a reply.</span></div>`
+    : `<div class="kit-go">${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}<span class="sub">Apply on their site, then mark it here.</span></div>`;
+  const kit = `<section class="panel kit-card" aria-label="What you send">
+    ${sv ? `<div class="kit-row"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div class="kit-b"><b>Resume you submitted</b><span class="sub">Saved ${esc(when(sv.at))}. Read it again before an interview.</span><div class="row"><span class="dlpair" role="group" aria-label="Download the submitted resume"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-subdl="docx">.docx</button><button type="button" data-subdl="pdf">.pdf</button></span></div></div></div>` : doc('Resume', fileBase(p.resumeFileName, J) + '.docx', ST.model, ST.model ? [isTailored() ? 'Tailored' : 'Starting resume', pages(ST.fit), rs && rs.total !== null ? `Score ${rs.total}` : ''].filter(Boolean).join(' · ') : appliedOn ? 'None kept here for this job' : 'Not started', rWarn, 'jb', 'resume', 'Build the resume')}
+    ${doc('Cover letter', fileBase(p.coverLetterFileName || 'Cover_Letter_[Company]', J) + '.docx', LT.model, LT.model ? [LT.notes && LT.notes.model ? 'Written by Claude' : 'Draft', pages(LT.fit)].filter(Boolean).join(' · ') : appliedOn ? 'None kept here for this job' : 'Optional. Send one if they ask.', [], 'lt', 'letter', 'Write one')}
+    ${go}</section>`;
   /* Three short lists instead of one long one: a form asks for these at different steps. Pressing an answer copies it. */
   const exp = experienceAnswers(J);
   const about = [...contact, ...school];
@@ -83,11 +88,7 @@ function applyPanel(J, st, appliedOn) {
   const qa = `<section class="panel ans"><h2>Form answers <small>press one to copy it</small></h2>
     <div class="rs-seg ans-t" role="tablist" aria-label="Form answers">${tabs.map(([k, t]) => `<button type="button" role="tab" id="ans-${k}" aria-selected="${k === on}" aria-controls="ansBody" tabindex="${k === on ? 0 : -1}" data-anstab="${k}">${t}</button>`).join('')}</div>
     <div id="ansBody" role="tabpanel" aria-labelledby="ans-${on}">${body}</div></section>`;
-  const submit = appliedOn
-    ? `<section class="panel submit done"><span class="kit-ic" aria-hidden="true">${EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')}</span><div><b>Applied ${esc(I.fmt(appliedOn))}</b><span class="sub">The tracker reminds you to follow up after ${+I.S.settings.followUpDays || 14} days without a reply.</span></div></section>`
-    : `<section class="panel submit"><div><b>Submit</b><span class="sub">Apply on the company’s site, then mark it here.</span></div><span class="grow"></span>
-      ${I.link(J.url, 'Open the posting ↗', 'btn')}${J.app ? `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-applied-app="${J.app.id}">I applied ✓</button>` : `<button class="btn${ST.model ? ' primary' : ''}" type="button" data-appliedl="${esc(J.l.id)}">I applied ✓</button>`}</section>`;
-  return `<div class="apply"><div class="apply-main">${appliedOn ? kit + contactStep(J, appliedOn) : contactStep(J, appliedOn) + kit}${waPanel(J)}${payPanel(J)}${submit}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
+  return `${kit}<div class="apply"><div class="apply-main">${contactStep(J, appliedOn)}${waPanel(J)}${payPanel(J)}</div>${qa}</div>${stepNav(J, 'letter', [])}`;
 }
 /* One answer: question, answer (with a quiet note that is not copied). The whole row copies; the button is there for the
    keyboard and says what happened. Long answers go under their question. */
@@ -333,53 +334,46 @@ function payHourlyNote(a) {
   return ` <span class="sub">about ${esc(L.short.replace('/hr', ''))} an hour${L.jobCode ? ' · likely the full-time job code' : ''}</span>`;
 }
 /* Where this job's hourly range sits among the pay of your other applications (same currency; yearly job-code ranges
-   above $100 an hour left out). A bar for this job, a dot per application, a dashed line at their middle. Drawn only
-   with 3 or more to compare; the sentence under it says the same in words. */
+   above $100 an hour left out): one sentence with the answer, then one strip. The strip is a box plot without its jargon:
+   the whole bar runs from the lowest to the highest, the darker part is the middle half of them, the tick is the middle
+   one, and this job lies on top. 51 separate dots said the same less clearly. Drawn with 5 or more to compare. */
 function payCompare(J, A) {
   if (!(A.lo > 0)) return '';
   const self = J.app ? J.app.id : '';
-  const others = I.S.apps.filter((a) => a.id !== self).map((a) => C.payLabel(payOf(a))).filter((L) => L && L.currency === (A.currency || 'USD') && !L.jobCode).map((L) => L.mid).sort((x, y) => x - y);
-  if (others.length < 3) return '';
-  const mid = others.length % 2 ? others[(others.length - 1) / 2] : (others[others.length / 2 - 1] + others[others.length / 2]) / 2;
-  const me = (A.lo + A.hi) / 2, below = others.filter((v) => v < me).length;
-  const floor = (A.currency || 'USD') === 'USD' ? +I.S.settings.minHourly || 0 : 0;
-  const lo0 = Math.min(A.lo, others[0], floor || Infinity), hi0 = Math.max(A.hi, others[others.length - 1], floor);
-  const step = [5, 10, 20, 25, 50].find((st) => (hi0 - lo0) / st <= 6) || 50, from = Math.floor(lo0 / step) * step, to = Math.ceil(hi0 / step) * step || from + step;
-  const x = (v) => ((v - from) / (to - from) * 100).toFixed(2) + '%';
-  const ticks = []; for (let v = from; v <= to + 0.01; v += step) ticks.push(v);
-  const sym = A.currency === 'CAD' ? 'CA$' : '$';
-  const svg = `<div class="pay-cmp" role="img" aria-label="${esc(`This job ${A.askText}. Your ${others.length} other applications with pay: middle ${sym}${perHrPlain(mid)} an hour; this job pays more than ${below} of them.`)}">
-    <div class="pc-track">${ticks.map((v) => `<i class="pc-grid" style="left:${x(v)}"></i>`).join('')}
-      ${others.map((v) => `<i class="pc-dot" style="left:${x(v)}"></i>`).join('')}
-      <i class="pc-mid" style="left:${x(mid)}"></i>${floor ? `<i class="pc-floor" style="left:${x(floor)}"></i>` : ''}
-      <i class="pc-me" style="left:${x(A.lo)};width:${A.single ? '0' : ((A.hi - A.lo) / (to - from) * 100).toFixed(2) + '%'}"></i></div>
-    <div class="pc-axis" aria-hidden="true">${ticks.map((v) => `<span style="left:${x(v)}">${sym}${v}</span>`).join('')}</div></div>`;
-  return `<figure class="pay-cmpw">${svg}
-    <figcaption class="legend"><span><i class="lg-me"></i>This job</span><span><i class="lg-dot"></i>Your other ${plural(others.length, 'application')} with pay</span><span><i class="lg-mid"></i>Their middle, ${sym}${perHrPlain(mid)}/hr</span>${floor ? `<span><i class="lg-floor"></i>Your lowest, $${perHrPlain(floor)}/hr</span>` : ''}</figcaption>
-    <p class="sub">${floor && A.hi < floor ? '<b>Below the lowest you’d take.</b> ' : ''}Pays more than ${below} of ${others.length}${below === others.length ? ' (the highest so far)' : below === 0 ? ' (the lowest so far)' : ''}. Every figure is per hour, converted from how each posting states its pay.</p></figure>`;
+  const V = I.S.apps.filter((a) => a.id !== self).map((a) => C.payLabel(payOf(a))).filter((L) => L && L.currency === (A.currency || 'USD') && !L.jobCode).map((L) => L.mid).sort((x, y) => x - y), n = V.length;
+  if (n < 5) return '';
+  const q = (f) => { const k = (n - 1) * f, i = Math.floor(k); return V[i] + (V[Math.min(n - 1, i + 1)] - V[i]) * (k - i); }, mid = q(0.5), q1 = q(0.25), q3 = q(0.75);
+  const me = (A.lo + A.hi) / 2, below = V.filter((v) => v < me).length, above = V.filter((v) => v > me).length;
+  const floor = (A.currency || 'USD') === 'USD' ? +I.S.settings.minHourly || 0 : 0, sym = A.currency === 'CAD' ? 'CA$' : '$';
+  const from = Math.min(A.lo, V[0], floor || Infinity), to = Math.max(A.hi, V[n - 1], floor), at = (v) => (v - from) / ((to - from) || 1) * 100, x = (v) => at(v).toFixed(2) + '%', $$h = (v) => sym + Math.round(v);
+  const say = above === 0 ? `More than any of your other ${n} jobs with pay` : below === 0 ? `Less than any of your other ${n} jobs with pay` : me >= q1 && me <= q3 ? `About the same as your other ${n} jobs with pay` : me > q3 ? `More than ${below} of your other ${n} jobs with pay` : `Less than ${above} of your other ${n} jobs with pay`;
+  const edge = (v) => (at(v) < 10 ? ' class="l"' : at(v) > 90 ? ' class="r"' : '');
+  return `<figure class="pay-cmpw"><p class="pay-say">${floor && A.hi < floor ? `<b>Below the lowest you’d take ($${perHrPlain(floor)}).</b> ` : ''}${say}.</p>
+    <div class="pay-cmp" role="img" aria-label="${esc(`This job pays ${A.askText}. Your other ${n} jobs with pay run from ${$$h(V[0])} to ${$$h(V[n - 1])} an hour; half of them pay ${$$h(q1)} to ${$$h(q3)}, and the middle one ${$$h(mid)}.`)}">
+      <div class="pc-top" aria-hidden="true"><span${edge(mid)} style="left:${x(mid)}">Middle ${$$h(mid)}</span></div>
+      <div class="pc-track" aria-hidden="true"><i class="pc-all" style="left:${x(V[0])};width:${(at(V[n - 1]) - at(V[0])).toFixed(2)}%"></i><i class="pc-half" style="left:${x(q1)};width:${(at(q3) - at(q1)).toFixed(2)}%"></i><i class="pc-me" style="left:${x(A.lo)};width:${A.single ? '0' : (at(A.hi) - at(A.lo)).toFixed(2) + '%'}"></i><i class="pc-mid" style="left:${x(mid)}"></i>${floor ? `<i class="pc-floor" style="left:${x(floor)}" title="Your lowest, $${perHrPlain(floor)}/hr"></i>` : ''}</div>
+      <div class="pc-axis" aria-hidden="true"><span class="l" style="left:0">${$$h(from)}</span><span class="r" style="left:100%">${$$h(to)}</span></div></div>
+    <figcaption class="legend"><span><i class="lg-me"></i>This job</span><span><i class="lg-half"></i>Half of your jobs, ${$$h(q1)}–${$$h(q3)}</span></figcaption></figure>`;
 }
 const perHrPlain = (v) => { const c = v >= 100 ? Math.round(v) : Math.round(v * 100) / 100; return Number.isInteger(c) ? String(c) : c.toFixed(2); };
 function payPanel(J) {
   const g = payFor(J); if (!g) return '';
   const A = g.adv, id = esc(encodeURIComponent(J.id));
   const qaRow = ({ k, v }) => ansRow(k, v);
-  const srcLine = g.asWritten ? `<p class="pay-line pay-asis"><span>As written: “${esc(g.asWritten)}” <span class="sub">${g.analyzedAt ? 'read ' + esc(I.fmt(String(g.analyzedAt).slice(0, 10))) : ''}${g.fromApp ? 'typed in the application' : ''}</span></span></p>` : '';
+  const srcLine = g.asWritten ? `<p class="sub pay-asis">${esc(A.label)}: “${esc(g.asWritten)}”${g.analyzedAt ? ', read ' + esc(I.fmt(String(g.analyzedAt).slice(0, 10))) : ''}${g.fromApp ? ', typed in the application' : ''}</p>` : '';
   const head = `<div class="pay-h"><h2 id="payH">Expected salary <small>for the form’s pay question</small></h2></div>`;
   /* No pay in the posting: one row to copy, not a card of its own. */
   if (A.basis === 'none') return `<section class="panel pay-panel pay-none" aria-labelledby="payH"><div class="pay-h"><h2 id="payH">Expected salary <small>the posting states no pay${g.analyzed ? '' : ` · <a class="linkbtn" href="#job/${id}">Analyze it ›</a>`}</small></h2></div>
     <div class="ans-l">${A.answers.map(qaRow).join('')}</div></section>`;
   const mine = J.app && J.app.expectedPay;
   return `<section class="panel pay-panel" aria-labelledby="payH">${head}
-    <div class="pay-head">
-      <div class="pay-fig"><span class="pay-ask">${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${A.unit}</span></div>
-      <div class="pay-src"><b>${esc(A.label)}</b><span class="sub">${A.single ? `about ${perMo(A.hi)} a month` : `about ${perMo(A.lo)}–${perMo(A.hi)} a month`}${A.postedUnit && A.postedUnit !== 'hour' ? ' · converted from the posting’s pay' : ''}</span></div>
-    </div>
+    <div class="pay-fig"><span class="pay-ask">${esc(A.askText.replace(/\/.*/, ''))}</span><span class="pay-u">per ${A.unit} · about ${A.single ? perMo(A.hi) : `${perMo(A.lo)}–${perMo(A.hi)}`} a month</span></div>
     ${payCompare(J, A)}
-    <div class="pay-lines">${srcLine}</div>
     <div class="ans-l">${A.answers.map(qaRow).join('')}</div>
-    ${A.notes.length ? `<ul class="pay-why">${A.notes.map((w) => `<li class="note">${esc(w)}</li>`).join('')}</ul>` : ''}
+    ${srcLine}
+    ${A.notes.map((w) => `<p class="sub pay-asis">${esc(w)}</p>`).join('')}
     ${J.app ? `<div class="pay-rec">${mine ? `<span class="sub">You gave <b>${esc(mine)}</b></span><span class="grow"></span>${mine === A.askText ? '' : `<button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)} instead</button>`}`
-      : `<span class="sub">Record what you write in the form.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}
+      : `<span class="sub">Keep a note of what you gave.</span><span class="grow"></span><button class="btn sm" type="button" data-pay-use="${esc(A.askText)}">Record ${esc(A.askText)}</button>`}</div>` : ''}
   </section>`;
 }
 document.addEventListener('click', (e) => {
@@ -410,7 +404,7 @@ function busyCard(id, stages, typical, lines) {
     });
   }, 1000);
   return `<div class="busy-card" data-busy-id="${esc(id)}" data-stages="${esc(JSON.stringify(stages))}" data-typical="${typical}" role="status" aria-live="polite">
-    <div class="bz-head"><span class="bz-dot" aria-hidden="true"></span><b class="bz-stage">${esc(stages[0])}</b><span class="sub bz-time">0 s</span></div>
+    <div class="bz-head"><span class="spin-r" aria-hidden="true"></span><b class="bz-stage">${esc(stages[0])}</b><span class="sub bz-time">0 s</span></div>
     <div class="bz-lines" aria-hidden="true">${Array.from({ length: lines || 4 }, (_, i) => `<span style="width:${[92, 78, 86, 64, 72, 58][i % 6]}%"></span>`).join('')}</div>
     <p class="sub">Usually about ${typical >= 60 ? Math.round(typical / 60) + ' min' : typical + ' s'}. You can keep working; this finishes in the background.</p></div>`;
 }

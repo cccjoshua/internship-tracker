@@ -77,8 +77,8 @@ function empTags(company) {
   const f = empOf(company), t = [];
   if (f.everify === 'yes') t.push(['pos', 'E-Verify', `Enrolled in E-Verify (you checked ${fmt(f.everifyAt)}): eligible for the STEM OPT extension`]);
   else if (f.everify === 'no') t.push(['warn', 'Not in E-Verify', `Not found in USCIS's E-Verify search (you checked ${fmt(f.everifyAt)}): the STEM OPT extension needs an enrolled employer`]);
-  if (f.cap === 'exempt') t.push(['pos', 'Cap-exempt', 'H-1B petitions outside the lottery (you confirmed)']);
-  else if (f.cap === 'likely') t.push(['pos', 'Likely cap-exempt', 'A university or college files H-1B petitions outside the lottery. For-profit schools are not exempt: confirm with the employer']);
+  if (f.cap === 'exempt') t.push(['pos', 'No H-1B lottery', 'This employer can file an H-1B for you at any time, outside the yearly lottery (you confirmed)']);
+  else if (f.cap === 'likely') t.push(['pos', 'Likely no H-1B lottery', 'A university or college can file an H-1B for you at any time, outside the yearly lottery (“cap-exempt”). Read from the name; for-profit schools are not exempt, so ask the employer']);
   if (watched(company)) t.push(['watch', 'Watching', 'On your Watchlist (New listings)']);
   return t;
 }
@@ -97,9 +97,9 @@ function employerChecks(company, item) {
   const p = item ? C.pathOf(item, empOf(company)) : null;
   const f = empOf(company), co = esc(company), set = (v, label, cls) => `<button class="btn xs ${cls || 'plain'}" type="button" data-emp="${co}" data-emp-set="${v}">${label}</button>`;
   const ev = f.everify === 'yes' ? '<b class="pos">Enrolled</b>' : f.everify === 'no' ? '<b class="warn">Not found</b>' : '<span class="sub">Not checked</span>';
-  const cap = f.cap === 'exempt' ? '<b class="pos">Cap-exempt</b> <span class="sub">· you confirmed</span>'
+  const cap = f.cap === 'exempt' ? '<b class="pos">No lottery</b> <span class="sub">· cap-exempt, you confirmed</span>'
     : f.cap === 'subject' ? 'Lottery (cap-subject) <span class="sub">· you confirmed</span>'
-    : f.cap === 'likely' ? '<b class="pos">Likely cap-exempt</b> <span class="sub">· from the name; for-profit schools are not exempt</span>'
+    : f.cap === 'likely' ? '<b class="pos">Likely no lottery</b> <span class="sub">· cap-exempt, from the name; for-profit schools are not</span>'
     : '<span class="sub">Lottery, unless it is a university, an affiliated nonprofit or a nonprofit research organization</span>';
   const lv = item && C.wageLevelSummary(item.lcaLevels);
   return `<details class="pk-sec emp-ck"${UI.authOpen ? ' open' : ''}><summary><h3>Work authorization</h3><span class="sub">${p ? esc(p.label) : 'E-Verify, H-1B cap, legal name'}</span></summary>${p ? `<div class="path-line path-${p.level}"><b>After the internship: ${esc(p.label)}</b><span class="sub">${esc(p.reasons.join(' · '))}</span></div>` : ''}
