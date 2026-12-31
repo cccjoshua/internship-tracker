@@ -209,6 +209,19 @@ class Refresh(unittest.TestCase):
         with mock.patch.object(fetcher, "load_feed", return_value=feed), mock.patch.object(fetcher, "analyze_text", side_effect=analyze), mock.patch.object(fetcher, "H1B", return_value=h1b):
             return fetcher.refresh(user or {}, listings or {}, log=lambda m: None)
 
+    def test_an_unreadable_page_is_read_again_only_by_a_newer_reader(self):
+        feed, url, today = [feed_item(1)], feed_item(1)["url"], dt.date.today().isoformat()
+        bad = lambda **k: {url: dict({"read": False, "error": "no text", "at": today}, **k)}
+        cache = lambda: next(iter(json.load(open(os.path.join(fetcher.CACHE, "postings.json"), encoding="utf-8")).values()))
+        self.run_refresh(feed, texts=bad())
+        self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], False, "the same reader would fail again")
+        with mock.patch.object(fetcher, "READER", fetcher.READER + 1):
+            self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], True)
+        os.remove(os.path.join(fetcher.CACHE, "postings.json"))
+        self.run_refresh(feed, texts=bad(again=True))
+        self.assertEqual(cache()["tries"], 1)
+        self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], True, "a busy site is tried again")
+
     def test_dates_in_the_title_or_link_beat_the_feeds_term_label(self):
         T = ["Winter 2027", "Summer 2027"]  # the feed tags one job with several terms
         feed = [
@@ -388,6 +401,53 @@ class AtsReaders(unittest.TestCase):
         self.assertIn("siteNumber=CX_3", self.calls[-1]); self.assertIn("Id=%2210361%22", self.calls[-1])
         self.assertIn("scikit-learn", fetcher.posting_text("https://acquiredata.bamboohr.com/careers/26/"))
         self.assertIn("Kubernetes", fetcher.posting_text("https://apply.workable.com/acme/j/AB12/"))
+
+    def page(self, body):
+        orig = fetcher.http_get
+        self.addCleanup(setattr, fetcher, "http_get", orig)
+        fetcher.http_get = lambda url, headers=None, timeout=20, public_only=False: (200, {}, body.encode())
+
+    def test_adp_reads_the_posting_api(self):
+        self.mock({"job-requisitions/9201_89?cid=ab-1": {"requisitionTitle": "Data Scientist Intern", "requisitionDescription": "&lt;p&gt;Build models in Python and SQL.&lt;/p&gt;" + "<p>Work with our team in Sioux Falls.</p>" * 8}})
+        t = fetcher.posting_text("https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=ab-1&jobId=9201_89&requisitionId=9201_89")
+        self.assertTrue(t.startswith("Data Scientist Intern. Job description: Build models in Python and SQL."))
+        self.assertEqual(fetcher.posting_junk(t), "")
+
+    def test_the_job_a_page_describes_for_search_engines_is_read(self):
+        ld = json.dumps({"@type": "JobPosting", "title": "Analytics Intern", "description": "&lt;p&gt;Use dbt and SQL.&lt;/p&gt; " + "Partner with finance on weekly reports. " * 8})
+        self.page('<html><script type="application/ld+json">{"@type":"WebPage"}</script><script type="application/ld+json">' + ld + '</script><body><div id="app"></div></body></html>')
+        self.assertIn("Use dbt and SQL.", fetcher.posting_text("https://careers.acme.com/us/en/job/R1"))
+        self.assertEqual(fetcher.job_ld('<script type="application/ld+json">{broken</script>'), "")
+
+    def test_ukg_page_data_and_a_closed_job(self):
+        job = {"Title": "IT Intern", "Description": "<p>Support Azure and SQL Server.</p>" * 10, "OpportunityIsClosed": False}
+        url = "https://recruiting.ultipro.com/ACM1/JobBoard/x/OpportunityDetail?opportunityId=y"
+        self.page("<html><script>var o = new US.Opportunity.CandidateOpportunityDetail(" + json.dumps(job) + ");</script></html>")
+        self.assertIn("IT Intern. Job description: Support Azure", fetcher.posting_text(url))
+        self.page("<html><script>new US.Opportunity.CandidateOpportunityDetail(" + json.dumps(dict(job, OpportunityIsClosed=True)) + ")</script></html>")
+        with self.assertRaises(fetcher.PostingClosed):
+            fetcher.posting_text(url)
+
+    def test_greenhouse_inside_an_employers_page_and_a_wrong_board_name(self):
+        self.page('<html><script src="https://boards.greenhouse.io/embed/job_board/js?for=acmebots"></script></html>')
+        self.mock({"boards/acmebots/jobs/77": {"title": "Robotics Intern", "content": "&lt;p&gt;Write C++ and Python.&lt;/p&gt;" * 10}})
+        self.assertIn("Write C++ and Python.", fetcher.posting_text("https://acme.com/jobs?gh_jid=77"))
+        self.mock({})
+        self.assertNotEqual(fetcher.posting_junk(fetcher.posting_text("https://acme.com/jobs?gh_jid=78")), "", "a 404 for a guessed board does not close the job")
+
+    def test_a_busy_site_is_tried_again_and_a_closed_door_is_not(self):
+        def busy(url, headers=None):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        fetcher._api = busy
+        self.page("<html><div id=app></div></html>")
+        r = fetcher.analyze_text("https://x.wd1.myworkdayjobs.com/y/job/z")
+        self.assertEqual((r["read"], r["again"]), (False, True))
+        r = fetcher.analyze_text("https://careers.acme.com/job/1")
+        self.assertEqual((r["read"], r.get("again", False)), (False, False))
+        from datetime import datetime
+        it = {"id": "1", "title": "Data Intern", "locations": ["Austin, TX"]}
+        tries = lambda ana: fetcher.record(it, datetime(2026, 12, 30), ana, None)["textTries"]
+        self.assertEqual([tries(None), tries({"read": True}), tries({"read": False, "again": True, "tries": 1}), tries({"read": False, "tries": 1})], [0, 0, 1, 3])
 
     def test_429_is_retried(self):
         n = {"i": 0}

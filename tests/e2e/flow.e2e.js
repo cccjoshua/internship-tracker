@@ -377,6 +377,22 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   step('guided tour walks across pages and closes with Esc');
 
   // Selection: the row shown in the preview carries the selection fill, follows j, and clears when the preview closes
+  /* New listings: every row that can still be measured has one action where it is expected, and the button says what it covers. */
+  await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
+  {
+    const kept = await p.evaluate(() => { const c = JSON.stringify(F.listings); const xs = visibleListings().filter((l) => !l.dup && !l.permit && canAnalyze(l)).slice(0, 4).map((l) => l.id);
+      for (const l of F.listings) { l.isNew = xs.includes(l.id); const n = xs.indexOf(l.id); if (n >= 0 && n < 2) Object.assign(l, { source: 'simplify', textRead: false, textTries: n ? 1 : 3, skillsFound: [] }); } UI.scoredRev++; render(); return { c, xs }; });
+    if (kept.xs.length === 4) {
+      const sec = p.locator('.lsec[aria-label="New since the last refresh"]'), row = (id) => sec.locator(`[data-ref="l:${id}"]`);
+      assert.match(await sec.locator('[data-analyze-many]').first().innerText(), /^Analyze 2 of 4/);
+      assert.match(await row(kept.xs[0]).locator('.lc-fit').innerText(), /not read[\s\S]*Site cannot be read/); assert.equal(await row(kept.xs[0]).locator('.an-btn').innerText(), 'Paste');
+      assert.match(await row(kept.xs[1]).locator('.lc-fit').innerText(), /Retrying at the next refresh/); assert.equal(await row(kept.xs[1]).locator('.an-btn').innerText(), 'Analyze');
+      for (const x of kept.xs) { await row(x).hover(); await p.waitForTimeout(180); assert.equal(await row(x).locator('.an-btn').evaluate((e) => getComputedStyle(e).opacity), '1', 'the action shows on every row you point at'); }
+      await row(kept.xs[0]).hover(); await row(kept.xs[0]).locator('.an-btn').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
+      step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
+    } else throw new Error('the fixture needs four listings that can be analyzed');
+    await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); UI.scoredRev++; render(); }, kept.c);
+  }
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   await p.locator('.lrow .lmain').first().click();
   await p.waitForSelector('.lrow.peeking');
