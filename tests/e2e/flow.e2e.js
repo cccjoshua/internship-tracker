@@ -252,7 +252,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.deepEqual(await p.$$eval('.stoc-grp', (L) => L.map((g) => document.getElementById(g.getAttribute('aria-labelledby')).textContent)), ['Job search', 'Connections', 'Your data', 'App']);
   for (const [k, l] of panes) { await p.click(`.stoc a[data-stoc="${k}"]`); assert.equal(await p.$eval(`#s-${k} h2`, (h) => h.firstChild.textContent.trim()), l, k); assert.deepEqual(await p.$$eval('.sbody > section', (L) => L.filter((x) => x.offsetParent).map((x) => x.id)), ['s-' + k]); assert.ok(!pages.includes(l), l + ' is also a page of the app'); }
   assert.equal(await p.locator('.sbody > section').count(), panes.length, 'no pane without an entry');
-  await p.goto(base + '/#settings/outcomes', { waitUntil: 'networkidle' }); assert.ok(await p.locator('#s-scoring').isVisible(), 'an old link still opens its pane');
+  await p.goto(base + '/#settings/outcomes', { waitUntil: 'networkidle' }); await p.locator('#s-scoring').waitFor({ timeout: 5000 }); // an old link still opens its pane (Safari tells the page about a new address a moment later)
   await p.setViewportSize({ width: 390, height: 844 }); await p.selectOption('#secPick', '#settings/sponsor'); assert.ok(await p.locator('#s-sponsor #p-hide').isVisible() && !(await p.locator('.stoc a').first().isVisible()), 'on a phone one menu changes the pane'); assert.match(p.url(), /settings\/sponsor/);
   await p.setViewportSize({ width: 1280, height: 860 });
   step('Settings: four named groups, one pane an entry, no name shared with a page, one menu on a phone');
