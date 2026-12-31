@@ -282,7 +282,7 @@ def facts(company, text, analysis=None):
     lv = ((analysis or {}).get("audience") or {}).get("degreeLevels") or []
     deg = [{"Bachelor": "Bachelor's", "Master": "Master's"}.get(x, x) for x in lv] or degrees_in(text)
     ok = not fetcher.posting_junk(text)
-    return {"skillsFound": sorted(k for k, r in fetcher.SKILL_RE.items() if r.search(text)) if ok else [],
+    return {"skillsFound": fetcher.skills_in(text) if ok else [],
             "degrees": deg, "h1b": h1b, "lca": lca, "noSponsor": sig["noSponsor"], "optExcluded": sig["optExcluded"],
             "friendly": sig["friendly"], "textRead": not fetcher.posting_junk(text)}
 

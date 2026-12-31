@@ -53,8 +53,8 @@ function showHelp() {
 
 /* Glossary: every term the app uses that a new user may not know, in one place (? › Glossary, or search "glossary"). */
 const GLOSSARY = [
-  ['Match', 'A 0–100 score for how your Profile compares with the full posting, after you Analyze it. Shown in a solid ring.'],
-  ['Estimated match', 'The same scale before you Analyze: from the listing alone, with your Scoring weights (role, skills, sponsorship, how new it is, location). Shown in a dashed ring.'],
+  ['Match', 'How well your Profile fits a job, from 0 to 100, after you Analyze the posting. Six parts add up to it: skills, work authorization, education, experience, role and location. How much each counts is in Settings › Scoring. Shown in a solid ring.'],
+  ['Estimated match', 'The same score, with the same parts and weights, worked out from the wording of the posting before you Analyze it. Less exact: the range beside it says how far off it may be. Shown in a dashed ring.'],
   ['Best matches', 'The top 15% of today’s eligible listings, or an analyzed job with a strong match (Settings › Scoring).'],
   ['Abroad', 'Jobs whose every location is outside the U.S. CPT and OPT do not cover them: you need that country’s work permit. Countries where you can already work are set in Profile › Work authorization.'],
   ['Eligibility', 'The requirements you either meet or not: degree, graduation date, work authorization, citizenship or clearance. Each says Meets, Not stated, or what is missing.'],
@@ -465,7 +465,7 @@ function insCsv() {
     ['first_reply_date', firstReply], ['days_to_first_reply', (a) => firstReply(a) ? days(sentOn(a), firstReply(a)) : ''], ['reply_date_estimated', (a) => firstReply(a) ? (estReply(a) ? 'yes' : 'no') : ''],
     ['source', (a) => a.source === 'notion' ? 'import' : a.source && !['simplify', 'example'].includes(a.source) ? 'careers_site' : 'app'],
     ['referral', (a) => (a.contacts || []).some((c) => c && c.referred) || a.referral ? 'yes' : 'no'], ['contacts', (a) => (a.contacts || []).length],
-    ['resume', (a) => { const t = tailoredOf(a); return t === true ? 'tailored' : t === false ? 'master' : ''; }], ['fit', fit], ['priority_score', (a) => typeof a.score === 'number' ? a.score : ''],
+    ['resume', (a) => { const t = tailoredOf(a); return t === true ? 'tailored' : t === false ? 'master' : ''; }], ['fit', fit], ['estimated_match', (a) => fit(a) === '' && appScore(a) ? appScore(a).n : ''],
     ['followed_up', (a) => (a.followLog || []).length ? 'yes' : 'no'], ['location', (a) => a.location || ''], ['url', (a) => a.url || '']];
   const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const lines = [cols.map((c) => c[0]).join(','), ...A.map((a) => cols.map(([, f]) => cell(f(a))).join(','))];

@@ -133,7 +133,7 @@ function sortVal(a, key) {
 function sortRows(rows, { key, dir }) {
   return rows.sort((x, y) => {
     const a = sortVal(x, key), b = sortVal(y, key); if (a === '' && b !== '') return 1; if (b === '' && a !== '') return -1;
-    const c = (a > b ? 1 : a < b ? -1 : 0) * dir; return c || ((typeof y.score === 'number' ? y.score : -1) - (typeof x.score === 'number' ? x.score : -1)) || savedOn(x).localeCompare(savedOn(y));
+    const c = (a > b ? 1 : a < b ? -1 : 0) * dir; return c || (((appScore(y) || {}).n ?? -1) - ((appScore(x) || {}).n ?? -1)) || savedOn(x).localeCompare(savedOn(y));
   });
 }
 const appliedCell = (a) => { const d = sentOn(a); if (!d) return '<span class="na-s">—</span>'; const n = -daysFrom(d); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 60 ? `${n} days ago` : fmt(d); };
@@ -240,14 +240,14 @@ function evidence(l) {
   const rec = sponsorRecords(l);
   const h = rec.length ? rec.join(' · ') : (l.source === 'simplify' ? 'No visa record found for this employer' : '');
   const NOF = ['No sponsorship', 'CPT/OPT not accepted', 'No future sponsorship'];
-  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}${NOF.includes(f) && l.pen ? ` −${l.pen}` : ''}</span>`).join('');
+  const fl = (l.flags || []).map((f) => `<span class="chip ${f === 'CPT/OPT friendly' ? 'v-yes' : NOF.includes(f) ? 'v-no' : / open at /.test(f) ? 'v-unknown' : 'tag'}"${/ open at /.test(f) ? ' title="You already have open applications at this company. Many employers consider only 2-3 per candidate at a time; apply to the best fit."' : f === 'No future sponsorship' ? ' title="Workable on CPT; a screening and return-offer risk"' : ''}>${esc(f)}</span>`).join('');
   const stale = typeof l.h1b === 'number' && typeof l.lca !== 'number' ? ' title="USCIS stopped publishing yearly employer files after FY2023. Settings › Visa sponsorship imports the Department of Labor’s newer H-1B filings."' : '';
   return h || fl ? `<div class="ev"><span${stale}>${esc(h)}</span>${fl}</div>` : '';
 }
 function skillLine(l) {
   const m = l.matched || [], x = l.missing || [];
-  if (!m.length && !x.length) return l.source === 'simplify' ? `<div class="sk empty">${l.textRead ? 'No specific tools named in the posting' : 'Posting text could not be read; skill match counted as neutral'}</div>` : '';
-  return `${x.length ? `<p class="add-if">Could add if true: <b>${x.slice(0, 6).map(esc).join(', ')}</b>. Add them to your resume only if you really have them.</p>` : ''}<div class="sk"><span class="sk-l">Skills ${m.length}/${m.length + x.length}</span>${m.map((s) => `<span class="chip v-yes">${esc(s)}</span>`).join('')}${x.map((s) => `<span class="chip miss" title="Not in your skills (Settings)">${esc(s)}</span>`).join('')}</div>`;
+  if (!m.length && !x.length) return l.source === 'simplify' ? `<div class="sk empty">${l.textRead ? 'No specific tools named in the posting' : 'Posting text could not be read; your usual skills match is used'}</div>` : '';
+  return `${x.length ? `<p class="add-if">Could add if true: <b>${x.slice(0, 6).map(esc).join(', ')}</b>. Add them to your resume only if you really have them.</p>` : ''}<div class="sk"><span class="sk-l">Skills ${m.length}/${m.length + x.length}</span>${m.map((s) => `<span class="chip v-yes">${esc(s)}</span>`).join('')}${x.map((s) => `<span class="chip miss" title="Not in your Profile">${esc(s)}</span>`).join('')}</div>`;
 }
 function refreshMessage(f) {
   if (!f) return '';

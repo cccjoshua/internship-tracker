@@ -18,7 +18,7 @@ Pipeline
   4. Store the raw facts (track, locations, degrees, H-1B count, skills found).
      The score itself is computed from those facts and your settings by
      core.js in the page, so changing a setting re-ranks listings at once.
-     score() below is the same formula for the terminal (jobs.py);
+     signals() below gives the terminal (jobs.py) the same facts;
      tests/test_parity.py keeps the two identical.
 
 The refresh writes data/listings.json only. It never writes your applications
@@ -66,16 +66,9 @@ H1B_URL = "https://www.uscis.gov/sites/default/files/document/data/h1b_datahubex
 H1B_LABEL = "FY2023"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) internship-tracker/1.0 (personal use)"
 TERM = f"Summer {season_year()}"  # until Profile names one
-# Scoring defaults: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
-DEFAULT_WEIGHTS = {"fit": 20, "skills": 35, "sponsor": 10, "recency": 25, "degree": 0, "location": 10}  # scoring v2, as core.js
+# Defaults the page also uses: the same values as DEFAULTS in core.js (checked by tests/test_parity.py).
 DEFAULT_TARGETS = ["SWE", "DE", "DA", "DS", "BIE"]
 DEFAULT_PLACES = []  # as core.js: a new user picks their own
-NO_SPONSOR_PENALTY = 20
-NO_SPONSOR_CAP = 40  # CPT/OPT turned away, or a non-internship that will not sponsor (core.js DEFAULTS.noSponsorCap)
-INTERN_NO_SPONSOR_PENALTY = 8  # internship that only refuses future sponsorship: still workable on CPT (core.js DEFAULTS)
-INTERN_NO_SPONSOR_CAP = 70
-RECENCY_HALF_LIFE = 7
-UNKNOWN_SKILLS = 0.35  # listing skills value when the posting names none of the catalog skills (mirrors core.js)
 MAX_TEXT_READS = 150  # per run; the rest are read on the next run
 
 # Skills you can truthfully claim: none until you tick them (first-run setup or Settings), as core.js.
@@ -107,8 +100,51 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
     "NoSQL": r"nosql|mongodb|dynamodb|cassandra|\bredis\b", "MATLAB": r"\bmatlab\b", "Bash": r"\bbash\b|shell script", "CI/CD": r"ci/cd|continuous integration|github actions|jenkins",
     "Data structures": r"data structures", "Time series": r"time[- ]series", "Clustering": r"\bclustering\b", "HTML/CSS": r"\bhtml5?\b|\bcss3?\b", ".NET": r"(?<![a-z])\.net\b|asp\.net",
 }
+# Read in postings only, for the estimate before an analysis (DESIGN.md "One standard"): what postings ask for beyond the
+# catalog above, which is also the list you tick at setup. Names match the ones an analysis uses.
+MORE_SKILLS = {
+    # computer science and engineering practice
+    "Algorithms": r"\balgorithms?\b", "OOP": r"object[- ]oriented|\boop\b", "Operating systems": r"operating systems?\b", "Computer architecture": r"computer architecture",
+    "Networking": r"\bnetworking (?:protocols?|concepts?|fundamentals|stack)|\btcp/ip\b|computer networks?|network protocols?", "Distributed systems": r"distributed (?:systems?|computing|training)",
+    "Concurrency": r"concurren(?:t|cy)|multi-?thread", "System design": r"systems? design|software architecture|architectural patterns", "Microservices": r"micro-?services?",
+    "Unit testing": r"unit test", "Test automation": r"test automation|automated test|selenium|cypress|playwright", "Debugging": r"debugg?ing|troubleshoot", "Code review": r"code reviews?",
+    "Agile": r"\bagile\b|\bscrum\b", "DevOps": r"\bdevops\b", "Performance optimization": r"performance (?:optimi[sz]ation|tuning|engineering|analysis)|profiling", "Security": r"cyber ?security|application security|information security|threat model",
+    "Compilers": r"\bcompilers?\b|\bllvm\b|\bmlir\b", "Embedded systems": r"embedded (?:systems?|software|linux|c\b)|firmware|\brtos\b", "Robotics": r"\brobotics?\b|\bROS ?2?\b", "Simulation": r"\bsimulations?\b",
+    "Signal processing": r"signal processing|\bdsp\b", "Verilog": r"\bverilog\b|\bvhdl\b|systemverilog", "FPGA": r"\bfpgas?\b",
+    # web, mobile and services
+    "Angular": r"\bangular(?:js)?\b", "Vue": r"\bvue(?:\.?js)?\b", "Next.js": r"next\.js", "GraphQL": r"graphql", "gRPC": r"\bgrpc\b|protobuf|protocol buffers", "APIs": r"\bapis?\b", "Spring": r"\bspring ?boot\b|\bspring framework\b",
+    "Django": r"\bdjango\b", "Flask": r"\bflask\b", "FastAPI": r"\bfastapi\b", "Ruby": r"\bruby\b", "PHP": r"\bphp\b", "Perl": r"\bperl\b", "Objective-C": r"objective-c", "UI/UX design": r"\bui/ux\b|user experience design|\bfigma\b",
+    # cloud and operations
+    "Cloud platforms": r"cloud (?:platforms?|services?|computing|infrastructure|technolog\w+|environments?|providers?)", "Terraform": r"terraform|infrastructure[- ]as[- ]code", "Serverless": r"serverless|aws lambda",
+    "Monitoring": r"\bobservability\b|\bprometheus\b|\bgrafana\b|\bsplunk\b|\bdatadog\b",
+    # data
+    "Data analysis": r"data analy(?:sis|tics|zing)|analy[sz]ing (?:large |complex )?data", "Data warehousing": r"data (?:warehous\w+|lake\w*|marts?)", "Databricks": r"databricks", "Data quality": r"data (?:quality|validation|integrity|cleaning|cleansing|governance)",
+    "Big data": r"\bbig data\b|large[- ]scale data|large datasets", "Streaming": r"stream(?:ing)? (?:data|processing)|real[- ]time data|\bflink\b", "Google Sheets": r"google sheets", "Microsoft Office": r"microsoft office|\bms office\b|office 365|microsoft 365",
+    "PowerPoint": r"powerpoint", "SAS": r"\bSAS\b", "SPSS": r"\bspss\b|\bstata\b", "Jupyter": r"jupyter", "Alteryx": r"alteryx", "SAP": r"\bSAP\b", "Salesforce": r"salesforce", "Web scraping": r"web scrap|web crawl",
+    "GIS": r"\bGIS\b|arcgis|geospatial", "KPIs": r"\bkpis?\b|key performance indicator", "Business intelligence": r"business intelligence|\bBI tools?\b",
+    # statistics and machine learning
+    "Hypothesis testing": r"hypothesis test|statistical (?:testing|inference|significance)", "Causal inference": r"causal", "Forecasting": r"\bforecast(?:s|ing)?\b", "Optimization": r"(?:mathematical|convex|numerical|combinatorial|linear) (?:optimi[sz]ation|programming)|operations research",
+    "Linear algebra": r"linear algebra", "Probability": r"\bprobability\b", "Predictive modeling": r"predictive (?:model|analytic)", "Feature engineering": r"feature engineering", "Classification": r"\bclassification\b", "Anomaly detection": r"anomaly detection|fraud detection",
+    "Recommendation systems": r"recommend(?:ation|er) (?:systems?|engines?|models?)|\branking (?:models?|systems?)", "Model evaluation": r"(?:model|llm|ai) evaluation|evaluat\w+ (?:machine learning |ml |ai )?models?|\bevals\b", "MLOps": r"\bmlops\b|model deployment|deploy\w* (?:machine learning |ml |ai )?models",
+    "JAX": r"\bjax\b", "XGBoost": r"xgboost|lightgbm|gradient boost", "Hugging Face": r"hugging ?face", "Transformers": r"\btransformers?\b(?= (?:models?|architecture|based))|transformer[- ]based", "Generative models": r"diffusion models?|generative models?",
+    # work with language models
+    "RAG": r"\bRAG\b|retrieval[- ]augmented", "AI agents": r"\bagentic\b|\bai agents?\b|llm agents?|multi-agent", "LangChain": r"langchain|langgraph|llamaindex", "Vector databases": r"vector (?:databases?|stores?|search)|embeddings", "Fine-tuning": r"fine-?tun",
+    "AI coding tools": r"\bcopilot\b|claude code|\bcursor\b(?=[ ,)])|ai[- ](?:assisted|coding|powered) (?:tools?|development|coding)",
+}
 CASE_SENSITIVE = {"R", "Go", "Excel", "Swift"}  # "excel in a team" is not Excel; "Orin Swift Cellars" is not Swift
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
+MORE_CASED = {"SAS", "SAP", "GIS"}
+MORE_RE = {k: re.compile(p) if k in MORE_CASED else re.compile(p, re.I) for k, p in MORE_SKILLS.items()}
+
+
+def skills_in(text):
+    """Every skill a posting names, for the estimated match: the catalog and MORE_SKILLS."""
+    got = {k for k, r in SKILL_RE.items() if r.search(text)} | {k for k, r in MORE_RE.items() if r.search(text)}
+    for general, precise in (("APIs", ("REST APIs",)), ("Cloud platforms", ("AWS", "GCP", "Azure"))):
+        if any(p in got for p in precise):
+            got.discard(general)  # one requirement, not two: the precise name says it already
+    return sorted(got)
+
 
 US = r"(u\.?s\.?a?\.?|united states|american)"
 CITIZEN = re.compile(r"(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+(citizen|national)|(must|required to)\s+be\s+(an?\s+)?" + US + r"\s+persons?\b.{0,90}\b(export|ITAR|EAR|government|classified)"
@@ -1085,7 +1121,7 @@ def passing(e):
     return getattr(e, "code", None) == 429 or bool(SITE_DOWN.search(str(e)))
 
 
-READER = 3  # raise it when posting_text learns new sites or analyze_text new rules: every posting is read again at the next refresh
+READER = 4  # raise it when posting_text learns new sites or analyze_text new rules: every posting is read again at the next refresh
 
 
 def analyze_text(url):
@@ -1104,7 +1140,7 @@ def analyze_text(url):
         "citizen": bool(CITIZEN.search(text)),
         "clearance": bool(CLEARANCE.search(text)),
         **sponsorship_signals(text),
-        "skills": sorted(k for k, r in SKILL_RE.items() if r.search(text)),
+        "skills": skills_in(text),
         "deadline": find_deadline(text),
         "yearRound": bool(YEAR_ROUND.search(text)),
         "undergrad": undergrad_text(text),
@@ -1252,10 +1288,6 @@ def is_us(locations):
     return any(US_STATE.search(l) or not NON_US.search(l) for l in locs)
 
 
-SENIOR = re.compile(r"\bph\.?d\b|doctoral|\bsenior\b|\bstaff\b|\bmba\b", re.I)
-WEIGHT_KEYS = ["fit", "skills", "sponsor", "recency", "degree", "location"]
-
-
 def _num(x, default):
     try:
         v = float(x)
@@ -1266,16 +1298,10 @@ def _num(x, default):
 
 def settings_of(s):
     s = s or {}
-    w = dict(DEFAULT_WEIGHTS)
-    w.update(s.get("weights") or {})
     return {
         "targets": s["targets"] if isinstance(s.get("targets"), list) else DEFAULT_TARGETS,
-        "weights": w,
         "places": s["places"] if isinstance(s.get("places"), list) else DEFAULT_PLACES,
         "mySkills": s["mySkills"] if isinstance(s.get("mySkills"), list) else DEFAULT_MY_SKILLS,
-        "noSponsorPenalty": max(0.0, _num(s.get("noSponsorPenalty"), NO_SPONSOR_PENALTY)),
-        "internNoSponsorPenalty": max(0.0, _num(s.get("internNoSponsorPenalty"), INTERN_NO_SPONSOR_PENALTY)),
-        "recencyHalfLife": max(0.5, _num(s.get("recencyHalfLife"), RECENCY_HALF_LIFE)),
         "workCountries": work_countries_of(s.get("workCountries")),
     }
 
@@ -1316,13 +1342,6 @@ def _degrees_listed(l):
     if re.search(r"\bmba\b", s, re.I):
         out.append("MBA")
     return out
-
-
-def sponsor_evidence(l):
-    """0..1 from employer records: the stronger of USCIS approvals (h1b) and recent DOL tech filings (lca).
-    0.3 when neither file names the employer (unknown, not a no). Mirrors core.js sponsorEvidence."""
-    vals = [min(1.0, math.log10(1 + float(v)) / 3) for v in (l.get("h1b"), l.get("lca")) if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    return max(vals) if vals else 0.3
 
 
 def sponsor_of(l):
@@ -1396,73 +1415,22 @@ def vague_role(l):
     return l.get("source") == "simplify" and l.get("category") != "Software" and not NAMED_SOFTWARE.search(role) and infer_track(role, l.get("category") or "") == "SWE"
 
 
-def components(l, settings=None, today=None):
-    """Component values in [0, 1]. Same rules as components() in core.js."""
+def signals(l, settings=None):
+    """What a listing says before anyone has read the posting closely: field, catalog skills, sponsorship and place. Facts,
+    not points: the match itself is computed in one place, fit() in web/core.js. Mirrors signals() there."""
     s = settings_of(settings)
-    today = today or now_local().date()
-    track = infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"]  # as core.js trackOf
-    fit = 0.4 if track == "Quant" else 0.1 if track == "Other" else (1.0 if track in s["targets"] else 0.4)
-    if SENIOR.search(l.get("role") or "") or vague_role(l):
-        fit *= 0.5
     found = l.get("skillsFound") if isinstance(l.get("skillsFound"), list) else []
     mine = set(s["mySkills"])
-    matched = [k for k in found if k in mine]
-    missing = [k for k in found if k not in mine]
-    skills = (len(matched) + 1) / (len(found) + 2) if found else UNKNOWN_SKILLS  # mirrors core.js (Laplace prior)
     sp = sponsor_of(l)
-    sponsor = sponsor_evidence(l)
-    if sp == "yes" or l.get("friendly"):
-        sponsor = max(sponsor, 0.9)
     no_sponsor = sp == "no"
-    hard = no_sponsor and (bool(l.get("optExcluded")) or not listing_is_internship(l))
-    if no_sponsor:
-        sponsor = 0.0 if hard else 0.15
-    try:
-        age = max(0, (today - dt.date.fromisoformat(l.get("posted"))).days)
-    except (TypeError, ValueError):
-        age = 30
-    recency = 0.5 ** (age / s["recencyHalfLife"])
-    degs = degrees_of(l)
-    degree = 1.0 if (not degs or "Master's" in degs) else 0.7 if "Bachelor's" in degs else 0.0
-    places = [str(p).lower().strip() for p in s["places"] if str(p).strip()]
-    locs = l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else [])
-    locs = [str(x) for x in locs]
-    hit = any(place_hit(p, x) for x in locs for p in places)
-    location = 1.0 if hit else 0.5
-    # Outside the U.S.: CPT/OPT do not apply, so it needs a local work permit unless your Profile lists the country.
     abroad = foreign_only(l.get("locations") if isinstance(l.get("locations"), list) and l.get("locations") else ([l["location"]] if l.get("location") else []))
-    permit = bool(abroad) and not any(c.lower() in s["workCountries"] for c in abroad)
-    if abroad:
-        sponsor = min(sponsor, 0.15) if permit else 1.0
     return {
-        "track": track, "matched": matched, "missing": missing, "noSponsor": no_sponsor, "hard": hard, "abroad": abroad, "permit": permit,
+        "track": infer_track(l.get("role"), l.get("category", "")) if l.get("source") == "simplify" or not l.get("track") else l["track"],  # as core.js trackOf
+        "matched": [k for k in found if k in mine], "missing": [k for k in found if k not in mine],
+        "noSponsor": no_sponsor, "hard": no_sponsor and (bool(l.get("optExcluded")) or not listing_is_internship(l)),
         "friendly": (not no_sponsor) and not abroad and (sp == "yes" or bool(l.get("friendly"))),
-        "penalty": s["noSponsorPenalty"] if hard else s["internNoSponsorPenalty"] if (no_sponsor or permit) else 0,
-        "v": {"fit": fit, "skills": skills, "sponsor": sponsor, "recency": recency, "degree": degree, "location": location},
+        "abroad": abroad, "permit": bool(abroad) and not any(c.lower() in s["workCountries"] for c in abroad),
     }
-
-
-def score_parts(l, settings=None, today=None):
-    """Total and per-component points. Same arithmetic, in the same order, as score() in core.js."""
-    s = settings_of(settings)
-    c = components(l, s, today)
-    tot = 0.0
-    for k in WEIGHT_KEYS:
-        tot += max(0.0, _num(s["weights"].get(k), 0))
-    parts = []
-    for k in WEIGHT_KEYS:
-        wk = max(0.0, _num(s["weights"].get(k), 0))
-        parts.append({"k": k, "v": c["v"][k], "pts": wk * c["v"][k] / tot * 100 if tot else 0, "max": wk / tot * 100 if tot else 0})
-    total = 0.0
-    for p in parts:
-        total += p["pts"]
-    c["total"] = max(0, min(NO_SPONSOR_CAP if c["hard"] else INTERN_NO_SPONSOR_CAP if (c["noSponsor"] or c["permit"]) else 100, math.floor(total - c["penalty"] + 0.5)))  # JavaScript Math.round
-    c["parts"] = parts
-    return c
-
-
-def score(l, settings=None, today=None):
-    return score_parts(l, settings, today)["total"]
 
 
 def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
@@ -1764,6 +1732,6 @@ if __name__ == "__main__":
     print(json.dumps(res["fetch"], indent=2))
     print("kept:", len(res["listings"]))
     st = user.get("settings") or {}
-    for l in sorted(res["listings"], key=lambda x: -score(x, st))[:25]:
-        c = score_parts(l, st)
-        print(f"{c['total']:3d}  {c['track']:5s} {l['company'][:22]:22s} {l['role'][:46]:46s} h1b={l['h1b']} sk={len(c['matched'])}/{len(l['skillsFound'])}")
+    for l in sorted(res["listings"], key=lambda x: x.get("posted") or "", reverse=True)[:25]:
+        c = signals(l, st)
+        print(f"{l.get('posted', ''):10s}  {c['track']:5s} {l['company'][:22]:22s} {l['role'][:46]:46s} h1b={l['h1b']} sk={len(c['matched'])}/{len(l['skillsFound'])}")

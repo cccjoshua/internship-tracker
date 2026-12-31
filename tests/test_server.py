@@ -195,18 +195,20 @@ if __name__ == "__main__":
 
 
 class StrongNewTest(unittest.TestCase):
-    """The new-listing heads-up names only new listings at or above the Top score that you can work."""
+    """The heads-up names only new listings you can work that ask mostly for skills in your Profile."""
     def test_strong_new_filters_old_low_and_blocked(self):
         today = dt.date.today().isoformat()
         base = {"role": "Data Science Intern", "posted": today, "location": "Houston, TX", "locations": ["Houston, TX"], "track": "DS",
-                "skillsFound": ["Python", "SQL"], "h1b": 50, "degrees": [], "isNew": True}
+                "skillsFound": ["Python", "SQL", "Tableau"], "h1b": 50, "degrees": [], "isNew": True}
         good = dict(base, id="1", company="Good Co")
         old = dict(base, id="2", company="Old Co", isNew=False)
         canada = dict(base, id="3", company="Maple Co", location="Toronto, ON, Canada", locations=["Toronto, ON, Canada"])
-        user = {"settings": {"topScore": 1, "mySkills": ["Python", "SQL"]}}
+        user = {"settings": {"mySkills": ["Python", "SQL"]}}
         names = [l["company"] for l in server.strong_new([good, old, canada], user)]
         self.assertEqual(names, ["Good Co"])
-        self.assertEqual(server.strong_new([good], {"settings": {"topScore": 101}}), [])
+        self.assertEqual(server.strong_new([good], {"settings": {"mySkills": ["SQL"]}}), [])  # one of three is not "mostly"
+        self.assertEqual(server.strong_new([dict(good, skillsFound=["Python"])], user), [])   # one skill says little
+        self.assertEqual(server.profile_skills({"skills": [{"value": "Python, SQL"}], "projects": [{"tech": "React", "hidden": True}, {"tech": "Docker"}]}), ["Docker", "Python", "SQL"])
         # Notifications off (or not a Mac): silent. Set explicitly, so the suite run on a Mac neither fails nor pops a real notification.
         with mock.patch.dict(os.environ, {"IAT_NO_NOTIFY": "1"}):
             self.assertIsNone(server.notify_strong([good], user))

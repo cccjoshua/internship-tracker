@@ -108,8 +108,6 @@ const TRACKS = ['SWE', 'DE', 'DA', 'DS', 'BIE'];
 const TRACK_NAME = Object.assign({}, C.ROLE_NAME, { Quant: 'Quant', Other: 'Other' });
 const SPONSOR = { yes: 'Sponsorship: yes', no: 'Sponsorship: no', unknown: 'Sponsorship: not stated' };
 const DEFAULTS = C.DEFAULTS;
-const WEIGHT_LABEL = { fit: 'Role', skills: 'Skills', sponsor: 'Visa history', recency: 'How new it is', degree: 'Degree', location: 'Location' };
-const WEIGHT_HINT = { fit: 'title matches a role you want', skills: 'posting skills on your resume', sponsor: 'past visas and what the posting says', recency: 'a new posting counts more', degree: 'Master’s listed', location: 'one of your preferred places' };
 const ROUND_KINDS = ['Recruiter call', 'Technical', 'Behavioral', 'Case / take-home', 'Hiring manager', 'Final round', 'Other'];
 const DISMISS_REASONS = [['location', 'Location doesn’t work'], ['skills', 'Skills gap too big'], ['role', 'Role isn’t a fit'], ['company', 'Not interested in the company'], ['sponsor', 'Sponsorship concern'], ['timing', 'Dates or term don’t work'], ['other', 'Other']];
 const DISMISS_LABEL = Object.fromEntries(DISMISS_REASONS);
@@ -142,7 +140,7 @@ function fuGroups() {
   for (const a of followUps()) { const k = companyKey(a.company); if (!by.has(k)) by.set(k, []); by.get(k).push(a); }
   return [...by.values()].map((g) => {
     const c = fuContact(g), q = Math.max(...g.map(quietDays)), followed = g.every((a) => (a.followLog || []).length);
-    const close = q >= 30 || followed, fit = Math.max(...g.map((a) => { const v = eligOf(a); return v && typeof v.total === 'number' ? v.total : typeof a.score === 'number' ? a.score : 50; }));
+    const close = q >= 30 || followed, fit = Math.max(...g.map((a) => { const m = appScore(a); return m ? m.n : 50; }));
     return { g, c, q, close, followed, rank: fit + (c && c.email ? 15 : c ? 8 : 0) - (close ? 60 : 0) - Math.max(0, q - 21) };
   }).sort((x, y) => y.rank - x.rank);
 }
@@ -231,17 +229,11 @@ function migrate(d) {
   d = d || {};
   const ds = d.settings || {};
   const settings = Object.assign(clone(DEFAULTS), ds, {
-    weights: Object.assign({}, DEFAULTS.weights, ds.weights && ds.weights.skills !== undefined ? ds.weights : {}),
     resumes: Object.assign({}, DEFAULTS.resumes, ds.resumes || {}),
   });
   if (!Array.isArray(settings.mySkills)) settings.mySkills = DEFAULTS.mySkills.slice();
-  /* Scoring v2: weights and half-life still at the old defaults move to the new ones; weights you changed stay. */
-  if (!ds.scoringV2) {
-    const OLD = { fit: 30, skills: 25, sponsor: 20, recency: 15, degree: 5, location: 5 };
-    if (C.WEIGHT_KEYS.every((k) => +settings.weights[k] === OLD[k])) settings.weights = clone(DEFAULTS.weights);
-    if (+settings.recencyHalfLife === 5) settings.recencyHalfLife = DEFAULTS.recencyHalfLife;
-    settings.scoringV2 = true;
-  }
+  /* One standard since 1.12: the separate weights for listings are gone; fitWeights (Settings › Scoring) is the only table. */
+  for (const k of ['weights', 'recencyHalfLife', 'noSponsorPenalty', 'internNoSponsorPenalty', 'scoringV2']) delete settings[k];
   const legacy = Array.isArray(d.listings) ? d.listings : [];
   const s = {
     v: SCHEMA, apps: Array.isArray(d.apps) ? d.apps : [],
@@ -415,15 +407,34 @@ if (bc) bc.onmessage = async (e) => {
   if (e.data.lrev > F.lrev) applyFeed(await Store.latestFeed());
 };
 window.addEventListener('storage', (e) => { if (e.key !== KEY || !e.newValue || Store.mode === 'file') return; try { applyExternal(JSON.parse(e.newValue), 'Updated from another tab'); } catch (_) { /* ignore */ } });
-/* Jobs added from Chrome or by hand get a listing priority from the same raw facts and the same formula as feed
-   listings (skills found in the posting, degree, H-1B record, sponsorship wording, freshness, location). */
-function factScore(a, f) {
-  const l = Object.assign({ company: a.company, role: a.role, track: a.track || '', location: a.location, posted: a.posted, source: 'extension' }, f);
-  return C.score(l, scoringSettings(), iso(TODAY));
+/* ---------- One standard for every match (DESIGN.md "One standard") ----------
+   C.fit is the only formula. After an analysis it reads what Claude found in the posting; before one, C.score gives it
+   what the listing says. Same parts, weights and limits, so the two numbers can be compared. */
+const profileNow = () => (HOOKS.profile ? HOOKS.profile() : null);
+const estimateOf = (l) => C.score(l, scoringSettings(), profileNow(), UI.prior);
+const calibrated = (n) => Math.max(0, Math.min(100, n + (UI.calib ? UI.calib.off : 0)));
+/* A saved job in the shape of a listing: its saved text read again with today's rules, or the facts it came with. */
+function factsListing(a, f) { return Object.assign({ company: a.company, role: a.role, track: a.track || '', location: a.location, posted: a.posted, source: 'extension' }, f); }
+const freeFacts = (a) => (kitOf(a) || {}).read || a.facts || null;
+/* What estimates are checked against: every job that has both a free reading and an analysis. From these come the usual
+   skills value (stands in when a posting cannot be read), the shift that lines estimates up, and how far off they are. */
+function checkEstimates() {
+  UI.prior = undefined; UI.calib = null; UI.measured = []; if (!HOOKS.verdictOf) return;
+  const seen = new Set(), J = [];
+  for (const x of [...S.apps, ...S.manualListings, ...F.listings]) {
+    const key = listingKey(x), k = KIT[key]; if (!k || !k.fitIn || seen.has(key)) continue; seen.add(key);
+    const v = HOOKS.verdictOf(x); if (v && v.total !== null) J.push({ x, k, v });
+  }
+  UI.measured = J;
+  const sk = J.map((j) => j.v.parts.find((p) => p.k === 'skills')).filter((p) => p && p.known).map((p) => p.v);
+  if (sk.length >= 8) UI.prior = sk.reduce((t, n) => t + n, 0) / sk.length;
+  UI.calib = C.calibration(J.filter((j) => j.k.read).map(({ x, k, v }) => ({ est: estimateOf(factsListing({ company: x.company, role: x.role, track: x.t || x.track, location: x.location, posted: x.posted }, Object.assign({}, k.read, Array.isArray(x.locations) ? { locations: x.locations } : {}))).total, fit: v.total, blocked: v.verdict === 'blocked' })));
 }
+/* "likely 49–75": where 8 of 10 estimates turned out, from your own analyzed jobs. */
+const estRange = (n) => { const e = UI.calib && UI.calib.err; return e ? `likely ${Math.max(0, n - e)}–${Math.min(100, n + e)}` : ''; };
 function applyFacts(a, f) {
-  const sc = factScore(a, f);
-  a.score = sc.total; a.facts = Object.assign({}, f, { matched: sc.matched, missing: sc.missing, flags: sc.flags });
+  const sc = estimateOf(factsListing(a, f));
+  a.score = calibrated(sc.total); a.std = 1; a.facts = Object.assign({}, f, { matched: sc.matched, missing: sc.missing, flags: sc.flags });
   if (f.noSponsor && a.sponsor === 'unknown') a.sponsor = 'no'; else if (f.friendly && a.sponsor === 'unknown') a.sponsor = 'yes';
 }
 /* Once per visit: open jobs with no priority yet (added from Chrome or by hand before this existed) whose posting
@@ -641,30 +652,23 @@ function scored() {
   const key = UI.scoredRev + '|' + KIT_REV + '|' + (S.settings.degreeAllow || []).length + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
   /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
-  for (const a of S.apps) if (a.facts && !CLOSED.includes(a.status)) { const t = factScore(a, a.facts).total; if (t !== a.score) a.score = t; }
+  checkEstimates();
+  for (const a of S.apps) { const f = freeFacts(a); if (!f) continue; const t = calibrated(estimateOf(factsListing(a, f)).total); if (t !== a.score || a.std !== 1) { a.score = t; a.std = 1; } }
   const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
   /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
   UI.degreeHidden = 0; UI.degreeHiddenList = [];
   const allow = new Set(S.settings.degreeAllow || []);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
     .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l0) => {
-    const l = withLegal(l0), sc = C.score(l, st, today), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    const l = withLegal(l0), sc = estimateOf(l), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
-    const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, priority: sc.total, kind: 'priority' });
-    /* Analyzed: the Fit from your Profile replaces the rough listing priority in rings, groups and order. */
+    const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, total: calibrated(sc.total), est: calibrated(sc.total), kind: 'est' });
+    /* Analyzed: the measured match replaces the estimate everywhere: ring, parts, skills, groups and order. */
     const v = HOOKS.verdictOf ? HOOKS.verdictOf(out) : null;
-    if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict });
+    if (v && v.total !== null) Object.assign(out, { total: v.total, kind: 'fit', verdict: v.verdict, parts: v.parts, fit: v, matched: [...v.skills.reqHit, ...v.skills.optHit], missing: [...v.skills.reqMiss, ...v.skills.optMiss] });
     return out;
   });
-  /* Estimates on the Fit scale: once 8+ analyzed jobs have both numbers, shift every remaining estimate by the median gap
-     between your Fit and the estimate (DESIGN.md §34). The raw estimate stays in l.priority; the ring says it is calibrated. */
-  /* Listings leave the feed within days, so applications count too. Older ones kept no raw estimate: their saved score is
-     used, unless it is the Fit itself. */
-  const past = HOOKS.verdictOf ? S.apps.map((a) => { const v = HOOKS.verdictOf(a), est = typeof a.est === 'number' ? a.est : a.score; return v && v.total !== null && !(a.est === undefined && est === v.total) ? { priority: est, fit: v.total, blocked: v.verdict === 'blocked' } : null; }).filter(Boolean) : [];
-  const cal = C.calibration([...past, ...list.filter((l) => l.kind === 'fit' && !l.dup).map((l) => ({ priority: l.priority, fit: l.total, blocked: l.verdict === 'blocked' }))]);
-  UI.calib = cal;
-  if (cal && cal.off) for (const l of list) if (l.kind === 'priority') { l.total = Math.max(0, Math.min(100, l.total + cal.off)); l.calibrated = cal.off; }
   /* The same company and role posted more than once (one per city, or a feed duplicate) is one decision: keep the
      best-scored copy, list every place on it, and dismiss them together. */
   const best = new Map();
@@ -681,7 +685,7 @@ function scored() {
      "top 15%". With nothing else in the feed (you search in one country abroad), they are the list. */
   for (const l of list) l.away = !!outsideUS(l) && l.permit !== false;
   UI.awayN = list.some((l) => !l.away) ? list.filter((l) => l.away && !l.dup).length : 0;
-  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'priority' && !(l.away && UI.awayN) && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
+  UI.cut = C.cutoffs(list.filter((l) => l.kind === 'est' && !(l.away && UI.awayN) && !l.dup && !l.hardBlock).map((l) => l.total), S.settings);
   UI.cache = { key, list };
   return list;
 }
@@ -780,15 +784,12 @@ function soonDl(x) { const n = daysFrom(x.deadline); return n !== null && n >= 0
 /* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under To tidy up, so
    the queue never recommends what the tidy-up is about to close. */
 function savedQueue() {
-  const n = new Map(), shown = (a) => { if (!n.has(a.id)) { const s = appScore(a); n.set(a.id, s ? s.n : -1); } return n.get(a.id); }; // the number in the ring: Fit when measured, else the listing's estimate
+  const n = new Map(), shown = (a) => { if (!n.has(a.id)) { const s = appScore(a); n.set(a.id, s ? s.n : -1); } return n.get(a.id); }; // the number in the ring: measured, else the estimate
   const old = new Set(staleSaved().map((x) => x.a.id));
   return savedApps().filter((a) => !old.has(a.id) && !(a.deadline && daysFrom(a.deadline) < 0) && !snoozed(a))
     .sort((x, y) => soonDl(x) - soonDl(y) || (x.deadline && soonDl(x) === 0 ? x.deadline.localeCompare(y.deadline) : 0) || shown(y) - shown(x) || savedOn(x).localeCompare(savedOn(y)));
 }
-/* Priority order: a measured Fit (posting read against your Profile) before an estimate from the listing alone, then the
-   higher score. The two scales are not the same ruler (a listing naming one skill you have scores its skills in full), so a
-   measured 72 is not put behind an estimated 73. */
-const byPriority = (a, b) => ((b.kind === 'fit') - (a.kind === 'fit')) || b.total - a.total;
+const byPriority = (a, b) => b.total - a.total || (b.kind === 'fit') - (a.kind === 'fit') || (b.posted || '').localeCompare(a.posted || ''); // one scale, one order; a tie goes to the measured one, then the newer one
 /* Deadline order: an open deadline first, the nearest first; no deadline (or one past) after, in priority order. */
 const dlKey = (l) => { const n = daysFrom(l.deadline); return n !== null && n >= 0 ? n : Infinity; };
 const dlCmp = (a, b) => { const x = dlKey(a), y = dlKey(b); return x === y ? 0 : x - y; };
@@ -841,9 +842,30 @@ const AN_WORD = { ok: 'read', now: 'being analyzed', wait: 'waiting to be analyz
 const AN_CHECK = '<svg class="est-ok" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 8.4l2.8 2.8 5.6-6"/></svg>';
 const ring = (n, kind, id) => kind === 'fit'
   ? ringH(n, 'sm fit', 'Match').replace(/title="Match (\d+) of 100 · (\w+)"/, 'title="Match $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
-  : `<span class="est${anState(id) ? ' an-' + anState(id) : ''}"${id ? ` data-an="${esc(id)}"` : ''} role="img" aria-label="Estimated match ${n} of 100, ${AN_WORD[anState(id)] || 'not analyzed yet'}" title="Estimated match ${n} of 100, from the listing alone${UI.calib && UI.calib.off ? `, shifted ${UI.calib.off > 0 ? '+' : '−'}${Math.abs(UI.calib.off)} to line up with your ${UI.calib.n} analyzed jobs` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span>${AN_CHECK}</span>`;
-/* The score an application shows: its Fit once analyzed, else the listing priority it got. */
-const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' ? { n: a.score, kind: 'priority' } : null; };
+  : `<span class="est${anState(id) ? ' an-' + anState(id) : ''}"${id ? ` data-an="${esc(id)}"` : ''} role="img" aria-label="Estimated match ${n} of 100, ${AN_WORD[anState(id)] || 'not analyzed yet'}" title="Estimated match ${n} of 100${UI.calib ? `, ${estRange(n)}` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span>${AN_CHECK}</span>`;
+/* The match an application shows: measured once analyzed, else today's estimate. A number worked out by the old listing
+   formula (before 1.12, no saved text to read again) is not shown: it was on another scale. */
+const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' && (a.std === 1 || a.sample) ? { n: a.score, kind: 'est' } : null; };
+/* The parts of a match, in points: measured or estimated, the same picture everywhere. Points are whole and add up; the
+   largest loss comes first. note(p): the words beside a bar. */
+function wholePoints(ps, maxes) { // maxes: no row may show more points than it can earn ("14/13")
+  const fl = ps.map((v, i) => Math.min(Math.floor(v + 1e-9), maxes ? maxes[i] : Infinity)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
+  ps.map((v, i) => [v - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0 && (!maxes || fl[i] < maxes[i])) { fl[i]++; left--; } });
+  return fl;
+}
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+function matchBars(f, note) {
+  const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
+  const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes);
+  const rows = on.map((p, i) => ({ p, n: pts[i], m: maxes[i] })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
+  const html = `<div class="fps wt">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(cap1((note || ((x) => x.note))(p) || ''))}</span></div>`).join('')}</div>
+    ${off.length ? `<p class="sub fp-off">Not counted: ${off.map((p) => `${esc(p.label.toLowerCase())} (${esc(String(p.note || 'not stated').split(' · ')[0].replace(/^No minimum experience stated$/, 'no minimum stated').replace(/^Not stated$/, 'not stated'))})`).join(', ')}.</p>` : ''}`;
+  return { html, sum: pts.reduce((t, x) => t + x, 0) };
+}
+/* The points of an estimate add up to a little more or less than the number shown, by the shift from checkEstimates(). */
+const shiftNote = (sum, n) => (sum === n || !UI.calib || !UI.calib.off ? '' : `<p class="sub">${sum} points, ${n < sum ? 'less' : 'plus'} ${Math.abs(n - sum)} because estimates come out ${n < sum ? 'high' : 'low'} on the jobs you analyzed.</p>`);
+/* Why a total is lower than its points. */
+const capWhy = (f) => f.verdict === 'blocked' ? 'a requirement rules you out' : f.skillGap ? 'most required skills are missing' : 'the visa or export question is open';
 
 /* ---------- views ---------- */
 const VIEWS = {
@@ -857,7 +879,7 @@ const VIEWS = {
 };
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, dataCheckCount: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
+const HOOKS = { afterRender: [], settings: null, profile: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, dataCheckCount: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;

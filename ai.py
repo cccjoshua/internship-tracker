@@ -1803,6 +1803,26 @@ def studio_docs():
     return out
 
 
+@functools.lru_cache(maxsize=2048)
+def _read_free(text):
+    """What the free reader finds in a posting text, as it would for a listing. Cached: the same text reads the same."""
+    if fetcher.posting_junk(text):
+        return None
+    sig = fetcher.sponsorship_signals(text)
+    return {"skillsFound": fetcher.skills_in(text), "noSponsor": sig["noSponsor"], "optExcluded": sig["optExcluded"], "friendly": sig["friendly"],
+            "degrees": ["Bachelor's"] if fetcher.undergrad_text(text) else [], "textRead": True}
+
+
+def free_reading(rec):
+    """A saved posting read for free, so the page can estimate its match, and compare that estimate with the measured one."""
+    got = _read_free(rec.get("text") or "") if rec.get("text") else None
+    if not got:
+        return None
+    lv = ((rec.get("analysis") or {}).get("audience") or {}).get("degreeLevels") or []
+    deg = [{"Bachelor": "Bachelor's", "Master": "Master's"}.get(x, x) for x in lv]
+    return dict(got, degrees=deg or got["degrees"])
+
+
 def studio_index():
     """Per job key: is it analyzed, and is there a resume or letter draft (and was it tailored by Claude or exported).
     Small, so the listing rows can show each application's progress without opening every job."""
@@ -1815,6 +1835,9 @@ def studio_index():
         if isinstance(rec, dict) and rec.get("key"):
             a = rec.get("analysis") or {}
             put(rec["key"], analyzed=bool(a), stale=analysis_state(rec) == "stale", changed=bool(rec.get("changedAt")), closed=bool(rec.get("closedAt")))
+            free = free_reading(rec)
+            if free:
+                out[rec["key"]]["read"] = free
             if a and analysis_state(rec) != "stale":
                 # Just what the page needs to check eligibility on the listing rows (no posting text).
                 out[rec["key"]]["fitIn"] = {k: a.get(k) for k in ("audience", "sponsorship", "location", "requiredSkills", "preferredSkills", "redFlags")}

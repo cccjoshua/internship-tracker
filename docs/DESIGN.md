@@ -332,6 +332,20 @@ Four groups, each named for what is in it:
 - The extension shows the same answers beside a form's questions: question, answer, then what the form says (green when it agrees, amber when not), then why. It never writes on the form.
 - The rules are in `authq.js`. A question that is not certain gets *Your call*, not a guess.
 
+## One standard
+
+- `C.fit` in `web/core.js` is the only formula for a match. After an analysis it reads what Claude found; before one,
+  `C.score` hands it the facts of the listing (`factsOf`). Same six parts, one table of weights (`FIT_WEIGHTS`, changed in
+  Settings › Scoring), same limits (35 ruled out, 50 most required skills missing, 70 visa question open).
+- No second formula anywhere: the server and the terminal use counts (`fetcher.signals`), never a score of their own.
+- How new a posting is says nothing about how well it fits. It breaks ties and sorts *Newest*.
+- An estimate is always marked: dashed ring, the word *Estimated*, a likely range. The range is measured, not chosen: every
+  job that has both numbers is predicted from the others (`C.calibration`), and 8 of 10 fell inside it.
+- What was tried on 83 real jobs, each company left out in turn, and not kept because it did not help: telling required from
+  preferred skills by headings, and a fitted line in place of the median shift. What helped was reading more skills.
+- Weights are a choice, not a finding. None of the applications sent so far moved forward, so results cannot yet say which
+  weights predict a reply. The page says that too.
+
 ## Listing rows and match bars
 
 - A row answers three questions in the same three places: how well it fits (ring), which skills it asks for (one block per

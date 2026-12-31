@@ -14,12 +14,12 @@ I.HOOKS.settings = rSettings;
 I.HOOKS.dataCheck = dataCheckPanel; I.HOOKS.dataCheckCount = dataCheckCount;
 I.HOOKS.sponsorData = sponsorPanel;
 I.HOOKS.postingChecks = postingChecksField;
-I.HOOKS.fitWeights = fitWeightsField;
+I.HOOKS.profile = () => P.data;
 /* Follow-up messages: who you are (name, email, LinkedIn) and one proof point from your confirmed Profile bullets. */
 I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), email: b.email || '', linkedin: b.linkedin || '' }; };
 I.HOOKS.proofFor = (required, track) => (P.data ? C.proofPoint(P.data, required, track) : '');
 I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
-/* The listing priority reads the same skills as the per-job fit (null until the Profile has loaded). */
+/* Skills from the catalog you can claim (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
 I.HOOKS.workCountries = () => (P.data && P.data.preferences ? P.data.preferences.workCountries || '' : '');
@@ -162,7 +162,7 @@ function autoCandidates() {
   /* Jobs outside the U.S. need a local work permit (CPT/OPT do not apply): skipped unless Profile lists that country. */
   const mine = String((P.data && P.data.preferences && P.data.preferences.workCountries) || '').toLowerCase();
   const reachable = (l) => { const f = C.foreignOnly(l.locations && l.locations.length ? l.locations : [l.location]); return !f || f.some((c) => mine.includes(c.toLowerCase())); };
-  return I.visibleListings().filter((l) => l.kind === 'priority' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed && reachable(l))
+  return I.visibleListings().filter((l) => l.kind === 'est' && !l.dup && !l.hardBlock && l.textRead !== false && l.url && !done.has(I.listingKey(l)) && !(I.kitOf(l) || {}).analyzed && reachable(l))
     .sort((a, b) => b.total - a.total);
 }
 async function autoAnalyze() {

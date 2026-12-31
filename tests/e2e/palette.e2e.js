@@ -91,11 +91,11 @@ const step = (m) => console.log('✓ palette: ' + m);
   step('no results offers recovery and searches hidden listings');
 
   // Settings deep link
-  await p.fill('#palIn', 'newness points');
-  assert.equal(await active(), 'Newness points drop by half after (days)');
+  await p.fill('#palIn', 'weaker matches bottom');
+  assert.equal(await active(), 'Weaker matches: bottom % of listings');
   await p.keyboard.press('Enter'); await p.waitForTimeout(600);
   assert.equal(await p.evaluate(() => location.hash), '#settings/scoring', 'opens the pane that holds the setting');
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'p-hl', 'jumps to and focuses the field');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'p-lshare', 'jumps to and focuses the field');
   assert.ok(await p.locator('.pal-flash').count(), 'briefly highlights it');
   step('settings deep link focuses and highlights the field');
 

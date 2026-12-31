@@ -1,4 +1,4 @@
-"""The scoring formula lives in core.js (page) and fetcher.py (terminal). These tests keep them identical."""
+"""Rules the page (core.js) and the server (fetcher.py) share. These tests keep the two identical."""
 import datetime as dt
 import json
 import os
@@ -60,18 +60,12 @@ def random_listing(r, today):
 
 def random_settings(r):
     s = {}
-    if r.random() < 0.7:
-        s["weights"] = {k: r.choice([0, 5, 10, 15, 25, 30, 40]) for k in fetcher.WEIGHT_KEYS}
     if r.random() < 0.5:
         s["targets"] = r.sample(["SWE", "DE", "DA", "DS", "BIE"], r.randint(0, 5))
     if r.random() < 0.5:
         s["places"] = r.sample(["TX", "Remote", "Seattle", " ", "new york"], r.randint(0, 3))
     if r.random() < 0.5:
         s["mySkills"] = r.sample(["Python", "SQL", "pandas", "NumPy", "scikit-learn", "PyTorch", "Machine learning", "Tableau", "ETL", "Git", "Java", "C#", "C/C++"], r.randint(0, 10))
-    if r.random() < 0.4:
-        s["noSponsorPenalty"] = r.choice([0, 10, 20, 35])
-    if r.random() < 0.4:
-        s["recencyHalfLife"] = r.choice([1, 3, 5, 7.5, 14])
     if r.random() < 0.4:
         s["workCountries"] = r.choice(["Taiwan", "taiwan, Japan", ["Canada"], "", "United Kingdom; India"])
     return s
@@ -80,16 +74,12 @@ def random_settings(r):
 @unittest.skipUnless(NODE, "node is not installed")
 class Parity(unittest.TestCase):
     def test_defaults_and_skill_catalog_match(self):
-        out = run_node("const c=require('./web/core.js');process.stdout.write(JSON.stringify({d:c.DEFAULTS,s:c.SKILL_NAMES,w:c.WEIGHT_KEYS}))", {})
+        out = run_node("const c=require('./web/core.js');process.stdout.write(JSON.stringify({d:c.DEFAULTS,s:c.SKILL_NAMES}))", {})
         d = out["d"]
-        self.assertEqual(d["weights"], fetcher.DEFAULT_WEIGHTS)
         self.assertEqual(d["targets"], fetcher.DEFAULT_TARGETS)
         self.assertEqual(d["places"], fetcher.DEFAULT_PLACES)
         self.assertEqual(d["mySkills"], fetcher.DEFAULT_MY_SKILLS)
-        self.assertEqual(d["noSponsorPenalty"], fetcher.NO_SPONSOR_PENALTY)
-        self.assertEqual(d["recencyHalfLife"], fetcher.RECENCY_HALF_LIFE)
         self.assertEqual(out["s"], list(fetcher.SKILLS))
-        self.assertEqual(out["w"], fetcher.WEIGHT_KEYS)
         self.assertTrue(set(d["mySkills"]) <= set(fetcher.SKILLS))
 
     def test_track_inference_matches(self):
@@ -98,23 +88,15 @@ class Parity(unittest.TestCase):
         js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(([t,k])=>c.inferTrack(t,k)))))", cases)
         self.assertEqual(js, [fetcher.infer_track(t, c) for t, c in cases])
 
-    def test_scores_match_for_random_listings(self):
+    def test_listing_facts_match_for_random_listings(self):
+        """The match is worked out in web/core.js only. What the terminal and the notifications use are the same facts."""
         r = random.Random(42)
         today = dt.date(2026, 10, 28)
         cases = [{"l": random_listing(r, today), "s": random_settings(r)} for _ in range(600)]
-        js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>{const o=c.score(x.l,x.s,'2026-10-28');return{t:o.total,p:o.parts.map(p=>p.pts),v:o.parts.map(p=>p.v),m:o.matched,x:o.missing,k:o.track,pen:o.pen,a:o.abroad,w:o.permit}}))))", cases)
+        js = run_node("const c=require('./web/core.js');let d='';process.stdin.on('data',x=>d+=x).on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(d).map(x=>c.signals(x.l,x.s)))))", cases)
         for case, j in zip(cases, js):
-            py = fetcher.score_parts(case["l"], case["s"], today)
             with self.subTest(case=case):
-                self.assertEqual(py["total"], j["t"])
-                self.assertEqual(py["track"], j["k"])
-                self.assertEqual(py["matched"], j["m"])
-                self.assertEqual(py["missing"], j["x"])
-                self.assertAlmostEqual(py["penalty"], j["pen"])
-                self.assertEqual(py["abroad"], j["a"])
-                self.assertEqual(py["permit"], j["w"])
-                for a, b in zip([p["pts"] for p in py["parts"]], j["p"]):
-                    self.assertAlmostEqual(a, b, places=9)
+                self.assertEqual(fetcher.signals(case["l"], case["s"]), j)
 
     def test_country_of_matches(self):
         places = ["London, UK", "Darlington, UK", "Markham, ON", "Winnipeg, MB, Canada", "Dublin, OH", "Dublin, Ireland", "Remote in USA", "Remote",

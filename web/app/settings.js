@@ -61,7 +61,7 @@ const MOVED_TO_PROFILE = { workauth: 'auth', resumes: 'rules' };
 const numField = (id, label, key, min, max, hint, step) => `<label class="field"><span>${label}</span><input id="${id}" type="number" min="${min}" max="${max}" step="${step || 1}" data-setting="${key}" data-min="${min}" data-max="${max}" value="${esc(S.settings[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
 R.settings = () => {
   const st = S.settings;
-  let tot = 0; for (const k of C.WEIGHT_KEYS) tot += Math.max(0, +st.weights[k] || 0);
+  const fw = C.fitWeights(st); let tot = 0; for (const k of C.FIT_KEYS) tot += Math.max(0, +fw[k] || 0);
   const where = Store.mode === 'file' ? 'Kept on your computer in <b>data/tracker.json</b>, with automatic backups.' : 'Saved in <b>this browser only</b>. Clearing site data erases it, so export a backup regularly, or run the local server to save to a file.';
   const calUrl = location.origin + '/calendar.ics';
   const notifState = !('Notification' in window) ? 'This browser does not support notifications.' : Notification.permission === 'denied' ? 'Blocked in the browser’s site settings. Allow notifications for this page there, then switch this on.' : st.notify && Notification.permission === 'granted' ? 'On. Reminders appear while a tracker tab is open (it can be in the background).' : 'Off.';
@@ -80,17 +80,18 @@ R.settings = () => {
     ${S.dismissed.length ? `<div class="field"><span>Dismissed listings</span><div class="row"><span class="empty">${plural(S.dismissed.length, 'listing')} hidden because you dismissed ${S.dismissed.length === 1 ? 'it' : 'them'}.</span><button class="btn sm" type="button" data-action="undismiss">Show ${S.dismissed.length === 1 ? 'it' : 'them'} again</button></div></div>` : ''}</section>
 
   <section class="panel" id="s-scoring"><h2>Scoring ${eff(true)}</h2>
-    <div class="field"><span>What matters most to you <span class="hint">a higher number counts more</span></span>
-    <div class="weights">${C.WEIGHT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +st.weights[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${WEIGHT_LABEL[k]} <span class="hint">· ${WEIGHT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${st.weights[k]}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div></div>
-    ${more('score-cut', 'Limits', '', `<div class="grid2">
+    <div class="field"><span>What counts in a match <span class="hint">the same for every job: estimated or analyzed</span></span>
+    <div class="weights">${C.FIT_KEYS.map((k) => { const sh = tot ? (Math.max(0, +fw[k] || 0) / tot * 100) : 0; return `<label for="w-${k}">${C.FIT_LABEL[k]} <span class="hint">· ${FIT_HINT[k]}</span></label><input id="w-${k}" type="number" min="0" max="100" step="5" data-weight="${k}" value="${esc(fw[k])}"><span class="share" aria-label="${Math.round(sh)} percent"><span class="prog"><span style="width:${sh}%"></span></span>${Math.round(sh)}%</span>`; }).join('')}</div>
+    <span class="hint">When a posting does not mention a part, it is left out and the others count for more.</span></div>
+    <div class="grid2">${numField('p-top', 'Strong match from', 'topScore', 1, 100, '')}${numField('p-min', 'Weak match below', 'minScore', 0, 99, '')}</div>
+    <div class="field"><span>Limits that good skills cannot make up for</span>
+      <ul class="cap-l"><li><b class="mono">${C.BLOCKED_CAP}</b><span>at most, when a requirement rules you out, such as citizenship or degree</span></li><li><b class="mono">${C.GAP_CAP}</b><span>at most, when most of the required skills are missing</span></li><li><b class="mono">${C.RISK_CAP}</b><span>at most, when the posting will not sponsor later or needs a work permit</span></li></ul></div>
+    <div class="field"><span>How exact an estimate is</span><span class="hint" id="estCheck">${estCheckText()}</span></div>
+    ${more('score-cut', 'Which listings come first', '', `<div class="grid2">
       ${numField('p-tshare', 'Best matches: top % of listings', 'topShare', 1, 50, '')}
       ${numField('p-lshare', 'Weaker matches: bottom % of listings', 'lowShare', 0, 50, 'Grouped together, never hidden.')}
-      ${numField('p-top', 'Strong match from (analyzed jobs)', 'topScore', 1, 100, '')}
-      ${numField('p-min', 'Weak match below (analyzed jobs)', 'minScore', 0, 99, '')}
-      ${numField('p-hl', 'Newness points drop by half after (days)', 'recencyHalfLife', 1, 30, '')}
     </div>`)}
-    ${more('score-fit', 'Match on the job page', 'after Claude has read the posting', HOOKS.fitWeights ? HOOKS.fitWeights() : '')}
-    ${more('score-out', 'Scores compared with results', '', calibration())}
+    ${more('score-out', 'Match compared with results', '', calibration())}
     <div class="row"><button class="btn sm plain" type="button" data-action="scoring-reset" title="Undo is available">Reset scoring to defaults</button></div>
     <div class="field"><span>Your ranking now <span class="hint">arrows show what your changes moved</span></span>${previewList()}</div></section>
 
@@ -105,13 +106,12 @@ R.settings = () => {
 </section>
 
   ${HOOKS.settings ? HOOKS.settings() : ''}
-  ${HOOKS.sponsorData ? HOOKS.sponsorData(`<label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>
-    <div class="grid2">${numField('p-pen', 'Points taken off when they do not sponsor', 'noSponsorPenalty', 0, 100, 'For listings you keep in view.')}</div>`) : ''}
+  ${HOOKS.sponsorData ? HOOKS.sponsorData(`<label class="switch"><input type="checkbox" id="p-hide" ${st.hideNoSponsor ? 'checked' : ''}> Hide listings that say they do not sponsor visas ${eff(true)}</label>`) : ''}
   ${HOOKS.dataCheck ? HOOKS.dataCheck() : ''}
 
 
   <section class="panel" id="s-notify"><h2>Notifications</h2>
-    <div class="field"><span>New listings</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Tell me on this Mac when there are new strong matches</span></label></div>
+    <div class="field"><span>New listings</span><label class="switch"><input type="checkbox" id="p-notify" ${st.notifyNew !== false ? 'checked' : ''}> <span>Tell me on this Mac when a new listing asks mostly for skills you have</span></label></div>
     <div class="field"><span>Reminders</span>${IS_MAC ? `<label class="switch"><input type="checkbox" id="p-remind" ${st.remindDue !== false ? 'checked' : ''}> Remind me on this Mac each morning about deadlines, interviews, next steps and follow-ups</label>
       <span class="hint">One a day, after 8:00, only when something is due.</span>` : `<label class="switch"><input type="checkbox" id="p-remind-web" ${st.notify && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''} ${'Notification' in window ? '' : 'disabled'}> Remind me about deadlines, interviews, follow-ups and new strong matches</label>
       <span class="hint">${notifState}</span>${st.notify && 'Notification' in window && Notification.permission === 'granted' ? '<div class="row"><button class="btn sm" type="button" data-action="notify-test">Send a test notification</button></div>' : ''}`}</div>
@@ -164,11 +164,18 @@ function previewList() {
     return `<li><span class="rk">${i + 1}</span>${ring(l.total, l.kind)}<span><b>${esc(l.company)}</b> <span class="sub" style="display:inline">${esc(l.role)}</span></span>${mv}</li>`;
   }).join('')}</ol>`;
 }
+const FIT_HINT = { skills: 'required ones count double', education: 'degree and graduation date', experience: 'years they ask for', role: 'a role you want', location: 'a place you want', auth: 'what the posting says about visas' };
+/* The check on estimates, in one or two sentences (numbers from C.calibration: each job predicted from the others). */
+function estCheckText() {
+  scored(); const c = UI.calib;
+  if (!c) return 'Analyze 8 jobs and the tracker checks its estimates against them.';
+  return `Checked on ${c.n} jobs you analyzed: 8 of 10 estimates were within ${plural(c.err, 'point')}.${c.off ? ` Estimates came out ${c.off < 0 ? 'high' : 'low'}, so ${plural(Math.abs(c.off), 'point')} ${Math.abs(c.off) === 1 ? 'is' : 'are'} ${c.off < 0 ? 'taken off' : 'added'}.` : ''}`;
+}
 function calibration() {
   const top = +S.settings.topScore || 75, min = +S.settings.minScore || 55;
-  const bands = [[`${top}+`, (s) => s >= top], [`${min}–${top - 1}`, (s) => s >= min && s < top], [`below ${min}`, (s) => s < min], ['added by hand', null]];
+  const bands = [[`${top}+`, (s) => s >= top], [`${min}–${top - 1}`, (s) => s >= min && s < top], [`below ${min}`, (s) => s < min], ['no match yet', null]];
   const rows = bands.map(([label, test]) => {
-    const A = S.apps.filter((a) => reached(a, 'applied') && (test ? (typeof a.score === 'number' && test(a.score)) : typeof a.score !== 'number'));
+    const A = S.apps.filter((a) => reached(a, 'applied') && ((m) => (test ? !!m && test(m.n) : !m))(appScore(a)));
     const rep = A.filter((a) => ['oa', 'interview', 'offer', 'rejected'].some((s) => reached(a, s))).length, iv = A.filter((a) => reached(a, 'interview')).length;
     const rate = (n) => A.length >= 5 ? Math.round(n / A.length * 100) + '%' : '—';
     return `<tr><td>${label}</td><td class="n">${A.length}</td><td class="n">${rate(rep)}</td><td class="n">${rate(iv)}</td></tr>`;
@@ -176,7 +183,7 @@ function calibration() {
   const reasons = {}; for (const d of S.dismissLog) { const r = d.reason || 'none'; (reasons[r] = reasons[r] || []).push(d.score); }
   const rlist = Object.entries(reasons).sort((a, b) => b[1].length - a[1].length);
   return `<p class="empty">Did a higher match get more replies? Percentages appear once a group has 5 applications.</p>
-    <table class="calib" tabindex="0"><thead><tr><th scope="col">Match when saved</th><th scope="col">Applied</th><th scope="col">Reply rate</th><th scope="col">Interview rate</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="calib" tabindex="0"><thead><tr><th scope="col">Match</th><th scope="col">Applied</th><th scope="col">Reply rate</th><th scope="col">Interview rate</th></tr></thead><tbody>${rows}</tbody></table>
     ${rlist.length ? `<div class="field"><span>Why you dismissed listings</span><div class="ev">${rlist.map(([r, sc]) => { const nums = sc.filter((x) => typeof x === 'number'); return `<span class="chip tag">${esc(DISMISS_LABEL[r] || 'No reason given')} · ${sc.length}${nums.length ? ` · avg score ${Math.round(nums.reduce((a, b) => a + b, 0) / nums.length)}` : ''}</span>`; }).join('')}</div>
     <span class="hint">If one reason keeps coming up, change it in Profile, for example the places you want.</span></div>` : '<p class="empty">Dismiss reasons will appear here once you dismiss listings.</p>'}`;
 }

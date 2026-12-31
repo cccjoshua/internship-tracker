@@ -23,9 +23,9 @@ function factsPanel(J, a, job) {
     return `<section class="panel jb-facts"><h2>About the job <small>${known.length ? 'from the free refresh' : ''}</small></h2>
       ${known.length ? `<dl class="facts">${known.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
         : job && job.textSource === 'extension' ? `<p class="empty">Added with the Chrome extension${J.app && J.app.source ? ' from ' + esc(J.app.source) : ''}. The job description is saved (${Number((job.text || '').length).toLocaleString('en-US')} characters), so analysis reads it without opening the page.</p>`
-          : J.app && typeof J.app.score === 'number' ? `<p class="empty">Saved from New listings. The listing's free facts were kept in its notes${job && job.text ? `, and the posting text is saved (${Number(job.text.length).toLocaleString('en-US')} characters)` : ''}.</p>`
+          : J.app && I.appScore(J.app) ? `<p class="empty">Saved from New listings. The listing's free facts were kept in its notes${job && job.text ? `, and the posting text is saved (${Number(job.text.length).toLocaleString('en-US')} characters)` : ''}.</p>`
           : '<p class="empty">Added by hand. Analyze the posting to see who it is for, dates, sponsorship, keywords and your match.</p>'}
-      ${known.length || (job && job.textSource) || (J.app && typeof J.app.score === 'number') ? '<p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>' : ''}${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
+      ${known.length || (job && job.textSource) || (J.app && I.appScore(J.app)) ? '<p class="empty">Analyze the posting to see who it is for, dates, sponsorship evidence, keywords and responsibilities.</p>' : ''}${I.employerChecks(J.company, J.l0 ? I.withLegal(J.l0) : J.app)}</section>`;
   }
   const au = a.audience || {}, tm = a.timing || {}, lc = a.location || {}, sp = a.sponsorship || {}, [stx, scls] = STATUS_TXT[C.authStatus(sp)] || STATUS_TXT.not_stated, flagsShown = C.redFlagsFor(a);
   const Sk = C.skillSet(P.data, I.S.settings), q = (ev) => ev ? `<q class="ev-q">${esc(ev)}</q>` : '', qOn = !!I.UI.jbQuotes;
@@ -74,16 +74,12 @@ function payYours(a) {
 }
 function matchPanel(J, a) {
   if (!a) {
-    const l = J.l;
-    if (!l) {
-      /* Saved listings leave the feed at the next refresh (they live in Applications), so fall back to the score kept when saved. */
-      const sc = J.app && typeof J.app.score === 'number' ? J.app.score : null;
-      return sc !== null
-        ? `<section class="panel jb-match"><h2>Estimated match <small>when you saved it</small></h2><div class="kw-head">${I.ring(sc)}<div><b>${sc} of 100</b><div class="sub">Saved from New listings on ${I.fmt(((J.app.history || []).find((h) => h.s === 'saved') || {}).d || '')}. Analyze the posting to measure it against your Profile.</div></div></div></section>`
-        : '';
-    }
-    return `<section class="panel jb-match"><h2>Estimated match <small>from the listing alone</small></h2><div class="kw-head">${I.ring(l.total)}<div><b>${l.total} of 100</b><div class="sub">Analyze the posting to measure it against your Profile.</div></div></div>
-      <div class="fps">${l.parts.map((p) => { const v = p.max ? p.pts / p.max : 0; return `<div class="fp"><span class="fp-l">${({ fit: 'Role', skills: 'Skills', sponsor: 'Visa history', recency: 'How new it is', degree: 'Degree', location: 'Location' })[p.k]}</span><span class="fbar"><span style="width:${Math.round(v * 100)}%;background:var(--muted)"></span></span><span class="num fp-n">${Math.round(p.pts)}/${Math.round(p.max)}</span></div>`; }).join('')}</div></section>`;
+    /* Before the analysis: the estimate, with the same parts and the same picture as the measured match. */
+    const l = J.l, f0 = !l && J.app ? I.freeFacts(J.app) : null, sc = l || (f0 ? I.estimateOf(I.factsListing(J.app, f0)) : null), m = l ? { n: l.total } : J.app ? I.appScore(J.app) : null;
+    if (!sc || !sc.fit || !m) return '';
+    const b = I.matchBars(sc.fit), rg = I.estRange(m.n);
+    return `<section class="panel jb-match"><h2>Estimated match <small>from the posting’s wording</small></h2><div class="kw-head">${I.ring(m.n)}<div><b>${m.n} of 100</b>${rg ? ` <span class="sub">${rg}</span>` : ''}<div class="sub">Analyze the posting to measure it against your Profile.</div></div></div>
+      ${b.html}${sc.fit.total < b.sum ? `<p class="sub">${b.sum} points, limited to ${sc.fit.total}: ${I.capWhy(sc.fit)}.</p>` : I.shiftNote(b.sum, m.n)}</section>`;
   }
   const f = fitOf(J, a);
   const k = f.skills || {}, depth = new Map((k.evidence || []).map((x) => [x.term, x.depth]));
@@ -99,23 +95,12 @@ function matchPanel(J, a) {
   const skillBlock = ev.length || miss.length ? `<h3 class="sub-h">Skills they ask for</h3>${need('Required', k.reqHit, k.reqMiss)}${need('Preferred', k.optHit, k.optMiss)}
     <dl class="sk-l2">${line('full', 'You have', names((x) => x.depth === 'work' || x.depth === 'project'))}${line('part', 'Without an example', listed, '<button type="button" class="linkbtn" data-goto="sec:projects">Add one to a project ›</button>')}${line('part', 'Do you have these?', inf, 'you listed a related skill')}${line('miss', 'Missing', miss)}</dl>
     ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
-  /* Points, not percentages: a longer track counts more, and the points add up to the Fit. Largest loss first. */
-  const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
-  const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes);
-  const rows = on.map((p, i) => ({ p, n: pts[i], m: maxes[i] })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
-  const sum = pts.reduce((t, x) => t + x, 0), cap = f.total !== null && f.total < sum;
   const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Your jobs or projects show them' : listed.length || inf.length ? 'A skill without an example counts for less' : 'What is missing is listed below') : p.note;
-  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, limited to ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
-    <div class="fps wt">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(note(p))}</span></div>`).join('')}</div>
-    ${off.length ? `<p class="sub fp-off">Not counted: ${off.map((p) => `${esc(p.label.toLowerCase())} (${esc(String(p.note || 'not stated').split(' · ')[0].replace(/^No minimum experience stated$/, 'no minimum stated').replace(/^Not stated$/, 'not stated'))})`).join(', ')}.</p>` : ''}
+  const b = I.matchBars(f, note), cap = f.total !== null && f.total < b.sum;
+  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${b.sum} points, limited to ${f.total}: ${I.capWhy(f)}` : `${b.sum} of 100 points`}</small>` : ''}</h2>
+    ${b.html}
     ${skillBlock}
     ${eligFold(f)}</section>`;
-}
-/* Whole points that add up to the rounded total (largest remainder), so a person adding them up gets the Fit. */
-function wholePoints(ps, maxes) { // maxes: no row may show more points than it can earn ("14/13")
-  const fl = ps.map((v, i) => Math.min(Math.floor(v + 1e-9), maxes ? maxes[i] : Infinity)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
-  ps.map((v, i) => [v - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0 && (!maxes || fl[i] < maxes[i])) { fl[i]++; left--; } });
-  return fl;
 }
 /* Where this draft stands: written by Claude or you, reviewed by you, exported (this exact content), applied. */
 /* Where this resume stands, in one line: Draft → Ready to send → Submitted (the version the employer has). */
