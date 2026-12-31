@@ -68,6 +68,9 @@ function buttons() {
   text('save', open ? 'Open in tracker' : S.status === 'applied' ? 'Add as Applied' : 'Add to tracker');
   text('applied', saved ? 'Mark as Applied' : 'Already applied');
   show('applied', !open ? S.status !== 'applied' : !!saved); $('#applied').disabled = !S.online || S.busy;
+  /* A row of New listings whose site cannot be read: what it needs is this page's description, so that press comes first. */
+  const rd = !open && S.listing && !S.listing.analyzed && !S.listing.read && S.status !== 'applied';
+  show('readIt', !!rd); $('#save').classList.toggle('primary', !rd); $('#readIt').disabled = !S.online || S.busy; if (!S.busy) text('readIt', S.claude ? 'Analyze this posting' : 'Save the description');
   show('edit', !open); show('aiRow', !open && S.claude && (needsClaude() || S.aiSaid));
 }
 async function check() {
@@ -76,9 +79,9 @@ async function check() {
   const turn = S.turn = (S.turn || 0) + 1;
   try {
     const r = await api('/api/clip/check', { url: S.url, company, role, location: val('location') }); if (turn !== S.turn) return; // a newer question is on its way
-    S.check = r; const m = S.match = r.match;
+    S.check = r; const m = S.match = r.match; S.listing = r.listing || null;
     if (r.track && !S.trackTouched) $('#track').value = r.track;
-    text('dup', m ? (r.guess ? `This looks like ${m.company} · ${m.role}, in your tracker: ${STAGE[m.status]}` : m.pending ? 'Waiting for the tracker page to add it.' : `In your tracker: ${STAGE[m.status] || 'To apply'}${m.applied ? `, ${day(m.applied)}` : ''}`) : ''); show('dup', !!m);
+    text('dup', m ? (r.guess ? `This looks like ${m.company} · ${m.role}, in your tracker: ${STAGE[m.status]}` : m.pending ? 'Waiting for the tracker page to add it.' : `In your tracker: ${STAGE[m.status] || 'To apply'}${m.applied ? `, ${day(m.applied)}` : ''}`) : S.listing ? (S.listing.analyzed ? 'In New listings, analyzed' : S.listing.read ? 'In New listings' : 'In New listings. Its site shows the posting only in a browser, so the tracker needs this page.') : ''); show('dup', !!m || !!S.listing);
     draw();
   } catch (_) { /* saving reports problems */ }
 }
@@ -98,9 +101,17 @@ async function submit(status) {
     return [status === 'applied' ? 'Added as Applied' : 'Added to your tracker', v, r.open];
   }, status);
 }
+/* Pass the description on this page to its row in New listings. Nothing is added to your applications. */
+async function readIt() {
+  show('err', false); const desc = val('description').length >= 200 ? val('description') : S.job.pageText || '';
+  return send(async () => {
+    const r = await api('/api/clip/read', { url: S.url, company: val('company'), role: val('role'), description: desc.slice(0, 60000), analyze: S.claude });
+    return [r.analyzing ? 'Claude is reading it' : 'Description saved', r, r.open, r.analyzing ? 'The match appears on its row in New listings in about 15 seconds.' : 'It is on its row in New listings.'];
+  }, 'read');
+}
 async function send(run, status) {
-  const b = status === 'applied' && !$('#applied').hidden ? $('#applied') : $('#save'); S.busy = true; buttons(); b.textContent = S.match ? 'Updating…' : 'Adding…'; b.classList.add('busy');
-  try { const r = await run(); if (r) done(r[0], `${r[1].company} · ${r[1].role}`, r[2]); }
+  const b = status === 'read' ? $('#readIt') : status === 'applied' && !$('#applied').hidden ? $('#applied') : $('#save'); S.busy = true; buttons(); b.textContent = status === 'read' ? 'Sending…' : S.match ? 'Updating…' : 'Adding…'; b.classList.add('busy');
+  try { const r = await run(); if (r) done(r[0], `${r[1].company} · ${r[1].role}${r[3] ? `. ${r[3]}` : ''}`, r[2]); }
   catch (e) { fail(isOffline(e) ? NET : e.message); }
   finally { S.busy = false; b.classList.remove('busy'); buttons(); }
 }
@@ -310,6 +321,7 @@ setInterval(async () => { if (S.online || !document.body.dataset.ready || S.tryi
 })();
 
 $('#f').addEventListener('submit', (e) => { e.preventDefault(); submit(S.status); });
+$('#readIt').addEventListener('click', readIt);
 $('#applied').addEventListener('click', () => submit('applied'));
 $('#f').addEventListener('input', (e) => { if (e.target.id) S.edited.add(e.target.id); draw(); });
 $('#track').addEventListener('change', () => { S.trackTouched = true; });

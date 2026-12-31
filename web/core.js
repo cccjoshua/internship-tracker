@@ -1455,6 +1455,9 @@
     ['amazon', /(?:^|\.)amazon\.jobs$/, /\/jobs\/(\d{5,})/, false],
     ['oracle', /\.oraclecloud\.com$/, /\/job\/(\d+)/, true],
     ['eightfold', /\.eightfold\.ai$|^apply\.careers\.microsoft\.com$/, /(?:\/careers\/job\/|[?&]pid=)(\d{6,})/, true],
+    ['avature', /\.avature\.net$|^careers\.ibm\.com$/, /\/jobdetail(?:[^?#]*\/|[^#]*[?&]jobid=)(\d{4,})/, true],
+    ['csod', /\.csod\.com$/, /\/requisition\/(\d+)/, true],
+    ['adp', /^myjobs\.adp\.com$/, /[?&]reqid=(\d{6,})/, true],
     ['greenhouse', null, /[?&]gh_jid=(\d{4,})/, false],
     ['successfactors', null, /\/job\/[^/?#]+\/(\d{8,})(?:\/|[?#]|$)/, true],
   ];

@@ -28,6 +28,7 @@ const PAGES = {
   'https://boards.greenhouse.io/acmerobotics/jobs/4001/confirmation': page('Thank you', '<main><h1>Thank you for applying.</h1><p>Your application has been received.</p></main>'),
   // Lever: a description only, and an Apply button that leads nowhere yet (no confirmation): must record nothing
   'https://jobs.lever.co/globex/77': page('Globex - Data Analyst Intern', `<div class="posting-headline"><h2>Data Analyst Intern</h2></div>${JD}<button id="apply">Apply</button>`),
+  'https://initrode.avature.net/externaljobs/JobDetail/Austin/531804': page('Software Developer Intern - Initrode', `<main><h1>Software Developer Intern</h1><p>Initrode</p>${JD}<h2>Requirements</h2>${JD}</main>`),
   // an application form that asks about work authorization, with one answer already wrong
   'https://jobs.lever.co/globex/77/apply': page('Globex - Data Analyst Intern', `<h2>Submit your application</h2><form onsubmit="window.sent=1;return false"><label for="fn">Full name</label><input id="fn">
     <div><div>Are you legally authorized to work in the United States?</div><label><input type="radio" name="a" value="Yes" checked> Yes</label><label><input type="radio" name="a" value="No"> No</label></div>
@@ -86,7 +87,7 @@ const PAGES = {
   const src = path.join(__dirname, '..', '..', 'extension'), ext = fs.mkdtempSync(path.join(os.tmpdir(), 'iat-ext-'));
   fs.cpSync(src, ext, { recursive: true });
   const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
-  man.host_permissions = [...man.host_permissions, ...SITES, MAIL];
+  man.host_permissions = [...man.host_permissions, ...SITES, MAIL, 'https://*.avature.net/*' /* pressing the button grants that tab (activeTab) */];
   fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man, null, 2));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'iat-prof-'));
   const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, deviceScaleFactor: process.env.SHOTS ? 2 : 1,
@@ -102,7 +103,7 @@ const PAGES = {
     }
     await p.emulateMedia({ colorScheme: 'light' }); if (!process.env.SHOTS) return; for (const c of ['light', 'dark']) { await p.emulateMedia({ colorScheme: c }); await p.setViewportSize(/^card/.test(n) ? { width: 760, height: 420 } : { width: 360, height: 640 }); await p.waitForTimeout(150); await p.screenshot({ path: `${process.env.SHOTS}/${n}-${c}.png` }); } await p.emulateMedia({ colorScheme: 'light' }); };
   try {
-    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|www\.workatastartup\.com|initech\.wd5\.myworkdayjobs\.com|umbrel\.wd1\.myworkdayjobs\.com|career4\.successfactors\.com|jobs\.smartrecruiters\.com|mail\.google\.com)\//, (r) => {
+    await ctx.route(/^https:\/\/(boards\.greenhouse\.io|jobs\.lever\.co|www\.linkedin\.com|www\.workatastartup\.com|initech\.wd5\.myworkdayjobs\.com|umbrel\.wd1\.myworkdayjobs\.com|career4\.successfactors\.com|jobs\.smartrecruiters\.com|initrode\.avature\.net|mail\.google\.com)\//, (r) => {
       const u = r.request().url().split('?')[0].split('#')[0];
       return PAGES[u] ? r.fulfill({ status: 200, contentType: 'text/html', body: PAGES[u] }) : r.fulfill({ status: 404, body: 'not in fixture: ' + u });
     });
@@ -305,6 +306,15 @@ const PAGES = {
     const gl = await open('https://jobs.lever.co/globex/77'); await t.evaluate(() => { S.apps.find((x) => x.company === 'Globex').role = 'Old name'; save(); return Store.settled(); });
     const p1 = await popOn(gl); assert.equal(await p1.locator('#sRole').innerText(), 'Data Analyst Intern'); assert.equal(await p1.locator('#save').innerText(), 'Add to tracker'); assert.ok(await p1.locator('#company').isHidden(), 'the form stays closed when nothing is missing'); await shot(p1, 'popup-job');
     await p1.click('#edit summary'); await shot(p1, 'popup-edit'); await p1.click('#save'); await p1.locator('#done').waitFor(); await ingest();
+    { /* a row of New listings whose site cannot be read: one press on its page, and the match comes back to the row */
+      const dl = path.join(process.env.IAT_DATA, 'listings.json'), had = fs.existsSync(dl) ? JSON.parse(fs.readFileSync(dl)) : { listings: [] };
+      had.listings = [...(had.listings || []), { id: 'sx-br', sid: 'br', source: 'simplify', company: 'Initrode', role: 'Software Developer Intern', url: 'https://initrode.avature.net/careers/JobDetail/531804', locations: ['Austin, TX'], location: 'Austin, TX', textRead: false, textTries: 3 }]; fs.writeFileSync(dl, JSON.stringify(had));
+      const n0 = (await queue()).length, br = await open('https://initrode.avature.net/externaljobs/JobDetail/Austin/531804'), pb = await popOn(br);
+      assert.match(await pb.locator('#dup').innerText(), /In New listings\. Its site shows/); assert.ok(await pb.locator('#readIt').isVisible()); assert.equal(await pb.locator('.btn.primary:visible').count(), 1, 'one main button'); await shot(pb, 'popup-listing');
+      await pb.click('#readIt'); await pb.locator('#done').waitFor(); assert.match(await pb.locator('#doneSub').innerText(), /Initrode/); assert.equal((await queue()).length, n0, 'nothing is added to the applications');
+      const k = await (await fetch(base + '/api/studio/index')).json(); assert.ok(k['https://initrode.avature.net/careers/jobdetail/531804'].read.skillsFound.includes('Python'), 'the listing has its text'); await pb.close();
+      step('A posting only a browser can show: one press sends it to its row in New listings');
+    }
     const p2 = await popOn(u1); assert.match(await p2.locator('#dup').innerText(), /In your tracker: To apply/); assert.equal(await p2.locator('#save').innerText(), 'Open in tracker'); await shot(p2, 'popup-tracked');
     await p2.click('#applied'); await p2.locator('#done').waitFor(); await ingest(); assert.equal(await statusOf('Umbra'), 'applied');
     const p3 = await popOn(li0); assert.ok(await p3.locator('#none').isVisible()); await shot(p3, 'popup-none');

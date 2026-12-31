@@ -4204,3 +4204,6 @@ h3.sub-h small{font-size:var(--t-callout);font-weight:400;color:var(--muted)}
 /* New listings: where the readable postings end */
 .lsec-cut{margin:0;padding:14px 14px 10px;border-top:1px solid var(--line);font-size:var(--t-callout);color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .lsec-cut b{font-weight:600;color:var(--ink);font-size:var(--t-body)}
+/* Not read: no ring and no number, a page with a line through it */
+.est-no{flex:none;align-self:center;width:38px;height:38px;display:inline-grid;place-items:center;color:var(--muted)}
+.vd-body+.est,.verdict>.est{align-self:flex-start}

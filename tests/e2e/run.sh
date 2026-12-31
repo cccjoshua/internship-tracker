@@ -21,4 +21,4 @@ if [ -z "${SUBMIT_ONLY:-}" ]; then
   node tests/e2e/setup.e2e.js "http://127.0.0.1:$((PORT + 1))"
 fi
 [ -n "${SKIP_EXTENSION:-}" ] || node tests/ext/form.test.js
-[ -n "${SKIP_EXTENSION:-}" ] || node tests/e2e/submit.e2e.js "http://127.0.0.1:$PORT"  # Chrome only
+[ -n "${SKIP_EXTENSION:-}" ] || IAT_DATA="$DATA" node tests/e2e/submit.e2e.js "http://127.0.0.1:$PORT"  # Chrome only

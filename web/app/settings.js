@@ -49,7 +49,7 @@ async function checkUpdate() {
 }
 /* What is new, in plain words, grouped by what you do with it. Kept short: the full record is CHANGELOG.md. The version
    here is the newest one described; tests/test_release.py keeps it with server.py's. */
-const NEWS = { v: '1.13', since: 'since December 30', groups: [
+const NEWS = { v: '1.14', since: 'since December 30', groups: [
   ['Your match', '<circle cx="8" cy="8" r="5.8"/><path d="M8 8V2.2A5.8 5.8 0 0 1 13.2 10.5z"/>', [
     ['One score for every job', 'Estimated or analyzed, a match has the same six parts and the same weights.', '#settings/scoring', 'Weights'],
     ['Where you stand', 'How your jobs spread from weak to strong, what costs points, and which skills would add the most.', '#insights', 'Insights'],
@@ -57,7 +57,7 @@ const NEWS = { v: '1.13', since: 'since December 30', groups: [
   ]],
   ['New listings', '<path d="M2 9.5 4 3h8l2 6.5V13H2z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>', [
     ['Facts from the right employer', 'Visa records of companies with similar names no longer mix. Jobs for undergraduates only are hidden.', '#inbox', 'New listings'],
-    ['More postings are read', 'Five more kinds of career site. Every row offers Analyze, or Paste when a site cannot be read.', '', ''],
+    ['Postings only a browser can show', 'They have no number until they are read. Open one in Chrome and press Analyze this posting in the extension.', '', ''],
     ['Analyze works from the top', 'Postings on sites that cannot be read are last in their group, so nothing is skipped in between.', '', ''],
     ['Skills at a glance', 'One block per skill, filled for yours, and a mark beside what it says about sponsorship.', '', ''],
   ]],

@@ -114,6 +114,9 @@ REFS = (  # (name, host, address after the host, does the number need the host t
     ("amazon", r"(?:^|\.)amazon\.jobs$", r"/jobs/(\d{5,})", False),
     ("oracle", r"\.oraclecloud\.com$", r"/job/(\d+)", True),
     ("eightfold", r"\.eightfold\.ai$|^apply\.careers\.microsoft\.com$", r"(?:/careers/job/|[?&]pid=)(\d{6,})", True),
+    ("avature", r"\.avature\.net$|^careers\.ibm\.com$", r"/jobdetail(?:[^?#]*/|[^#]*[?&]jobid=)(\d{4,})", True),
+    ("csod", r"\.csod\.com$", r"/requisition/(\d+)", True),
+    ("adp", r"^myjobs\.adp\.com$", r"[?&]reqid=(\d{6,})", True),
     ("greenhouse", r"", r"[?&]gh_jid=(\d{4,})", False),
     ("successfactors", r"", r"/job/[^/?#]+/(\d{8,})(?:/|[?#]|$)", True),
 )
@@ -240,6 +243,22 @@ def find(state, url, company, role):
         if c.get("company") and "kind" not in c and hit(c):
             return {"id": c["id"], "status": c.get("status", "saved"), "company": c.get("company"), "role": c.get("role"), "applied": "", "pending": True}
     return None
+
+
+def listing(feed, url, company, role):
+    """The row of New listings that shows this posting, by its address or the employer's own number for it; by name only
+    when the page gives both the same employer and the same role."""
+    company = clean_company(company, url)
+    u, k = url_key(canonical_url(url) or url), norm(company) + "|" + norm(role)
+    named = None
+    for x in (feed or {}).get("listings") or []:
+        for w in [x.get("url")] + [y for y in x.get("altUrls") or [] if isinstance(y, str)]:
+            same = same_job(w, url)
+            if same or (same is None and u and url_key(w) == u):
+                return x
+        if same_job(x.get("url"), url) is None and norm(company) and norm(role) and norm(x.get("company")) + "|" + norm(x.get("role")) == k:
+            named = named or x
+    return named
 
 
 _EMP = {}

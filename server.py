@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.13.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.14.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -909,7 +909,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _clip(self, method, path):
         """Returns True when handled."""
         ext = {("GET", "/api/clip/ping"), ("POST", "/api/clip/check"), ("POST", "/api/clip"), ("POST", "/api/clip/extract"), ("POST", "/api/clip/submitted"),
-               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello"), ("POST", "/api/clip/answers")}
+               ("POST", "/api/clip/email"), ("POST", "/api/clip/stage"), ("POST", "/api/clip/unstage"), ("POST", "/api/clip/hello"), ("POST", "/api/clip/answers"), ("POST", "/api/clip/read")}
         page = {("GET", "/api/clips"), ("POST", "/api/clips/ack"), ("POST", "/api/clips/sent"), ("POST", "/api/clip/opened"), ("GET", "/api/clip/extensions"), ("POST", "/api/clip/extensions")}
         if (method, path) not in ext | page:
             return False
@@ -984,9 +984,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not m and not str(b.get("company") or "").strip():  # the page names no employer: the saved job with this title
                     m = clips.by_role(state, clips.real_role(str(b.get("role") or "")))[0]
                     guess = bool(m)
+                row = None if m else clips.listing(load_listings(), url, str(b.get("company") or ""), str(b.get("role") or ""))
+                rec = (ai.load_job(clips.listing_key(row.get("url"), row.get("company"), row.get("role"))) or {}) if row else {}
                 return self._json(200, {"match": m, "guess": guess, "url": url, "h1b": h1b, "lca": lca,
+                                        "listing": {"id": row.get("id"), "company": row.get("company"), "role": row.get("role"), "analyzed": bool(rec.get("analysis")),
+                                                    "read": bool(row.get("textRead") or rec.get("text"))} if row else None,
                                         "abroad": abroad, "permit": bool(abroad) and not any(c.lower() in mine for c in abroad),
                                         "track": tr if tr in ("SWE", "DE", "DA", "DS", "BIE") else ""}) or True
+            if path == "/api/clip/read":
+                # A posting from New listings whose site shows it only in a browser: you opened it, and the extension passes on
+                # the description you see. It stays a listing; nothing is added to your applications.
+                row = clips.listing(load_listings(), clips.canonical_url(b.get("url") or ""), str(b.get("company") or ""), str(b.get("role") or ""))
+                if not row:
+                    return self._json(404, {"error": "This posting is not in New listings any more. Add it to the tracker instead."}) or True
+                desc = str(b.get("description") or "")
+                why = fetcher.posting_junk(desc)
+                if why:
+                    return self._json(422, {"error": "The job description was not found on this page. Scroll to it, or select it, and try again."}) or True
+                meta = {"key": clips.listing_key(row.get("url"), row.get("company"), row.get("role")), "company": row.get("company") or "", "role": row.get("role") or "", "url": row.get("url") or ""}
+                rec = ai.ensure_text(meta, pasted=desc)
+                rec["textSource"] = "extension"; ai.save_job(meta["key"], rec)
+                run = bool(b.get("analyze")) and bool(ai.status().get("configured"))
+                if run:
+                    threading.Thread(target=self._analyze_clip, args=(meta,), daemon=True).start()
+                host = self.headers.get("Host") or "127.0.0.1:8765"
+                return self._json(200, {"ok": True, "analyzing": run, "id": row.get("id"), "company": meta["company"], "role": meta["role"], "open": f"http://{host}/#job/{row.get('id')}"}) or True
             if path == "/api/clip/email":
                 # The email you have open, read by rules on this computer. Not stored, never sent to Claude.
                 return self._json(200, mailread.read(state, b)) or True

@@ -688,7 +688,8 @@ function scored() {
   const allow = new Set(S.settings.degreeAllow || []);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
     .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l0) => {
-    const l = withLegal(l0), sc = estimateOf(l, st), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    /* You sent its description from Chrome (or pasted it): the estimate reads that text, as if the site could be read. */
+    const kr = l0.textRead === false && (KIT[listingKey(l0)] || {}).read, l = withLegal(kr ? Object.assign({}, l0, kr) : l0), sc = estimateOf(l, st), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
     const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, total: calibrated(sc.total), est: calibrated(sc.total), kind: 'est' });
@@ -871,6 +872,9 @@ const AN_CHECK = '<svg class="est-ok" viewBox="0 0 16 16" width="16" height="16"
 const ring = (n, kind, id) => kind === 'fit'
   ? ringH(n, 'sm fit', 'Match').replace(/title="Match (\d+) of 100 · (\w+)"/, 'title="Match $1 of 100 · $2: your Profile against Claude’s reading of the posting"')
   : `<span class="est${anState(id) ? ' an-' + anState(id) : ''}"${id ? ` data-an="${esc(id)}"` : ''} role="img" aria-label="Estimated match ${n} of 100, ${AN_WORD[anState(id)] || 'not analyzed yet'}" title="Estimated match ${n} of 100${UI.calib ? `, ${estRange(n)}` : ''} · Analyze to measure it"><svg class="est-r" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.25" pathLength="96"/></svg><span aria-hidden="true">${n}</span>${AN_CHECK}</span>`;
+/* A posting nobody has read has no match to show, not even a guess: a page with a line through it, and no number. */
+const RING_NO = '<span class="est-no" role="img" aria-label="No match: the posting has not been read" title="Not read: its site shows the posting only in a browser"><svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.2V3a1 1 0 0 1 1-1h4.5l3 3v5.7M12 13.8a1 1 0 0 1-.6.2H5a1 1 0 0 1-1-1V8M2.2 2.4l11.6 11.4"/></svg></span>';
+const lring = (l, id) => (unreadable(l) ? RING_NO : ring(l.total, l.kind, id));
 /* The match an application shows: measured once analyzed, else today's estimate. A number worked out by the old listing
    formula (before 1.12, no saved text to read again) is not shown: it was on another scale. */
 const appScore = (a) => { const v = eligOf(a); return v && v.total !== null ? { n: v.total, kind: 'fit' } : typeof a.score === 'number' && (a.std === 1 || a.sample) ? { n: a.score, kind: 'est' } : null; };

@@ -76,7 +76,7 @@ function matchPanel(J, a) {
   if (!a) {
     /* Before the analysis: the estimate, with the same parts and the same picture as the measured match. */
     const l = J.l, f0 = !l && J.app ? I.freeFacts(J.app) : null, sc = l || (f0 ? I.estimateOf(I.factsListing(J.app, f0)) : null), m = l ? { n: l.total } : J.app ? I.appScore(J.app) : null;
-    if (!sc || !sc.fit || !m) return '';
+    if (!sc || !sc.fit || !m || (l && I.unreadable(l))) return '';
     const b = I.matchBars(sc.fit), rg = I.estRange(m.n);
     return `<section class="panel jb-match"><h2>Estimated match <small>from the posting’s wording</small></h2><div class="kw-head">${I.ring(m.n)}<div><b>${m.n} of 100</b>${rg ? ` <span class="sub">${rg}</span>` : ''}<div class="sub">Analyze the posting to measure it against your Profile.</div></div></div>
       ${b.html}${sc.fit.total < b.sum ? `<p class="sub">${b.sum} points, limited to ${sc.fit.total}: ${I.capWhy(sc.fit)}.</p>` : I.shiftNote(b.sum, m.n)}</section>`;
@@ -96,9 +96,11 @@ function matchPanel(J, a) {
     <dl class="sk-l2">${line('full', 'You have', names((x) => x.depth === 'work' || x.depth === 'project'))}${line('part', 'Without an example', listed, '<button type="button" class="linkbtn" data-goto="sec:projects">Add one to a project ›</button>')}${line('part', 'Do you have these?', inf, 'you listed a related skill')}${line('miss', 'Missing', miss)}</dl>
     ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
   const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Your jobs or projects show them' : listed.length || inf.length ? 'A skill without an example counts for less' : 'What is missing is listed below') : p.note;
-  const b = I.matchBars(f, note), cap = f.total !== null && f.total < b.sum;
-  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${b.sum} points, limited to ${f.total}: ${I.capWhy(f)}` : `${b.sum} of 100 points`}</small>` : ''}</h2>
-    ${b.html}
+  /* No measured match: the bars show the estimate's parts, so that they add up to the number above them. */
+  const bare = f.verdict !== 'blocked' && f.total === null && estOf(J) !== null, ff = !bare || J.l ? null : I.freeFacts(J.app), es = !bare ? null : J.l ? J.l.fit : ff ? I.estimateOf(I.factsListing(J.app, ff)).fit : null;
+  const b = es ? I.matchBars(es) : I.matchBars(f, note), cap = f.total !== null && f.total < b.sum;
+  return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${b.sum} points, limited to ${f.total}: ${I.capWhy(f)}` : `${b.sum} of 100 points`}</small>` : es ? ' <small>estimated</small>' : ''}</h2>
+    ${b.html}${es ? I.shiftNote(b.sum, estOf(J)) : ''}
     ${skillBlock}
     ${eligFold(f)}</section>`;
 }
@@ -179,9 +181,12 @@ async function markReviewed(kind) {
 }
 /* ---------- fit helpers (shared by the job page panels) ---------- */
 function fitOf(J, a) { return C.fit(P.data, a, { settings: I.S.settings, role: J.role, track: J.track, h1b: J.h1b, h1bYear: (AI.status && AI.status.h1b && AI.status.h1b.label) || '', lca: J.lca, lcaPeriod: (AI.status && AI.status.lca && AI.status.lca.label) || '', locations: J.locations }); }
-function fitRing(f) {
+/* An analyzed posting that names no skills has no measured match. The estimate stays: all its other parts are known. */
+const estOf = (J) => { const l = J.l && J.l.kind !== 'fit' && !I.unreadable(J.l) ? J.l.total : null, s = l === null && J.app ? I.appScore(J.app) : null; return l !== null ? l : s && s.kind === 'est' ? s.n : null; };
+function fitRing(f, est) {
   /* Not eligible and not enough information are not scores, so they never wear a ring (DESIGN.md §27). */
   if (f.verdict === 'blocked') return `<span class="ring blocked" role="img" aria-label="Not eligible" title="Not eligible: ${esc(f.blockers.join('; '))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></span>`;
+  if (f.total === null && est !== null && est !== undefined) return I.ring(est, 'est');
   if (f.total === null) return `<span class="ring none" role="img" aria-label="No score: not enough information" title="Not enough information"><span aria-hidden="true">—</span></span>`;
   return I.ringH(f.total, '', 'Match');
 }
@@ -209,6 +214,10 @@ function staleBanner(job) {
 }
 function stepHero(J) {
   const st = JOBS.get(J.key) || {}, tl = st.job && st.job.text ? st.job.text.length : 9000, e = est('analyze', tl / 3.6 + 1100, 2400);
+  /* A site that shows the posting only in a browser: analyzing it from here would fail, so the step says what works. */
+  if (J.l && I.unreadable(J.l) && !(st.job && st.job.text)) return `<section class="panel step-hero"><div class="sh-main"><h2>Open this posting in Chrome</h2>
+      <p class="sub">Its site shows the posting only in a browser. On that page, press the Internship Tracker button, then <b>Analyze this posting</b>. The result appears here.</p></div>
+    <div class="sh-act">${I.link(J.url, 'Open the posting ↗', 'btn primary lg')}${ST.paste ? '' : '<button class="linkbtn" type="button" data-jb="paste">Or paste the description</button>'}<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}/resume">Skip to the resume ›</a></div></section>`;
   const act = ready('analyze')
     ? `<button class="btn primary lg" type="button" data-jb="analyze" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'analyze' ? 'Reading the posting…' : 'Analyze with Claude'}</button>
       ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Measuring your match', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · once per job</span>`}
@@ -241,12 +250,14 @@ function verdict(J, a, f) {
   const ELIG_GOTO = { degree: ['fld:preferences.degreePursuing', 'Set your degree'], graduation: ['fld:preferences.graduation', 'Set graduation'], citizenship: ['sec:prefs', 'Work authorization'], cptopt: ['sec:prefs', 'Work authorization'], sponsorship: ['sec:prefs', 'Work authorization'], workpermit: ['fld:preferences.workCountries', 'Countries you can work in'] };
   const items = f.eligibility.filter((e) => e.status === 'fails' || e.status === 'unknown' || e.status === 'risk').map((e) => [e.status === 'fails' ? 'bad' : 'warn', `${e.label}: ${e.detail}`, e.status === 'risk' ? null : ELIG_GOTO[e.key]]);
   const sk = part('skills'), miss = (f.skills && f.skills.reqMiss) || [];
+  /* The whole posting is here (not cut short) and it asks for no skills: that is its wording, not a missing piece. */
+  const est = estOf(J), full = (((JOBS.get(J.key) || {}).job || {}).text || '').length >= 1500, bare = f.verdict !== 'blocked' && f.total === null && est !== null && full && /posting lists no concrete skills/.test(sk.note || '');
   /* Judged on what is missing, not on the value alone: a posting that lists one skill you have is fine, it is just thin evidence. */
   const optMiss = (f.skills && f.skills.optMiss) || [], skOk = sk.v !== null && (sk.v >= 0.8 || (!miss.length && optMiss.length <= 1));
-  items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note.replace(/ · \d+ (to confirm|without an example)/g, '') /* both are listed under Skills they ask for */}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
+  if (!(f.total === null && est !== null && full)) items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note.replace(/ · \d+ (to confirm|without an example)/g, '') /* both are listed under Skills they ask for */}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
-  const head = f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Not enough information to judge the match'
+  const head = f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? (bare ? `Estimated match ${est} · the posting names no skills` : 'Not enough information to judge the match')
     : f.verdict === 'check' && f.total >= 55 && f.open.length ? `Match ${f.total} · confirm ${f.open.length > 1 ? f.open.length + ' eligibility questions' : f.open[0].toLowerCase()} first`
     : f.verdict === 'check' && f.total >= 55 && (f.risks || []).length ? (f.eligibility.some((e) => e.key === 'workpermit' && e.status === 'risk') ? `Match ${f.total} · outside the U.S.: needs a local work permit` : `Match ${f.total} · ${f.eligibility.some((e) => e.key === 'cptopt' && e.status === 'risk' && /^Export/.test(e.detail)) ? 'ask about export control first' : 'eligible, with a sponsorship risk to weigh'}`)
       : f.skillGap ? 'Most of the required skills are missing'
@@ -261,6 +272,7 @@ function verdict(J, a, f) {
   let fix = '';
   const job = (JOBS.get(J.key) || {}).job || {};
   if (insufficient && job.analysisState === 'stale') fix = '<p class="sub">The posting text changed since this analysis. Re-analyze it (above) first: the new text may have what was missing.</p>';
+  else if (bare) fix = '<p class="sub">It names no tools or languages, so there is nothing to compare one by one. The other parts count as usual, and your usual skills match stands in.</p>';
   else if (insufficient) {
     const tl = (job.text || '').length;
     const noProfileSkills = /Profile lists no skills/.test(sk.note || ''), noPostingSkills = /posting lists no concrete skills/.test(sk.note || '');
@@ -272,7 +284,7 @@ function verdict(J, a, f) {
       : `<button type="button" class="btn sm primary" data-jb="paste">Paste the full description</button><button type="button" class="btn sm" data-jb="reanalyze" title="Reads the posting page again, then analyzes (about $0.002)">Re-read and analyze</button>${J.url ? `<a class="btn sm ghost" href="${esc(I.safeUrl(J.url))}" target="_blank" rel="noopener">Open the posting ↗</a>` : ''}`}</div>`;
   }
   return `<section class="panel verdict ${bad ? 'v-bad' : f.verdict === 'ok' && f.total >= 75 ? 'v-good' : 'v-warn'}">
-    ${fitRing(f)}
+    ${fitRing(f, bare ? est : null)}
     <div class="vd-body"><b>${head}</b>${fix}${blocked && f.rawTotal !== null ? `<p class="sub">Your skills match ${f.rawTotal} of 100, but ${items.filter((x) => x[0] === 'bad').length > 1 ? 'these requirements rule' : 'this requirement rules'} you out:</p>` : ''}
       <ul class="vd-checks">${(blocked ? items.filter((x) => x[0] === 'bad') : items).map(([c, t, g]) => `<li class="${c}"><span class="sr">${c === 'bad' ? 'Does not meet: ' : c === 'warn' ? 'To confirm: ' : 'OK: '}</span>${esc(t)}${g && c !== 'ok' ? ` <button type="button" class="linkbtn" data-goto="${g[0]}">${esc(g[1])} ›</button>` : ''}</li>`).join('')}</ul></div>
     <div class="vd-next">${afterApply(J, id) || (blocked
