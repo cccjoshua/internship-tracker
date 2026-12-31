@@ -1201,7 +1201,7 @@
     if (l.sponsor === 'yes') pos.push('The posting welcomes CPT/OPT or offers sponsorship');
     if (capEx || (many && (f.everify === 'yes' || l.sponsor === 'yes'))) return { level: 'strong', label: 'Good chance to stay', reasons: pos };
     if (pos.length) return { level: 'possible', label: 'You may be able to stay', reasons: many && f.everify !== 'yes' ? [...pos, 'Check E-Verify to be sure'] : pos };
-    return { level: 'unknown', label: 'Not clear yet', reasons: ['No visa history found, and E-Verify is not checked yet'] };
+    return { level: 'unknown', label: 'Not clear yet', reasons: ['No visa record found, and E-Verify is not checked yet'] };
   }
   /* ---------- F-1 work authorization timeline (CPT, OPT, STEM OPT, H-1B seasons) ----------
      Rules from 8 CFR 214.2(f): 12+ months of full-time CPT ends OPT eligibility; OPT is filed from 90 days before to 60
@@ -1255,7 +1255,8 @@
     return (company) => m.get(coKey(company)) || 0;
   }
 
-  /* Calibration of listing estimates to your own Fit: the median gap (Fit − estimate) over jobs that have both, once
+  /* Calibration of listing estimates to your own Fit: the median gap (Fit − estimate) over jobs that have both (listings you
+     analyzed and applications, which keep the raw estimate they were saved with), once
      there are 8 or more, capped at ±15. A median, not a regression: with a few dozen pairs it is robust to one odd job.
      Blocked jobs are left out (their Fit reflects eligibility, not fit). Returns null when there is too little evidence. */
   function calibration(pairs, minN) {

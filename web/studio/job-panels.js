@@ -101,12 +101,12 @@ function matchPanel(J, a) {
     ${f.flagged && f.flagged.length ? `<p class="sub">On your “do not claim” list: ${f.flagged.map(esc).join(', ')}</p>` : ''}` : '';
   /* Points, not percentages: a longer track counts more, and the points add up to the Fit. Largest loss first. */
   const on = f.parts.filter((p) => p.known && p.max > 0), off = f.parts.filter((p) => !p.known);
-  const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes), top = Math.max(1, ...on.map((p) => p.max));
+  const maxes = wholePoints(on.map((p) => p.max)), pts = wholePoints(on.map((p) => p.pts), maxes);
   const rows = on.map((p, i) => ({ p, n: pts[i], m: maxes[i] })).sort((x, y) => (y.p.max - y.p.pts) - (x.p.max - x.p.pts));
   const sum = pts.reduce((t, x) => t + x, 0), cap = f.total !== null && f.total < sum;
   const note = (p) => p.k === 'skills' ? (p.v >= 0.8 ? 'Your jobs or projects show them' : listed.length || inf.length ? 'A skill without an example counts for less' : 'What is missing is listed below') : p.note;
   return `<section class="panel jb-match"><h2>How you match${f.verdict === 'blocked' ? ' <small>not counted: a requirement rules you out</small>' : f.total !== null ? ` <small>${cap ? `${sum} points, limited to ${f.total}: ${f.skillGap ? 'most required skills are missing' : 'something above needs an answer'}` : `${sum} of 100 points`}</small>` : ''}</h2>
-    <div class="fps wt" title="A longer track counts more">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" style="width:${Math.max(14, p.max / top * 100)}%" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(note(p))}</span></div>`).join('')}</div>
+    <div class="fps wt">${rows.map(({ p, n, m }) => `<div class="fp"><span class="fp-l">${esc(p.label)}</span><span class="fbar" role="img" aria-label="${n} of ${m} points"><span style="width:${Math.round(p.v * 100)}%"></span></span><span class="num fp-n"><b>${n}</b>/${m}</span><span class="fp-note">${esc(note(p))}</span></div>`).join('')}</div>
     ${off.length ? `<p class="sub fp-off">Not counted: ${off.map((p) => `${esc(p.label.toLowerCase())} (${esc(String(p.note || 'not stated').split(' · ')[0].replace(/^No minimum experience stated$/, 'no minimum stated').replace(/^Not stated$/, 'not stated'))})`).join(', ')}.</p>` : ''}
     ${skillBlock}
     ${eligFold(f)}</section>`;
@@ -226,7 +226,7 @@ function stepHero(J) {
   const st = JOBS.get(J.key) || {}, tl = st.job && st.job.text ? st.job.text.length : 9000, e = est('analyze', tl / 3.6 + 1100, 2400);
   const act = ready('analyze')
     ? `<button class="btn primary lg" type="button" data-jb="analyze" ${ST.busy ? 'disabled' : ''}>${ST.busy === 'analyze' ? 'Reading the posting…' : 'Analyze with Claude'}</button>
-      ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Measuring your match', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · saved, so it runs once per job</span>`}
+      ${ST.busy === 'analyze' ? busyCard('analyze:' + J.key, ['Reading the posting', 'Checking eligibility and sponsorship', 'Measuring your match', 'Listing keywords and responsibilities'], 25, 3) : `<span class="sub">${costLabel('analyze', e)} · about 10 seconds · once per job</span>`}
       ${ST.err && ST.err.task === 'analyze' && ST.err.key === J.key && !ST.busy ? `<div class="job-err" role="alert"><b>The analysis did not finish.</b> <span>${esc(ST.err.msg)}</span>${ST.paste ? '' : '<button class="btn sm" type="button" data-jb="paste">Paste the description</button>'}</div>` : ''}
       ${ST.busy || ST.paste ? '' : '<button class="linkbtn" type="button" data-jb="paste">Posting won’t load? Paste the description</button>'}`
     : `<a class="btn primary lg" href="#settings/claude">Connect Claude</a><span class="sub">${esc(notReadyTip('analyze'))}</span>`;
@@ -258,7 +258,7 @@ function verdict(J, a, f) {
   const sk = part('skills'), miss = (f.skills && f.skills.reqMiss) || [];
   /* Judged on what is missing, not on the value alone: a posting that lists one skill you have is fine, it is just thin evidence. */
   const optMiss = (f.skills && f.skills.optMiss) || [], skOk = sk.v !== null && (sk.v >= 0.8 || (!miss.length && optMiss.length <= 1));
-  items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
+  items.push([sk.v === null ? 'warn' : skOk ? 'ok' : 'warn', `Skills: ${sk.note.replace(/ · \d+ (to confirm|without an example)/g, '') /* both are listed under Skills they ask for */}${miss.length ? ` · missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : ''}`, sk.v !== null && !skOk && (miss.length || optMiss.length) ? ['sec:skills', 'Add to Profile if you have them'] : null]);
   if (days !== null) items.push([days < 0 ? 'bad' : days <= 7 ? 'warn' : 'ok', days < 0 ? `Deadline passed (${I.fmt(dl)})` : `Deadline ${I.fmt(dl)}${days <= 14 ? ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}`]);
   const bad = f.verdict === 'blocked' || items.some((x) => x[0] === 'bad');
   const head = f.verdict === 'blocked' ? 'Not eligible' : f.total === null ? 'Not enough information to judge the match'
@@ -526,7 +526,7 @@ function studioPanel(J, st) {
       <div class="choices">
         <div class="choice rec"><div class="ch-h"><b>Record the resume you sent</b><span class="chip tag">Free</span></div>
           <p>Starts from your starting resume for ${esc(I.TRACK_NAME[J.track] || J.track)}; edit it to match what you submitted. It is kept with this job in Documents.</p>
-          <div class="ch-act"><button class="btn primary" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Start from starting resume</button><span class="sub">no Claude call</span></div></div>
+          <div class="ch-act"><button class="btn primary" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Start from starting resume</button><span class="sub">ready at once</span></div></div>
         <div class="choice"><div class="ch-h"><b>Tailor with Claude anyway</b></div>
           <p>Useful before an interview: a version focused on this posting to rehearse from.</p>
           <div class="ch-act"><button class="btn" type="button" data-jb="tailor" ${canTailor ? '' : 'disabled'}>${busy ? 'Tailoring…' : 'Tailor with Claude'}</button><span class="sub">${why ? esc(why) : costLabel('tailor', eT)}</span></div></div>
@@ -540,7 +540,7 @@ function studioPanel(J, st) {
           ${!a ? `<a class="linkbtn" href="#job/${esc(encodeURIComponent(J.id))}">Go to step 1 ›</a>` : ''}</div>
         <div class="choice"><div class="ch-h"><b>Start from your starting resume</b><span class="chip tag">Free</span></div>
           <p>Your Profile’s resume bullets, ordered for ${esc(I.TRACK_NAME[J.track] || J.track)} and fitted to one page. Instant; you edit it yourself. You can still tailor it with Claude later.</p>
-          <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use starting resume</button><span class="sub">no Claude call</span></div></div>
+          <div class="ch-act"><button class="btn" type="button" data-jb="base" ${ST.busy ? 'disabled' : ''}>Use starting resume</button><span class="sub">ready at once</span></div></div>
       </div>${busy ? busyCard('tailor:' + J.key, ['Reading the posting and your Profile', 'Choosing your strongest facts', 'Writing bullets in your words', 'Checking every fact against your Profile', 'Fitting one page and running the ATS check'], usesPro('tailor') ? 90 : 45, 6) : ''}</section>${stepNav(J, 'overview', [])}`;
   }
   const locked = lockedSent(doc, ST.model, 'resume'); if (locked && !busy && ST.busy !== 'revise') return sentPanel(J, locked, doc);

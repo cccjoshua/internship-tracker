@@ -392,6 +392,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
     } else throw new Error('the fixture needs four listings that can be analyzed');
     await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); UI.scoredRev++; render(); }, kept.c);
+    /* Estimates learn from every job analyzed, applications included, and the raw estimate is what they are compared with. */
+    const cal = await p.evaluate(() => { const was = HOOKS.verdictOf, apps = S.apps; S.apps = Array.from({ length: 9 }, (_, i) => blankApp({ company: 'Cal ' + i, role: 'Data Intern', status: 'applied', est: 70, score: 58 }));
+      HOOKS.verdictOf = (x) => /^Cal /.test(x.company) ? { total: 58, verdict: 'ok' } : was(x); UI.scoredRev++; const l = scored().find((x) => x.kind === 'priority'), out = [UI.calib && UI.calib.off, l.total === Math.max(0, l.priority - 12)];
+      HOOKS.verdictOf = was; S.apps = apps; UI.scoredRev++; scored(); return out; });
+    assert.deepEqual(cal, [-12, true]);
+    step('estimates are calibrated with the applications you analyzed, not only the listings of this week');
   }
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   await p.locator('.lrow .lmain').first().click();

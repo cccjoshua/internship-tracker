@@ -332,6 +332,14 @@ Four groups, each named for what is in it:
 - The extension shows the same answers beside a form's questions: question, answer, then what the form says (green when it agrees, amber when not), then why. It never writes on the form.
 - The rules are in `authq.js`. A question that is not certain gets *Your call*, not a guess.
 
+## Listing rows and match bars
+
+- A row answers three questions in the same three places: how well it fits (ring), which skills it asks for (one block per
+  skill, filled for yours, then *2 of 3 skills* and what is missing), and what it says about sponsorship (✓, ! or × and words).
+- A mark or color never stands alone; the words are always there.
+- Bars in one list have one length. A full bar means full marks, whatever the row is worth; the points stand beside it.
+- *No visa record* is not *does not sponsor*. A number is shown only when the record is surely this employer's.
+
 ## Analyzing a list
 
 - Every row that can still be measured has one action in the same place: *Analyze*, or *Paste* when its site cannot be read.

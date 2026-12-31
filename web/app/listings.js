@@ -143,17 +143,21 @@ function fitCol(l) {
   const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
   /* Not read: a busy site is tried again at the next refresh; a site that cannot be read needs the description pasted. */
   const unread = textMissing(l);
-  const sk = unread ? 'not read' : n ? `${m} of ${n} skills` : l.kind === 'fit' ? 'analyzed' : 'no tools named';
+  const sk = unread ? 'Skills not read' : n ? `${m} of ${n} skills` : l.kind === 'fit' ? 'Analyzed' : 'No skills named';
+  /* One block per skill the posting names, filled for the ones you have: read at a glance down the column. */
+  const seg = Math.min(n, 12), on = n ? Math.round(m / n * seg) : 0, role = TRACK_NAME[tr] || tr;
+  const meter = seg && !unread ? `<span class="skm" aria-hidden="true">${Array.from({ length: seg }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  const top = `<span class="lc1" title="${esc(role)}">${meter}<b>${esc(sk)}</b></span>`;
   const d = Array.isArray(l.degrees) ? l.degrees : [];
   /* Second line: what decides it. A degree warning when there is one (listings for other degrees are hidden, so
      "Master's listed" said nothing); otherwise the skills you lack, or the ones you have. */
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
-  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${needsText(l)
+  if (unread) return `<span class="lc lc-fit">${top}${needsText(l)
     ? '<span class="lc2" title="This site does not show its postings to other programs. Copy the description from the posting and paste it on the job page.">Site cannot be read</span>'
     : '<span class="lc2" title="The site was busy or did not answer. The next refresh tries again, up to 3 times a day.">Retrying at the next refresh</span>'}</span>`;
-  return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
+  return `<span class="lc lc-fit">${top}${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
 function visaCol(l) {
   const n = typeof l.h1b === 'number' ? l.h1b : null, lca = typeof l.lca === 'number' ? l.lca : null;
@@ -166,7 +170,7 @@ function visaCol(l) {
       : l.sponsor === 'yes' ? ['pos', 'CPT/OPT friendly', 'The posting welcomes CPT/OPT or offers sponsorship']
         : null; // the posting says nothing about sponsorship: no line (it was the same on almost every row)
   const rec = ab ? null /* U.S. visa records say nothing about a job abroad */ : lca ? [plural(lca, 'visa filing'), `${lca.toLocaleString('en-US')} H-1B work-visa filings · U.S. Department of Labor, ${(F.fetch && F.fetch.lca) || 'last 12 months'}`]
-    : n ? [`${plural(n, 'visa')} approved`, `${n.toLocaleString('en-US')} H-1B work visas approved · USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No visa history', 'No H-1B work-visa filings or approvals for this employer in the U.S. government files. A new or small employer may still sponsor'] : null;
+    : n ? [`${plural(n, 'visa')} approved`, `${n.toLocaleString('en-US')} H-1B work visas approved · USCIS H-1B Employer Data Hub, ${h1bLabel()}, the latest year USCIS published. Settings › Sponsorship data imports newer DOL filings.`] : l.source === 'simplify' ? ['No visa record', 'No H-1B work-visa filings or approvals under this name in the U.S. government files. A new or small employer may still sponsor, and some file under another legal name'] : null;
   const approx = l.h1bApprox || l.lcaApprox ? ' (approximate name match)' : '';
   const et = empTags(l.company), etx = et.map(([c, t]) => `<span class="${c}">${t}</span>`).join('<span class="dot">·</span>');
   /* Two short lines: the posting's own wording (or the record count) first, then the rest; tags wrap instead of being cut. */
@@ -183,7 +187,7 @@ function decisive(l) {
   if (l.dup) return UI.justSaved.has(l.id) ? `<span class="saved-t">✓ ${l.dup.status === 'saved' ? 'Saved' : esc(LABEL[l.dup.status])} · in Applications</span>` : `<span>Tracking · ${esc(LABEL[l.dup.status])}</span>`;
   if (ak === 'blocked') return `<span class="neg" title="${esc(((eligOf(l) || {}).blockers || []).join('; '))}">Not eligible</span>`;
   const n = daysFrom(l.deadline);
-  if (n !== null && n <= 7) return dlTag(l.deadline);
+  if (n !== null && n <= 7) return n < 0 ? dlTag(l.deadline) : `<span class="dl ${n ? 'soon' : 'hot'}" title="Application deadline: ${esc(fmt(l.deadline))}">Closes ${dueText(n).toLowerCase()}</span>`;
   return '';
 }
 /* Listing priority sees only the listing and agrees only loosely with Fit (Insights), so the top of a group is worth

@@ -42,7 +42,7 @@ const notReadyTip = (task) => prov(task) === 'pro' ? 'Claude Code is not signed 
 /* Toast text for a finished call: what it cost, or that Claude Pro did it. */
 function usedText(u) {
   if (!u) return '';
-  if (u.provider === 'stub') return 'stub answer · no Claude call';
+  if (u.provider === 'stub') return 'sample answer · free';
   const old = u.olderModel ? ` · ${u.olderModel} answered, the newer model was not available` : '';
   if (u.provider === 'pro') return `via Claude Pro · no API cost (about ${money(u.apiEquivalent)} on the API)${old}`;
   return `${money(u.cost)}${u.fellBack ? ' on the API (Claude Pro was unavailable)' : ''}${old}`;
