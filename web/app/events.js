@@ -22,7 +22,7 @@ function trackListings(ids, status) {
 }
 /* One analysis run at a time. Every click gets an answer: progress on the button and row while it runs, a toast when it
    cannot start. Postings the server could not read stay out of the header's "Analyze N" for the session so the same
-   button does not keep retrying them; their own row still offers Analyze. */
+   button does not keep retrying them; their own row offers Paste instead of Analyze. */
 async function analyzeRun(xs) {
   if (!HOOKS.analyzeListings) return;
   if (UI.analyzing) { toast(`Already analyzing ${UI.anProg ? `${UI.anProg.done} of ${UI.anProg.total}` : ''}… the rest waits until it finishes`); return; }

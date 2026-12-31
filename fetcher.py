@@ -839,6 +839,12 @@ def find_deadline(text, today=None):
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
 
 
+
+def says_closed(text):
+    """The page says the job is closed. "Open until the role is filled" and "once the position has been filled" say it is not."""
+    return any(not re.search(r"\b(until|till|once|when|if|after|before|unless)\b[^.!?]{0,40}$", text[max(0, m.start() - 60):m.start()], re.I) for m in CLOSED_TEXT.finditer(text or ""))
+
+
 _HOST_SLOTS, _HOST_LOCK = {}, threading.Lock()
 
 
@@ -854,7 +860,7 @@ def _api(url, headers=None):
     for attempt in range(3):
         try:
             with _slot(url):
-                return http_get(url, headers, timeout=15)[2]
+                return http_get(url, headers, timeout=15, public_only=True)[2]
         except urllib.error.HTTPError as e:
             if e.code in (404, 410):
                 raise PostingClosed(f"HTTP {e.code}")
@@ -862,6 +868,26 @@ def _api(url, headers=None):
                 time.sleep(3 * (attempt + 1))
                 continue
             raise
+
+
+def job_ld(page):
+    """The job a page describes for search engines (schema.org JobPosting): present on Phenom and many company sites whose
+    visible text is drawn by script. Title and description, or ""."""
+    for raw in re.findall(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>", page or ""):
+        try:
+            d = json.loads(raw, strict=False)
+        except ValueError:
+            continue
+        for x in (d if isinstance(d, list) else (d.get("@graph") if isinstance(d, dict) and isinstance(d.get("@graph"), list) else [d])):
+            if isinstance(x, dict) and "JobPosting" in str(x.get("@type")) and isinstance(x.get("description"), str):
+                return as_posting(x.get("title"), x["description"])
+    return ""
+
+
+def as_posting(title, description):
+    """Text from a field that holds the job description, so it is one even when it uses none of JOB_WORDS."""
+    text = strip_html(html.unescape(description or "")).strip()
+    return f"{strip_html(str(title or '')).strip()}. Job description: {text}" if text else ""
 
 
 _ASHBY = {}
@@ -880,7 +906,15 @@ def posting_text(url):
     check_public_url(url)  # raises UnsafeURL for file://, localhost, LAN addresses
     u = urllib.parse.urlparse(url)
     host, parts = u.netloc.lower(), [p for p in u.path.split("/") if p]
+    query = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+    busy = None  # the site's own API was busy or down: worth another try, unlike a page that cannot be read
     try:
+        if host == "workforcenow.adp.com" and query.get("cid") and (query.get("jobId") or query.get("requisitionId")):  # ADP Workforce Now
+            j = json.loads(_api("https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions/"
+                                f"{urllib.parse.quote(query.get('jobId') or query['requisitionId'], safe='')}?cid={urllib.parse.quote(query['cid'], safe='')}&lang=en_US&locale=en_US", {"Accept": "application/json"}))
+            text = as_posting(j.get("requisitionTitle"), j.get("requisitionDescription"))
+            if text:
+                return text
         if host.endswith("myworkdayjobs.com"):
             if parts and re.match(r"^[a-z]{2}-[A-Z]{2}$", parts[0]):
                 parts = parts[1:]
@@ -920,7 +954,7 @@ def posting_text(url):
             comp = (job.get("compensation") or {}).get("compensationTierSummary") or ""
             return " ".join(x for x in [job.get("title", ""), job.get("location", ""), job.get("descriptionPlain") or strip_html(job.get("descriptionHtml", "")), comp] if x)
         m = re.search(r"/sites/([^/]+)/job/(\d+)", u.path)
-        if host.endswith("oraclecloud.com") and m:  # Oracle Recruiting Cloud (HCM)
+        if (host.endswith("oraclecloud.com") or parts[:1] == ["hcmUI"]) and m:  # Oracle Recruiting Cloud (HCM), also under an employer's own address
             q = f"expand=all&onlyData=true&finder=ById;Id=%22{m.group(2)}%22,siteNumber={urllib.parse.quote(m.group(1))}"
             items = json.loads(_api(f"https://{u.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?{q}", {"Accept": "application/json"})).get("items") or []
             if not items:
@@ -941,8 +975,8 @@ def posting_text(url):
             return " ".join([j.get("descriptionPlain", ""), *[strip_html(x.get("content", "")) for x in j.get("lists", [])], j.get("additionalPlain", "")])
     except PostingClosed:
         raise
-    except Exception:
-        pass
+    except Exception as e:
+        busy = e if passing(e) else None
     try:
         with _slot(url):
             _, _, b = http_get(url, {"Accept": "text/html"}, timeout=15, public_only=True)
@@ -965,8 +999,37 @@ def posting_text(url):
                 text = inner
         except Exception:
             pass
+    if host.endswith(".ultipro.com") or host.endswith(".ukg.net"):  # UKG Pro: the page carries the job as data
+        m = re.search(r"CandidateOpportunityDetail\(\s*", page)
+        try:
+            d = json.JSONDecoder().raw_decode(page[m.end():])[0] if m else {}
+        except ValueError:
+            d = {}
+        if d.get("OpportunityIsClosed") is True:
+            raise PostingClosed("UKG says the job is closed")
+        own = as_posting(d.get("Title"), d.get("Description"))
+        if own:
+            return own
+    # The job itself, from the site's own data: returned as it is. The "is it closed?" words below are for page text; a
+    # description that says "we will close this posting when the position has been filled" is an open job.
+    if posting_junk(text):
+        own = job_ld(page)
+        if own:
+            return own
+    gh = query.get("gh_jid") or ""
+    if gh.isdigit() and posting_junk(text):  # a Greenhouse job shown inside the employer's own page
+        m = re.search(r"greenhouse\.io/embed/job_(?:board|app)[^\"']*[?&]for=([\w-]+)", page)
+        try:
+            j = json.loads(_api(f"https://boards-api.greenhouse.io/v1/boards/{m.group(1) if m else re.sub(r'^(www|careers|jobs)[.]', '', host).split('.')[0]}/jobs/{gh}"))
+            own = as_posting(j.get("title"), html.unescape(j.get("content") or ""))
+            if own:
+                return own
+        except Exception as e:  # a wrong board name also answers 404: that says nothing about the job
+            busy = busy or (e if passing(e) else None)
+    if busy and posting_junk(text):
+        raise busy
     # Closed-job pages are short; a long page that merely mentions "no longer available" somewhere is not.
-    if len(text) < 12000 and CLOSED_TEXT.search(text):
+    if len(text) < 12000 and says_closed(text):
         raise PostingClosed("Page says the job is closed")
     return text
 
@@ -1000,6 +1063,14 @@ def posting_junk(text, code_only=False):
 SITE_DOWN = re.compile(r"cannot resolve|timed out|refused|unreachable|reset by peer|HTTP Error 5\d\d|HTTP 5\d\d", re.I)
 
 
+def passing(e):
+    """A failure that may be gone in an hour (busy, down, timed out), as opposed to a page that cannot be read."""
+    return getattr(e, "code", None) == 429 or bool(SITE_DOWN.search(str(e)))
+
+
+READER = 2  # raise it when posting_text learns new sites: pages it could not read before are tried again at the next refresh
+
+
 def analyze_text(url):
     today = now_local().date().isoformat()
     try:
@@ -1007,7 +1078,7 @@ def analyze_text(url):
     except PostingClosed as e:
         return {"read": False, "closed": True, "why": str(e), "at": today}
     except Exception as e:
-        return {"read": False, "error": str(e)[:120], "at": today}
+        return {"read": False, "error": str(e)[:120], "again": passing(e), "at": today}
     junk = posting_junk(text)
     if junk:
         return {"read": False, "error": "Posting text not readable: " + junk, "at": today}
@@ -1382,8 +1453,8 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
         "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
         "optExcluded": bool((ana or {}).get("optExcluded")),
         "textRead": bool(ana and ana.get("read")),
-        # Failed reads today (retried on the next refresh, up to 3 a day); the app says "retrying" until then, then offers paste.
-        "textTries": 0 if (ana and ana.get("read")) else int((ana or {}).get("tries") or 0),
+        # Failed reads today. Below 3 the next refresh tries again and the app says so; 3 means it needs the text pasted.
+        "textTries": 0 if not ana or ana.get("read") else int(ana.get("tries") or 0) if ana.get("again") else 3,
         "skillsFound": list((ana or {}).get("skills") or []),
         "deadline": (ana or {}).get("deadline") or "",
     }
@@ -1491,8 +1562,10 @@ def refresh(user, listings_state=None, log=print, progress=None):
     new = [it for it, _ in pre if it["id"] not in cache]
     stale = [it for it, _ in pre if it["id"] in cache and (cache[it["id"]].get("at") or "") < today]
     # A read that failed for a passing reason (429, timeout) is tried again on the next refresh, up to 3 times a day.
+    # A page that cannot be read is not: it waits for the daily recheck, or for a newer READER.
     retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today and not cache[it["id"]].get("read")
-             and not cache[it["id"]].get("closed") and (cache[it["id"]].get("tries") or 1) < 3]
+             and (cache[it["id"]].get("reader") != READER
+                  or (not cache[it["id"]].get("closed") and cache[it["id"]].get("again") and (cache[it["id"]].get("tries") or 1) < 3))]
     stale += retry
     todo = (new + stale)[:MAX_TEXT_READS]
     if todo:
@@ -1505,6 +1578,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
+                if not res.get("read"):
+                    res["reader"] = READER
                 if not res.get("read") and not res.get("closed"):
                     res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
                 cache[it["id"]] = res

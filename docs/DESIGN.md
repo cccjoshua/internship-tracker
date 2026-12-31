@@ -334,6 +334,8 @@ Four groups, each named for what is in it:
 
 ## Analyzing a list
 
+- Every row that can still be measured has one action in the same place: *Analyze*, or *Paste* when its site cannot be read.
+  When a section holds some of each, its button says so: *Analyze 5 of 9*. An action that is missing must have its reason on the row.
 - The ring that will hold the score is the progress: dashed while it waits, turning while it is read, a check when done,
   then the measured score draws in. No spinner and no word per row, and no column moves.
 - One place counts: "Analyzing 3 of 8" in the list's title row, filling as it goes, with *Stop* beside it. The thin bar at

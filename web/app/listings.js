@@ -141,18 +141,18 @@ function srow(a) {
    student who needs CPT now and sponsorship later. Display only: the listing score and filters are unchanged. */
 function fitCol(l) {
   const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
-  /* Not read: the refresh retries a failed read up to 3 times a day; after that, the job page takes a pasted description. */
-  const unread = l.source === 'simplify' && !l.textRead;
-  const sk = unread ? 'posting not read' : n ? `${m} of ${n} skills` : 'no tools named';
+  /* Not read: a busy site is tried again at the next refresh; a site that cannot be read needs the description pasted. */
+  const unread = textMissing(l);
+  const sk = unread ? 'not read' : n ? `${m} of ${n} skills` : l.kind === 'fit' ? 'analyzed' : 'no tools named';
   const d = Array.isArray(l.degrees) ? l.degrees : [];
   /* Second line: what decides it. A degree warning when there is one (listings for other degrees are hidden, so
      "Master's listed" said nothing); otherwise the skills you lack, or the ones you have. */
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
-  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${(l.textTries || 0) < 3
-    ? '<span class="lc2" title="The site did not answer this time; the next refresh tries again (up to 3 times a day)">Retrying at the next refresh</span>'
-    : `<a class="lc2 lc-paste" href="${jobHref(l.id, 'analyze')}" title="The site blocks automatic reading: paste the description on the job page and it is analyzed from that">Paste the description ›</a>`}</span>`;
+  if (unread) return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${needsText(l)
+    ? '<span class="lc2" title="This site does not show its postings to other programs. Copy the description from the posting and paste it on the job page.">Site cannot be read</span>'
+    : '<span class="lc2" title="The site was busy or did not answer. The next refresh tries again, up to 3 times a day.">Retrying at the next refresh</span>'}</span>`;
   return `<span class="lc lc-fit"><span class="lc1"><b>${esc(TRACK_NAME[tr] || tr)}</b><span class="dot" aria-hidden="true">·</span>${esc(sk)}</span>${line2 ? `<span class="lc2${line2[0] ? ' ' + line2[0] : ''}" title="${esc(line2[1])}">${esc(line2[1])}</span>` : ''}</span>`;
 }
 function visaCol(l) {
@@ -188,7 +188,11 @@ function decisive(l) {
 }
 /* Listing priority sees only the listing and agrees only loosely with Fit (Insights), so the top of a group is worth
    reading in full. One click analyzes the unanalyzed ones (about $0.002 each through the API). */
-const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && l.textRead !== false && !l.permit && !(kitOf(l) || {}).analyzed;
+const canAnalyze = (l) => !l.dup && l.kind !== 'fit' && l.url && !l.permit && !(kitOf(l) || {}).analyzed && !needsText(l);
+/* The posting's own text is missing; needsText: and trying again will not bring it, so its row offers Paste where the others offer Analyze. */
+const textMissing = (l) => l.source === 'simplify' && !l.textRead && l.kind !== 'fit' && !(kitOf(l) || {}).analyzed;
+const needsText = (l) => (textMissing(l) && (l.textTries || 0) >= 3) || UI.anFailed.has(l.id);
+const canPaste = (l) => !l.dup && !l.permit && l.kind !== 'fit' && !(kitOf(l) || {}).analyzed && needsText(l);
 /* Applications › To apply: the same one-click analysis for saved jobs not read yet (DESIGN.md §24). */
 const canAnalyzeApp = (a) => a.status === 'saved' && !!a.url && !(kitOf(a) || {}).analyzed;
 /* The one place that counts: how many are read, a fill that grows with them, and Stop. */
@@ -212,13 +216,14 @@ const ANALYZE_ALL_MAX = 60; // one click spends at most about $0.12
 function analyzeBar(items) {
   if (!HOOKS.analyzeListings || !(HOOKS.aiReady && HOOKS.aiReady())) return '';
   if (UI.analyzing && UI.anProg && items.some((l) => UI.anIds && UI.anIds.has(l.id))) return anRun();
-  const all = items.filter((l) => canAnalyze(l) && !UI.anFailed.has(l.id)).slice(0, ANALYZE_ALL_MAX), todo = all.slice(0, 8); if (!todo.length) return '';
+  const all = items.filter((l) => canAnalyze(l) && !textMissing(l)).slice(0, ANALYZE_ALL_MAX), todo = all.slice(0, 8); if (!todo.length) return '';
+  const out = items.filter((l) => canPaste(l) || (canAnalyze(l) && textMissing(l))).length; // why the number is smaller than the section's
   /* The top 8 by default (about 30 s, under two cents); "All N" for clearing a section in one go. Same progress either way. */
   const cost = (n) => `$${(n * 0.002).toFixed(3)}`, ids = (xs) => esc(xs.map((l) => l.id).join(','));
-  const tip = 'Read the full postings against your Profile for a measured match (solid ring). A dashed ring is an estimate from the listing alone.';
+  const tip = 'Read the full postings against your Profile for a measured match (solid ring). A dashed ring is an estimate from the listing alone.' + (out ? ` Left out: ${out} whose text could not be read; paste those on their rows.` : '');
   return all.length > todo.length
     ? `<span class="lsec-abs"><button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze top 8<span class="cost">${cost(8)}</span></button><button class="btn sm ghost lsec-all" type="button" data-analyze-many="${ids(all)}" title="Analyze all ${all.length} in this section, three at a time">All ${all.length}<span class="cost">${cost(all.length)}</span></button></span>`
-    : `<button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze ${todo.length}<span class="cost">${cost(todo.length)}</span></button>`;
+    : `<button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze ${todo.length}${out ? ` of ${todo.length + out}` : ''}<span class="cost">${cost(todo.length)}</span></button>`;
 }
 function lrow(l) {
   const sel = UI.select && !l.dup, picked = sel && UI.selected.has(l.id), ref = l.dup ? 'a:' + l.dup.id : 'l:' + l.id;
@@ -230,7 +235,7 @@ function lrow(l) {
       <span class="lc lc-job"><span class="l1" title="${esc(l.company + ' · ' + l.role)}"><b>${esc(l.company)}</b><span class="role">${esc(l.role)}</span></span>
       <span class="l2">${facts.join('<span class="dot" aria-hidden="true">·</span>')}</span></span>${fitCol(l)}${visaCol(l)}
     </button>
-    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? '' : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
+    ${acts((!l.dup && canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? `${UI.anIds && UI.anIds.has(l.id) ? '' : `<button class="btn sm ghost an-btn" type="button" data-analyze-many="${esc(l.id)}" title="Read the full posting and measure your match (about $0.002)">Analyze</button>`}` : canPaste(l) ? `<a class="btn sm ghost an-btn" href="#job/${esc(encodeURIComponent(l.id))}/paste" title="${esc(UI.anWhy[l.id] || 'This site cannot be read automatically. Paste the description and it is analyzed from that.')}" aria-label="Paste the description of ${esc(l.role)}">Paste</a>` : '') + (l.dup ? primaryFor(ref) : primaryFor('l:' + l.id)), l.dup ? ref : 'l:' + l.id, l.company)}
   </article>`;
 }
 /* "More" menus: the same choices for a row and for the preview panel. */
@@ -243,7 +248,7 @@ function menuFor(ref) {
     return [
       { value: 'save', label: 'Save to Applications' },
       { value: 'applied', label: 'Mark as applied today' },
-      ...(canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? [{ value: 'analyze', label: 'Analyze the posting', hint: 'about $0.002' }] : []),
+      ...(canAnalyze(l) && HOOKS.aiReady && HOOKS.aiReady() ? [{ value: 'analyze', label: 'Analyze the posting', hint: 'about $0.002' }] : canPaste(l) ? [{ value: 'paste', label: 'Paste the description', hint: 'to analyze it' }] : []),
       { value: 'peek', label: 'Quick view', sep: true },
       { value: 'job', label: 'Open job page', hint: 'match · resume · letter' },
       ...(safeUrl(l.url) ? [{ value: 'posting', label: 'Open original posting', ext: true }, { value: 'copy', label: 'Copy link' }] : []),
@@ -274,6 +279,7 @@ function runMenu(ref, v, anchor) {
   if (v === 'applied') return trackListings([id], 'applied');
   if (v === 'save') return trackListings([id], 'saved');
   if (v === 'analyze') return runAnalyze([id]);
+  if (v === 'paste') { location.hash = '#job/' + encodeURIComponent(id) + '/paste'; return; }
   if (v === 'watch') return watchDialog((l || a || {}).company);
   if (v === 'copy') { if (url) copyText(url).then(() => toast('Link copied'), () => toast('Could not copy the link')); return; }
   if (v === 'dismiss') return menuAt(anchor, 'Why not interested?', dismissItems(), (r) => dismissListings([id], r), { align: 'right' });

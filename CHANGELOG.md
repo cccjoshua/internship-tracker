@@ -2,6 +2,19 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.10.1 · More postings are read, and every row can be analyzed (Dec 31, 2026)
+
+*Analyze* was offered only on listings whose text had been read, and nothing said so: one section had 9 new listings, a button for 2, and no action on the other 7. About a third of the list was unread.
+
+**Five more kinds of career site are read**
+- ADP Workforce Now, UKG Pro, Phenom and other sites that describe the job for search engines, Oracle under an employer's own address, and Greenhouse inside an employer's own page. Skills, deadlines and sponsorship wording now come from the posting there too.
+
+**Every listing has its action in the same place**
+- Point at a row: *Analyze*, or *Paste* when the site does not show its postings to other programs. Paste opens the job page with the box ready.
+- The section's button says what it covers: *Analyze 5 of 9*.
+- A posting that says "open until the role is filled" was taken for a filled one and left the list. It stays now.
+- *Retrying at the next refresh* appears only when a site was busy or down. Before, it was also shown for sites that no retry could read, and the words were cut off.
+
 ## 1.10.0 · Check a form before you send it (Dec 31, 2026)
 
 **Work-authorization questions on application forms**

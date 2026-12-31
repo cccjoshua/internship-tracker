@@ -52,7 +52,7 @@ function dataChecks() {
     else if (lagDays > 200) add('warn', 'Listings', `The newest DOL filing data ends ${I.fmt(lm.to)}. A newer quarter is out; import it`, DOL);
     else if (lm.partial) add('info', 'Listings', `DOL filing counts cover ${lm.label}, less than 12 months. Import the earlier quarters of the same year for full-year counts`, DOL);
     const unread = F.listings.filter((l) => l.source === 'simplify' && !l.textRead).length;
-    if (unread) add('info', 'Listings', `${plural(unread, 'listing')} could not be read (the career site blocked it), so skills, deadline and sponsorship come from the feed only`, '');
+    if (unread) add('info', 'Listings', `${plural(unread, 'listing')} could not be read (their sites do not show postings to other programs), so skills, deadline and sponsorship come from the feed only`, '');
   }
   return out;
 }
