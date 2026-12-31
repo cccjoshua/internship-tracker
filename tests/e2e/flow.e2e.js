@@ -246,6 +246,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
 
   // The Settings sidebar: named groups, a pane for every entry with the same title, and no name used twice on screen.
   await p.goto(base + '/#settings', { waitUntil: 'networkidle' });
+  await p.waitForSelector('.stoc a[data-stoc]');
   const panes = await p.$$eval('.stoc a[data-stoc]', (L) => L.map((a) => [a.dataset.stoc, a.querySelector('span').textContent])), pages = await p.$$eval('.nav .lbl', (L) => L.map((x) => x.textContent));
   assert.deepEqual(await p.$$eval('.stoc-grp', (L) => L.map((g) => document.getElementById(g.getAttribute('aria-labelledby')).textContent)), ['Job search', 'Connections', 'Your data', 'App']);
   for (const [k, l] of panes) { await p.click(`.stoc a[data-stoc="${k}"]`); assert.equal(await p.$eval(`#s-${k} h2`, (h) => h.firstChild.textContent.trim()), l, k); assert.deepEqual(await p.$$eval('.sbody > section', (L) => L.filter((x) => x.offsetParent).map((x) => x.id)), ['s-' + k]); assert.ok(!pages.includes(l), l + ' is also a page of the app'); }
