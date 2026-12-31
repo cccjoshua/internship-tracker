@@ -450,6 +450,16 @@ class StudioTest(unittest.TestCase):
         idx = self.j("GET", "/api/studio/index")[1][k]
         self.assertEqual((idx["resumeExported"], idx["resumeExportedBefore"]), (False, True))
 
+    def test_studio_index_carries_what_the_job_page_measures(self):
+        kw = [{"term": "SQL", "kind": "skill", "importance": 3, "evidence": "x"}, {"term": "Finance", "kind": "domain", "importance": 3}]
+        os.makedirs(os.path.join(self.tmp, "ai", "jobs"), exist_ok=True)
+        for n, req in (("a", []), ("b", ["Python"])):
+            with open(os.path.join(self.tmp, "ai", "jobs", n + ".json"), "w", encoding="utf-8") as f:
+                json.dump({"key": n, "text": "", "analysis": {"requiredSkills": req, "preferredSkills": [], "keywords": kw}}, f)
+        idx = ai.studio_index()
+        got = {n: (idx[n].get("fitIn") or {}).get("keywords") for n in "ab"}
+        self.assertEqual(got, {"a": [{"term": "SQL", "kind": "skill", "importance": 3}], "b": None})
+
     def test_resume_versions_and_exports(self):
         model = {"font": "sans", "size": 10.5, "header": {"name": "Test Person", "contact": "Houston, TX"},
                  "sections": [{"kind": "entries", "title": "Experience", "entries": [{"title": "Acme Corp", "date": "2025", "subtitle": "Intern", "bullets": [{"text": "Wrote SQL – fast"}]}]}]}

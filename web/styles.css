@@ -4201,3 +4201,6 @@ h3.sub-h small{font-size:var(--t-callout);font-weight:400;color:var(--muted)}
 .nw-g li{display:flex;flex-direction:column;gap:1px;font-size:var(--t-body);line-height:1.45}
 .nw-g li b{font-weight:500}.nw-g li span{color:var(--muted)}
 @media (max-width:760px){.news{grid-template-columns:minmax(0,1fr)}}
+/* New listings: where the readable postings end */
+.lsec-cut{margin:0;padding:14px 14px 10px;border-top:1px solid var(--line);font-size:var(--t-callout);color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.lsec-cut b{font-weight:600;color:var(--ink);font-size:var(--t-body)}

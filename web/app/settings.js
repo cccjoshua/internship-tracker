@@ -58,6 +58,7 @@ const NEWS = { v: '1.13', since: 'since December 30', groups: [
   ['New listings', '<path d="M2 9.5 4 3h8l2 6.5V13H2z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>', [
     ['Facts from the right employer', 'Visa records of companies with similar names no longer mix. Jobs for undergraduates only are hidden.', '#inbox', 'New listings'],
     ['More postings are read', 'Five more kinds of career site. Every row offers Analyze, or Paste when a site cannot be read.', '', ''],
+    ['Analyze works from the top', 'Postings on sites that cannot be read are last in their group, so nothing is skipped in between.', '', ''],
     ['Skills at a glance', 'One block per skill, filled for yours, and a mark beside what it says about sponsorship.', '', ''],
   ]],
   ['Applying', '<path d="M4 1.8h5.2L12.5 5v9.2H4z"/><path d="m6 9.2 1.5 1.5 2.8-3.2"/>', [
