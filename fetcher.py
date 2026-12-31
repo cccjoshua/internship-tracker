@@ -1001,15 +1001,23 @@ def posting_text(url):
             d = {}
         if d.get("OpportunityIsClosed") is True:
             raise PostingClosed("UKG says the job is closed")
-        text = as_posting(d.get("Title"), d.get("Description")) or text
+        own = as_posting(d.get("Title"), d.get("Description"))
+        if own:
+            return own
+    # The job itself, from the site's own data: returned as it is. The "is it closed?" words below are for page text; a
+    # description that says "we will close this posting when the position has been filled" is an open job.
     if posting_junk(text):
-        text = job_ld(page) or text
+        own = job_ld(page)
+        if own:
+            return own
     gh = query.get("gh_jid") or ""
     if gh.isdigit() and posting_junk(text):  # a Greenhouse job shown inside the employer's own page
         m = re.search(r"greenhouse\.io/embed/job_(?:board|app)[^\"']*[?&]for=([\w-]+)", page)
         try:
             j = json.loads(_api(f"https://boards-api.greenhouse.io/v1/boards/{m.group(1) if m else re.sub(r'^(www|careers|jobs)[.]', '', host).split('.')[0]}/jobs/{gh}"))
-            text = as_posting(j.get("title"), html.unescape(j.get("content") or "")) or text
+            own = as_posting(j.get("title"), html.unescape(j.get("content") or ""))
+            if own:
+                return own
         except Exception as e:  # a wrong board name also answers 404: that says nothing about the job
             busy = busy or (e if passing(e) else None)
     if busy and posting_junk(text):

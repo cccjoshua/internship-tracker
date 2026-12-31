@@ -430,7 +430,7 @@ class AtsReaders(unittest.TestCase):
 
     def test_greenhouse_inside_an_employers_page_and_a_wrong_board_name(self):
         self.page('<html><script src="https://boards.greenhouse.io/embed/job_board/js?for=acmebots"></script></html>')
-        self.mock({"boards/acmebots/jobs/77": {"title": "Robotics Intern", "content": "&lt;p&gt;Write C++ and Python.&lt;/p&gt;" * 10}})
+        self.mock({"boards/acmebots/jobs/77": {"title": "Robotics Intern", "content": "&lt;p&gt;Write C++ and Python. Open until the position is filled.&lt;/p&gt;" * 10}})  # an open job
         self.assertIn("Write C++ and Python.", fetcher.posting_text("https://acme.com/jobs?gh_jid=77"))
         self.mock({})
         self.assertNotEqual(fetcher.posting_junk(fetcher.posting_text("https://acme.com/jobs?gh_jid=78")), "", "a 404 for a guessed board does not close the job")
