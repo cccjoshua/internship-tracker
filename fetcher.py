@@ -1607,11 +1607,11 @@ def refresh(user, listings_state=None, log=print, progress=None):
             for n, (it, res) in enumerate(zip(todo, ex.map(lambda x: analyze_text(x.get("url", "")), todo)), 1):
                 progress("Reading postings", n, len(todo))
                 old = cache.get(it["id"])
+                res["reader"] = READER  # an earlier read kept below stays marked as older, so it is read again
                 # Keep what an earlier read learned if today's recheck could not read the page.
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
-                res["reader"] = READER
                 if not res.get("read") and not res.get("closed"):
                     res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
                 cache[it["id"]] = res

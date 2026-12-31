@@ -217,6 +217,11 @@ class Refresh(unittest.TestCase):
         self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], False, "the same reader would fail again")
         with mock.patch.object(fetcher, "READER", fetcher.READER + 1):
             self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], True)
+        with mock.patch.object(fetcher, "READER", fetcher.READER + 2):  # a newer reader, but the site is busy: what was read stays, and it is tried again
+            self.assertEqual(self.run_refresh(feed, texts=bad(again=True))["listings"][0]["textRead"], True)
+            self.assertEqual(cache()["reader"], fetcher.READER - 1)
+            self.run_refresh(feed)
+            self.assertEqual(cache()["reader"], fetcher.READER)
         os.remove(os.path.join(fetcher.CACHE, "postings.json"))
         self.run_refresh(feed, texts=bad(again=True))
         self.assertEqual(cache()["tries"], 1)
