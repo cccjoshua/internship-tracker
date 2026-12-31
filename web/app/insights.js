@@ -211,17 +211,17 @@ function skillGains(J) {
   const P0 = profileNow(); if (!P0) return [];
   const by = new Map(), read = J.filter((j) => j.k.read && (j.k.read.skillsFound || []).length);
   const L = read.map(({ x, k }) => factsListing({ company: x.company, role: x.role, track: x.t || x.track, location: x.location }, Object.assign({}, k.read, Array.isArray(x.locations) ? { locations: x.locations } : {})));
-  const st = scoringSettings(), now = L.map((l) => C.score(l, st, P0, UI.prior));
+  const st = scoringSettings(), now = L.map((l) => estimateOf(l, st));
   L.forEach((l, i) => { for (const s of l.skillsFound) { if (C.hasSkill(s.split('/')[0], UI.skillSetNow) || C.hasSkill(s, UI.skillSetNow)) continue; if (!by.has(s)) by.set(s, []); by.get(s).push(i); } });
   return [...by].filter(([, I]) => I.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 14).map(([name, I]) => {
     const p2 = Object.assign({}, P0, { skills: [...(P0.skills || []), { id: 'what-if', label: '', value: name.split('/')[0] }], notYet: (P0.notYet || []).filter((x) => C.nk(x) !== C.nk(name)) });
-    const gain = I.reduce((t, i) => t + Math.max(0, C.score(L[i], st, p2, UI.prior).total - now[i].total), 0) / I.length;
+    const with1 = C.skillSet(p2, st), gain = I.reduce((t, i) => t + Math.max(0, C.score(L[i], st, p2, UI.prior, with1).total - now[i].total), 0) / I.length;
     return { name, n: I.length, of: read.length, gain: Math.round(gain) };
   }).filter((g) => g.gain >= 1).sort((a, b) => b.n * b.gain - a.n * a.gain || b.n - a.n).slice(0, 6);
 }
 function matchOverview() {
   scored(); const all = UI.measured || [], J = all.filter((j) => j.v.verdict !== 'blocked'), out = all.length - J.length; if (J.length < MATCH_MIN_N) return '';
-  UI.skillSetNow = C.skillSet(profileNow(), S.settings);
+  UI.skillSetNow = skillsNow();
   const top = +S.settings.topScore || 75, low = +S.settings.minScore || 55, T = J.map((j) => j.v.total).sort((a, b) => a - b), mid = T[Math.floor(T.length / 2)], avg = Math.round(T.reduce((t, n) => t + n, 0) / T.length);
   const n1 = T.filter((n) => n >= top).length, n3 = T.filter((n) => n < low).length, n2 = T.length - n1 - n3;
   /* Bars of 5 points, from the lowest job up to 100; each takes the color of its level. */

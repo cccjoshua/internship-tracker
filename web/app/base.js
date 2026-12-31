@@ -411,14 +411,20 @@ window.addEventListener('storage', (e) => { if (e.key !== KEY || !e.newValue || 
    C.fit is the only formula. After an analysis it reads what Claude found in the posting; before one, C.score gives it
    what the listing says. Same parts, weights and limits, so the two numbers can be compared. */
 const profileNow = () => (HOOKS.profile ? HOOKS.profile() : null);
-const estimateOf = (l) => C.score(l, scoringSettings(), profileNow(), UI.prior);
+/* Your skills, worked out once for all jobs; again when the Profile or the ticked skills change (both raise scoredRev). */
+function skillsNow() {
+  const p = profileNow(), m = UI.skillsMemo;
+  if (!m || m.p !== p || m.rev !== UI.scoredRev || m.mine !== S.settings.mySkills) UI.skillsMemo = { p, rev: UI.scoredRev, mine: S.settings.mySkills, set: C.skillSet(p || {}, scoringSettings()) };
+  return UI.skillsMemo.set;
+}
+const estimateOf = (l, st) => C.score(l, st || scoringSettings(), profileNow(), UI.prior, skillsNow());
 const calibrated = (n) => Math.max(0, Math.min(100, n + (UI.calib ? UI.calib.off : 0)));
 /* A saved job in the shape of a listing: its saved text read again with today's rules, or the facts it came with. */
 function factsListing(a, f) { return Object.assign({ company: a.company, role: a.role, track: a.track || '', location: a.location, posted: a.posted, source: 'extension' }, f); }
 const freeFacts = (a) => (kitOf(a) || {}).read || a.facts || null;
 /* What estimates are checked against: every job that has both a free reading and an analysis. From these come the usual
    skills value (stands in when a posting cannot be read), the shift that lines estimates up, and how far off they are. */
-function checkEstimates() {
+function checkEstimates(st) {
   UI.prior = undefined; UI.calib = null; UI.measured = []; if (!HOOKS.verdictOf) return;
   const seen = new Set(), J = [];
   for (const x of [...S.apps, ...S.manualListings, ...F.listings]) {
@@ -428,7 +434,7 @@ function checkEstimates() {
   UI.measured = J;
   const sk = J.map((j) => j.v.parts.find((p) => p.k === 'skills')).filter((p) => p && p.known).map((p) => p.v);
   if (sk.length >= 8) UI.prior = sk.reduce((t, n) => t + n, 0) / sk.length;
-  UI.calib = C.calibration(J.filter((j) => j.k.read).map(({ x, k, v }) => ({ est: estimateOf(factsListing({ company: x.company, role: x.role, track: x.t || x.track, location: x.location, posted: x.posted }, Object.assign({}, k.read, Array.isArray(x.locations) ? { locations: x.locations } : {}))).total, fit: v.total, blocked: v.verdict === 'blocked' })));
+  UI.calib = C.calibration(J.filter((j) => j.k.read).map(({ x, k, v }) => ({ est: estimateOf(factsListing({ company: x.company, role: x.role, track: x.t || x.track, location: x.location, posted: x.posted }, Object.assign({}, k.read, Array.isArray(x.locations) ? { locations: x.locations } : {})), st).total, fit: v.total, blocked: v.verdict === 'blocked' })));
 }
 /* "likely 49–75": where 8 of 10 estimates turned out, from your own analyzed jobs. */
 const estRange = (n) => { const e = UI.calib && UI.calib.err; return e ? `likely ${Math.max(0, n - e)}–${Math.min(100, n + e)}` : ''; };
@@ -652,15 +658,15 @@ function scored() {
   const key = UI.scoredRev + '|' + KIT_REV + '|' + (S.settings.degreeAllow || []).length + '|' + iso(TODAY) + '|' + JSON.stringify(st) + '|' + deg + '|' + S.apps.map((a) => a.status + (a.track || '')).join('') + '|' + S.dismissed.length + '|' + S.manualListings.length;
   if (UI.cache && UI.cache.key === key) return UI.cache.list;
   /* Jobs scored from their own facts follow the current settings, Profile skills and track, like feed listings. */
-  checkEstimates();
-  for (const a of S.apps) { const f = freeFacts(a); if (!f) continue; const t = calibrated(estimateOf(factsListing(a, f)).total); if (t !== a.score || a.std !== 1) { a.score = t; a.std = 1; } }
+  checkEstimates(st);
+  for (const a of S.apps) { const f = freeFacts(a); if (!f) continue; const t = calibrated(estimateOf(factsListing(a, f), st).total); if (t !== a.score || a.std !== 1) { a.score = t; a.std = 1; } }
   const dis = new Set(S.dismissed), today = iso(TODAY), load = C.companyLoad(S.apps);
   /* Not shown at all: listings that name degree levels other than the one you are pursuing (Bachelor's only, PhD only). */
   UI.degreeHidden = 0; UI.degreeHiddenList = [];
   const allow = new Set(S.settings.degreeAllow || []);
   const list = [...S.manualListings, ...F.listings].filter((l) => !dis.has(listingKey(l)) && (urlKey(l.url) || !dis.has('k:' + norm(l.company) + '|' + norm(l.role))))
     .filter((l) => { const x = C.degreeExcluded(l, deg) && !allow.has(listingKey(l)); if (x) { UI.degreeHidden++; UI.degreeHiddenList.push(l); } return !x; }).map((l0) => {
-    const l = withLegal(l0), sc = estimateOf(l), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
+    const l = withLegal(l0), sc = estimateOf(l, st), dup = findDup(l.company, l.role, l.url), co = load(l.company) - (dup && !CLOSED.includes(dup.status) ? 1 : 0);
     /* Many employers consider only a few applications per candidate at a time: flag it, never hide it. */
     if (co >= 1) sc.flags = [...sc.flags, `${co} open at ${l.company}`];
     const out = Object.assign({}, l, sc, { t: sc.track, sponsor: sc.sponsor, dup, coApps: co, total: calibrated(sc.total), est: calibrated(sc.total), kind: 'est' });

@@ -183,11 +183,11 @@
   }
   /* The estimated match: fit() on what the listing alone says. Same parts, weights and limits as the match after an
      analysis; only the reading is rougher. profile may be missing (first run): the skills ticked at setup stand in.
-     prior: your usual skills value (0..1), used when a posting's skills could not be read. */
-  function score(l, settings, profile, prior) {
+     prior: your usual skills value (0..1), used when a posting's skills could not be read. skills: skillSet(profile), when many are scored at once. */
+  function score(l, settings, profile, prior, skills) {
     const c = signals(l, settings), vague = vagueRole(l);
     const f = fit(profile || {}, factsOf(l, c), { settings, role: l.role, track: c.track, locations: locationsOf(l), h1b: l.h1b, h1bYear: l.h1bYear, lca: l.lca, lcaPeriod: l.lcaPeriod,
-      intern: listingIsInternship(l), vague, skillsPrior: typeof prior === 'number' ? prior : SKILL_PRIOR });
+      intern: listingIsInternship(l), vague, skills, skillsPrior: typeof prior === 'number' ? prior : SKILL_PRIOR });
     const k = f.skills, read = c.matched.length + c.missing.length > 0;
     const flags = [];
     if (c.friendly) flags.push('CPT/OPT friendly');
@@ -531,7 +531,7 @@
     profile = profile || {}; a = a || {}; ctx = ctx || {};
     const s = settingsOf(ctx.settings), pref = profile.preferences || {}, notes = {}, eligibility = [], v = {};
     const w = fitWeights(ctx.settings);
-    const S = skillSet(profile, ctx.settings);
+    const S = ctx.skills || skillSet(profile, ctx.settings); // ctx.skills: worked out once by a caller that scores many jobs
     // skills
     let req = a.requiredSkills || [], opt = a.preferredSkills || [];
     if (!req.length && !opt.length) {

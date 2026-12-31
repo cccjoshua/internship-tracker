@@ -171,10 +171,13 @@ test('save failures: what is retried and what needs you', () => {
 test('budget: scoring 3,000 listings stays under 150 ms', () => {
   const roles = ['Data Analyst Intern', 'Software Engineer Intern', 'Data Engineer Intern', 'Data Science Intern', 'BI Engineer Intern'];
   const many = Array.from({ length: 3000 }, (_, i) => L({ company: 'Co ' + i, role: roles[i % 5], h1b: i % 7 ? i : null, skillsFound: ['Python', 'SQL', 'Tableau', 'Spark'].slice(0, 1 + (i % 4)), posted: '2026-10-' + String(10 + (i % 18)).padStart(2, '0') }));
-  C.score(many[0], {}, '2026-10-28'); // warm up
+  /* A full Profile, its skills worked out once, as the page does; reading it again for every job took ten times longer. */
+  const P = { preferences: { degreePursuing: 'Master' }, skills: [{ value: 'Python, SQL, Java, C++, C#, pandas, NumPy, PyTorch, Tableau, Git, Docker' }], projects: Array.from({ length: 8 }, (_, k) => ({ tech: 'Python, pandas', points: Array.from({ length: 10 }, (_, i) => ({ text: `Trained a model in PyTorch on data prepared with pandas ${k}.${i}` })) })) };
+  const S = C.skillSet(P, {}); C.score(many[0], {}, P, 0.5, S); // warm up
   let best = Infinity;
-  for (let k = 0; k < 3; k++) { const t = process.hrtime.bigint(); for (const l of many) C.score(l, {}, '2026-10-28'); best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6); }
+  for (let k = 0; k < 3; k++) { const t = process.hrtime.bigint(); for (const l of many) C.score(l, {}, P, 0.5, S); best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6); }
   assert.ok(best < 150, `scoring 3,000 listings took ${best.toFixed(0)} ms`);
+  for (const l of many.slice(0, 40)) assert.equal(C.score(l, {}, P, 0.5, S).total, C.score(l, {}, P, 0.5).total); // faster, not different
 });
 
 test('a one-of requirement counts once and is met by any option', () => {

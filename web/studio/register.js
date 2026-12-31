@@ -39,7 +39,7 @@ I.HOOKS.degreePursuing = () => (P.data && P.data.preferences ? P.data.preference
 /* Eligibility of an analyzed job for the listing rows (computed from your Profile; null when not analyzed). */
 I.HOOKS.verdictOf = (x) => {
   const k = I.kitOf(x); if (!k || !k.fitIn || !P.data) return null;
-  try { return C.fit(P.data, k.fitIn, { settings: I.S.settings, role: x.role, track: x.track || x.t }); } catch (_) { return null; }
+  try { return C.fit(P.data, k.fitIn, { settings: I.S.settings, role: x.role, track: x.track || x.t, skills: I.skillsNow() }); } catch (_) { return null; }
 };
 I.HOOKS.onApplied = async (a) => {
   const key = I.listingKey(a);
