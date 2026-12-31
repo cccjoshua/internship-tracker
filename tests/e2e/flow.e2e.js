@@ -14,7 +14,8 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   global.__page = p;
-  const errors = []; p.on('pageerror', (e) => errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
+  /* Safari's engine reports a request of the page's own that a reload cancelled as "due to access control checks"; one to this very address cannot fail for that reason. */
+  const errors = [], cancelled = (e) => /127\.0\.0\.1:\d+\/api\/\S+ due to access control checks/.test(e.message + ' ' + e.stack); p.on('pageerror', (e) => cancelled(e) || errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
   p.on('response', async (r) => { if (r.status() >= 500) console.log('HTTP', r.status(), r.url(), (await r.text().catch(() => '')).slice(0, 200)); });
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   assert.ok(await p.locator('#stubBanner').isVisible(), 'stub banner is shown');
