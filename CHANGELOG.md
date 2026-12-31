@@ -10,7 +10,7 @@ Milestones, newest first. Every commit is in the git log, and the day-by-day not
 - **An analyzed job shows its measured match.** When a posting names its tools in the description of the work and not in a list of requirements, the job page measured them and the lists did not: the row kept its dashed estimate, with no *Analyze* and no reason. Both now measure the same skills. A posting that truly names none says *Analyzed: too little to measure*.
 - **Analyze goes down the list in the order you see.** Postings on sites that cannot be read are last in their group, under a line that says so, instead of between the rows it skips. *Analyze top 8* is now *Analyze next 8*.
 - **What’s new** in *Settings › About* (and in the ⌘K menu): the changes since 1.9 in plain words, grouped by what you do with them.
-- *Likely cap-exempt* now reads *Likely no H-1B lottery*, and the glossary explains it. *One-line headline* in the Profile is now *About you*.
+- *Likely cap-exempt* now reads *Likely no H-1B lottery*, and the glossary explains it. *One-line headline* in the Profile is now *About you*, and counts toward a complete Profile.
 
 ## 1.12.1 · The middle job is named on the chart (Dec 31, 2026)
 
