@@ -2,6 +2,10 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.12.1 · The middle job is named on the chart (Dec 31, 2026)
+
+- *Insights › Your match*: the line at the middle job now says *Middle 66* on the chart itself. Its symbol in the tile above looked like the letter I and is gone.
+
 ## 1.12.0 · One standard for every match (Dec 31, 2026)
 
 The number in a dashed ring and the number in a solid ring were worked out by two different formulas. A quarter of the first was how new the posting was. Checked against 90 jobs that had both, the estimate ranked jobs barely better than chance.
