@@ -3494,7 +3494,7 @@ dialog.menu[open]{animation:view-in var(--t-quick) var(--ease-out)}
 }
 /* Data */
 .chartbox text.val{paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
-@media (min-width:761px){.ins-sum .sm-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:761px){.ins-sum .sm-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 /* Reading */
 td.co .sub2{max-width:none}
 .dbase-l .sub,.dgrps .sub{font-size:var(--t-callout)}
@@ -4126,3 +4126,21 @@ h3.sub-h small{font-size:var(--t-callout);font-weight:400;color:var(--muted)}
   .sbody>.panel>h2 small{display:block;margin:4px 0 0}
   .settings .field>span .hint,.settings .field>.hint{margin-left:0}
 }
+
+/* ---------- 1.11: read at a glance ---------- */
+/* skills in a listing row: one block per skill the posting names */
+.skm{display:inline-flex;gap:2px;margin-right:8px;vertical-align:1px}
+.skm i{width:9px;height:9px;border-radius:2.5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.skm i.on{background:var(--accent);box-shadow:none}
+.lmain .lc-fit .lc1 b{font-weight:500}
+/* what the posting says about sponsorship: a mark as well as a color */
+.lmain .lc-visa .lc1:is(.pos,.warn,.neg)::before{display:inline-block;width:14px;font-weight:700}
+.lmain .lc-visa .lc1.pos::before{content:"✓"/""}
+.lmain .lc-visa .lc1.warn::before{content:"!"/""}
+.lmain .lc-visa .lc1.neg::before{content:"×"/""}
+@container (max-width: 899.98px){.lmain .lc-visa .lc1:is(.pos,.warn,.neg)+.lc2::before{content:none}.lmain .lc-visa{column-gap:10px}}
+/* the percentages of a column take the same room, so its bars end on one line */
+.weights .share{display:grid;grid-template-columns:minmax(0,1fr) 4ch;align-items:center;gap:8px;font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:760px){.lsec-h .hint{display:none}.lmain{line-height:1.35}}
+.chart .val{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round} /* a number on the goal line stays readable */
+@media (max-width:760px){.lmain .lc-job .l1{line-height:1.35}}

@@ -14,7 +14,8 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   global.__page = p;
-  const errors = []; p.on('pageerror', (e) => errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
+  /* Safari's engine reports a request of the page's own that a reload cancelled as "due to access control checks"; one to this very address cannot fail for that reason. */
+  const errors = [], cancelled = (e) => /127\.0\.0\.1:\d+\/api\/\S+ due to access control checks/.test(e.message + ' ' + e.stack); p.on('pageerror', (e) => cancelled(e) || errors.push(`${e.message} @ ${p.url().split('#')[1] || ''} ${String(e.stack || '').split('\n').slice(0, 3).join(' | ')}`));
   p.on('response', async (r) => { if (r.status() >= 500) console.log('HTTP', r.status(), r.url(), (await r.text().catch(() => '')).slice(0, 200)); });
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   assert.ok(await p.locator('#stubBanner').isVisible(), 'stub banner is shown');
@@ -246,6 +247,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
 
   // The Settings sidebar: named groups, a pane for every entry with the same title, and no name used twice on screen.
   await p.goto(base + '/#settings', { waitUntil: 'networkidle' });
+  await p.waitForSelector('.stoc a[data-stoc]');
   const panes = await p.$$eval('.stoc a[data-stoc]', (L) => L.map((a) => [a.dataset.stoc, a.querySelector('span').textContent])), pages = await p.$$eval('.nav .lbl', (L) => L.map((x) => x.textContent));
   assert.deepEqual(await p.$$eval('.stoc-grp', (L) => L.map((g) => document.getElementById(g.getAttribute('aria-labelledby')).textContent)), ['Job search', 'Connections', 'Your data', 'App']);
   for (const [k, l] of panes) { await p.click(`.stoc a[data-stoc="${k}"]`); assert.equal(await p.$eval(`#s-${k} h2`, (h) => h.firstChild.textContent.trim()), l, k); assert.deepEqual(await p.$$eval('.sbody > section', (L) => L.filter((x) => x.offsetParent).map((x) => x.id)), ['s-' + k]); assert.ok(!pages.includes(l), l + ' is also a page of the app'); }
@@ -392,6 +394,12 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
     } else throw new Error('the fixture needs four listings that can be analyzed');
     await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); UI.scoredRev++; render(); }, kept.c);
+    /* Estimates learn from every job analyzed, applications included, and the raw estimate is what they are compared with. */
+    const cal = await p.evaluate(() => { const was = HOOKS.verdictOf, apps = S.apps; S.apps = Array.from({ length: 9 }, (_, i) => blankApp({ company: 'Cal ' + i, role: 'Data Intern', status: 'applied', est: 70, score: 58 }));
+      HOOKS.verdictOf = (x) => /^Cal /.test(x.company) ? { total: 58, verdict: 'ok' } : was(x); UI.scoredRev++; const l = scored().find((x) => x.kind === 'priority'), out = [UI.calib && UI.calib.off, l.total === Math.max(0, l.priority - 12)];
+      HOOKS.verdictOf = was; S.apps = apps; UI.scoredRev++; scored(); return out; });
+    assert.deepEqual(cal, [-12, true]);
+    step('estimates are calibrated with the applications you analyzed, not only the listings of this week');
   }
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   await p.locator('.lrow .lmain').first().click();

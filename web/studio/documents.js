@@ -37,7 +37,7 @@ function rDocs() {
     <div class="tablewrap"><table class="docs-t">${head}<tbody>${(q || DOCS.all.has(t) ? groups[t] : groups[t].slice(0, LIM)).map(row).join('')}</tbody></table></div>${!q && !DOCS.all.has(t) && groups[t].length > LIM ? `<button class="more" type="button" data-docall="${esc(t)}">Show ${groups[t].length - LIM} more</button>` : ''}</section>`).join('');
   const targets = (I.S.settings.targets || []).filter((t) => I.TRACKS.includes(t));
   /* Base resumes as one grouped list: each row shows the full ordering, so nothing is cut off. */
-  const lead = (t) => { const w = ((P.data.tracks || {})[t] || {}).leadWith; return w ? 'Leads with ' + w.split('→').map((x) => x.trim()).filter(Boolean).join(' → ') : 'In the order of your Profile'; };
+  const lead = (t) => { const w = ((P.data.tracks || {})[t] || {}).leadWith; return w ? 'Leads with ' + w.split('→').map((x) => x.trim()).filter(Boolean).join(' → ') : 'Same order as your Profile'; };
   if (!TB.docs && !TB.loading) loadBases();
   const tbRow = (t) => {
     const d = tbDoc(t), on = tbTailored(t), busy = TB.busy === t;

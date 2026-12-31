@@ -217,6 +217,11 @@ class Refresh(unittest.TestCase):
         self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], False, "the same reader would fail again")
         with mock.patch.object(fetcher, "READER", fetcher.READER + 1):
             self.assertEqual(self.run_refresh(feed)["listings"][0]["textRead"], True)
+        with mock.patch.object(fetcher, "READER", fetcher.READER + 2):  # a newer reader, but the site is busy: what was read stays, and it is tried again
+            self.assertEqual(self.run_refresh(feed, texts=bad(again=True))["listings"][0]["textRead"], True)
+            self.assertEqual(cache()["reader"], fetcher.READER - 1)
+            self.run_refresh(feed)
+            self.assertEqual(cache()["reader"], fetcher.READER)
         os.remove(os.path.join(fetcher.CACHE, "postings.json"))
         self.run_refresh(feed, texts=bad(again=True))
         self.assertEqual(cache()["tries"], 1)
@@ -434,6 +439,36 @@ class AtsReaders(unittest.TestCase):
         self.assertIn("Write C++ and Python.", fetcher.posting_text("https://acme.com/jobs?gh_jid=77"))
         self.mock({})
         self.assertNotEqual(fetcher.posting_junk(fetcher.posting_text("https://acme.com/jobs?gh_jid=78")), "", "a 404 for a guessed board does not close the job")
+
+    def test_an_ordinary_word_is_not_somebody_elses_visa_record(self):
+        x = fetcher.EmployerIndex()
+        x.counts = {"CAPITAL ONE": 1741, "CAPITAL BLUE CROSS": 8, "CLEAR STREET MANAGEMENT": 21, "DELOITTE": 127, "DELOITTE CONSULTING": 3777, "TARGET ENTERPRISE": 166, "TARGET ARM": 1, "PREMIER": 28, "PREMIER BANKCARD": 8}
+        x._ready()
+        self.assertEqual([x.lookup(c) for c in ("CAPITAL Services", "Capital Group", "CLEAR", "Capital One", "Deloitte", "Target", "Premier Inc.")], [None, None, None, 1741, 3904, 166, 28])
+
+    def test_a_posting_for_undergraduates_alone(self):
+        for t in ("You are an undergraduate college student in good academic standing", "Must be an undergraduate currently enrolled in their junior year", "Currently enrolled undergraduate student in a technical discipline",
+                  "Currently enrolled in an undergraduate program, or recently graduated from one", "Open to rising Junior and Senior college students"):
+            self.assertTrue(fetcher.undergrad_text(t), t)
+        for t in ("Undergraduate (Junior/Senior) or Graduate student", "At least one year of undergraduate or graduate coursework", "You are an undergraduate student or pursuing a Master's degree",
+                  "Strong understanding of core undergraduate physics", "Work with senior engineers and other students", "For undergraduate and graduate students"):
+            self.assertFalse(fetcher.undergrad_text(t), t)
+        from datetime import datetime
+        rec = lambda degrees, ug: fetcher.record({"id": "1", "title": "Data Intern", "locations": ["Boston, MA"], "degrees": degrees}, datetime(2026, 12, 30), {"read": True, "undergrad": ug}, None)["degrees"]
+        self.assertEqual([rec([], True), rec([], False), rec(["Master's"], True)], [["Bachelor's"], [], ["Master's"]])
+
+    def test_work_authorization_wordings_found_on_real_postings(self):
+        s = lambda t: tuple(fetcher.sponsorship_signals(t)[k] for k in ("noSponsor", "optExcluded", "friendly"))
+        self.assertEqual(s("Acme will not provide support for or sponsor work authorization or visas for this role, including but not limited to F-1 CPT, F-1 OPT, H-1B."), (True, True, False))
+        self.assertEqual(s("The Company cannot offer employment to F-1 (student) visa holders who require employer sponsorship."), (True, True, False))
+        self.assertEqual(s("Authorized to work in the United States on a permanent basis"), (True, False, False))
+        self.assertEqual(s("We cannot sponsor visas, but students on OPT may apply."), (True, False, False))
+        self.assertEqual(s("Authorization to work in the U.S. (including CPT and OPT)"), (False, False, True))
+
+    def test_names_that_only_look_like_skills(self):
+        has = lambda k, t: bool(fetcher.SKILL_RE[k].search(t))
+        self.assertEqual([has("Excel", t) for t in ("Proficiency in Excel", "MS EXCEL", "Microsoft excel skills", "brands where our products excel in harsh conditions", "Excel at teamwork")], [True, True, True, False, False])
+        self.assertEqual([has("Swift", t) for t in ("SwiftUI", "Kotlin, Swift, Java", "apps in Swift", "Louis M. Martini Orin Swift Cellars", "a swift reply")], [True, True, True, False, False])
 
     def test_open_until_filled_is_open(self):
         for t in ("We will accept resumes on a rolling basis until the role is filled.", "This posting comes down once the position has been filled.", "If the job is closed you will hear from us."):

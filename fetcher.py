@@ -90,7 +90,7 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
     "scikit-learn": r"scikit|sklearn", "PyTorch": r"pytorch", "TensorFlow": r"tensorflow|keras",
     "Machine learning": r"machine learning", "Deep learning": r"deep learning|neural net",
     "NLP": r"\bnlp\b|natural language", "Statistics": r"statistic", "A/B testing": r"a/b test|experimentation",
-    "Regression": r"regression", "Tableau": r"tableau", "Power BI": r"power ?bi\b", "Excel": r"\bexcel\b",
+    "Regression": r"regression", "Tableau": r"tableau", "Power BI": r"power ?bi\b", "Excel": r"\bExcel\b(?!\s+(?:in|at)\b)|\bEXCEL\b|\b(?i:microsoft|ms|office)\s+excel\b",
     "Looker": r"\blooker\b", "Data visualization": r"data visuali[sz]|dashboard", "ETL": r"\betl\b|\belt\b|data pipeline",
     "Data modeling": r"data model|dimensional model|star schema", "Spark": r"\bspark\b|pyspark",
     "Airflow": r"\bairflow\b", "dbt": r"\bdbt\b", "Snowflake": r"snowflake", "BigQuery": r"bigquery",
@@ -102,12 +102,12 @@ SKILLS = {  # canonical name -> pattern (case-insensitive unless listed in CASE_
     "Prompt engineering": r"prompt engineering|prompting", "Databases": r"relational database|postgres|mysql|sql server|database",
     # added Dec 2026: common in SWE / ML postings and missing before
     "Computer vision": r"computer vision|image (recognition|processing|segmentation)|\bopencv\b", "Reinforcement learning": r"reinforcement learning|\brlhf\b",
-    "CUDA": r"\bcuda\b", "Go": r"\bGolang\b|\bGo\b(?=\s*[,/)]|\s+(?:or|and)\b)", "Swift": r"\bswift(ui)?\b", "Kotlin": r"\bkotlin\b",
+    "CUDA": r"\bcuda\b", "Go": r"\bGolang\b|\bGo\b(?=\s*[,/)]|\s+(?:or|and)\b)", "Swift": r"\bSwiftUI\b|\bSwift\b(?=\s*[,/)]|\s+(?:or|and|programming|development)\b)|\b(?:in|with|using)\s+Swift\b", "Kotlin": r"\bkotlin\b",
     "Android": r"\bandroid\b", "iOS": r"\bios\b", "Node.js": r"node\.?js", "REST APIs": r"\brest(ful)?\s+(apis?|services|web services)\b",
     "NoSQL": r"nosql|mongodb|dynamodb|cassandra|\bredis\b", "MATLAB": r"\bmatlab\b", "Bash": r"\bbash\b|shell script", "CI/CD": r"ci/cd|continuous integration|github actions|jenkins",
     "Data structures": r"data structures", "Time series": r"time[- ]series", "Clustering": r"\bclustering\b", "HTML/CSS": r"\bhtml5?\b|\bcss3?\b", ".NET": r"(?<![a-z])\.net\b|asp\.net",
 }
-CASE_SENSITIVE = {"R", "Go"}
+CASE_SENSITIVE = {"R", "Go", "Excel", "Swift"}  # "excel in a team" is not Excel; "Orin Swift Cellars" is not Swift
 SKILL_RE = {k: re.compile(p) if k in CASE_SENSITIVE else re.compile(p, re.I) for k, p in SKILLS.items()}
 
 US = r"(u\.?s\.?a?\.?|united states|american)"
@@ -131,10 +131,12 @@ NO_SPONSOR = re.compile(
     r"|(not|never)\s+require,?\s+(now\s+or\s+in\s+the\s+future,?\s+)?sponsorship"
     r"|(requir\w+|need\w*)\s+(\w+\s+){0,3}sponsorship[^.;]{0,50}\b(not|cannot|unable|ineligible)\b"
     r"|\b(permanent|unrestricted)\s+(u\.?s\.?\s+)?(work\s+)?authori[sz]ation"
-    r"|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future", re.I)
+    r"|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)[^.]{0,40}\bnow\s+and\s+in\s+the\s+future"
+    r"|authori[sz]ed\s+to\s+work\s+in\s+the\s+(united\s+states|u\.?s\.?a?\.?)\s+on\s+a\s+permanent\s+basis|not\s+provide\s+support\s+for\s+or\s+sponsor\s+work\s+authori[sz]ation", re.I)
 FRIENDLY = re.compile(r"\b(CPT|OPT)\b|\bF-1\b|(?i:international students\s+(are\s+)?(welcome|eligible|encouraged))|(?i:(will|can|able to)\s+sponsor\b)|(?i:sponsorship\s+(is\s+)?available)")
 # "Candidates on CPT or OPT are not eligible", "This role does not accept OPT candidates". Mirrors OPT_EXCLUDED in core.js.
-OPT_EXCLUDED = re.compile(r"\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b", re.I)
+OPT_EXCLUDED = re.compile(r"\b(CPT|OPT|F-?1)\b[^.]{0,60}\b(not|ineligible|unable)\b[^.]{0,30}\b(eligible|accept\w*|consider\w*|sponsor\w*|support\w*)|\b(not|cannot|can't|unable to|do(es)? not|will not|won't)\s+(be\s+able\s+to\s+)?(accept|consider|support|hire|employ)\w*[^.]{0,40}\b(CPT|OPT|F-?1)\b|\bineligible\b[^.]{0,40}\b(CPT|OPT|F-?1)\b|\b(CPT|OPT|F-?1)\b[^.]{0,60}\bineligible\b"
+    r"|\b(not|cannot|can't|unable to|won't)\s+(\w+\s+){0,2}offer\s+employment\s+to\s+(CPT|OPT|F-?1)\b|\b(not|cannot|can't|unable to|won't)\s+([\w-]+\s+){0,6}sponsor\b[^.]{0,80}\b(including|such\s+as)\b[^.]{0,60}\b(CPT|OPT|F-?1)\b", re.I)
 NEGATION = re.compile(r"\b(not|no|never|ineligible|unable|cannot|can't|won't|without)\b", re.I)
 
 
@@ -388,7 +390,22 @@ H1B_ALIASES = {
     "META": "META PLATFORMS", "FACEBOOK": "META PLATFORMS", "AWS": "AMAZON WEB", "AMAZON WEB": "AMAZON WEB",
     "GOOGLE": "GOOGLE", "ALPHABET": "GOOGLE", "JPMORGAN CHASE": "JPMORGAN CHASE", "JP MORGAN": "JPMORGAN CHASE", "JPMORGAN": "JPMORGAN CHASE",
     "BANK OF AMERICA": "BANK OF AMERICA", "WALMART": "WALMART", "WALMART GLOBAL TECH": "WALMART", "TSMC": "TSMC ARIZONA",
+    "TARGET": "TARGET ENTERPRISE", "UNITY": "UNITY SF", "MAGNA": "MAGNA ELECTRONICS", "WOVEN": "WOVEN BY TOYOTA U S",
 }
+# Employers whose short name is an ordinary word, a surname or a place. Other companies' names start with it too: "CAPITAL
+# Services" was given Capital One's filings, "CLEAR" Clear Street's. For these only a filing under exactly that name (or an
+# alias above) counts; no record is better than somebody else's.
+COMMON_NAMES = set("""ACUITY ADVANCED ALEXANDER ALLIANCE ALLIED ALTA AMERICAN AMPLIFY ANCHOR APEX APOLLO ARC ARROW ASCENT ASSOCIATED ASTERA ATLANTIC ATLAS AURORA AXIOM
+ BALDWIN BALL BARR BASIS BEACON BETA BLOCK BLUE BRADY BRAIN BRIDGE BRIGHT CANYON CAPITAL CARDINAL CARPENTER CASCADE CATALYST CENTRAL CENTURY CITY CLAY CLEAR COAST COHERENT COLUMBIA
+ COMMUNITY COMPASS CONCEPT CONCENTRIC CONTINENTAL COOK CORE CORNERSTONE CRANE CROSBY CROWN DANA DELTA DENVER DEPT DEV DIAMOND DIGITAL DILIGENT DOVER EAGLE EAST ECHO ELEMENT ELEVATE ELITE EMERGENT
+ EMPIRE ENCORE ENDEAVOUR ENTERPRISE ENTRUST ENVOY EVEREST EVOLVE EXCEL EXPRESS FABLE FAITH FIGURE FIRST FLEX FLINT FOCUS FORGE FOUNDATION FOX FRANKLIN FRONTIER FROST FUSION FUTURE GALAXY GALLUP GEMINI
+ GENERAL GENESIS GLOBAL GOLDEN GRAND GREAT GREEN HARBOR HARMONIC HARMONY HARVEY HASKELL HERITAGE HIGHLIGHT HORIZON HUB HUDSON ICON IDEAS IMAGINE IMPACT INDEPENDENT INDIE INNOVATION INSIGHT INTACT INTEGRITY
+ INTERCO INTERNATIONAL JACKSON JOHNSON KEY LAKE LEGACY LIBERTY LIFE LIGHT LINK LION LOOP LUCID MAGNA MARS MATRIX MERCURY MERIDIAN METHOD METRO MIDWEST MISSION MODAL MOMENTUM MOSAIC MOSS MOTION NASH NATIONAL NEW
+ NEX NEXT NICE NORTH NORTHERN NOVA OASIS OCEAN ODYSSEY OMEGA ONE OPUS ORION PACE PACIFIC PARAGON PARTNERS PATTERN PEAK PEARL PERSONA PHOENIX PHOTON PILOT PINNACLE PIONEER PLATINUM POLARIS POST PRECISION PREMIER
+ PRESTIGE PRIME PRIMER PRO PROGRESSIVE PROMETHEUS PROPHET PULSE QUALITY QUANTUM QUEST RAPID REALM REGENT REGIONAL RELAY RELIABLE RELIANCE RIDGELINE RIVER ROBOTICS ROC ROCK ROYAL RYAN SAGE SAM SCAN SECURE SELECT SENTINEL
+ SEQUENCE SERENITY SHAPE SIERRA SIGMA SIGNATURE SIGNIFY SILVER SOLAR SOUTH SOUTHERN SPARK SPECTRUM SPOTLIGHT STAR STATE STEEL STELLAR STERLING STRADA STRATEGIC STRIDE SUMMIT SUN SUPER SUPERIOR SWIFT SYCAMORE SYNERGY SYNTAX
+ SYNTHESIS TARGET TAYLOR TEAM TEMPO TITAN TORCH TOTAL TRAJECTORY TRIDENT TRILLIUM TRINITY TRIUMPH TRUE TYLER ULTRA UNIFIED UNIFY UNION UNITED UNITY UNIVERSAL VALLEY VANGUARD VECTOR VERTEX VICTORY VISION VISTA VITAL VOYAGER
+ WATERS WAVE WEAVE WEST WESTERN WILLIAMS WISE WONDER WOVEN YORK ZENITH ZIP""".split())
 # Trailing words that only say what kind of organization it is.
 ORG_WORDS = {"BANCSHARES", "BANCORP", "BANCORPORATION", "HOLDING", "ENTERPRISES", "INDUSTRIES", "MATERIALS", "HANDLING", "SYSTEMS",
              "SOLUTIONS", "LABS", "LABORATORIES", "PARTNERS", "INTERNATIONAL", "WORLDWIDE", "GLOBAL", "FOUNDATION", "TRUST"}
@@ -431,7 +448,7 @@ class EmployerIndex:
         k = norm_company(company)
         if not k or not self.counts:
             return None
-        n = self._names(k)
+        n = ([k] if k in self.counts else None) if k in COMMON_NAMES else self._names(k)
         if n:
             self.last_how = "exact"
             return n
@@ -793,7 +810,7 @@ DEADLINE = re.compile(
     r"|(?:submit|complete|send)\s+(?:your|an|the|a)\s+(?:[\w ]{0,20}\s)?application\s+(?:by|before|no\s+later\s+than)"
     r"|(?:posting|position|job|requisition|role|application\s+window|applications?)\s+(?:will|is\s+expected\s+to)\s+(?:close(?:\s+on)?(?:\s+or\s+about)?|(?:be|remain|stay)\s+open\s+(?:until|through))"
     r"|applications?\s+(?:will\s+be\s+|are\s+)?(?:accepted|received|open)\s+(?:until|through|thru|till)|accepting\s+applications\s+(?:until|through)"
-    r"|(?:closing|posting\s+(?:close|end)|expiration)\s+date|(?:posting|position|job|requisition|role|application\s+window)\s+(?:will\s+)?(?:close|closes|end|ends|expire|expires)(?:\s+on)?"
+    r"|(?:closing|(?:application|posting|job|requisition)\s+(?:close|closing|end)|expiration)\s+date|(?:posting|position|job|requisition|role|application\s+window)\s+(?:will\s+)?(?:close|closes|end|ends|expire|expires)(?:\s+on)?"
     r"|(?:must|should)\s+(?:be\s+)?(?:submit\w*|apply|received)\s+(?:by|before|no\s+later\s+than)|deadline)"
     r"\W{0,4}(?:is\s+|on\s+|of\s+|by\s+|at\s+)?(?:11:59\s*(?:pm|p\.m\.)\s*\w*\s*(?:on\s+)?)?" + DATE_PAT, re.I)
 
@@ -1068,7 +1085,7 @@ def passing(e):
     return getattr(e, "code", None) == 429 or bool(SITE_DOWN.search(str(e)))
 
 
-READER = 2  # raise it when posting_text learns new sites: pages it could not read before are tried again at the next refresh
+READER = 3  # raise it when posting_text learns new sites or analyze_text new rules: every posting is read again at the next refresh
 
 
 def analyze_text(url):
@@ -1090,6 +1107,7 @@ def analyze_text(url):
         "skills": sorted(k for k, r in SKILL_RE.items() if r.search(text)),
         "deadline": find_deadline(text),
         "yearRound": bool(YEAR_ROUND.search(text)),
+        "undergrad": undergrad_text(text),
         "at": now_local().date().isoformat(),
     }
 
@@ -1266,6 +1284,18 @@ def settings_of(s):
 UNDERGRAD_ONLY = re.compile(r"\b(freshm[ae]n|sophomores?|undergrad(?:uate)?s? only|undergraduate (?:students?|interns?|internship)|placement (?:student|year)|industrial placement|year[- ]in[- ]industry|high school)\b", re.I)
 
 
+# A description that is for undergraduates alone. Feeds often leave the level out ("Any"), and a Master's student is then
+# shown jobs she cannot take. GRAD_LEVEL anywhere in the text means it is not for undergraduates alone.
+UNDERGRAD_TEXT = re.compile(r"\b(?:must\s+be|you\s+are|open\s+to|available\s+to|seeking|for)\s+(?:an?\s+|current\s+|currently\s+enrolled\s+|full[- ]time\s+|enrolled\s+|rising\s+){0,3}undergraduate\b"
+                            r"|\bcurrently\s+enrolled\s+(?:as\s+an?\s+|in\s+an?\s+|full[- ]time\s+(?:in|as)\s+an?\s+)?undergraduate\b"
+                            r"|\brising\s+(?:college\s+)?(?:sophomores?|juniors?|seniors?)\b[^.]{0,40}\b(?:students?|seniors?)\b", re.I)
+GRAD_LEVEL = re.compile(r"(?<!under)(?<!under-)(?<!under )\bgraduate(?:[- ]level|\s+(?:students?|degrees?|programs?|school|studies|coursework))|\bundergraduate\s*(?:,|/|or|and|&)\s*(?:a\s+)?graduate\b|\bmaster[’']?s\b|\bmasters\s+(?:degree|program|student)|\bph\.?\s?d\b|\bMBA\b|\bM\.?S\.?\s+(?:degree|in|or|student)|\badvanced\s+degree", re.I)
+
+
+def undergrad_text(text):
+    return bool(UNDERGRAD_TEXT.search(text or "")) and not GRAD_LEVEL.search(text or "")
+
+
 def degrees_of(l):
     got = _degrees_listed(l)
     if not any(d in KNOWN_DEGREES for d in got) and UNDERGRAD_ONLY.search(l.get("role") or ""):
@@ -1440,6 +1470,9 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
     locs = list(it.get("locations") or [])
     friendly = bool((ana or {}).get("friendly")) or it.get("sponsorship") == "Offers Sponsorship"
     no_sponsor = bool((ana or {}).get("noSponsor")) or it.get("sponsorship") == "Does Not Offer Sponsorship"
+    degrees = list(it.get("degrees") or [])
+    if (ana or {}).get("undergrad") and not any(d in KNOWN_DEGREES for d in degrees):
+        degrees = ["Bachelor's"]  # the feed names no level; the posting's own text does
     return {
         "id": "sx-" + it["id"], "sid": it["id"], "source": "simplify",
         "company": it.get("company_name", ""), "role": it.get("title", ""), "category": it.get("category", ""),
@@ -1448,8 +1481,8 @@ def record(it, posted, ana, h1b_n, lca=(None, None), levels=None, terms=None):
         "url": it.get("url", ""), "altUrls": list(it.get("altUrls") or []), "posted": posted.date().isoformat(),
         "term": next((t for t in (it.get("terms") or []) if t and (not terms or t in terms)), TERM),
         "months": months_long(it),
-        "degrees": list(it.get("degrees") or []),
-        "degree": "/".join(d.replace("'s", "") for d in (it.get("degrees") or [])) or "Any",
+        "degrees": degrees,
+        "degree": "/".join(d.replace("'s", "") for d in degrees) or "Any",
         "h1b": h1b_n, "lca": lca[0], "lcaAll": lca[1], "lcaLevels": levels, "friendly": friendly and not no_sponsor, "noSponsor": no_sponsor,
         "optExcluded": bool((ana or {}).get("optExcluded")),
         "textRead": bool(ana and ana.get("read")),
@@ -1563,9 +1596,9 @@ def refresh(user, listings_state=None, log=print, progress=None):
     stale = [it for it, _ in pre if it["id"] in cache and (cache[it["id"]].get("at") or "") < today]
     # A read that failed for a passing reason (429, timeout) is tried again on the next refresh, up to 3 times a day.
     # A page that cannot be read is not: it waits for the daily recheck, or for a newer READER.
-    retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today and not cache[it["id"]].get("read")
+    retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today
              and (cache[it["id"]].get("reader") != READER
-                  or (not cache[it["id"]].get("closed") and cache[it["id"]].get("again") and (cache[it["id"]].get("tries") or 1) < 3))]
+                  or (not cache[it["id"]].get("read") and not cache[it["id"]].get("closed") and cache[it["id"]].get("again") and (cache[it["id"]].get("tries") or 1) < 3))]
     stale += retry
     todo = (new + stale)[:MAX_TEXT_READS]
     if todo:
@@ -1574,12 +1607,11 @@ def refresh(user, listings_state=None, log=print, progress=None):
             for n, (it, res) in enumerate(zip(todo, ex.map(lambda x: analyze_text(x.get("url", "")), todo)), 1):
                 progress("Reading postings", n, len(todo))
                 old = cache.get(it["id"])
+                res["reader"] = READER  # an earlier read kept below stays marked as older, so it is read again
                 # Keep what an earlier read learned if today's recheck could not read the page.
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
-                if not res.get("read"):
-                    res["reader"] = READER
                 if not res.get("read") and not res.get("closed"):
                     res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
                 cache[it["id"]] = res

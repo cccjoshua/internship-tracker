@@ -112,7 +112,7 @@ R.contacts = () => {
     <h2>No contacts yet</h2><p class="sub">Recruiters, referrals, alumni and interviewers you meet, with follow-up dates and who referred you. Follow-ups show on the Dashboard when they are due.</p>${contactAdder(true)}</div>${leadsPanel(true)}`;
   const f = CF[S.ui.cf] ? S.ui.cf : 'all', rows = all.filter(CF[f][1]);
   const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show contacts">${Object.entries(CF).map(([k, [l, fn, tip]]) => `<button type="button" data-cf="${k}" aria-pressed="${k === f}" title="${tip}">${l}<span class="c">${all.filter(fn).length}</span></button>`).join('')}</div><span class="grow"></span>${contactAdder(false)}</div>`;
-  const ago = (d) => { const n = -daysFrom(d); return n <= 0 ? 'today' : n + 'd ago'; };
+  const ago = (d) => { const n = -daysFrom(d); return n <= 0 ? 'today' : n + (n === 1 ? ' day ago' : ' days ago'); };
   const cols = [['name', 'Name'], ['co', 'Company · Role'], ['last', 'Last contacted'], ['fu', 'Follow up'], ['ref', 'Referred'], ['', '']];
   const tr = ({ c, a, n, due }) => `<tr><td class="co">${a ? `<button type="button" data-open="${a.id}" title="Open ${esc(a.company)} to edit ${esc(c.name || 'this contact')}">` : `<button type="button" data-person-edit="${esc(c.id)}" title="Edit ${esc(c.name || 'this contact')}">`}${esc(c.name || c.email || 'Unnamed')}</button><span class="sub2">${esc(c.title || '')}</span></td>
     <td>${a ? `<button type="button" class="linkbtn plainlink" data-open="${a.id}">${esc(a.company)}</button><span class="na-s">${esc(a.role)} · ${esc(LABEL[a.status])}</span>` : `${esc(c.company || '—')}<span class="na-s">no application yet</span>`}</td>

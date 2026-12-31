@@ -86,7 +86,7 @@ function progressBand() {
   const D = Array.from({ length: 7 }, (_, i) => { const d = new Date(from); d.setDate(d.getDate() + i); return { d, k: iso(d), c: appliedOn(iso(d)) }; });
   const ahead = D.filter((x) => x.k > today).length, reach = done + Math.max(0, dG - sent) + dG * ahead;
   /* One pace, the daily goal you set: where it takes you by Sunday. Never a second, higher number to chase. */
-  const pace = done >= wG ? 'Weekly goal met' : reach >= wG ? `On track at ${dG} a day` : `${dG} a day makes ${reach} by Sunday`;
+  const pace = done >= wG ? 'Weekly goal met' : reach >= wG ? `${dG} a day gets you there` : `${dG} a day makes ${reach} by Sunday`;
   const long = (d) => d.toLocaleDateString('en-US', { weekday: 'long' }), top = Math.max(dG, ...D.map((x) => x.c));
   const bar = (c, n) => `<i style="--v:${Math.min(1, c / Math.max(1, n)).toFixed(3)}"${c >= n && n ? ' class="met"' : ''}></i>`;
   const col = (x) => `<span class="pg-u">${bar(x.c, top)}</span>`;

@@ -659,7 +659,10 @@ function scored() {
   });
   /* Estimates on the Fit scale: once 8+ analyzed jobs have both numbers, shift every remaining estimate by the median gap
      between your Fit and the estimate (DESIGN.md §34). The raw estimate stays in l.priority; the ring says it is calibrated. */
-  const cal = C.calibration(list.filter((l) => l.kind === 'fit').map((l) => ({ priority: l.priority, fit: l.total, blocked: l.verdict === 'blocked' })));
+  /* Listings leave the feed within days, so applications count too. Older ones kept no raw estimate: their saved score is
+     used, unless it is the Fit itself. */
+  const past = HOOKS.verdictOf ? S.apps.map((a) => { const v = HOOKS.verdictOf(a), est = typeof a.est === 'number' ? a.est : a.score; return v && v.total !== null && !(a.est === undefined && est === v.total) ? { priority: est, fit: v.total, blocked: v.verdict === 'blocked' } : null; }).filter(Boolean) : [];
+  const cal = C.calibration([...past, ...list.filter((l) => l.kind === 'fit' && !l.dup).map((l) => ({ priority: l.priority, fit: l.total, blocked: l.verdict === 'blocked' }))]);
   UI.calib = cal;
   if (cal && cal.off) for (const l of list) if (l.kind === 'priority') { l.total = Math.max(0, Math.min(100, l.total + cal.off)); l.calibrated = cal.off; }
   /* The same company and role posted more than once (one per city, or a feed duplicate) is one decision: keep the

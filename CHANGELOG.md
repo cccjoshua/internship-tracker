@@ -2,6 +2,25 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.11.0 · The right facts, readable at a glance (Dec 31, 2026)
+
+Every listing of a real feed was read again and compared with what the page said about it.
+
+**Facts that were wrong**
+- Visa records of another company. "CAPITAL Services" showed Capital One's 1,833 filings and led the list; "CLEAR" showed Clear Street's. When a company's name is an ordinary word, only records under exactly that name count. Otherwise the row says *No visa record*.
+- Postings for undergraduates only. When the feed names no degree but the posting says "you are an undergraduate student", the job is no longer listed for a Master's student. Look under *hidden, other degrees*.
+- Work authorization wordings that were missed: "will not sponsor … including F-1 CPT, OPT", "authorized to work on a permanent basis", "cannot offer employment to F-1 visa holders who require sponsorship".
+- "Application Close Date" is read as a deadline. "Excel in a team" is no longer the Excel skill.
+
+**Estimates closer to the measured match**
+- Estimates ran about 15 points above the match you got after analyzing. They are now adjusted with every job you analyzed, applications included. Before, only listings still in the feed counted, and those were too few.
+
+**Easier to read**
+- New listings: one block per skill the posting names, filled for the ones you have, and a mark beside what it says about sponsorship. Deadlines this week read *Closes in 5 days*. Nothing is cut off on a narrow window.
+- How you match: every bar has the same length, so 14 of 14 looks full.
+- Shorter wording on the job page, Dashboard, Contacts and Documents; tidier phone layout.
+- Reload the extension once in `chrome://extensions` (2.3.1).
+
 ## 1.10.1 · More postings are read, and every row can be analyzed (Dec 31, 2026)
 
 *Analyze* was offered only on listings whose text had been read, and nothing said so: one section had 9 new listings, a button for 2, and no action on the other 7. About a third of the list was unread.
