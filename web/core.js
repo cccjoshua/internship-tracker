@@ -7,9 +7,6 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const WEIGHT_KEYS = ['fit', 'skills', 'sponsor', 'recency', 'degree', 'location'];
-  const UNKNOWN_SKILLS = 0.35; // listing skills value when the posting names none of the catalog skills (mirrors fetcher)
-
   /* Every catalog skill the fetcher can detect in posting text (keys of fetcher.SKILLS). */
   const SKILL_NAMES = [
     'Python', 'SQL', 'pandas', 'NumPy', 'scikit-learn', 'PyTorch', 'TensorFlow', 'Machine learning', 'Deep learning',
@@ -22,20 +19,9 @@
 
   const DEFAULTS = {
     targets: ['SWE', 'DE', 'DA', 'DS', 'BIE'],
-    /* Scoring v2 (Dec 2026): role fit and degree were near-constant after the feed's own filters (every listing is a
-       target track at your degree), so they no longer take 35% of the points; skills and freshness decide more. */
-    weights: { fit: 20, skills: 35, sponsor: 10, recency: 25, degree: 0, location: 10 },
     places: [],              // a new user picks their own in the first-run setup (nothing is assumed)
     /* Skills you can truthfully claim: none until you tick them in the first-run setup or Settings. */
     mySkills: [],
-    noSponsorPenalty: 20,
-    /* A posting that turns away CPT/OPT candidates (or a full-time role that will not sponsor) never ranks above this. */
-    noSponsorCap: 40,
-    /* An internship that says "no sponsorship now or in the future" can still be worked on CPT: the risk is the
-       screening question and the return offer, so it is held below topScore (never "Apply now") but not buried. */
-    internNoSponsorPenalty: 8,
-    internNoSponsorCap: 70,
-    recencyHalfLife: 7,
     /* Listing labels are relative: "Apply now" for the top share of today's eligible listings, "Low priority" for the
        bottom share. topScore / minScore are the absolute bands for an analyzed job's Fit. */
     topShare: 15,
@@ -106,7 +92,6 @@
   }
 
   /* ---------- scoring ---------- */
-  const SENIOR = /\bph\.?d\b|doctoral|\bsenior\b|\bstaff\b|\bmba\b/i;
 
   function daysBetween(fromIso, toIso) {
     const p = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
@@ -134,12 +119,6 @@
     return out;
   }
 
-  /* 0..1 from employer records: the stronger of USCIS approvals (h1b) and recent DOL tech filings (lca);
-     0.3 when neither file names the employer (unknown, not a no). Mirrors fetcher.sponsor_evidence. */
-  const sponsorEvidence = (l) => {
-    const vals = [l.h1b, l.lca].filter((v) => typeof v === 'number' && isFinite(v)).map((v) => Math.min(1.0, Math.log10(1 + v) / 3));
-    return vals.length ? Math.max(...vals) : 0.3;
-  };
   const sponsorOf = (l) => (l.noSponsor || l.sponsor === 'no') ? 'no' : (l.friendly || l.sponsor === 'yes') ? 'yes' : 'unknown';
   /* Feed listings follow the current rules (a stored track may predate them); a listing you added keeps its track. */
   const trackOf = (l) => (l.source === 'simplify' || !l.track) ? inferTrack(l.role, l.category) : l.track;
@@ -169,92 +148,60 @@
 
   function settingsOf(s) {
     s = s || {};
-    const w = Object.assign({}, DEFAULTS.weights, s.weights || {});
     return {
       targets: Array.isArray(s.targets) ? s.targets : DEFAULTS.targets,
-      weights: w,
       places: Array.isArray(s.places) ? s.places : DEFAULTS.places,
       mySkills: Array.isArray(s.mySkills) ? s.mySkills : DEFAULTS.mySkills,
-      noSponsorPenalty: Math.max(0, num(s.noSponsorPenalty, DEFAULTS.noSponsorPenalty)),
-      internNoSponsorPenalty: Math.max(0, num(s.internNoSponsorPenalty, DEFAULTS.internNoSponsorPenalty)),
-      recencyHalfLife: Math.max(0.5, num(s.recencyHalfLife, DEFAULTS.recencyHalfLife)),
       workCountries: workCountriesOf({ workCountries: s.workCountries })
     };
   }
 
-  /* Component values in [0, 1] for one listing under the given settings. */
-  function components(l, settings, todayIso) {
-    const s = settingsOf(settings);
-    const track = trackOf(l);
-    let fit = track === 'Quant' ? 0.4 : track === 'Other' ? 0.1 : (s.targets.indexOf(track) >= 0 ? 1.0 : 0.4);
-    if (SENIOR.test(l.role || '') || vagueRole(l)) fit *= 0.5;
-
-    const found = Array.isArray(l.skillsFound) ? l.skillsFound : [];
-    const mine = new Set(s.mySkills);
-    const matched = found.filter((k) => mine.has(k));
-    const missing = found.filter((k) => !mine.has(k));
-    /* One skill of prior each way (Laplace): a listing that names few skills says little, so its share is pulled toward
-       the middle: 1 of 1 = 0.67, 3 of 3 = 0.80, 8 of 9 = 0.82, 0 of 2 = 0.25. Without it a listing naming one skill you
-       have outscored a 9-skill posting you mostly match. Nothing found = 0.35: weaker evidence than most of a long list. */
-    const skills = found.length ? (matched.length + 1) / (found.length + 2) : UNKNOWN_SKILLS;
-
-    const sp = sponsorOf(l);
-    let sponsor = sponsorEvidence(l);
-    if (sp === 'yes' || l.friendly) sponsor = Math.max(sponsor, 0.9);
-    const noSponsor = sp === 'no';
-    /* Hard: CPT/OPT turned away, or a non-internship that will not sponsor. Soft: an internship that only says it
-       will not sponsor later (still workable on CPT). */
-    const intern = listingIsInternship(l);
-    const hard = noSponsor && (!!l.optExcluded || !intern);
-    if (noSponsor) sponsor = hard ? 0.0 : 0.15;
-
-    const age0 = daysBetween(l.posted, todayIso);
-    const age = age0 === null ? 30 : Math.max(0, age0);
-    const recency = Math.pow(0.5, age / s.recencyHalfLife);
-
-    const degs = degreesOf(l);
-    const degree = (!degs.length || degs.indexOf("Master's") >= 0) ? 1.0 : degs.indexOf("Bachelor's") >= 0 ? 0.7 : 0.0;
-
-    const places = s.places.map((p) => String(p).toLowerCase().trim()).filter(Boolean);
-    const locs = locationsOf(l).map(String);
-    const hit = locs.some((x) => places.some((p) => placeHit(p, x)));
-    const location = hit ? 1.0 : 0.5;
-
-    /* Outside the U.S. (every place names another country): CPT/OPT do not apply, so it needs a local work permit
-       unless Profile lists that country. Weighed like an internship that will not sponsor later. */
-    const abroad = foreignOnly(locationsOf(l));
-    const permit = !!abroad && !abroad.some((c) => s.workCountries.indexOf(c.toLowerCase()) >= 0);
-    if (abroad) sponsor = permit ? Math.min(sponsor, 0.15) : 1.0;
-
-    return {
-      track, matched, missing, noSponsor, hard, friendly: !noSponsor && !abroad && (sp === 'yes' || !!l.friendly), abroad, permit,
-      penalty: hard ? s.noSponsorPenalty : noSponsor || permit ? s.internNoSponsorPenalty : 0,
-      v: { fit, skills, sponsor, recency, degree, location }
-    };
+  /* What a listing says before anyone has read the posting closely: its field, the catalog skills it names, and what it says
+     about sponsorship and place. Facts only, no points. Mirrored by fetcher.signals (tests/test_parity.py). */
+  function signals(l, settings) {
+    const s = settingsOf(settings), found = Array.isArray(l.skillsFound) ? l.skillsFound : [], mine = new Set(s.mySkills);
+    const sp = sponsorOf(l), noSponsor = sp === 'no';
+    /* Hard: CPT/OPT turned away, or a non-internship that will not sponsor. An internship that only says it will not
+       sponsor later is still workable on CPT. */
+    const hard = noSponsor && (!!l.optExcluded || !listingIsInternship(l));
+    /* Outside the U.S. (every place names another country): CPT/OPT do not apply, so it needs a local work permit unless
+       Profile lists that country. */
+    const abroad = foreignOnly(locationsOf(l)), permit = !!abroad && !abroad.some((c) => s.workCountries.indexOf(c.toLowerCase()) >= 0);
+    return { track: trackOf(l), matched: found.filter((k) => mine.has(k)), missing: found.filter((k) => !mine.has(k)), noSponsor, hard,
+      friendly: !noSponsor && !abroad && (sp === 'yes' || !!l.friendly), abroad, permit };
   }
-
-  function score(l, settings, todayIso) {
-    const s = settingsOf(settings);
-    const c = components(l, s, todayIso);
-    let tot = 0;
-    for (const k of WEIGHT_KEYS) tot += Math.max(0, num(s.weights[k], 0));
-    const parts = WEIGHT_KEYS.map((k) => {
-      const wk = Math.max(0, num(s.weights[k], 0));
-      return { k, v: c.v[k], pts: tot ? wk * c.v[k] / tot * 100 : 0, max: tot ? wk / tot * 100 : 0 };
-    });
-    let sum = 0;
-    for (const p of parts) sum += p.pts;
+  /* The same facts in the shape of an analysis, so that one formula, fit(), scores both. */
+  const EITHER = { 'C/C++': 'C | C++', 'HTML/CSS': 'HTML | CSS' }; // one catalog name for two skills: having either one meets it
+  const LEVEL_OF = { "Bachelor's": 'Bachelor', "Master's": 'Master', PhD: 'PhD', MBA: 'MBA' };
+  function factsOf(l, sig) {
+    let levels = degreesOf(l).map((d) => LEVEL_OF[d]).filter(Boolean);
+    const role = String(l.role || '');
+    if (!levels.length && /\bph\.?\s?d\b|\bdoctoral\b/i.test(role) && !/master|\bm\.?s\.?\b|bachelor|undergrad/i.test(role)) levels = ['PhD'];
+    return { rough: true, requiredSkills: (Array.isArray(l.skillsFound) ? l.skillsFound : []).map((k) => EITHER[k] || k), preferredSkills: [], audience: { degreeLevels: levels },
+      sponsorship: { status: sig.noSponsor ? 'no_sponsorship' : sig.friendly ? 'cpt_opt_ok' : 'not_stated', evidence: l.optExcluded ? 'We do not accept CPT or OPT candidates' : '', note: '' },
+      location: { places: [], workMode: 'unknown' }, redFlags: [] };
+  }
+  /* The estimated match: fit() on what the listing alone says. Same parts, weights and limits as the match after an
+     analysis; only the reading is rougher. profile may be missing (first run): the skills ticked at setup stand in.
+     prior: your usual skills value (0..1), used when a posting's skills could not be read. skills: skillSet(profile), when many are scored at once. */
+  function score(l, settings, profile, prior, skills) {
+    const c = signals(l, settings), vague = vagueRole(l);
+    const f = fit(profile || {}, factsOf(l, c), { settings, role: l.role, track: c.track, locations: locationsOf(l), h1b: l.h1b, h1bYear: l.h1bYear, lca: l.lca, lcaPeriod: l.lcaPeriod,
+      intern: listingIsInternship(l), vague, skills, skillsPrior: typeof prior === 'number' ? prior : SKILL_PRIOR });
+    const k = f.skills, read = c.matched.length + c.missing.length > 0;
     const flags = [];
     if (c.friendly) flags.push('CPT/OPT friendly');
     if (c.noSponsor) flags.push(c.hard ? (l.optExcluded ? 'CPT/OPT not accepted' : 'No sponsorship') : 'No future sponsorship');
     if (c.permit) flags.push(`Needs a ${c.abroad.join(' / ')} work permit`);
     if (Array.isArray(l.months) && l.months[0] > 4) flags.push(`${l.months[0] === l.months[1] ? l.months[0] : l.months.join('–')} months long`); // runs into the fall semester
-    if (vagueRole(l)) flags.push('Field not clear from the title');
+    if (vague) flags.push('Field not clear from the title');
     if (l.source === 'simplify' && !l.textRead) flags.push('Text not read');
-    return {
-      total: Math.max(0, Math.min(c.hard ? DEFAULTS.noSponsorCap : c.noSponsor || c.permit ? DEFAULTS.internNoSponsorCap : 100, Math.round(sum - c.penalty))), parts, pen: c.penalty, track: c.track, abroad: c.abroad, permit: c.permit,
-      matched: c.matched, missing: c.missing, sponsor: c.noSponsor ? 'no' : c.friendly ? 'yes' : 'unknown', hardBlock: c.hard, flags
-    };
+    /* What rules most students on a visa out counts even before the Profile says so; "I need no sponsorship" lifts it. */
+    const free = ((profile || {}).preferences || {}).needsSponsorship === false;
+    const cap = c.hard && !free ? BLOCKED_CAP : (c.noSponsor || c.permit) && !free ? RISK_CAP : 100;
+    return { total: Math.min(cap, f.total === null ? 0 : f.total), parts: f.parts, fit: f, track: c.track, abroad: c.abroad, permit: c.permit,
+      matched: read ? [...k.reqHit, ...k.optHit] : [], missing: read ? [...k.reqMiss, ...k.optMiss] : [], skillsRead: read,
+      sponsor: c.noSponsor ? 'no' : c.friendly ? 'yes' : 'unknown', hardBlock: c.hard && !free, flags };
   }
 
   /* Cut-offs from today's listings: "Apply now" for the top topShare %, "Low priority" for the bottom lowShare %.
@@ -378,6 +325,8 @@
   /* Skills decide most of the Fit. Education and role are near-constant for listings that already passed the feed's
      degree and track filters (almost always 100%), so at 15 + 15 they handed a 1-of-4 skills match a passing score. */
   const FIT_WEIGHTS = { skills: 45, education: 10, experience: 10, role: 10, location: 10, auth: 15 };
+  /* One table of weights for every score in the app (Settings › Scoring). */
+  const fitWeights = (settings) => Object.assign({}, FIT_WEIGHTS, (settings || {}).fitWeights || {});
   const MIN_COVERAGE = 0.6, BLOCKED_CAP = 35, IMPLIED_CREDIT = 0.5, SKILL_PRIOR = 0.5, SKILL_PRIOR_W = 2;
   /* An eligible job with a sponsorship risk (an internship that will not sponsor later) stays below the 75 "strong fit" band. */
   const RISK_CAP = 70;
@@ -392,6 +341,11 @@
     'natural language processing': 'nlp', 'large language models': 'llms', llm: 'llms', 'prompting': 'prompt engineering', 'cplusplus': 'c++',
     'version control': 'git', 'object oriented programming': 'oop', 'object-oriented': 'oop', 'object oriented': 'oop', 'convolutional neural network': 'cnn', 'convolutional neural networks': 'cnn', cnns: 'cnn', 'object-oriented programming': 'oop', 'object-oriented design': 'oop',
     'rest': 'rest apis', 'restful apis': 'rest apis', 'rest api': 'rest apis', 'api': 'apis', 'llm api': 'llm apis', 'etl/elt': 'etl', 'elt': 'etl', 'ms excel': 'excel', 'microsoft excel': 'excel',
+    /* The names the reader uses for skills postings word in several ways (fetcher.MORE_SKILLS). */
+    'agentic ai': 'ai agents', 'ai agent': 'ai agents', 'llm agents': 'ai agents', 'agentic workflows': 'ai agents', 'agentic systems': 'ai agents', 'retrieval-augmented generation': 'rag', 'retrieval augmented generation': 'rag',
+    'generative ai': 'llms', genai: 'llms', 'gen ai': 'llms', 'data analytics': 'data analysis', scrum: 'agile', 'agile methodologies': 'agile', 'agile development': 'agile', 'data warehouse': 'data warehousing', 'data warehouses': 'data warehousing',
+    'cloud computing': 'cloud platforms', cloud: 'cloud platforms', 'cloud services': 'cloud platforms', 'cloud technologies': 'cloud platforms', 'cloud infrastructure': 'cloud platforms', 'microservice': 'microservices', 'microservices architecture': 'microservices',
+    'time series analysis': 'time series', 'time-series analysis': 'time series', 'time-series': 'time series', 'ms office': 'microsoft office', 'office 365': 'microsoft office', 'ci/cd pipelines': 'ci/cd', 'shell scripting': 'bash', 'unix/linux': 'linux', 'linux/unix': 'linux', unix: 'linux',
     'golang': 'go', 'html5': 'html', 'css3': 'css', 'reactjs': 'react', 'react.js': 'react', 'powerbi': 'power bi', 'statistical analysis': 'statistics',
   };
   /* A combined claim is a direct claim of each part. */
@@ -576,8 +530,8 @@
   function fit(profile, a, ctx) {
     profile = profile || {}; a = a || {}; ctx = ctx || {};
     const s = settingsOf(ctx.settings), pref = profile.preferences || {}, notes = {}, eligibility = [], v = {};
-    const w = Object.assign({}, FIT_WEIGHTS, (ctx.settings || {}).fitWeights || {});
-    const S = skillSet(profile, ctx.settings);
+    const w = fitWeights(ctx.settings);
+    const S = ctx.skills || skillSet(profile, ctx.settings); // ctx.skills: worked out once by a caller that scores many jobs
     // skills
     let req = a.requiredSkills || [], opt = a.preferredSkills || [];
     if (!req.length && !opt.length) {
@@ -612,7 +566,9 @@
     const thin = denom > 0 && denom <= 3;
     const flagged = [...req, ...opt].filter((x) => S.no.has(nk(x)));
     notes.skills = !denom ? 'The posting lists no concrete skills' : !haveSkills ? 'Your Profile lists no skills yet'
-      : `${[req.length ? `${reqHit.length} of ${req.length} required` : '', opt.length ? `${optHit.length} of ${opt.length} preferred` : ''].filter(Boolean).join(', ')}${inferred.length ? ` · ${inferred.length} to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} without an example` : ''; })()}${thin ? ' · the posting names few skills, so this counts for less' : ''}`;
+      : `${[req.length ? `${reqHit.length} of ${req.length} ${a.rough ? 'named' : 'required'}` : '', opt.length ? `${optHit.length} of ${opt.length} preferred` : ''].filter(Boolean).join(', ')}${inferred.length ? ` · ${inferred.length} to confirm` : ''}${(() => { const l = [...reqHit, ...optHit].filter((x) => depthOf.get(x) === 'listed').length; return l ? ` · ${l} without an example` : ''; })()}${thin ? ' · the posting names few skills, so this counts for less' : ''}`;
+    /* An estimate whose posting could not be read: your usual skills value stands in, and says so. */
+    if (v.skills === null && typeof ctx.skillsPrior === 'number') { v.skills = ctx.skillsPrior; notes.skills = haveSkills ? 'The posting’s skills could not be read, so your usual match is used' : 'Your Profile lists no skills yet'; }
     // education and graduation window
     const au = a.audience || {}, levels = au.degreeLevels || [];
     const pursuing = pref.degreePursuing || '', held = Array.isArray(pref.degreesHeld) ? pref.degreesHeld : [];
@@ -654,8 +610,8 @@
     else { v.experience = Math.max(0, Math.min(1, haveY / needY)); notes.experience = `Asks for ${needY}+ years; you have about ${haveY}`; }
     // role: is this one of your target tracks
     const track = ctx.track || inferTrack(ctx.role || '');
-    v.role = track === 'Other' ? 0.3 : track === 'Quant' ? 0.5 : s.targets.indexOf(track) >= 0 ? 1 : 0.5;
-    notes.role = `${ROLE_NAME[track] || track}${s.targets.indexOf(track) >= 0 ? ' is a role you want' : ' is not one of the roles you want'}`;
+    v.role = track === 'Other' ? 0.3 : track === 'Quant' ? 0.5 : s.targets.indexOf(track) >= 0 && !ctx.vague ? 1 : 0.5;
+    notes.role = `${ROLE_NAME[track] || track}${s.targets.indexOf(track) >= 0 ? (ctx.vague ? ', judging by “engineer” alone' : ' is a role you want') : ' is not one of the roles you want'}`;
     // location
     const L = a.location || {}, mode = L.workMode || 'unknown';
     const places = s.places.map((p) => String(p).toLowerCase()), locs = (L.places && L.places.length ? L.places : (ctx.locations || [])).filter(Boolean).map(String);
@@ -676,7 +632,7 @@
     const optAns = pref.needsCptOpt !== undefined ? pref.needsCptOpt : pref.cptOpt; // Profile field: "Will you work this internship on CPT or OPT?"
     const usesOpt = optAns === true ? true : optAns === false ? false : null;
     const stem = pref.stemOpt === true;
-    const intern = isInternship(ctx.role, a);
+    const intern = typeof ctx.intern === 'boolean' ? ctx.intern : isInternship(ctx.role, a);
     const spo = a.sponsorship || {}, said = (spo.evidence || '') + ' ' + (spo.note || '');
     const st = authStatus(spo);
     const optOut = OPT_EXCLUDED.test(said) || (a.redFlags || []).some((x) => OPT_EXCLUDED.test(String(x)));
@@ -744,7 +700,8 @@
     });
     const blockers = eligibility.filter((e) => e.status === 'fails').map((e) => `${e.label}: ${e.detail}`);
     const open = eligibility.filter((e) => e.status === 'unknown'), risks = eligibility.filter((e) => e.status === 'risk');
-    let total = kn && coverage >= MIN_COVERAGE && known(v.skills) ? Math.round(got / kn * 100) : null;
+    const enough = typeof ctx.skillsPrior === 'number' ? 0 : MIN_COVERAGE; // an estimate always gives a number, and says it is one
+    let total = kn && coverage >= enough && known(v.skills) ? Math.round(got / kn * 100) : null;
     const verdict = blockers.length ? 'blocked' : total === null ? 'insufficient' : open.length || risks.length ? 'check' : 'ok';
     const rawTotal = total;
     if (blockers.length && total !== null) total = Math.min(total, BLOCKED_CAP);
@@ -1255,15 +1212,18 @@
     return (company) => m.get(coKey(company)) || 0;
   }
 
-  /* Calibration of listing estimates to your own Fit: the median gap (Fit − estimate) over jobs that have both (listings you
-     analyzed and applications, which keep the raw estimate they were saved with), once
-     there are 8 or more, capped at ±15. A median, not a regression: with a few dozen pairs it is robust to one odd job.
-     Blocked jobs are left out (their Fit reflects eligibility, not fit). Returns null when there is too little evidence. */
+  /* Lines estimates up with measured matches: the median gap (match − estimate) over every job that has both, once there
+     are 8 or more, capped at ±15. A median, not a regression: tried on 83 real jobs with each company left out in turn, a
+     fitted line was no better at naming the band (DESIGN.md "One standard"). Blocked jobs are left out (their match reflects
+     eligibility). Null when there is too little evidence. pairs: [{ est, fit, blocked }]. */
   function calibration(pairs, minN) {
-    const d = (pairs || []).filter((p) => p && !p.blocked && typeof p.priority === 'number' && typeof p.fit === 'number').map((p) => p.fit - p.priority).sort((a, b) => a - b);
-    if (d.length < (minN || 8)) return null;
-    const m = d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2;
-    return { n: d.length, off: Math.max(-15, Math.min(15, Math.round(m))) };
+    const d = (pairs || []).filter((p) => p && !p.blocked && typeof p.est === 'number' && typeof p.fit === 'number').map((p) => p.fit - p.est).sort((a, b) => a - b), n = d.length;
+    if (n < (minN || 8)) return null;
+    const mid = (x) => (x.length % 2 ? x[(x.length - 1) / 2] : (x[x.length / 2 - 1] + x[x.length / 2]) / 2), shift = (x) => Math.max(-15, Math.min(15, Math.round(mid(x))));
+    /* How far off an estimate is, measured fairly: each job is predicted from the others only (leave one out). err is the
+       distance 8 of 10 estimates stay within. */
+    const miss = d.map((v, i) => Math.abs(v - shift(d.filter((_, j) => j !== i)))).sort((a, b) => a - b);
+    return { n, off: shift(d), err: Math.max(1, Math.round(miss[Math.min(n - 1, Math.ceil(0.8 * n) - 1)])), mean: Math.round(miss.reduce((t, x) => t + x, 0) / n * 10) / 10 };
   }
   /* Follow-up messages (Dashboard › Needs attention). Pure: the page passes who you are, the application(s), the contact
      and one proof point picked from your Profile. Short on purpose: a recruiter reads it in ten seconds. */
@@ -1330,15 +1290,6 @@
     }
     return `${lead}, I ${x}.`;
   }
-  /* The part of a priority that is about you (role, skills, sponsorship, place), on 0–100, without how new the posting
-     is. Fit has no notion of time, so this is the fair half to compare it with. */
-  function priorityNoTime(sc) {
-    if (!sc || !sc.parts) return null;
-    const rest = sc.parts.filter((p) => p.k !== 'recency'), max = rest.reduce((t, p) => t + p.max, 0);
-    if (!max) return null;
-    return Math.max(0, Math.min(100, Math.round((rest.reduce((t, p) => t + p.pts, 0) - (sc.pen || 0)) / max * 100)));
-  }
-
   /* ---------- Pay: read a posting's pay as numbers ----------
      Amounts are compared per hour (U.S. internships are paid hourly; 2,080 hours a year). */
   const HOURS_YEAR = 2080;
@@ -1520,8 +1471,8 @@
     const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
     return !x || !y || sys(x) !== sys(y) ? null : x === y;
   }
-  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, WEIGHT_KEYS, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, priorityNoTime, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, sponsorEvidence, trackOf, daysBetween, components, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
-    FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
+  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+    FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, fitWeights, RISK_CAP, BLOCKED_CAP, GAP_CAP, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
 });

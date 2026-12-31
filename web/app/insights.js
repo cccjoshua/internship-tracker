@@ -55,7 +55,7 @@ const MED_MIN_N = 5;
    No reply (gray), Waiting (pale). Rates appear only from RATE_MIN_N applications no longer waiting. */
 R.insights = () => {
   const A = S.apps, appliedA = A.filter((a) => reached(a, 'applied')), applied = appliedA.length;
-  if (!applied) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg><h2>No results yet</h2><p class="sub">Your pace, where applications stop and who has not replied appear here after your first application. Mark one as applied from Applications or a job page.</p><a class="btn primary" href="#table">Open Applications</a></div>`;
+  if (!applied) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg><h2>No results yet</h2><p class="sub">Your pace, where applications stop and who has not replied appear here after your first application. Mark one as applied from Applications or a job page.</p><a class="btn primary" href="#table">Open Applications</a></div>${matchOverview()}`;
   const k = insPeriod(), R0 = insRange(k), label = (INS_PERIODS.find(([x]) => x === k) || [])[1];
   const cur = appliedA.filter((a) => inRange(a, R0.from, R0.to)), prev = R0.prevFrom ? appliedA.filter((a) => inRange(a, R0.prevFrom, R0.prevTo)) : null;
   const c = insStats(cur), p = prev ? insStats(prev) : null, season = insStats(appliedA);
@@ -186,6 +186,7 @@ R.insights = () => {
     ${offerCompare()}
     ${summary}
     ${activity}
+    ${matchOverview()}
     <div class="ins-two">${funnel}${waiting}</div>
     ${contactCard}
     ${payCard}
@@ -200,6 +201,48 @@ R.insights = () => {
         <div class="row"><button type="button" class="btn sm" data-action="ins-csv">Download data (.csv)</button></div></section></div></details>
   </div>`;
 };
+/* ---------- Your match: every analyzed job at once ----------
+   How the jobs spread over the scale, which part costs the most points, and which missing skills would add the most. All
+   of it is counted from C.fit on your own jobs; nothing here is a prediction about replies. */
+const MATCH_MIN_N = 5;
+/* What one more skill would be worth: the estimate worked out again with the skill on your list, on the postings that name
+   it. Listed without an example it earns part of the points, so this is the least it would add. */
+function skillGains(J) {
+  const P0 = profileNow(); if (!P0) return [];
+  const by = new Map(), read = J.filter((j) => j.k.read && (j.k.read.skillsFound || []).length);
+  const L = read.map(({ x, k }) => factsListing({ company: x.company, role: x.role, track: x.t || x.track, location: x.location }, Object.assign({}, k.read, Array.isArray(x.locations) ? { locations: x.locations } : {})));
+  const st = scoringSettings(), now = L.map((l) => estimateOf(l, st));
+  L.forEach((l, i) => { for (const s of l.skillsFound) { if (C.hasSkill(s.split('/')[0], UI.skillSetNow) || C.hasSkill(s, UI.skillSetNow)) continue; if (!by.has(s)) by.set(s, []); by.get(s).push(i); } });
+  return [...by].filter(([, I]) => I.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 14).map(([name, I]) => {
+    const p2 = Object.assign({}, P0, { skills: [...(P0.skills || []), { id: 'what-if', label: '', value: name.split('/')[0] }], notYet: (P0.notYet || []).filter((x) => C.nk(x) !== C.nk(name)) });
+    const with1 = C.skillSet(p2, st), gain = I.reduce((t, i) => t + Math.max(0, C.score(L[i], st, p2, UI.prior, with1).total - now[i].total), 0) / I.length;
+    return { name, n: I.length, of: read.length, gain: Math.round(gain) };
+  }).filter((g) => g.gain >= 1).sort((a, b) => b.n * b.gain - a.n * a.gain || b.n - a.n).slice(0, 6);
+}
+function matchOverview() {
+  scored(); const all = UI.measured || [], J = all.filter((j) => j.v.verdict !== 'blocked'), out = all.length - J.length; if (J.length < MATCH_MIN_N) return '';
+  UI.skillSetNow = skillsNow();
+  const top = +S.settings.topScore || 75, low = +S.settings.minScore || 55, T = J.map((j) => j.v.total).sort((a, b) => a - b), mid = T[Math.floor(T.length / 2)], avg = Math.round(T.reduce((t, n) => t + n, 0) / T.length);
+  const n1 = T.filter((n) => n >= top).length, n3 = T.filter((n) => n < low).length, n2 = T.length - n1 - n3;
+  /* Bars of 5 points, from the lowest job up to 100; each takes the color of its level. */
+  const from = Math.floor(T[0] / 10) * 10, bins = Array.from({ length: (100 - from) / 5 }, (_, i) => { const a = from + i * 5, b = a + 5; return { a, b, n: T.filter((n) => n >= a && (n < b || (b === 100 && n === 100))).length }; }), max = Math.max(...bins.map((b) => b.n));
+  const hist = `<div class="mh" role="img" aria-label="${plural(n1, 'strong match', 'strong matches')} of ${top} or more, ${n2} okay, ${n3} weak below ${low}. The middle job has ${mid}."><div class="mh-b" aria-hidden="true">${bins.map((b) => `<span class="${band(b.a)}" title="${b.a}–${b.b === 100 ? 100 : b.b - 1}: ${plural(b.n, 'job')}">${b.n === max ? `<em>${b.n}</em>` : ''}<i style="height:${b.n ? Math.max(3, b.n / max * 100) : 0}%"></i></span>`).join('')}<u style="left:${(mid - from) / (100 - from) * 100}%"></u></div>
+    <div class="mh-x" aria-hidden="true">${bins.filter((b) => b.a % 10 === 0).map((b) => `<span style="left:${(b.a - from) / (100 - from) * 100}%">${b.a}</span>`).join('')}<span style="left:100%">100</span></div></div>`;
+  const tile = (c, n, l, sub) => `<div role="listitem" class="sm-c"><span class="sm-k"><i class="mk-${c}" aria-hidden="true"></i>${l}</span><b class="mono">${n}</b><small>${sub}</small></div>`;
+  /* The average job, part by part: a part a posting does not mention has no points to win or lose there. */
+  const parts = C.FIT_KEYS.map((k) => { const P = J.map((j) => j.v.parts.find((p) => p.k === k)).filter((p) => p && p.known), sum = (f) => P.reduce((t, p) => t + f(p), 0) / J.length, m = sum((p) => p.max), pts = sum((p) => p.pts); return { k, label: C.FIT_LABEL[k], known: m > 0, max: m, pts, v: m ? pts / m : 0, seen: P.length }; }).filter((p) => p.known && p.max >= 1);
+  const bars = matchBars({ parts }, (p) => (p.seen < J.length ? `Stated in ${p.seen} of ${J.length} postings` : '')), worst = parts.slice().sort((a, b) => (b.max - b.pts) - (a.max - a.pts))[0];
+  const G = skillGains(J), gmax = Math.max(1, ...G.map((g) => g.n));
+  const gains = G.length ? `<h3 class="sub-h">Skills that would help most</h3><ul class="sg">${G.map((g) => `<li><b>${esc(g.name)}</b><span class="fbar" aria-hidden="true"><span style="width:${Math.round(g.n / gmax * 100)}%"></span></span><span class="sub">in ${g.n} of ${g.of} postings</span><span class="num">+${g.gain} each</span></li>`).join('')}</ul>
+    <p class="sub">Points are the least each job would gain. Add a skill only when you can talk about it in an interview. <a href="#profile/skills">Open your skills ›</a></p>` : '';
+  const sent = J.filter((j) => (j.x.history || []).some((h) => h.s === 'applied')), won = sent.filter((j) => ['oa', 'interview', 'offer'].some((s) => reached(j.x, s)));
+  const proof = !sent.length ? '' : won.length < RATE_MIN_N ? ` ${won.length ? `Only ${won.length}` : 'None'} of the ${sent.length} you sent ${won.length === 1 ? 'has' : won.length ? 'have' : 'has'} moved forward so far, too few to say whether a higher match gets more replies.` : '';
+  return `<section class="panel ins-match" aria-labelledby="insMatchH"><h2 id="insMatchH">Your match <small>${plural(J.length, 'analyzed job')}${out ? ` · ${out} more ruled out by a requirement` : ''}</small></h2>
+    <div class="sm-grid" role="list">${tile('b1', n1, 'Strong', `${top} or more`)}${tile('b2', n2, 'Okay', `${low} to ${top - 1}`)}${tile('b3', n3, 'Weak', `below ${low}`)}${tile('mid', mid, 'Middle job', 'half score more, half less')}</div>
+    ${hist}
+    <div class="ins-two2"><div><h3 class="sub-h">Where the points go <small>average job, before limits</small></h3>${bars.html}</div><div>${gains}</div></div>
+    <p class="sm-take">${esc(worst.label)} cost${/s$/.test(worst.label) ? '' : 's'} you the most: ${plural(Math.round(worst.max - worst.pts), 'point')} on an average job.${proof}</p></section>`;
+}
 /* One week's applications, opened from its bar: what each became, with what you sent. */
 function weekDetail(w) {
   if (!w || !w.apps) return '';

@@ -130,46 +130,25 @@ class Scoring(unittest.TestCase):
 
     MINE = {"places": ["TX", "Remote"], "mySkills": ["Python", "SQL"]}  # a new user has none until they pick
 
-    def test_perfect_listing_scores_high(self):
-        c = fetcher.score_parts(self.listing(), self.MINE, self.TODAY)
-        self.assertEqual(c["track"], "DA")
-        self.assertEqual(c["matched"], ["Python", "SQL"])
-        self.assertGreaterEqual(c["total"], 90)
-
-    def test_settings_change_scores(self):
-        base = fetcher.score(self.listing(), self.MINE, self.TODAY)
-        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "targets": ["SWE"]}, self.TODAY), base)
-        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "places": ["Seattle"]}, self.TODAY), base)
-        self.assertLess(fetcher.score(self.listing(), {**self.MINE, "mySkills": []}, self.TODAY), base)
+    def test_a_listing_states_its_facts(self):
+        c = fetcher.signals(self.listing(), self.MINE)
+        self.assertEqual((c["track"], c["matched"], c["missing"]), ("DA", ["Python", "SQL"], []))
+        self.assertFalse(c["noSponsor"] or c["hard"] or c["permit"])
+        self.assertEqual(fetcher.signals(self.listing(), {"mySkills": ["SQL"]})["missing"], ["Python"])
 
     def test_a_new_user_starts_with_no_skills_or_places(self):
         self.assertEqual((fetcher.DEFAULT_MY_SKILLS, fetcher.DEFAULT_PLACES), ([], []))
 
-    def test_no_sponsor_penalty_and_recency(self):
-        l = self.listing(noSponsor=True)
-        c = fetcher.score_parts(l, {}, self.TODAY)
-        intern = fetcher.listing_is_internship(l)
-        self.assertEqual(c["penalty"], 8 if intern else 20)  # an internship is still workable on CPT
-        self.assertEqual(c["v"]["sponsor"], 0.15 if intern else 0)
-        x = fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {}, self.TODAY)
-        self.assertEqual(x["penalty"], 20)
-        self.assertEqual(x["v"]["sponsor"], 0)
-        self.assertLessEqual(x["total"], fetcher.NO_SPONSOR_CAP)
-        self.assertEqual(fetcher.score_parts(self.listing(noSponsor=True, optExcluded=True), {"noSponsorPenalty": 0}, self.TODAY)["penalty"], 0)
-        old = fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 5}, self.TODAY)["v"]["recency"]
-        self.assertAlmostEqual(old, 0.5)
-        self.assertAlmostEqual(fetcher.score_parts(self.listing(posted="2026-10-23"), {"recencyHalfLife": 10}, self.TODAY)["v"]["recency"], 0.5 ** 0.5)
-        self.assertEqual(fetcher.RECENCY_HALF_LIFE, 7)  # scoring v2 default
+    def test_only_wording_that_ends_it_is_hard(self):
+        self.assertFalse(fetcher.signals(self.listing(noSponsor=True))["hard"])  # an internship is still workable on CPT
+        self.assertTrue(fetcher.signals(self.listing(noSponsor=True, optExcluded=True))["hard"])
+        self.assertTrue(fetcher.signals(self.listing(noSponsor=True, role="Data Analyst", source="extension"))["hard"])
 
-    def test_degree_rules(self):
-        d = lambda **kw: fetcher.components(self.listing(**kw), {}, self.TODAY)["v"]["degree"]
-        self.assertEqual(d(degrees=[]), 1.0)
-        self.assertEqual(d(degrees=["Bachelor's"]), 0.7)
-        self.assertEqual(d(degrees=["PhD"]), 0.0)
-        self.assertEqual(d(degrees=None, degree="BS/MS"), 1.0)
-
-    def test_zero_weights(self):
-        self.assertEqual(fetcher.score(self.listing(), {"weights": {k: 0 for k in fetcher.WEIGHT_KEYS}}, self.TODAY), 0)
+    def test_postings_are_read_for_more_than_the_setup_list(self):
+        got = fetcher.skills_in("Build RESTful APIs and agentic workflows on AWS cloud services. Unit testing, Agile, distributed systems. Knowledge of SAP and sap of trees.")
+        self.assertEqual(got, ["AI agents", "AWS", "Agile", "Distributed systems", "REST APIs", "SAP", "Unit testing"])
+        self.assertFalse(set(fetcher.SKILLS) & set(fetcher.MORE_SKILLS))
+        self.assertEqual(fetcher.skills_in("A classical company that values people. Sasha and the gist of it."), [])
 
     def test_upgrade_legacy_listing(self):
         old = {"id": "sx-1", "source": "simplify", "company": "A", "role": "Data Analyst Intern", "location": "Austin, TX; Remote in USA +2 more",
@@ -515,7 +494,6 @@ class ScoringV3(unittest.TestCase):
         self.assertEqual(f.infer_track("Software Engineer Intern"), "SWE")
         self.assertEqual(f.degrees_of({"role": "CUNY Sophomore Intern", "degrees": []}), ["Bachelor's"])
         self.assertEqual(f.degrees_of({"role": "Placement Student Intern", "degrees": ["Master's"]}), ["Master's"])
-        self.assertEqual(f.components({"source": "simplify", "role": "Software Engineer Intern", "skillsFound": []})["v"]["skills"], f.UNKNOWN_SKILLS)
 
 
 class CompressedPages(unittest.TestCase):

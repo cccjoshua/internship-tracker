@@ -47,7 +47,7 @@ To use it for your own search, follow the [setup guide](docs/SETUP.md).
 
 ## Four decisions behind it
 
-**1. Rules rank, the model reads.** The ranking is a formula I chose: skill overlap 35, recency 25, role 20, location 10, sponsorship record 10. It is free, repeatable and explained on every row. Claude is used where reading is the hard part: turning one messy posting into requirements with quotes.
+**1. Rules rank, the model reads.** The match is one formula I chose: skills 45, work authorization 15, education, experience, role and location 10 each. The same formula scores a listing from its wording alone and a posting Claude has read, and the first is checked against the second, so the app can say how far off its estimates are. It is free, repeatable and explained part by part. Claude is used where reading is the hard part: turning one messy posting into requirements with quotes.
 
 **2. Eligibility is never averaged into fit.** A 90% skills match means nothing if the posting requires citizenship, so one failed requirement shows "Not eligible" whatever the score. What a posting does not say reads "Not stated". It is never counted as a yes or a no.
 

@@ -145,13 +145,6 @@ class WritingStandard(unittest.TestCase):
         self.assertNotIn("x.3", block)
         self.assertEqual(set(ai.profile_points(p)) & {"x.2", "x.3"}, {"x.2", "x.3"})
 
-    def test_an_engineer_title_alone_earns_half_the_role_points(self):
-        base = {"source": "simplify", "category": "Hardware", "posted": "2026-12-20", "skillsFound": ["Python"], "locations": ["Austin, TX"]}
-        fit = lambda role, cat="Hardware": fetcher.components(dict(base, role=role, category=cat), {"targets": ["SWE"]}, dt.date(2026, 12, 24))["v"]["fit"]
-        self.assertEqual(fit("Engineering Intern - Storage Product Analysis"), 0.5)
-        self.assertEqual(fit("Software Engineer Intern"), 1.0)
-        self.assertEqual(fit("R&D Engineering Intern", "Software"), 1.0)
-
     def test_a_role_on_hold_is_left_out_until_its_day(self):
         e = {"id": "c", "org": "Club", "title": "Planner", "points": [
             {"id": "c.1", "kind": "bullet", "text": "Plan events"}, {"id": "c.2", "kind": "fact", "text": "HOLD until January 11, 2027: starts then."}]}

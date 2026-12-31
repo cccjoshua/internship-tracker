@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.11.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.12.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -244,12 +244,22 @@ def web_build():
 
 
 # ---------------------------------------------------------------- refresh
+def profile_skills(prof):
+    """Skills the Profile names: its skills lines, and the tools of each job, project and course."""
+    prof = prof or {}
+    text = [str(x.get("value") or "") for x in prof.get("skills") or [] if isinstance(x, dict)]
+    for sec in ("experience", "projects", "leadership", "education"):
+        text += [str(e.get(k) or "") for e in prof.get(sec) or [] if isinstance(e, dict) and not e.get("hidden") for k in ("tech", "coursework")]
+    return fetcher.skills_in("\n".join(text)) if any(t.strip() for t in text) else []
+
+
 def with_profile_filters(user):
     """The refresh gates follow Profile → What you are looking for (term, regions, degree levels) when set."""
     try:
-        pref = (load_profile() or {}).get("preferences") or {}
+        prof = load_profile() or {}
     except Exception:
-        pref = {}
+        prof = {}
+    pref = prof.get("preferences") or {}
     settings = dict((user or {}).get("settings") or {})
     if pref.get("terms") and not settings.get("terms"):
         settings["terms"] = [t.strip() for t in str(pref["terms"]).split(",") if t.strip()]
@@ -264,6 +274,9 @@ def with_profile_filters(user):
         settings["degreeLevels"] = [deg.get(pref["degreePursuing"], pref["degreePursuing"])]
     if pref.get("workCountries"):
         settings["workCountries"] = pref["workCountries"]  # jobs abroad you can already work in need no permit
+    mine = profile_skills(prof)
+    if mine:
+        settings["mySkills"] = mine  # the Profile's skills, as the page uses them; the ones ticked at setup stand in until then
     return dict(user or {}, settings=settings)
 
 
@@ -331,23 +344,19 @@ def run_fetch():
 
 
 def strong_new(listings, user):
-    """New listings from this refresh that already look like strong matches from the listing alone: at or above your
-    Top score, not blocked by sponsorship or a foreign work permit. The page's own ranking can differ a little (it also
-    uses analyzed Fit and calibration); this is only for a heads-up."""
+    """New listings from this refresh worth a heads-up: a field you want, at least 3 skills named and two thirds of them in
+    your Profile, nothing that rules you out. Counts, not a score: the match is worked out in one place, by the page."""
     st = (user or {}).get("settings") or {}
-    try:
-        top = float(st.get("topScore") or 75)
-    except (TypeError, ValueError):
-        top = 75.0
     out = []
     for l in listings or []:
         if not l.get("isNew"):
             continue
-        c = fetcher.score_parts(l, st)
-        if c["total"] >= top and not c["hard"] and not c["permit"]:
-            out.append((c["total"], l))
-    out.sort(key=lambda x: -x[0])
-    return [l for _, l in out]
+        c = fetcher.signals(l, st)
+        have, n = len(c["matched"]), len(c["matched"]) + len(c["missing"])
+        if n >= 3 and have * 3 >= n * 2 and c["track"] in fetcher.settings_of(st)["targets"] and not c["hard"] and not c["permit"]:
+            out.append((have / n, n, l))
+    out.sort(key=lambda x: (-x[0], -x[1]))
+    return [l for _, _, l in out]
 
 
 def notify_strong(listings, user):
@@ -359,7 +368,7 @@ def notify_strong(listings, user):
     if not hits:
         return None
     names = ", ".join(dict.fromkeys(l.get("company") or "" for l in hits[:3]))
-    msg = (f"{len(hits)} new strong match{'es' if len(hits) > 1 else ''}: {names}" + (" and more" if len(hits) > 3 else "")).replace("\\", "").replace('"', "'")
+    msg = (f"{len(hits)} new listing{'s' if len(hits) > 1 else ''} asking mostly for skills you have: {names}" + (" and more" if len(hits) > 3 else "")).replace("\\", "").replace('"', "'")
     try:
         subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "Internship Tracker" subtitle "New listings"'], timeout=5, check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

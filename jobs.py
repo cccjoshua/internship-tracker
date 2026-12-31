@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Terminal view of your scored internship listings (same scores as the web page).
+"""Terminal view of your internship listings, most of the skills you have first. The match itself is on the web page.
 
 Examples
-  python3 jobs.py                                 top 20 by score
-  python3 jobs.py --track DS,DA,BIE --min 70      only these tracks, score 70+
+  python3 jobs.py                                 top 20 by skills you have
+  python3 jobs.py --track DS,DA,BIE --min 70      only these tracks, at least 70% of the skills
   python3 jobs.py --days 3 --sponsor friendly     posted in the last 3 days, posting welcomes CPT/OPT
   python3 jobs.py --sponsor h1b --loc TX          employer has H-1B history, Texas locations
   python3 jobs.py --skill SQL --skill Tableau     posting asks for SQL and Tableau
   python3 jobs.py --company amazon --all          every listing from one company
-  python3 jobs.py show 3                          score breakdown for row 3 of the last list
+  python3 jobs.py show 3                          details for row 3 of the last list
   python3 jobs.py open 3                          open row 3's posting in your browser
   python3 jobs.py fetch                           refresh from SimplifyJobs now
 
@@ -72,9 +72,10 @@ def cut(s, n):
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
-def color_score(s):
-    c = GREEN if s >= 80 else YELLOW if s >= 65 else DIM
-    return f"{c}{s:>3}{RESET}"
+def share(c):
+    """Share of the posting's skills you have. The match itself (0 to 100) is worked out by the page, in one place."""
+    n = len(c["matched"]) + len(c["missing"])
+    return (len(c["matched"]) + 1) / (n + 2) if n else 0.35
 
 
 def cmd_list(a):
@@ -83,13 +84,13 @@ def cmd_list(a):
     tracks = {t.strip().upper() for t in (a.track or "").split(",") if t.strip()}
     rows = []
     for l in state.get("listings") or []:
-        c = fetcher.score_parts(l, st)
-        s = c["total"]
+        c = fetcher.signals(l, st)
+        s = share(c)
         d = age_days(l)
         friendly, nosp = c["friendly"], c["noSponsor"]
         if tracks and (c["track"] or "").upper() not in tracks:
             continue
-        if a.min and s < a.min:
+        if a.min and s * 100 < a.min:
             continue
         if a.days is not None and (d is None or d > a.days):
             continue
@@ -113,7 +114,7 @@ def cmd_list(a):
     role_w = max(24, min(52, width - 82))
     f = state.get("fetch") or {}
     print(f"{BOLD}{len(rows)} listings match{RESET}  {DIM}(refreshed {f.get('at', 'never')[:16].replace('T', ' ')}){RESET}")
-    print(f"{DIM}{'#':>3}  {'Fit':>3}  {'Trk':5} {'Company':22} {'Role':{role_w}} {'Location':18} {'Age':>4} {'H-1B':>6}  Notes{RESET}")
+    print(f"{DIM}{'#':>3}  {'Skills':>6}  {'Trk':5} {'Company':22} {'Role':{role_w}} {'Location':18} {'Age':>4} {'H-1B':>6}  Notes{RESET}")
     ids = []
     for i, (s, d, l, c) in enumerate(shown, 1):
         ids.append(l["id"])
@@ -125,13 +126,11 @@ def cmd_list(a):
             notes.append(f"{GREEN}CPT/OPT{RESET}")
         if c["noSponsor"]:
             notes.append(f"{RED}no-sponsor{RESET}")
-        if n_all:
-            notes.append(f"skills {len(c['matched'])}/{n_all}")
         if l.get("deadline"):
             left = (dt.date.fromisoformat(l["deadline"]) - dt.date.today()).days
             notes.append(f"{RED if left <= 3 else YELLOW if left <= 7 else ''}due {l['deadline'][5:]}{RESET}")
         h = l.get("h1b")
-        print(f"{i:>3}  {color_score(s)}  {(c['track'] or ''):5} {cut(l.get('company'), 22):22} {cut(l.get('role'), role_w):{role_w}} "
+        print(f"{i:>3}  {(f"{len(c['matched'])}/{n_all}" if n_all else '-'):>6}  {(c['track'] or ''):5} {cut(l.get('company'), 22):22} {cut(l.get('role'), role_w):{role_w}} "
               f"{cut(l.get('location'), 18):18} {(str(d) + 'd') if d is not None else '?':>4} {('-' if h is None else h):>6}  {' '.join(notes)}")
     os.makedirs(os.path.dirname(LAST), exist_ok=True)
     with open(LAST, "w", encoding="utf-8") as fh:
@@ -157,17 +156,12 @@ def pick(ref):
 
 def cmd_show(a):
     state, l = pick(a.ref)
-    c = fetcher.score_parts(l, state["settings"])
+    c = fetcher.signals(l, state["settings"])
     d = age_days(l) or 0
     print(f"{BOLD}{l['company']} — {l['role']}{RESET}")
     print(f"{l.get('location')}  ·  posted {d} days ago  ·  {l.get('degree')}  ·  track {c['track']}")
     print(f"Application deadline: {l.get('deadline') or 'not stated in the posting'}")
     print(f"{l.get('url')}\n")
-    print(f"{BOLD}Score {c['total']}{RESET}")
-    for p in c["parts"]:
-        print(f"  {p['k']:9} {p['pts']:5.1f} / {p['max']:4.1f}   (value {p['v']:.2f})")
-    if c["penalty"]:
-        print(f"  {'penalty':9} -{c['penalty']:g}   (posting says it will not sponsor)")
     h = l.get("h1b")
     flags = [f for f, on in (("CPT/OPT friendly", c["friendly"]), ("No sponsorship", c["noSponsor"]), ("Text not read", not l.get("textRead"))) if on]
     print(f"\nSponsorship: {'no H-1B record found' if h is None else f'{h:,} H-1B approvals (USCIS FY2023)'}; flags: {', '.join(flags) or 'none'}")
@@ -209,7 +203,7 @@ def main():
         p = sub.add_parser(name)
     for p in (ap, sub.choices["list"]):
         p.add_argument("--track", help="comma separated: SWE,DE,DA,DS,BIE,Quant")
-        p.add_argument("--min", type=int, default=0, help="minimum score")
+        p.add_argument("--min", type=int, default=0, help="at least N percent of the posting's skills")
         p.add_argument("--days", type=int, help="posted within N days")
         p.add_argument("--sponsor", choices=["any", "h1b", "friendly", "ok"], default="any")
         p.add_argument("--loc", help="location contains, e.g. TX or Seattle")

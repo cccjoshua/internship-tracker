@@ -2,6 +2,28 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.12.0 · One standard for every match (Dec 31, 2026)
+
+The number in a dashed ring and the number in a solid ring were worked out by two different formulas. A quarter of the first was how new the posting was. Checked against 90 jobs that had both, the estimate ranked jobs barely better than chance.
+
+**One formula**
+- Estimated or analyzed, a match is made of the same six parts with the same weights: skills 45, work authorization 15, education, experience, role and location 10 each. One table in *Settings › Scoring* sets them for both.
+- The same limits apply: 35 when a requirement rules you out, 50 when most required skills are missing, 70 when the posting will not sponsor later or needs a work permit.
+- How new a posting is no longer changes how well it fits. It breaks ties, and *View › Newest* still sorts by it.
+- Listings and applications are on one scale and sorted together. A number kept from the old formula, with no posting text to read again, is no longer shown.
+
+**Better estimates**
+- Postings are read for 152 skills instead of 66. Skills were the source of nearly all the error.
+- Estimates are checked against every job you analyzed, each one predicted from the others only. The page says how far off they are, and shows the likely range beside the number.
+
+**See where you stand**
+- *Insights › Your match*: how your analyzed jobs spread from weak to strong, which part costs the most points, and which missing skills would add the most.
+- The preview, the job page and Insights draw the parts of a match the same way.
+
+**Also**
+- The Mac notification for new listings counts skills you have; it no longer uses a score of its own. The terminal list does the same.
+- "C/C++" and "HTML/CSS" are met by either skill in an estimate.
+
 ## 1.11.0 · The right facts, readable at a glance (Dec 31, 2026)
 
 Every listing of a real feed was read again and compared with what the page said about it.

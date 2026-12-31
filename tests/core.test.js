@@ -5,14 +5,47 @@ const C = require('../web/core.js');
 
 const L = (o) => Object.assign({ company: 'Acme', role: 'Data Analyst Intern', posted: '2026-10-28', h1b: 999, skillsFound: ['Python', 'SQL'], locations: ['Austin, TX'], degrees: ["Master's"], source: 'simplify', textRead: true }, o);
 
-test('settings change the score immediately', () => {
+test('settings change the match immediately', () => {
   const MINE = { places: ['TX', 'Remote'], mySkills: ['Python', 'SQL'] }; // a new user starts with none: they pick their own
-  const base = C.score(L(), MINE, '2026-10-28').total;
-  assert.ok(base >= 90);
-  assert.ok(C.score(L(), { ...MINE, targets: ['SWE'] }, '2026-10-28').total < base);
-  assert.ok(C.score(L(), { ...MINE, places: ['Seattle'] }, '2026-10-28').total < base);
-  assert.ok(C.score(L(), { ...MINE, mySkills: ['Python'] }, '2026-10-28').total < base);
-  assert.deepEqual(C.score(L(), { ...MINE, mySkills: ['Python'] }, '2026-10-28').missing, ['SQL']);
+  const base = C.score(L(), MINE).total;
+  assert.ok(base >= 75, String(base));
+  assert.ok(C.score(L(), { ...MINE, targets: ['SWE'] }).total < base);
+  assert.ok(C.score(L(), { ...MINE, places: ['Seattle'] }).total <= base);
+  assert.ok(C.score(L(), { ...MINE, mySkills: ['Python'] }).total < base);
+  assert.deepEqual(C.score(L(), { ...MINE, mySkills: ['Python'] }).missing, ['SQL']);
+});
+
+const PRO = { preferences: { degreePursuing: 'Master', needsSponsorship: true, needsCptOpt: true, regions: ['United States'] }, skills: [{ value: 'Python, SQL, C++' }] };
+/* The same posting, once as the free reader sees it and once as an analysis: same facts, same number. */
+test('#one-standard an estimate and an analysis of the same facts give the same match, part by part', () => {
+  const st = { places: ['TX'] };
+  for (const [x, spo] of [[{}, { status: 'not_stated' }], [{ noSponsor: true }, { status: 'no_sponsorship', evidence: 'We will not sponsor visas in the future.' }], [{ friendly: true }, { status: 'cpt_opt_ok' }], [{ skillsFound: ['Python', 'Spark', 'Kafka', 'AWS'] }, { status: 'not_stated' }]]) {
+    const l = L(x), est = C.score(l, st, PRO);
+    const an = C.fit(PRO, { requiredSkills: l.skillsFound, preferredSkills: [], audience: { degreeLevels: ['Master'] }, location: { places: l.locations }, sponsorship: spo, redFlags: [] }, { settings: st, role: l.role });
+    assert.equal(est.total, an.total, JSON.stringify(x));
+    assert.deepEqual(est.parts.map((p) => [p.k, Math.round(p.pts), Math.round(p.max)]), an.parts.map((p) => [p.k, Math.round(p.pts), Math.round(p.max)]));
+  }
+});
+test('#one-standard one table of weights moves both numbers', () => {
+  const l = L({ skillsFound: ['Python', 'SQL', 'Kafka', 'Spark'] }), a = { requiredSkills: l.skillsFound, audience: { degreeLevels: ['Master'] }, location: { places: l.locations }, sponsorship: {} };
+  const w = { places: ['TX'], fitWeights: { skills: 10 } }, w0 = { places: ['TX'] };
+  assert.ok(C.score(l, w, PRO).total > C.score(l, w0, PRO).total);
+  assert.equal(C.score(l, w, PRO).total, C.fit(PRO, a, { settings: w, role: l.role }).total);
+  assert.equal(C.DEFAULTS.weights, undefined); // no second table
+});
+test('#one-standard how new a posting is does not change how well it fits', () => {
+  assert.equal(C.score(L({ posted: '2026-10-28' }), {}, PRO).total, C.score(L({ posted: '2026-08-01' }), {}, PRO).total);
+});
+test('#one-standard a posting that could not be read uses your usual skills value and says so', () => {
+  const lo = C.score(L({ skillsFound: [], textRead: false }), {}, PRO, 0.3), hi = C.score(L({ skillsFound: [], textRead: false }), {}, PRO, 0.7);
+  assert.ok(hi.total > lo.total && lo.total > 0);
+  assert.deepEqual([lo.matched, lo.missing, lo.skillsRead], [[], [], false]);
+  assert.match(lo.parts.find((p) => p.k === 'skills').note, /could not be read/);
+});
+test('#one-standard "C/C++" and "HTML/CSS" are met by either skill, and a PhD title is not for a Master\'s student', () => {
+  assert.deepEqual(C.score(L({ skillsFound: ['C/C++', 'HTML/CSS'] }), {}, PRO).matched, ['C++']);
+  assert.ok(C.score(L({ degrees: [], role: 'PhD Data Science Intern' }), {}, PRO).total <= C.BLOCKED_CAP);
+  assert.ok(C.score(L({ degrees: [], role: 'Data Science Intern, MS/PhD' }), {}, PRO).total > C.BLOCKED_CAP);
 });
 
 test('a new user starts with no skills and no places assumed', () => {
@@ -21,14 +54,14 @@ test('a new user starts with no skills and no places assumed', () => {
 });
 
 test('manual listings use the sponsorship field and free-text degree', () => {
-  const s = C.score({ company: 'B', role: 'Data Engineer Intern', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {}, '2026-10-28');
+  const s = C.score({ company: 'B', role: 'Data Engineer Intern', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {});
   assert.equal(s.sponsor, 'no');
-  assert.equal(s.pen, 8); // an internship that will not sponsor later is still workable on CPT
+  assert.ok(s.total <= C.RISK_CAP && !s.hardBlock); // an internship that will not sponsor later is still workable on CPT
   assert.equal(s.track, 'DE');
   assert.deepEqual(s.flags, ['No future sponsorship']);
-  const ft = C.score({ company: 'B', role: 'Data Engineer', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {}, '2026-10-28');
-  assert.equal(ft.pen, 20);
-  assert.deepEqual(ft.flags, ['No sponsorship']);
+  const ft = C.score({ company: 'B', role: 'Data Engineer', sponsor: 'no', location: 'Dallas, TX', degree: 'BS/MS', posted: '2026-10-28' }, {});
+  assert.ok(ft.hardBlock && ft.total <= C.BLOCKED_CAP);
+  assert.equal(C.score({ company: 'B', role: 'Data Engineer', sponsor: 'no', location: 'Dallas, TX' }, {}, { preferences: { needsSponsorship: false } }).hardBlock, false); // you need no sponsorship
 });
 
 test('action labels', () => {
@@ -138,10 +171,13 @@ test('save failures: what is retried and what needs you', () => {
 test('budget: scoring 3,000 listings stays under 150 ms', () => {
   const roles = ['Data Analyst Intern', 'Software Engineer Intern', 'Data Engineer Intern', 'Data Science Intern', 'BI Engineer Intern'];
   const many = Array.from({ length: 3000 }, (_, i) => L({ company: 'Co ' + i, role: roles[i % 5], h1b: i % 7 ? i : null, skillsFound: ['Python', 'SQL', 'Tableau', 'Spark'].slice(0, 1 + (i % 4)), posted: '2026-10-' + String(10 + (i % 18)).padStart(2, '0') }));
-  C.score(many[0], {}, '2026-10-28'); // warm up
+  /* A full Profile, its skills worked out once, as the page does; reading it again for every job took ten times longer. */
+  const P = { preferences: { degreePursuing: 'Master' }, skills: [{ value: 'Python, SQL, Java, C++, C#, pandas, NumPy, PyTorch, Tableau, Git, Docker' }], projects: Array.from({ length: 8 }, (_, k) => ({ tech: 'Python, pandas', points: Array.from({ length: 10 }, (_, i) => ({ text: `Trained a model in PyTorch on data prepared with pandas ${k}.${i}` })) })) };
+  const S = C.skillSet(P, {}); C.score(many[0], {}, P, 0.5, S); // warm up
   let best = Infinity;
-  for (let k = 0; k < 3; k++) { const t = process.hrtime.bigint(); for (const l of many) C.score(l, {}, '2026-10-28'); best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6); }
+  for (let k = 0; k < 3; k++) { const t = process.hrtime.bigint(); for (const l of many) C.score(l, {}, P, 0.5, S); best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6); }
   assert.ok(best < 150, `scoring 3,000 listings took ${best.toFixed(0)} ms`);
+  for (const l of many.slice(0, 40)) assert.equal(C.score(l, {}, P, 0.5, S).total, C.score(l, {}, P, 0.5).total); // faster, not different
 });
 
 test('a one-of requirement counts once and is met by any option', () => {
@@ -202,10 +238,10 @@ test('skills shown at work count more than skills only listed', () => {
 
 test('an internship that will not sponsor later stays below Apply now; CPT/OPT turned away is low priority', () => {
   const s = C.score(L({ noSponsor: true, h1b: 99999 }), {}, '2026-10-28');
-  assert.ok(s.total <= C.DEFAULTS.internNoSponsorCap);
+  assert.ok(s.total <= C.RISK_CAP);
   assert.notEqual(C.action(s, {})[0], 'now');
   const x = C.score(L({ noSponsor: true, optExcluded: true, h1b: 99999 }), {}, '2026-10-28');
-  assert.ok(x.total <= C.DEFAULTS.noSponsorCap);
+  assert.ok(x.total <= C.BLOCKED_CAP);
   assert.equal(C.action(x, {})[0], 'low');
 });
 
@@ -283,17 +319,6 @@ test('scoring v2: listing labels are relative to today (top / bottom share), Fit
   assert.equal(C.action({ total: 54, missing: [] }, {}, cut)[0], 'low');
   assert.equal(C.action({ total: 68, missing: [], hardBlock: true }, {}, cut)[0], 'low');
   assert.equal(C.cutoffs([60, 61, 62], {}), null); // too few listings: absolute bands
-  assert.equal(C.DEFAULTS.weights.degree, 0);
-  assert.equal(C.DEFAULTS.recencyHalfLife, 7);
-});
-
-test('priorityNoTime drops only the freshness part and rescales to 0–100', () => {
-  const l = { company: 'Acme', role: 'Data Engineer Intern', skillsFound: ['python', 'sql'], posted: '2026-01-01', location: 'Houston, TX' };
-  const old = C.score(l, {}, '2026-12-10'), fresh = C.score(Object.assign({}, l, { posted: '2026-12-09' }), {}, '2026-12-10');
-  assert.ok(fresh.total > old.total);                                    // freshness moves the full priority…
-  assert.equal(C.priorityNoTime(old), C.priorityNoTime(fresh));          // …but not the part compared with Fit
-  assert.ok(C.priorityNoTime(old) >= 0 && C.priorityNoTime(old) <= 100);
-  assert.equal(C.priorityNoTime(null), null);
 });
 
 test('automatic analysis is off by default (it spends API money)', () => {
@@ -472,18 +497,20 @@ test('a job that needs a foreign work permit is never Apply now, even in relativ
 test('skill share is pulled toward the middle when a listing names few skills', () => {
   const base = { company: 'X', role: 'Data Science Intern', posted: '2026-12-01', location: 'Remote' };
   const st = { mySkills: ['Python', 'SQL', 'Java', 'Spark', 'AWS', 'Docker', 'Tableau', 'Git', 'R'] };
-  const one = C.components(Object.assign({ skillsFound: ['Python'] }, base), st, '2026-12-02').v.skills;
-  const many = C.components(Object.assign({ skillsFound: ['Python', 'SQL', 'Java', 'Spark', 'AWS', 'Docker', 'Tableau', 'Git', 'Go'] }, base), st, '2026-12-02').v.skills;
-  assert.ok(Math.abs(one - 2 / 3) < 1e-9);
+  const sk = (skillsFound) => C.score(Object.assign({ skillsFound }, base), st).parts.find((p) => p.k === 'skills').v;
+  const one = sk(['Python']), many = sk(['Python', 'SQL', 'Java', 'Spark', 'AWS', 'Docker', 'Tableau', 'Git', 'Go']);
+  assert.ok(one < 0.65);
   assert.ok(many > one, '8 of 9 outranks 1 of 1');
 });
 
-test('calibration: median Fit gap from 8+ unblocked pairs, capped at 15', () => {
-  assert.equal(C.calibration([{ priority: 70, fit: 60 }]), null);
-  const P = [60, 55, 58, 62, 50, 64, 59, 61].map((f) => ({ priority: 70, fit: f }));
-  assert.deepEqual(C.calibration(P), { n: 8, off: -10 }); // median of the gaps is −10.5, rounded
-  assert.equal(C.calibration(P.concat([{ priority: 70, fit: 0, blocked: true }])).n, 8);
-  assert.equal(C.calibration(P.map((p) => ({ priority: 90, fit: p.fit }))).off, -15);
+test('calibration: median gap from 8+ unblocked pairs, capped at 15, with an error measured on jobs left out', () => {
+  assert.equal(C.calibration([{ est: 70, fit: 60 }]), null);
+  const P = [58, 59, 60, 59, 60, 61, 57, 40].map((fit) => ({ est: 70, fit }));
+  const c = C.calibration(P);
+  assert.deepEqual([c.n, c.off], [8, -11]); // the median gap; one odd job does not move it
+  assert.ok(c.err >= 1 && c.err <= 3, `8 of 10 stay within ${c.err}, the odd one does not set it`);
+  assert.equal(C.calibration(P.concat([{ est: 70, fit: 0, blocked: true }])).n, 8);
+  assert.equal(C.calibration(P.map((p) => ({ est: 95, fit: p.fit }))).off, -15);
 });
 
 test('follow-up message: one proof from a confirmed bullet, job ID, short LinkedIn note', () => {
@@ -613,4 +640,12 @@ test('form answers: what the form says now is compared only when that is certain
   const A = AQ.answers({ usCitizen: false, needsSponsorship: true, cptOpt: true }, { status: 'F-1' }), c = (k, now) => AQ.compare(now, A[k]);
   assert.deepEqual([c('sponsor', 'No'), c('sponsor', 'Yes'), c('sponsor', ''), c('authorized', 'Yes, I am a U.S. citizen'), c('authorized', 'No'), c('status', 'H-1B'), c('status', 'F-1 CPT'), c('status', 'Other'), c('sponsorNow', 'Yes'), c('unclear', 'Yes')],
     ['differs', 'same', '', '', 'differs', 'differs', 'same', '', '', '']);
+});
+
+test('an engineer title alone earns half the role points', () => {
+  const base = { source: 'simplify', category: 'Hardware', skillsFound: ['Python'], locations: ['Austin, TX'] };
+  const role = (r, cat) => C.score(Object.assign({}, base, { role: r, category: cat || 'Hardware' }), { targets: ['SWE'] }).parts.find((p) => p.k === 'role').v;
+  assert.equal(role('Engineering Intern - Storage Product Analysis'), 0.5);
+  assert.equal(role('Software Engineer Intern'), 1);
+  assert.equal(role('R&D Engineering Intern', 'Software'), 1);
 });

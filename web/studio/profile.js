@@ -90,6 +90,7 @@ async function loadProfile() {
   if (el && term) el.textContent = `${term} season`;
 }
 function saveProfile(now) {
+  I.UI.scoredRev++; // every match reads the Profile
   clearTimeout(P.t); setPfState('Saving…');
   P.t = setTimeout(async () => {
     if (!P.server) { try { localStorage.setItem('iat-profile', JSON.stringify(P.data)); setPfState('Saved in this browser'); } catch (_) { setPfState('Could not save', true); } return; }

@@ -382,7 +382,8 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   /* New listings: every row that can still be measured has one action where it is expected, and the button says what it covers. */
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
   {
-    const kept = await p.evaluate(() => { const c = JSON.stringify(F.listings); const xs = visibleListings().filter((l) => !l.dup && !l.permit && canAnalyze(l)).slice(0, 4).map((l) => l.id);
+    const kept = await p.evaluate(() => { const c = JSON.stringify(F.listings); Object.assign(S.settings, { lowShare: 0, minScore: 1 }); // which group a row lands in is not what is tested here
+      const xs = visibleListings().filter((l) => !l.dup && !l.permit && canAnalyze(l)).slice(0, 4).map((l) => l.id);
       for (const l of F.listings) { l.isNew = xs.includes(l.id); const n = xs.indexOf(l.id); if (n >= 0 && n < 2) Object.assign(l, { source: 'simplify', textRead: false, textTries: n ? 1 : 3, skillsFound: [] }); } UI.scoredRev++; render(); return { c, xs }; });
     if (kept.xs.length === 4) {
       const sec = p.locator('.lsec[aria-label="New since the last refresh"]'), row = (id) => sec.locator(`[data-ref="l:${id}"]`);
@@ -393,15 +394,21 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       await row(kept.xs[0]).hover(); await row(kept.xs[0]).locator('.an-btn').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
       step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
     } else throw new Error('the fixture needs four listings that can be analyzed');
-    await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); UI.scoredRev++; render(); }, kept.c);
-    /* Estimates learn from every job analyzed, applications included, and the raw estimate is what they are compared with. */
-    const cal = await p.evaluate(() => { const was = HOOKS.verdictOf, apps = S.apps; S.apps = Array.from({ length: 9 }, (_, i) => blankApp({ company: 'Cal ' + i, role: 'Data Intern', status: 'applied', est: 70, score: 58 }));
-      HOOKS.verdictOf = (x) => /^Cal /.test(x.company) ? { total: 58, verdict: 'ok' } : was(x); UI.scoredRev++; const l = scored().find((x) => x.kind === 'priority'), out = [UI.calib && UI.calib.off, l.total === Math.max(0, l.priority - 12)];
-      HOOKS.verdictOf = was; S.apps = apps; UI.scoredRev++; scored(); return out; });
-    assert.deepEqual(cal, [-12, true]);
+    await p.goto(base + '/#inbox', { waitUntil: 'networkidle' }); await p.evaluate((c) => { F.listings = JSON.parse(c); Object.assign(S.settings, { lowShare: C.DEFAULTS.lowShare, minScore: C.DEFAULTS.minScore }); UI.scoredRev++; render(); }, kept.c);
+    /* One standard: estimates are checked against every job that has both a free reading and an analysis, applications included. */
+    const cal = await p.evaluate(() => { const was = HOOKS.verdictOf, apps = S.apps, kit = KIT, skills = [{ k: 'skills', known: true, v: 0.4 }];
+      S.apps = Array.from({ length: 9 }, (_, i) => blankApp({ company: 'Cal ' + i, role: 'Data Analyst Intern', status: 'applied', location: 'Austin, TX' }));
+      KIT = Object.assign({}, KIT); for (const a of S.apps) KIT[listingKey(a)] = { fitIn: {}, read: { skillsFound: ['Python', 'SQL'], degrees: [], textRead: true } };
+      const raw = estimateOf(factsListing(S.apps[0], KIT[listingKey(S.apps[0])].read)).total;
+      HOOKS.verdictOf = (x) => /^Cal /.test(x.company) ? { total: raw - 6, verdict: 'ok', parts: skills, skills: { reqHit: [], optHit: [], reqMiss: [], optMiss: [] } } : was(x); UI.scoredRev++;
+      const l = scored().find((x) => x.kind === 'est'), un = Object.assign({}, S.apps[0], { id: 'u', company: 'Un' }); KIT[listingKey(un)] = { read: KIT[listingKey(S.apps[0])].read }; S.apps.push(un); UI.scoredRev++; scored();
+      const out = [UI.calib.off, UI.calib.err, Math.abs(UI.prior - 0.4) < 0.2, l.total === Math.max(0, Math.min(100, estimateOf(l).total - 6)), appScore(un).n === raw - 6, appScore(un).kind];
+      HOOKS.verdictOf = was; S.apps = apps; KIT = kit; UI.scoredRev++; scored(); return out; });
+    assert.deepEqual(cal, [-6, 1, true, true, true, 'est']);
     step('estimates are calibrated with the applications you analyzed, not only the listings of this week');
   }
   await p.goto(base + '/#inbox', { waitUntil: 'networkidle' });
+  { const more = p.locator('.lsec[aria-label="Worth a look"] [aria-expanded="false"]').first(); if (await more.count() && await p.locator('.lrow').count() < 2) await more.click(); } // two rows to move between
   await p.locator('.lrow .lmain').first().click();
   await p.waitForSelector('.lrow.peeking');
   const selBg = () => p.evaluate(() => { const r = document.querySelector('.lrow.peeking'); return r ? getComputedStyle(r).backgroundColor : ''; });

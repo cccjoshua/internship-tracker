@@ -382,14 +382,6 @@ function renderPeek() {
     x.posted ? `<span>Posted ${ago(x.posted)}</span>` : '', dl ? dlTag(dl) : '', a ? stChip(a.status) : ''].filter(Boolean).join('');
   const secondary = a ? (a.status === 'saved' ? `<button class="btn" type="button" data-applied-app="${a.id}">Mark applied</button>` : `<button class="btn" type="button" data-pkm="edit">Edit details</button>`)
     : `<button class="btn" type="button" data-appliedl="${esc(l.id)}" title="Adds it as Applied today">I already applied</button>`;
-  /* Display only (the score itself is unchanged): round the parts with largest remainders so the shown points add up to
-     the shown total, hide zero-weight parts (degree level is a filter, not points), and name a cap when one applies. */
-  const shownPts = (ps) => { const fl = ps.map((v) => Math.floor(v)); let left = Math.round(ps.reduce((t, v) => t + v, 0)) - fl.reduce((t, v) => t + v, 0);
-    ps.map((v, i) => [v - fl[i], i]).sort((u, w) => w[0] - u[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } }); return fl; };
-  const partsOf = (x) => { const tot = typeof x.priority === 'number' ? x.priority : x.total; /* an analyzed listing's total is its Fit; the breakdown explains the priority */
-    const pts = shownPts(x.parts.map((p) => p.pts)), sum = pts.reduce((t, v) => t + v, 0), capped = typeof tot === 'number' && sum - (x.pen || 0) > tot;
-    return `<div class="pk-parts">${x.parts.map((p, i) => { if (!p.max) return ''; const v = p.pts / p.max; return `<div class="fp"><span class="fp-l">${WEIGHT_LABEL[p.k]}</span><span class="fbar" style="width:${Math.max(14, p.max / Math.max(...x.parts.map((q) => q.max || 0)) * 100)}%"><span style="width:${Math.round(v * 100)}%"></span></span><span class="num fp-n"><b>${pts[i]}</b>/${Math.round(p.max)}</span></div>`; }).join('')}${x.pen ? `<div class="fp"><span class="fp-l">No-sponsorship penalty</span><span></span><span class="num fp-n neg">−${x.pen}</span></div>` : ''}${capped ? `<div class="fp"><span class="fp-l" title="${x.sponsor === 'no' || x.permit ? 'Listings that will not sponsor have a maximum score (Settings › Scoring)' : 'The total has a maximum for this listing'}">${x.sponsor === 'no' || x.permit ? 'No-sponsor cap' : 'Cap'}</span><span></span><span class="num fp-n neg">max ${tot}</span></div>` : ''}</div>`; };
-  const parts = l ? partsOf(l) : '';
   const an = k.analyzed ? peekAnalysis(key) : null, A = an && an.job && an.job.analysis;
   const ai = !k.analyzed ? `<p class="sub">Not analyzed yet. The job page reads the posting with Claude: who it is for, sponsorship, keywords and your match.</p>`
     : !A ? `<p class="sub">${an && an.loading ? 'Loading…' : 'Analysis not available.'}</p>`
@@ -403,10 +395,21 @@ function renderPeek() {
     <div class="pk-acts">${primaryFor(ref, 'btn')}${secondary}${safeUrl(x.url) ? link(x.url, 'Posting ↗', 'btn ghost') : ''}${moreBtn(ref, x.company).replace('btn sm ghost icon', 'btn ghost icon')}</div>
     <a class="pk-open" href="${jobHref(id)}"><span><b>Open the job page</b><span class="sub">Analyze the posting, tailor the resume, write the cover letter, apply</span></span><span aria-hidden="true">›</span></a>
     ${a ? pkEdit(a) : ''}
-    <section class="pk-sec"><h3>${l ? (l.kind === 'fit' && typeof l.priority === 'number' ? `Match ${l.total} <small>estimated ${l.priority} before analysis</small>` : `Estimated match ${typeof l.priority === 'number' ? l.priority : l.total}`) : typeof a.score === 'number' ? `Estimated match ${a.score} when saved` : 'Match'}</h3>${l ? `${parts}${evidence(l)}${skillLine(l)}` : a && a.facts ? (() => { const fl = Object.assign({ source: 'extension' }, a.facts); const sc = factScore(a, a.facts); return `${partsOf(sc)}${evidence(Object.assign(fl, { flags: sc.flags }))}${skillLine(Object.assign(fl, { matched: sc.matched, missing: sc.missing }))}<p class="sub">Scored like a feed listing from the posting you saved${a.source ? ' from ' + esc(a.source) : ''}.</p>`; })() : `<p class="sub">No posting text saved yet, so there is no listing score. Analyze the job (it reads the posting) or paste the description on its job page.</p>`}</section>${employerChecks((l || a || {}).company, l || a)}
+    ${peekMatch(a, l)}${employerChecks((l || a || {}).company, l || a)}
     <section class="pk-sec"><h3>Claude’s analysis</h3>${ai}</section>
     <p class="pk-keys"><span class="kbd">J</span> <span class="kbd">K</span> next / previous${l && route() === 'inbox' ? ' · <span class="kbd">S</span> save · <span class="kbd">X</span> not interested' : ''} · <span class="kbd">Esc</span> close</p>`;
   el.hidden = false;
+}
+
+/* The match in the preview: the number, how sure it is, and where its points come from. */
+function peekMatch(a, l) {
+  const v = a ? eligOf(a) : l.fit, m = a ? appScore(a) : { n: l.total, kind: l.kind }, facts = a ? freeFacts(a) : null;
+  const sc = v && v.total !== null ? null : l ? l : facts ? estimateOf(factsListing(a, facts)) : null, f = v && v.total !== null ? v : sc ? sc.fit : null;
+  if (!m || !f) return `<section class="pk-sec"><h3>Match</h3><p class="sub">No posting text saved yet, so there is nothing to compare. Analyze the job, or paste the description on its page.</p></section>`;
+  const b = matchBars(f, (p) => (p.k === 'skills' && p.v !== null ? '' : p.note)), was = l && m.kind === 'fit' && typeof l.est === 'number' ? `estimated ${l.est} before` : '';
+  const x = sc || {}, sl = l || Object.assign({ source: 'extension' }, facts || {}, sc ? { matched: sc.matched, missing: sc.missing, flags: sc.flags } : { matched: [...f.skills.reqHit, ...f.skills.optHit], missing: [...f.skills.reqMiss, ...f.skills.optMiss], flags: [] });
+  const cap = f.total !== null && f.total < b.sum ? `<p class="sub">${b.sum} points, limited to ${f.total}: ${capWhy(f)}.</p>` : m.kind === 'est' ? shiftNote(b.sum, m.n) : '';
+  return `<section class="pk-sec pk-match"><h3>${m.kind === 'fit' ? 'Match' : 'Estimated match'} ${m.n} <small>${m.kind === 'fit' ? was : estRange(m.n)}</small></h3>${b.html}${cap}${evidence(sl)}${skillLine(sl)}${m.kind === 'fit' ? '' : '<p class="sub">From the posting’s wording alone. Analyze it to measure the match.</p>'}</section>`;
 }
 
 /* Esc closes the list of what was filtered out, like any popover, and gives the focus back to its button. */

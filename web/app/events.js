@@ -8,9 +8,9 @@ function trackListings(ids, status) {
   for (const id of ids) {
     const l = L.find((x) => x.id === id); if (!l || l.dup) continue;
     const tr = TRACKS.includes(l.t) ? l.t : inferTrack(l.role);
-    const note = [`Estimated match ${l.total} when tracked.`, sponsorRecords(l).length ? `${sponsorRecords(l).join('; ')}.` : '', (l.flags || []).length ? `Flags: ${l.flags.join(', ')}.` : '',
+    const note = [`${l.kind === 'fit' ? 'Match' : 'Estimated match'} ${l.total} when saved.`, sponsorRecords(l).length ? `${sponsorRecords(l).join('; ')}.` : '', (l.flags || []).length ? `Flags: ${l.flags.join(', ')}.` : '',
       l.matched.length ? `Skills to highlight: ${l.matched.join(', ')}.` : '', l.missing.length ? `Not on resume: ${l.missing.join(', ')}.` : ''].filter(Boolean).join(' ');
-    const a = blankApp({ company: l.company, role: l.role, track: tr, location: l.location, url: safeUrl(l.url), posted: l.posted, deadline: l.deadline || '', sponsor: l.sponsor, sample: l.sample, priority: l.total >= 80 ? 3 : l.total >= 65 ? 2 : 1, notes: note, score: l.total, est: l.priority, listingId: l.id, history: [{ s: 'saved', d: iso(TODAY) }] });
+    const a = blankApp({ company: l.company, role: l.role, track: tr, location: l.location, url: safeUrl(l.url), posted: l.posted, deadline: l.deadline || '', sponsor: l.sponsor, sample: l.sample, priority: { b1: 3, b2: 2, b3: 1 }[band(l.total)], notes: note, score: l.est, std: 1, listingId: l.id, history: [{ s: 'saved', d: iso(TODAY) }] });
     if (status === 'applied') setStatus(a, 'applied');
     S.apps.push(a); added.push(l.company); UI.expanded.delete(id); UI.selected.delete(id); UI.justSaved.add(id);
   }
@@ -300,7 +300,7 @@ document.addEventListener('click', (e) => {
     if (k === 'clear-samples') { checkpoint(); S.apps = S.apps.filter((a) => !a.sample); S.manualListings = S.manualListings.filter((l) => !l.sample); UI.scoredRev++; save(true); render(); return toast('Examples removed', true); }
     if (k === 'load-samples') { checkpoint(); const n = addSamples(); save(); render(); return toast(n ? `Added ${n} example items` : 'Example data is already loaded', !!n); }
     if (k === 'undismiss') { checkpoint(); S.dismissed = []; UI.scoredRev++; save(); render(); return toast('Dismissed listings are shown again', true); }
-    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { weights: clone(DEFAULTS.weights), topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare, noSponsorPenalty: DEFAULTS.noSponsorPenalty, recencyHalfLife: DEFAULTS.recencyHalfLife }); save(); render(); return toast('Scoring reset to defaults', true); }
+    if (k === 'scoring-reset') { checkpoint(true); Object.assign(S.settings, { fitWeights: {}, topScore: DEFAULTS.topScore, minScore: DEFAULTS.minScore, topShare: DEFAULTS.topShare, lowShare: DEFAULTS.lowShare }); save(); render(); return toast('Scoring reset to defaults', true); }
     if (k === 'check-update') return checkUpdate();
     if (k === 'clear-all') {
       const n = S.apps.length + S.manualListings.length; if (!n && !S.dismissed.length) return toast('There is nothing to clear');
@@ -419,14 +419,14 @@ document.addEventListener('change', (e) => {
   if (t.dataset.cptF) { const i = +t.closest('[data-cpt]').dataset.cpt, cpt = (waOf().cpt || []).map((c) => Object.assign({}, c)); cpt[i] = Object.assign(cpt[i] || {}, { [t.dataset.cptF]: t.type === 'checkbox' ? t.checked : t.value }); return setWa({ cpt }); }
   if (t.id === 'p-strategy') { S.settings.strategy = t.value; save(); render(); return toast(t.value === 'stay' ? 'Today’s queue now favours employers you could stay with' : 'Today’s queue shows any internship you can do'); }
   if (t.id === 'p-autoclose') { checkpoint(true); S.settings.autoCloseOld = t.checked; S.settings.tidyRan = ''; save(); if (t.checked) autoTidy(); return toast(t.checked ? 'Old saved jobs will be closed once a day' : 'The Dashboard will ask before closing old saved jobs', true); }
-  if (t.id === 'p-notify') { S.settings.notifyNew = t.checked; save(); return toast(t.checked ? 'Mac notifications on for new strong matches' : 'Mac notifications off'); }
+  if (t.id === 'p-notify') { S.settings.notifyNew = t.checked; save(); return toast(t.checked ? 'Mac notifications on for new listings that suit you' : 'Mac notifications off'); }
   if (t.dataset.secpick !== undefined) { const a = t.closest('nav').querySelector(`a[href="${t.value}"]`); if (a) a.click(); return; }
   if (t.id === 'hideNo' || t.id === 'p-hide') { S.settings.hideNoSponsor = t.checked; save(); render(); return toast(t.checked ? 'Listings without sponsorship are hidden' : 'Showing all listings'); }
   if (t.id === 'lsort') { S.ui.lsort = t.value; save(); return render(); }
   if (t.id === 'showClosed') { S.ui.showClosed = t.checked; UI.tableLimit = 25; save(); return render(); }
   if (t.dataset.setting) {
     const k = t.dataset.setting, lo = +t.dataset.min, hi = +t.dataset.max;
-    const v = k === 'recencyHalfLife' ? Math.min(hi, Math.max(lo, +t.value || DEFAULTS[k])) : clampInt(t.value, lo, hi, DEFAULTS[k]);
+    const v = clampInt(t.value, lo, hi, DEFAULTS[k]);
     S.settings[k] = v;
     if (k === 'topScore' && S.settings.minScore >= v) S.settings.minScore = v - 1;
     if (k === 'minScore' && v >= S.settings.topScore) S.settings.minScore = S.settings.topScore - 1;
@@ -434,7 +434,7 @@ document.addEventListener('change', (e) => {
   }
   if (t.dataset.resume) { S.settings.resumes = Object.assign({}, DEFAULTS.resumes, S.settings.resumes, { [t.dataset.resume]: t.value.trim() || DEFAULTS.resumes[t.dataset.resume] }); return settingChanged('Resume version saved', false); }
   if (t.dataset.target) { const s = new Set(S.settings.targets); t.checked ? s.add(t.dataset.target) : s.delete(t.dataset.target); S.settings.targets = TRACKS.filter((x) => s.has(x)); return settingChanged('Roles saved · listings re-ranked'); }
-  if (t.dataset.weight) { S.settings.weights = Object.assign({}, S.settings.weights, { [t.dataset.weight]: Math.max(0, Math.min(100, +t.value || 0)) }); return settingChanged('Weights saved · listings re-ranked'); }
+  if (t.dataset.weight) { S.settings.fitWeights = Object.assign({}, C.fitWeights(S.settings), { [t.dataset.weight]: Math.max(0, Math.min(100, +t.value || 0)) }); return settingChanged('Saved · every match was worked out again'); }
   if (t.id === 'p-places') { S.settings.places = t.value.split(',').map((x) => x.trim()).filter(Boolean); return settingChanged('Locations saved · listings re-ranked'); }
   if (t.id === 'p-theme') return setTheme(t.value);
   if (t.id === 'p-remind') { S.settings.remindDue = t.checked; save(); return toast(t.checked ? 'A reminder will arrive each morning when something is due' : 'Morning reminders off'); }
