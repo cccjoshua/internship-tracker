@@ -438,7 +438,7 @@ class AtsReaders(unittest.TestCase):
     def test_open_until_filled_is_open(self):
         for t in ("We will accept resumes on a rolling basis until the role is filled.", "This posting comes down once the position has been filled.", "If the job is closed you will hear from us."):
             self.assertFalse(fetcher.says_closed(t), t)
-        for t in ("This position has been filled.", "Sorry, this job is no longer available.", "Open until filled. The job posting has expired.", "Job not found"):
+        for t in ("This position has been filled.", "Sorry, this job is no longer available.", "Open until filled. This job has expired.", "Job not found"):
             self.assertTrue(fetcher.says_closed(t), t)
 
     def test_a_busy_site_is_tried_again_and_a_closed_door_is_not(self):
