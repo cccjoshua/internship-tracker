@@ -839,6 +839,12 @@ def find_deadline(text, today=None):
 CLOSED_TEXT = re.compile(r"no longer (available|accepting|open|active)|(position|job|role|requisition) (has been|is|was) (filled|closed|removed)|(job|posting|position) (is )?(closed|expired)|this (job|posting) (has )?(expired|closed)|not (currently )?accepting applications|job not found|position not found|page (you are looking for )?(could not be found|not found|doesn't exist)", re.I)
 
 
+
+def says_closed(text):
+    """The page says the job is closed. "Open until the role is filled" and "once the position has been filled" say it is not."""
+    return any(not re.search(r"\b(until|till|once|when|if|after|before|unless)\b[^.!?]{0,40}$", text[max(0, m.start() - 60):m.start()], re.I) for m in CLOSED_TEXT.finditer(text or ""))
+
+
 _HOST_SLOTS, _HOST_LOCK = {}, threading.Lock()
 
 
@@ -1023,7 +1029,7 @@ def posting_text(url):
     if busy and posting_junk(text):
         raise busy
     # Closed-job pages are short; a long page that merely mentions "no longer available" somewhere is not.
-    if len(text) < 12000 and CLOSED_TEXT.search(text):
+    if len(text) < 12000 and says_closed(text):
         raise PostingClosed("Page says the job is closed")
     return text
 
@@ -1558,8 +1564,8 @@ def refresh(user, listings_state=None, log=print, progress=None):
     # A read that failed for a passing reason (429, timeout) is tried again on the next refresh, up to 3 times a day.
     # A page that cannot be read is not: it waits for the daily recheck, or for a newer READER.
     retry = [it for it, _ in pre if it["id"] in cache and cache[it["id"]].get("at") == today and not cache[it["id"]].get("read")
-             and not cache[it["id"]].get("closed")
-             and (cache[it["id"]].get("reader") != READER or (cache[it["id"]].get("again") and (cache[it["id"]].get("tries") or 1) < 3))]
+             and (cache[it["id"]].get("reader") != READER
+                  or (not cache[it["id"]].get("closed") and cache[it["id"]].get("again") and (cache[it["id"]].get("tries") or 1) < 3))]
     stale += retry
     todo = (new + stale)[:MAX_TEXT_READS]
     if todo:
@@ -1572,9 +1578,10 @@ def refresh(user, listings_state=None, log=print, progress=None):
                 if old and old.get("read") and not res.get("read") and not res.get("closed"):
                     old["at"] = res["at"]
                     res = old
+                if not res.get("read"):
+                    res["reader"] = READER
                 if not res.get("read") and not res.get("closed"):
                     res["tries"] = ((old or {}).get("tries") or 0) + 1 if (old or {}).get("at") == res.get("at") else 1
-                    res["reader"] = READER
                 cache[it["id"]] = res
     keep_ids = {it["id"] for it, _ in pre}
     cache = {k: v for k, v in cache.items() if k in keep_ids}

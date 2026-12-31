@@ -435,6 +435,12 @@ class AtsReaders(unittest.TestCase):
         self.mock({})
         self.assertNotEqual(fetcher.posting_junk(fetcher.posting_text("https://acme.com/jobs?gh_jid=78")), "", "a 404 for a guessed board does not close the job")
 
+    def test_open_until_filled_is_open(self):
+        for t in ("We will accept resumes on a rolling basis until the role is filled.", "This posting comes down once the position has been filled.", "If the job is closed you will hear from us."):
+            self.assertFalse(fetcher.says_closed(t), t)
+        for t in ("This position has been filled.", "Sorry, this job is no longer available.", "Open until filled. The job posting has expired.", "Job not found"):
+            self.assertTrue(fetcher.says_closed(t), t)
+
     def test_a_busy_site_is_tried_again_and_a_closed_door_is_not(self):
         def busy(url, headers=None):
             raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
