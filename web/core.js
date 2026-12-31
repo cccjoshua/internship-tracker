@@ -527,6 +527,7 @@
   const known = (x) => x !== null && x !== undefined;
 
   /* profile: Profile page data; a: job analysis; ctx: { settings, role, track, h1b, h1bYear, locations } */
+  const CATALOG = new Set(SKILL_NAMES.flatMap((x) => (x === 'CI/CD' || x === 'A/B testing' ? [x] : [x, ...x.split('/')])).map((x) => nk(x)));
   function fit(profile, a, ctx) {
     profile = profile || {}; a = a || {}; ctx = ctx || {};
     const s = settingsOf(ctx.settings), pref = profile.preferences || {}, notes = {}, eligibility = [], v = {};
@@ -535,9 +536,10 @@
     // skills
     let req = a.requiredSkills || [], opt = a.preferredSkills || [];
     if (!req.length && !opt.length) {
-      /* Older analyses may list no skills: fall back to the concrete tools among the keywords only.
+      /* Some postings name their tools in the description of the work, not in a list of requirements, and then the
+         analysis has none. The keywords do: its tools, and the skills in our catalog (SQL, ETL, Machine learning).
          Work habits (code review, Agile, documentation) are not something a skills list can show. */
-      const kw = (a.keywords || []).filter((k) => k.kind === 'tool');
+      const kw = (a.keywords || []).filter((k) => k.kind === 'tool' || (k.kind === 'skill' && CATALOG.has(nk(k.term))));
       req = kw.filter((k) => k.importance >= 2).map((k) => k.term); opt = kw.filter((k) => k.importance < 2).map((k) => k.term);
     }
     const uniq = (xs) => { const seen = new Set(); return xs.filter((x) => { const k = nk(x); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
@@ -1151,7 +1153,7 @@
     if (f.everify === 'no') neg.push('Not found in E-Verify, so no STEM OPT extension');
     if (neg.length) return { level: 'unlikely', label: 'Unlikely to stay', reasons: neg };
     const pos = [], capEx = f.cap === 'exempt' || f.cap === 'likely', many = (lca !== null && lca >= 10) || (h1b !== null && h1b >= 10);
-    if (capEx) pos.push(f.cap === 'exempt' ? 'Cap-exempt: no H-1B lottery' : 'Likely cap-exempt (a school): no H-1B lottery');
+    if (capEx) pos.push(f.cap === 'exempt' ? 'No H-1B lottery (cap-exempt)' : 'Likely no H-1B lottery: a school');
     if (lca !== null && lca > 0) pos.push(`${lca.toLocaleString('en-US')} tech H-1B filings in 12 months`);
     else if (h1b !== null && h1b > 0) pos.push(`${h1b.toLocaleString('en-US')} H-1B approvals`);
     if (f.everify === 'yes') pos.push('Enrolled in E-Verify: STEM OPT possible');

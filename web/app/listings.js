@@ -67,6 +67,11 @@ R.inbox = () => {
   ].filter((g) => g[3].length);
   const vis = [];
   const ws = fOn ? '' : watchSection();
+  /* Sites that cannot be read go last in their group, under a line that says so: what is analyzed is then simply the rows
+     from the top, in the order you see them. */
+  if (!fOn && !away && !byDate) for (const g of groups) if (g[0] !== 'low') { const at = [[], [], []]; for (const l of g[3]) at[canPaste(l) ? 2 : canAnalyze(l) && textMissing(l) ? 1 : 0].push(l); g[3] = at.flat(); }
+  const cut = (items) => { const i = items.findIndex(canPaste); return !fOn && !away && !byDate && i > 0 && items.slice(i).every(canPaste) ? items[i] : null; };
+  const rowsOf = (k, items) => { const at = k === 'low' ? null : cut(items); return (l) => (l === at ? `<p class="lsec-cut"><b>${plural(items.length - items.indexOf(l), 'posting')} this tool cannot read</b> <span>The site shows it only in a browser. Open one, copy the description and use Paste.</span></p>` : '') + lrow(l); };
   const body = `<div style="margin-top:12px">${appsSec}${A.length ? '<div style="height:12px"></div>' : ''}${groups.map(([k, title, hint, items, def]) => {
     const isOpen = k === 'results' || (open[k] !== undefined ? open[k] : def), lim = UI.limits['sec-' + k] || (k === 'results' ? 50 : 25);
     if (isOpen) vis.push(...items.slice(0, lim).filter((l) => !gone(l)));
@@ -74,7 +79,7 @@ R.inbox = () => {
       ${items.slice(0, lim).map(lrow).join('')}${items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(50, items.length - lim)} more of ${items.length - lim}</button>` : ''}</section>`;
     const ab = k !== 'low' && k !== 'abroad' ? analyzeBar(items) : '';
     return `<section class="lsec" aria-label="${esc(title)}"><div class="lsec-hrow${ab ? ' has-ab' : ''}"><button class="lsec-h" type="button" data-sec="${k}" aria-expanded="${isOpen}">${esc(title)} <span class="cnt">${items.length}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}<span class="car" aria-hidden="true">›</span></button>${ab}</div>
-      ${isOpen ? items.slice(0, lim).map(lrow).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
+      ${isOpen ? items.slice(0, lim).map(rowsOf(k, items)).join('') + (items.length > lim ? `<button class="more" type="button" data-more="sec-${k}">Show ${Math.min(25, items.length - lim)} more of ${items.length - lim}</button>` : '') : ''}</section>`;
   }).join('')}${ws ? '<div style="height:12px"></div>' + ws : ''}</div>`;
   UI.visibleIds = vis.map((l) => l.id);
   const n = UI.selected.size;
@@ -143,6 +148,7 @@ function fitCol(l) {
   const m = (l.matched || []).length, n = m + (l.missing || []).length, tr = l.t || l.track || 'Other';
   /* Not read: a busy site is tried again at the next refresh; a site that cannot be read needs the description pasted. */
   const unread = textMissing(l);
+  const mute = l.kind !== 'fit' && (kitOf(l) || {}).analyzed; // read by Claude, and the posting says too little to measure: the estimate stays, and says why
   const sk = unread ? 'Skills not read' : n ? `${m} of ${n} skills` : l.kind === 'fit' ? 'Analyzed' : 'No skills named';
   /* One block per skill the posting names, filled for the ones you have: read at a glance down the column. */
   const seg = Math.min(n, 12), on = n ? Math.round(m / n * seg) : 0, role = TRACK_NAME[tr] || tr;
@@ -154,6 +160,7 @@ function fitCol(l) {
   const deg = !d.length || d.includes("Master's") ? null : d.includes("Bachelor's") ? ['warn', "Bachelor's only"] : ['warn', d.join(', ') + ' only'];
   const miss = l.missing || [], has = l.matched || [];
   const line2 = deg || (miss.length ? ['', 'Missing: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ` +${miss.length - 3}` : '')] : has.length ? ['', 'Has: ' + has.slice(0, 3).join(', ') + (has.length > 3 ? ` +${has.length - 3}` : '')] : null);
+  if (mute) return `<span class="lc lc-fit">${top}<span class="lc2" title="The analysis found no skills in the posting to compare with yours, so there is no measured match. Open the job to read what it asks for.">Analyzed: too little to measure</span></span>`;
   if (unread) return `<span class="lc lc-fit">${top}${needsText(l)
     ? '<span class="lc2" title="This site does not show its postings to other programs. Copy the description from the posting and paste it on the job page.">Site cannot be read</span>'
     : '<span class="lc2" title="The site was busy or did not answer. The next refresh tries again, up to 3 times a day.">Retrying at the next refresh</span>'}</span>`;
@@ -224,9 +231,9 @@ function analyzeBar(items) {
   const out = items.filter((l) => canPaste(l) || (canAnalyze(l) && textMissing(l))).length; // why the number is smaller than the section's
   /* The top 8 by default (about 30 s, under two cents); "All N" for clearing a section in one go. Same progress either way. */
   const cost = (n) => `$${(n * 0.002).toFixed(3)}`, ids = (xs) => esc(xs.map((l) => l.id).join(','));
-  const tip = 'Read the full postings against your Profile for a measured match (solid ring). A dashed ring is an estimate from the listing alone.' + (out ? ` Left out: ${out} whose text could not be read; paste those on their rows.` : '');
+  const tip = 'From the top of this list: read the full postings against your Profile for a measured match (solid ring). A dashed ring is an estimate from the listing alone.' + (out ? ` Left out: ${out} whose text could not be read; paste those on their rows.` : '');
   return all.length > todo.length
-    ? `<span class="lsec-abs"><button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze top 8<span class="cost">${cost(8)}</span></button><button class="btn sm ghost lsec-all" type="button" data-analyze-many="${ids(all)}" title="Analyze all ${all.length} in this section, three at a time">All ${all.length}<span class="cost">${cost(all.length)}</span></button></span>`
+    ? `<span class="lsec-abs"><button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze next 8<span class="cost">${cost(8)}</span></button><button class="btn sm ghost lsec-all" type="button" data-analyze-many="${ids(all)}" title="Analyze all ${all.length} in this section, three at a time">All ${all.length}<span class="cost">${cost(all.length)}</span></button></span>`
     : `<button class="btn sm lsec-ab" type="button" data-analyze-many="${ids(todo)}" title="${tip}">Analyze ${todo.length}${out ? ` of ${todo.length + out}` : ''}<span class="cost">${cost(todo.length)}</span></button>`;
 }
 function lrow(l) {

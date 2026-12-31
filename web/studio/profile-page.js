@@ -38,7 +38,7 @@ function rProfile() {
           <span class="fix-a"><button class="btn sm ghost" type="button" data-goto="pt:${esc(x.id)}">Edit</button><button class="btn sm" type="button" data-pfa="cfm:${k}:${i}:${j}">Confirm</button></span></li>`).join('')}</ul></div>`; }).join('')}</details>`; })() : ''}</div>
 
   ${sec('basics', 'Basics', 'the top of your resume', `<div class="dgrid">${fld('basics.name', 'Name as on resume')}${fld('basics.location', 'Location', { hint: 'city and state only' })}${fld('basics.email', 'Email', { input: 'email' })}${fld('basics.phone', 'Phone')}${fld('basics.linkedin', 'LinkedIn')}${fld('basics.github', 'GitHub')}${fld('basics.website', 'Website / portfolio')}${fld('resumeFileName', 'Resume file name', { hint: '[Company] fills itself in' })}</div>
-    ${fld('preferences.headline', 'One-line headline', { cls: 'full', ph: 'e.g. MS Computer Science student building data pipelines and dashboards' })}`)}
+    ${fld('preferences.headline', 'About you', { cls: 'full', hint: 'one or two sentences. Claude reads it; it goes on a resume only if you turn on Summary', ph: 'e.g. MS Computer Science student building data pipelines and dashboards' })}`)}
 
   ${sec('prefs', 'What I am looking for', 'used by your match, the eligibility checks and Claude', `
     <div class="field"><span>Roles ${I.eff(true)}</span><div class="checks">${TRACKS.map((t) => `<label><input type="checkbox" data-target="${t}" ${S.targets.includes(t) ? 'checked' : ''}> ${I.TRACK_NAME[t]}</label>`).join('')}</div></div>

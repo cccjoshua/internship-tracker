@@ -58,20 +58,42 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
 /* ---------- working… ----------
-   Every request to the local server that takes longer than a moment shows it: a thin bar at the top of the window, and a
-   spinner in the button that started it. Autosave and status checks are left out (the sidebar already says Saving…), and so
-   is analyzing a posting, which shows its progress in place. One thing at a time moves. */
+   One place at a time says that something is running (DESIGN.md "Working"): the button that started it, or the card on the
+   page it belongs to. When neither is in sight, because you moved to another page, a small capsule in the corner names the
+   work and the time so far, and takes you back to the job. Autosave and status checks are left out (the sidebar already
+   says Saving…), and so is analyzing a list, which counts in place. */
 const Net = (() => {
-  const real = window.fetch.bind(window), QUIET = /api\/(ai\/analyze|state|listings|fetch\/status|kit|clips|backups$)/; let n = 0, btn = null, at = 0, bar = null, t = null;
+  const real = window.fetch.bind(window), QUIET = /api\/(ai\/analyze|state|listings|fetch\/status|kit|clips|backups$)/;
+  const SAY = [[/api\/ai\/tailor/, 'Writing the resume', 2], [/api\/ai\/base/, 'Writing your starting resume', 2], [/api\/ai\/cover/, 'Writing the letter', 2], [/api\/ai\/rewrite/, 'Rewriting', 1], [/api\/ai\//, 'Claude is working', 1],
+    [/api\/(lca|h1b)\b/, 'Reading the file', 1], [/api\/export/, 'Making the file', 1]];
+  const jobs = new Set(); let btn = null, at = 0, pill = null, timer = null;
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button,a.btn'); btn = b; at = b ? performance.now() : 0; }, true);
-  const show = () => { if (!n) return; if (!bar) { bar = document.createElement('div'); bar.id = 'netbar'; bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Working'); document.body.appendChild(bar); } bar.hidden = false; };
+  const inSight = () => [...document.querySelectorAll('[data-busy-id],.net-busy,.an-run')].some((e) => e.getClientRects().length);
+  function draw() {
+    const now = performance.now(), L = [...jobs].filter((x) => now - x.t > 700).sort((a, b) => b.w - a.w || a.t - b.t), x = L[0], on = !!x && !inSight();
+    if (!pill && on) {
+      pill = document.createElement('button'); pill.type = 'button'; pill.id = 'working'; pill.innerHTML = '<span class="spin-r" aria-hidden="true"></span><span class="wk-l" role="status"></span><span class="wk-s" aria-hidden="true"></span>';
+      pill.addEventListener('click', () => { const id = pill.dataset.key && window.IAT && window.IAT.jobIdForKey(pill.dataset.key); if (id) location.hash = 'job/' + id; }); document.body.appendChild(pill);
+    }
+    if (pill) {
+      document.body.classList.toggle('working', on); pill.hidden = !on;
+      if (on) {
+        const t = x.say + (x.co ? ` · ${x.co}` : '') + (L.length > 1 ? ` +${L.length - 1}` : ''), l = pill.children[1], sec = Math.round((now - x.t) / 1000);
+        if (l.textContent !== t) l.textContent = t;
+        pill.children[2].textContent = sec >= 5 ? `${sec} s` : ''; pill.dataset.key = x.key || ''; pill.title = x.key ? 'Open this job' : ''; pill.classList.toggle('go', !!x.key);
+      }
+    }
+    if (!jobs.size) { clearInterval(timer); timer = null; }
+  }
   window.fetch = (url, opt) => {
     const u = String((url && url.url) || url); if (QUIET.test(u) || !/^(\.?\/)?api\//.test(u.replace(location.origin, ''))) return real(url, opt);
-    const b = btn && performance.now() - at < 120 ? btn : null; if (!n++) t = setTimeout(show, 300);
+    const b = btn && performance.now() - at < 120 ? btn : null, k = SAY.find(([re]) => re.test(u)) || [0, 'Working', 0], x = { t: performance.now(), say: k[1], w: k[2], co: '', key: '' };
+    if (k[2] && opt && typeof opt.body === 'string') { try { const d = JSON.parse(opt.body); x.co = String(d.company || '').slice(0, 40); x.key = String(d.key || ''); } catch (_) { /* a file, not JSON */ } }
+    jobs.add(x); if (!timer) timer = setInterval(draw, 350);
     const bt = b && setTimeout(() => { if (b.isConnected && !b.disabled && !b.querySelector('.an-spin')) { b.classList.add('net-busy'); b.setAttribute('aria-busy', 'true'); } }, 200);
-    return real(url, opt).finally(() => { if (!--n) { clearTimeout(t); if (bar) bar.hidden = true; } if (b) { clearTimeout(bt); b.classList.remove('net-busy'); b.removeAttribute('aria-busy'); } });
+    return real(url, opt).finally(() => { jobs.delete(x); if (b) { clearTimeout(bt); b.classList.remove('net-busy'); b.removeAttribute('aria-busy'); } draw(); });
   };
-  return { get busy() { return n; } };
+  return { get busy() { return jobs.size; } };
 })();
 
 /* ---------- dates ---------- */

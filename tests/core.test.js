@@ -125,6 +125,13 @@ test('fit: skills match through aliases and implications, never through "do not 
   assert.ok(r.total > 70 && r.total <= 100, r.total);
 });
 
+test('fit: a posting that names its tools outside a requirements list is still measured, on tools and catalog skills only', () => {
+  const kw = [{ term: 'SQL', kind: 'skill', importance: 3 }, { term: 'Python', kind: 'tool', importance: 2 }, { term: 'Terraform', kind: 'tool', importance: 2 }, { term: 'Data security', kind: 'skill', importance: 3 }, { term: 'Big data', kind: 'domain', importance: 3 }];
+  const base = { requiredSkills: [], preferredSkills: [], audience: {}, sponsorship: { status: 'not_stated' }, location: { workMode: 'onsite', places: ['Austin, TX'] } };
+  const r = C.fit(PROFILE, { ...base, keywords: kw }, { settings: SETTINGS, role: 'Data Analyst Intern' });
+  assert.deepEqual([r.skills.reqHit, r.skills.reqMiss, typeof r.total], [['SQL', 'Python'], ['Terraform'], 'number']);
+  assert.equal(C.fit(PROFILE, base, { settings: SETTINGS, role: 'Data Analyst Intern' }).total, null, 'nothing named: no measured match');
+});
 test('fit: citizenship and PhD-only postings are capped and explained', () => {
   const r = C.fit(PROFILE, { audience: { degreeLevels: ['PhD'] }, sponsorship: { status: 'citizens_only' } }, { settings: SETTINGS, role: 'Data Scientist Intern' });
   assert.ok(r.total <= 35);

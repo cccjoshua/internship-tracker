@@ -252,7 +252,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   assert.deepEqual(await p.$$eval('.stoc-grp', (L) => L.map((g) => document.getElementById(g.getAttribute('aria-labelledby')).textContent)), ['Job search', 'Connections', 'Your data', 'App']);
   for (const [k, l] of panes) { await p.click(`.stoc a[data-stoc="${k}"]`); assert.equal(await p.$eval(`#s-${k} h2`, (h) => h.firstChild.textContent.trim()), l, k); assert.deepEqual(await p.$$eval('.sbody > section', (L) => L.filter((x) => x.offsetParent).map((x) => x.id)), ['s-' + k]); assert.ok(!pages.includes(l), l + ' is also a page of the app'); }
   assert.equal(await p.locator('.sbody > section').count(), panes.length, 'no pane without an entry');
-  await p.goto(base + '/#settings/outcomes', { waitUntil: 'networkidle' }); assert.ok(await p.locator('#s-scoring').isVisible(), 'an old link still opens its pane');
+  await p.goto(base + '/#settings/outcomes', { waitUntil: 'networkidle' }); await p.locator('#s-scoring').waitFor({ timeout: 5000 }); // an old link still opens its pane (Safari tells the page about a new address a moment later)
   await p.setViewportSize({ width: 390, height: 844 }); await p.selectOption('#secPick', '#settings/sponsor'); assert.ok(await p.locator('#s-sponsor #p-hide').isVisible() && !(await p.locator('.stoc a').first().isVisible()), 'on a phone one menu changes the pane'); assert.match(p.url(), /settings\/sponsor/);
   await p.setViewportSize({ width: 1280, height: 860 });
   step('Settings: four named groups, one pane an entry, no name shared with a page, one menu on a phone');
@@ -390,6 +390,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       assert.match(await sec.locator('[data-analyze-many]').first().innerText(), /^Analyze 2 of 4/);
       assert.match(await row(kept.xs[0]).locator('.lc-fit').innerText(), /not read[\s\S]*Site cannot be read/); assert.equal(await row(kept.xs[0]).locator('.an-btn').innerText(), 'Paste');
       assert.match(await row(kept.xs[1]).locator('.lc-fit').innerText(), /Retrying at the next refresh/); assert.equal(await row(kept.xs[1]).locator('.an-btn').innerText(), 'Analyze');
+      assert.deepEqual(await sec.locator('.lrow').evaluateAll((L) => L.map((e) => e.dataset.ref.slice(2)).slice(-2)), [kept.xs[1], kept.xs[0]], 'what Analyze skips comes last'); assert.match(await sec.locator('.lsec-cut').innerText(), /^1 posting this tool cannot read/);
       for (const x of kept.xs) { await row(x).hover(); await p.waitForFunction((r) => getComputedStyle(document.querySelector(`[data-ref="l:${r}"] .an-btn`)).opacity === '1', x, { timeout: 5000 }); } // the action shows on every row you point at
       await row(kept.xs[0]).hover(); await row(kept.xs[0]).locator('.an-btn').click(); await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'jbPaste');
       step('New listings: each row offers Analyze or Paste, and the button says how many of the section it covers');
@@ -535,12 +536,25 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
       { const r = await p.locator('.lsec-ab[data-analyze-many]').first().boundingBox(), at = () => p.locator('.lsec-ab[data-analyze-many]').first().evaluate((e) => { const k = e.getBoundingClientRect(); return k.top + k.height / 2; }), y0 = await at(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(250); const y1 = await at(); await p.mouse.move(5, 5); await p.mouse.up(); assert.ok(Math.abs(y1 - y0) < 1, `moved ${y1 - y0} px when pressed`); }
       await p.locator('.lsec-ab[data-analyze-many]').first().click(); await p.locator('.est.an-now').first().waitFor({ timeout: 4000 });
       assert.equal(await p.locator('.an-run').count(), 1, 'one place counts'); assert.equal(await p.locator('.an-spin').count(), 0, 'no spinners in the list'); assert.equal(await cols(), c0, 'no column moves');
-      assert.ok(await p.evaluate(() => { const b = document.querySelector('#netbar'); return !b || b.hidden; }), 'no second bar at the top');
+      assert.ok(await p.evaluate(() => { const b = document.querySelector('#working'); return !b || b.hidden; }), 'no second sign in the corner');
       await p.locator('.an-run').waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(900);
       assert.ok(await p.locator('.lrow .est').count() < n0, 'measured rings replace the estimates'); assert.equal(await cols(), c0); assert.ok(most <= 3);
     }
     if (await p.locator('.lsec-ab[data-analyze-many]').count()) { // Stop: what is being read finishes, nothing new starts, and the page is quiet again
       await p.locator('.lsec-ab[data-analyze-many]').first().click(); const stop = p.locator('[data-an-stop]').first(); if (await stop.count()) { await stop.click(); await p.locator('.an-run').waitFor({ state: 'detached', timeout: 15000 }); assert.equal(await p.locator('.est.an-now,.est.an-wait').count(), 0); }
+    }
+    { /* work that runs while you are on another page: a capsule in the corner names it, and leaves when it is done */
+      await p.route('**/api/ai/tailor', async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"x"}' }); });
+      await p.evaluate(() => { location.hash = 'insights'; fetch('api/ai/tailor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company: 'Acme' }) }); });
+      const w = p.locator('#working'); await w.waitFor({ timeout: 3000 }); assert.match(await w.innerText(), /Writing the resume · Acme/); assert.equal(await p.locator('#netbar').count(), 0);
+      await w.waitFor({ state: 'hidden', timeout: 6000 }); await p.unroute('**/api/ai/tailor');
+    }
+    { /* Apply: the two presses that send it come first, and pay is one sentence and one strip */
+      const id = await p.evaluate(() => { let n = 0; for (const a of S.apps) if (n < 8) a.pay = `$${28 + 2 * n++}/hr`; const a = S.apps[0]; a.pay = '$45/hr'; return a.id; });
+      await p.evaluate((i) => { location.hash = 'job/' + encodeURIComponent(i) + '/apply'; }, id); await p.locator('.kit-card').waitFor({ timeout: 6000 });
+      assert.ok(await p.evaluate(() => document.querySelector('.kit-card').getBoundingClientRect().top < document.querySelector('.ans').getBoundingClientRect().top && !!document.querySelector('.kit-card .kit-go')), 'what you send is first');
+      assert.equal(await p.locator('.pay-cmp').count(), 1); assert.match(await p.locator('.pay-say').innerText(), /^More than any of your other \d+ jobs with pay\.$/);
+      assert.equal(await p.locator('.pay-ask').innerText(), '$45');
     }
     /* the tracker was updated while this page was open */
     assert.ok(await p.locator('#reloadNew').isHidden()); await p.route('**/api/clips?*', async (r) => { const x = await r.fetch(), d = await x.json(); await r.fulfill({ response: x, json: Object.assign(d, { build: 'newer' }) }); });

@@ -130,7 +130,7 @@ const ENTRY = {
 const entryName = (k, e) => (k === 'projects' ? e.name : k === 'education' ? e.org : [e.title, e.org].filter(Boolean).join(' · ')) || 'Untitled';
 function completeness(p) {
   const b = p.basics, pr = p.preferences, S = I.S.settings;
-  const checks = [['Name', b.name], ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['Graduation date', pr.graduation], ['Roles you want', S.targets.length],
+  const checks = [['Name', b.name], ['Email', b.email], ['Phone', b.phone], ['LinkedIn', b.linkedin], ['About you', pr.headline], ['Graduation date', pr.graduation], ['Roles you want', S.targets.length],
     ['Preferred places', S.places.length], ['Education', p.education.length], ['Experience or projects', p.experience.length + p.projects.length], ['Skills (3+ lines)', p.skills.filter((s) => s.value).length >= 3],
     ['Resume bullets', [...p.experience, ...p.projects].some((e) => e.points.some((x) => x.kind === 'bullet'))], ['Track playbook', TRACKS.some((t) => (p.tracks[t] || {}).leadWith)]];
   const missing = checks.filter(([, ok]) => !ok).map(([l]) => l);

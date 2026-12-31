@@ -69,6 +69,7 @@ function actions() {
     ['ics', 'Download calendar (.ics)', 'calendar', null, 'ics calendar deadlines subscribe', () => { location.href = 'calendar.ics?download=1'; }],
     ['help', 'Keyboard shortcuts', 'keyboard', ['?'], 'help keys shortcuts', () => P.showHelp()],
     ['glossary', 'Glossary', 'search', null, 'glossary terms meaning definitions match fit priority h-1b lca cpt opt eligibility what is', () => { if (window.showGlossary) window.showGlossary(); }],
+    ['news', 'What’s new', 'search', null, 'whats new changelog version updates features release about', () => { I.go('settings/about'); setTimeout(() => { const el = document.getElementById('s-news'); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } }, 120); }],
     ['tour', 'Take the tour', 'search', null, 'tour guide onboarding walkthrough help how to start getting started', () => { if (window.IATTour) window.IATTour.start(); }],
     ['watch', 'Watch a company', 'plus', null, 'watchlist opening open dates notify alert company', () => I.palette.watch()],
     ['theme', 'Toggle dark mode', 'moon', null, 'appearance theme light dark', () => P.cycleTheme()],

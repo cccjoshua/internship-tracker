@@ -1841,6 +1841,10 @@ def studio_index():
             if a and analysis_state(rec) != "stale":
                 # Just what the page needs to check eligibility on the listing rows (no posting text).
                 out[rec["key"]]["fitIn"] = {k: a.get(k) for k in ("audience", "sponsorship", "location", "requiredSkills", "preferredSkills", "redFlags")}
+                if not a.get("requiredSkills") and not a.get("preferredSkills"):
+                    # The job page then measures the tools among the keywords; the lists must measure the same thing.
+                    out[rec["key"]]["fitIn"]["keywords"] = [{"term": k.get("term"), "kind": k.get("kind"), "importance": k.get("importance")}
+                                                            for k in a.get("keywords") or [] if isinstance(k, dict) and k.get("kind") in ("tool", "skill")]
                 if isinstance(a.get("pay"), str) and a["pay"].strip():
                     out[rec["key"]]["pay"] = a["pay"].strip()[:80]  # as written in the posting; shown when the application has no pay of its own
                     # For the salary guide's comparisons (same company, same track): the full text, the numbers, and whose posting it is.
