@@ -281,6 +281,9 @@ Three moments, one sheet (`messages.js`): just applied, just talked, no answer.
 - One suggestion at a time. At 25 applications a week, a reminder for each would be ignored; the best match is worth one.
 - Finding a person is part of the sheet, since a draft without a reader is never sent.
 - A message says one true thing from the Profile. What only the person knows (what they were told) is asked for, in a field.
+- Who is writing, one example, one question. The example must show the skill the sentence before it names; a message that claims a fit it does not show is worse than one that claims none.
+- The reader decides the question. A recruiter can say who handles the role, an alum can say yes to two questions, someone on the team can say what an intern should know. Nobody is asked for a referral in a first message.
+- The check under the message advises and never blocks: it is the writer's message.
 - Nothing is recorded because a draft was opened. *Did you send it?* is the only thing that counts.
 - At most two messages to a company for one application: the first, and one reply in the same thread.
 

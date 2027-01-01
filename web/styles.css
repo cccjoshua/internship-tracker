@@ -4250,6 +4250,11 @@ dialog.modal.msg{width:min(620px,calc(100vw - 32px))}
 .mg-m{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .mg-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #dlg .mg-h h3{margin:0;font-size:var(--t-body);font-weight:600}
+.mg-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:var(--t-callout)}
+.mg-check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--t-callout);line-height:1.4}
+.mg-check[hidden]{display:none}
+.mg-check li{position:relative;padding-left:16px}
+.mg-check li::before{content:"";position:absolute;left:2px;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--warn)}
 #dlg.msg .field input,#mgBody{width:100%;max-width:none}
 .mg-now b{font-weight:500;color:var(--ink)}
 #mgBody{resize:vertical;font:var(--t-body)/1.5 var(--f-ui)}

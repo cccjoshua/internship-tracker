@@ -166,8 +166,10 @@ function fuGroups() {
     return { g, c, q, close, followed, rank: fit + (c && c.email ? 15 : c ? 8 : 0) - (close ? 60 : 0) - Math.max(0, q - 21) };
   }).sort((x, y) => y.rank - x.rank);
 }
+/* What the postings ask for, the required ones first. */
+const asksFor = (g) => { const F = g.map((a) => (kitOf(a) || {}).fitIn || {}); return [...new Set([...F.flatMap((f) => f.requiredSkills || []), ...F.flatMap((f) => f.preferredSkills || [])])]; };
 function fuMessage(g, c) {
-  const req = [...new Set(g.flatMap((a) => (((kitOf(a) || {}).fitIn || {}).requiredSkills) || []))];
+  const req = asksFor(g);
   const proof = HOOKS.proofFor ? HOOKS.proofFor(req, g[0].track) : '';
   const apps = g.map((a) => ({ company: a.company, role: a.role, url: a.url, appliedOn: ((a.history || []).filter((h) => h.s === 'applied').map((h) => h.d).sort()[0]) || a.applied }));
   return C.followUpMessage(apps, HOOKS.me ? HOOKS.me() : null, c, proof);

@@ -2,6 +2,18 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.17.0 · Messages a stranger can answer (Jan 2, 2027)
+
+The three messages were read as a strict recruiter would read them, on 14 real postings. In 13 of them, the example did not show every skill that the sentence before it had just named. None of them said who was writing.
+
+- **The example fits the sentence before it.** The tracker picks the confirmed bullet that shows the most of what the posting asks for, and names only the skills that bullet shows. A rare skill counts for more than one that is in everything you do. A point that does not start with what you did, or that is about something you left out, is not used.
+- **Who you are comes first**, in one clause: your program, your school, when you graduate. The signature has your name as it is on your resume, so a recruiter can find the application, and your GitHub link.
+- **One question, for this reader.** *Recruiter*, *Alum* or *On the team*: each ends with something that person can answer in a line.
+- **No answer:** the second message says when you wrote, asks a yes-or-no question, and has a place for anything new since then.
+- **A check before you send**, under the message: no name, no question or several, over 125 words, the company not named, a phrase that could be in any email, a slip such as "))". It is advice and never stops you. No Claude call.
+- Titles are said the way a person says them: no season, no second language, no company at the end.
+- *Copy intro message* on an application no longer asks a stranger for a referral.
+
 ## 1.16.0 · When to write, and a note that it is done (Jan 1, 2027)
 
 **Three messages, one sheet**

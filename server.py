@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.16.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.17.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons

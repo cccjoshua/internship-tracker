@@ -15,10 +15,15 @@ I.HOOKS.dataCheck = dataCheckPanel; I.HOOKS.dataCheckCount = dataCheckCount;
 I.HOOKS.sponsorData = sponsorPanel;
 I.HOOKS.postingChecks = postingChecksField;
 I.HOOKS.profile = () => P.data;
-/* Follow-up messages: who you are (name, email, LinkedIn) and one proof point from your confirmed Profile bullets. */
-I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), email: b.email || '', linkedin: b.linkedin || '' }; };
-I.HOOKS.proofFor = (required, track) => (P.data ? C.proofPoint(P.data, required, track) : '');
-I.HOOKS.profileIntro = () => { if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || [])[0] || {}; return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), school: e.org || '', degree: e.level ? e.level + '’s' : e.degree || '' }; };
+/* Messages: who you are, and the confirmed Profile bullet that shows the most of what the posting asks for. */
+/* `full` is the name as on your resume, "Joshua (Chia-Chun) Chang": what a recruiter searches their system for. */
+I.HOOKS.profileIntro = () => {
+  if (!P.data) return null; const b = P.data.basics || {}, e = (P.data.education || []).find((x) => !x.hidden) || {}, y = (String(e.end || '').match(/20\d\d/g) || []).pop();
+  return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), full: (b.name || '').trim(), school: e.org || '', degree: e.level ? e.level.replace(/^[MBA](?=[a-z])/, (c) => c.toLowerCase()) + '’s' : e.degree || '', program: e.degree || '',
+    until: String(e.end || '').replace(/^\s*(?:expected|exp\.?)\s*/i, '').trim(), grad: !!(y && !/expected/i.test(e.end) && +y < new Date().getFullYear()) };
+};
+I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return Object.assign(I.HOOKS.profileIntro(), { email: b.email || '', linkedin: b.linkedin || '', github: b.github || '' }); };
+I.HOOKS.proofFor = (required, track) => (P.data ? C.proofOf(P.data, required, track).sentence : '');
 /* Skills from the catalog you can claim (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
 /* Listings for other degree levels (Bachelor's only for a Master's student) are left out of New listings. */
