@@ -810,7 +810,7 @@ const savedApps = () => S.apps.filter((a) => a.status === 'saved');
 /* Anything with a deadline within 7 days goes first. */
 function soonDl(x) { const n = daysFrom(x.deadline); return n !== null && n >= 0 && n <= 7 ? 0 : 1; }
 /* Saved applications not applied to yet, most urgent first: deadline, then score, then the longest waiting. */
-/* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under To tidy up, so
+/* A saved job past your age limit is a decision (send it this week or close it), not a pick: it waits under Also to do, so
    the queue never recommends what the tidy-up is about to close. */
 function savedQueue() {
   const n = new Map(), shown = (a) => { if (!n.has(a.id)) { const s = appScore(a); n.set(a.id, s ? s.n : -1); } return n.get(a.id); }; // the number in the ring: measured, else the estimate

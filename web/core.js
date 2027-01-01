@@ -754,6 +754,8 @@
   const NUM_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const numsOf = (t) => new Set([...(String(t || '').match(NUM_RE) || []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, '')),
     ...(String(t || '').match(new RegExp('\\b(' + NUM_WORDS.join('|') + ')\\b', 'gi')) || []).map((w) => String(NUM_WORDS.indexOf(w.toLowerCase()) + 2))]);
+  /* "merged two formulas into one" backs "2 formulas into 1". Only in the facts: in a bullet "one" is mostly not a count ("one of"). Mirrors ai._backed_nums. */
+  const backedNums = (src) => { const s = numsOf(src); if (/\bone\b/i.test(src)) s.add('1'); return s; };
   /* (number, first 4 letters of the next word): "a 12-week internship" -> "12|week". Mirrors num_pairs in ai.py. */
   const numPairs = (t) => new Set([...String(t || '').matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)/g)].map((m) => [...numsOf(m[1])][0] + '|' + m[2].slice(0, 4).toLowerCase()));
   const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw|pioneered|championed|orchestrated|drove|founded|launched|invented)\b/i;
@@ -855,7 +857,7 @@
   function factCheck(text, sourceText, S, postingText) {
     const out = [], t = String(text || ''), src = String(sourceText || '');
     if (!src.trim()) return t.trim() ? ['No Profile fact is cited'] : [];
-    const have = numsOf(src);
+    const have = backedNums(src);
     if (postingText) { const pp = numPairs(postingText); for (const k of numPairs(t)) if (pp.has(k)) have.add(k.split('|')[0]); }
     const extra = [...numsOf(t)].filter((n) => !have.has(n));
     const years = extra.filter((n) => /^(19|20)\d\d$/.test(n)), nums = extra.filter((n) => !/^(19|20)\d\d$/.test(n));

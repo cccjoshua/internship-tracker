@@ -25,6 +25,14 @@ test('overstated bullets are caught, faithful ones are left alone', () => {
   assert.ok(s.caught >= 17, `caught ${s.caught} of ${s.bad}`); assert.equal(s.alarms, 0);
 });
 
+test('a count the fact spells out backs the digit, "one" included; "one of" in a bullet is not a count', () => {
+  const fact = 'Replaced two match formulas with one after checking estimates against 83 postings; the average error fell from about 12 to 9 points';
+  assert.deepEqual(C.factCheck('Reduced the average error from about 12 to 9 points after checking 83 postings and merging 2 match formulas into 1', fact, null), []);
+  assert.match(C.factCheck('Merged 3 match formulas into 1', fact, null).join(' '), /3/);
+  assert.match(C.factCheck('Merged 2 match formulas into 1', 'Replaced two match formulas', null).join(' '), /Number 1 /);
+  assert.deepEqual(C.factCheck('Built one of the match formulas', 'Built a match formula', null), []);
+});
+
 test('a letter may name the company; a resume bullet may not name a tool its fact lacks', () => {
   assert.deepEqual(C.factCheck('I want to work on Contoso Atlas because I built a parser', 'Built a parser', null, 'Contoso Atlas is our map product'), []);
   assert.match(C.factCheck('Built a parser with Terraform', 'Built a parser', null).join(' '), /Terraform/);

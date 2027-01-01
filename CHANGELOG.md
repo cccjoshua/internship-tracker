@@ -2,6 +2,18 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.15.0 · Fix a line where you see it (Jan 1, 2027)
+
+*To tidy up* said "1 draft resume not backed by your Profile now" and its *Review* led to the list of all documents. From there it took four more steps to find the line, and nothing suggested what to write.
+
+- **One press, one sheet.** *Fix* opens the line on the Dashboard: what your resume says, with the words in question underlined; what your Profile says; and a correction from Claude. *Use this line*, *Edit*, or *It’s true, keep mine*. Several lines come one after another. It ends by saying whether the resume still fits one page.
+- **Every suggestion is checked first.** One that states a number or a tool your Profile does not back is not shown. Claude is asked only after you press *Fix*, one short call for the line on screen. The page as it was is kept as a version, and *Undo last* takes back a choice.
+- **A true line can be kept.** A line that was flagged by mistake could only be cleared by rewriting it. Now it stays quiet until you change it or its fact.
+- **A false alarm is fixed.** A Profile fact that says "two formulas with one" now backs "2 formulas into 1". The check read *two* as 2 and did not read *one* as 1.
+- **Also to do** is the new name of *To tidy up*. Each row is a title, one sentence and one button. One or two rows are shown without a fold.
+- The same sheet opens from Documents, the Review tab and the Apply step. In Review, lines to check are now at the top.
+- Lines in a hidden entry, which do not print, are no longer counted.
+
 ## 1.14.0 · Not analyzed, not readable, and nothing to measure are three things (Dec 31, 2026)
 
 - **A posting nobody has read shows no number.** Some career sites (IBM, Avature, Cornerstone) show a posting only in a browser. Its row wore a dashed ring with a guess, like a posting that only waits for *Analyze*. It now shows a crossed-out page and says why.

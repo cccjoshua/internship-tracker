@@ -511,6 +511,8 @@ def _stub_answer(task, system, user):
                 "paragraphs": [{"text": "I am applying for this internship.", "source": ""}, {"text": first[1].strip() + ".", "source": first[0]},
                                {"text": "Thank you for your time and consideration.", "source": ""}],
                 "closing": "Sincerely,", "keywordsUsed": [], "notes": ["Stub letter."], "questions": []}
+    if "Instruction: Correct this bullet" in text:  # as a real correction would: the first source fact, in its own words
+        return {"options": [{"text": re.search(r"Source facts:\n- (.+)", text).group(1).strip().rstrip("."), "keywordsUsed": []}]}
     return {"options": [{"text": "Stub rewrite option " + str(n + 1), "keywordsUsed": []} for n in range(3)]}
 
 
@@ -1053,6 +1055,11 @@ def _nums(t):
     return out | {NUM_WORDS[w.lower()] for w in _NUM_WORD_RE.findall(t or "")}
 
 
+def _backed_nums(src):
+    """Numbers the facts state. "one" backs "1" here only: in a bullet "one" is mostly not a count ("one of"). Mirrors backedNums in core.js."""
+    return _nums(src) | ({"1"} if re.search(r"\bone\b", src or "", re.I) else set())
+
+
 _NUM_WORD = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)")
 
 
@@ -1070,7 +1077,7 @@ def claim_issues(text, source_text, posting_pairs=None):
         return ["No Profile fact is cited"] if _NUM.search(text) or any(r.search(text) for r in fetcher.SKILL_RE.values() if r.pattern != r"\bR\b(?![&\-/'])") else []
     out = []
     about_job = {n for n, w in num_pairs(text) if (n, w) in (posting_pairs or set())}
-    extra = sorted(_nums(text) - _nums(src) - about_job)
+    extra = sorted(_nums(text) - _backed_nums(src) - about_job)
     years = [n for n in extra if re.fullmatch(r"(19|20)\d\d", n)]
     nums = [n for n in extra if n not in years]
     if nums:

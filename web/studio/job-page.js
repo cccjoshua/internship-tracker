@@ -49,8 +49,7 @@ function applyPanel(J, st, appliedOn) {
   const doc = (label, file, model, state, warn, act, edit, make) => `<div class="kit-row${model ? (warn.length ? ' part' : '') : ' empty'}"><span class="kit-ic" aria-hidden="true">${model ? (warn.length ? EG('<path d="M6 2.6v4.2"/><path d="M6 9.3v.1"/>') : EG('<path d="M2.5 6.3l2.3 2.3 4.7-5"/>')) : ''}</span>
     <div class="kit-b"><b>${label}</b><span class="sub">${state}</span>${warn.length ? `<ul class="kit-warn">${warn.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}
     <div class="row">${model ? `<div class="dlpair" role="group" aria-label="Download the ${label.toLowerCase()}" title="${esc(file)}"><span class="dlp-l" aria-hidden="true">${IC.dl}</span><button type="button" data-${act}="docx">.docx</button><button type="button" data-${act}="pdf">.pdf</button></div><a class="btn sm ghost" href="#job/${id}/${edit}">Edit</a>` : `<a class="btn ${edit === 'resume' && !appliedOn ? 'primary' : 'sm'}" href="#job/${id}/${edit}">${make}</a>`}</div></div></div>`;
-  const firstUnv = unv ? (() => { for (const s of ST.model.sections) for (const e of s.entries || []) for (const x of e.bullets || []) if (!x.hidden && needsCheck(x)) return x.id; return ''; })() : '';
-  const rWarn = [unv ? `${plural(unv, 'item needs', 'items need')} checking <button type="button" class="linkbtn" data-goto="${firstUnv ? 'bul:' + esc(firstUnv) : 'rskills'}">Show me ›</button>` : '',
+  const rWarn = [unv ? `${linesText(unv)} <button type="button" class="linkbtn" data-fix="job:${esc(J.key)}:all">Fix ›</button>` : '',
     rIssues ? `Resume check ${rs.total}: ${plural(rIssues, 'fix', 'fixes')} suggested <a class="linkbtn" href="#job/${id}/resume">See them ›</a>` : '',
     a && ST.model && !isTailored() ? `Not tailored to this posting yet. <a class="linkbtn" href="#job/${id}/resume">Tailor it ›</a>` : ''].filter(Boolean);
   /* The questions application forms actually ask, in their order: short work-authorization answers, the longer

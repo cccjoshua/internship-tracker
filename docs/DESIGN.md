@@ -258,9 +258,21 @@ The Dashboard answers "what do I do now?" before anything else.
   button. It wears the icon's folder: a tab, and the job on the paper inside. No other card uses that shape.
 - The reason always restates the real sort rule (deadline, then score, then longest waiting), never a compliment.
 - A job the tidy-up would close is never recommended.
-- Housekeeping is one closed line, *To tidy up*. Bulk actions share one menu, *Do several at once*.
+- Housekeeping comes after the work, under *Also to do*: a title, one sentence, one button a row. One or two rows are shown;
+  three or more wait behind one closed line. Bulk actions share one menu, *Do several at once*.
 - Until the first application is sent, *Get started* shows five steps and explains only the next one. A step ticks itself
   from the data.
+
+## Fixing a line
+
+A resume line the Profile does not show is put right in one sheet (`fix-lines.js`), opened from wherever it is named:
+Dashboard, Documents, Review, Apply. Never a link to a list where it has to be found again.
+
+- It reads top to bottom as the decision does: your resume says, your Profile says, Claude suggests. One line at a time.
+- It is called *a line to check*, never an error: the check reads words, not meaning, and can be wrong. So *It’s true, keep mine* is
+  always there, except for something on the *do not claim* list. It holds for these words and these facts only.
+- Claude is asked after the press, not before. A suggestion the free check does not pass is not shown.
+- Nothing is saved until a button is pressed; the page as it was is kept as a version.
 
 ## Under the pointer
 

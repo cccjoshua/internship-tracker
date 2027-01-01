@@ -68,8 +68,8 @@ function watchSection() {
 function watchTidy() {
   const out = [];
   for (const r of watchRows()) {
-    if (r.open.length) out.push({ tone: 'ok', html: `<b>${esc(r.w.name)}</b> is open: ${plural(r.open.length, 'new listing')} in the feed.`, btn: `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` });
-    else if (r.n !== null && r.n <= 7 && r.n >= -21) out.push({ tone: 'info', html: `<b>${esc(r.w.name)}</b> ${r.n >= 0 ? `usually opens ${r.n === 0 ? 'today' : 'in ' + plural(r.n, 'day')}` : `was expected to open ${fmt(r.w.opens)}`}; nothing in the feed yet.`, btn: safeUrl(r.w.url) ? `<a class="btn sm" href="${esc(safeUrl(r.w.url))}" target="_blank" rel="noopener">Careers page ↗</a>` : `<button class="btn sm" type="button" data-watch-edit="${esc(r.w.name)}">Add careers page</button>` });
+    if (r.open.length) out.push({ tone: 'ok', title: `${r.w.name} is open`, text: `${plural(r.open.length, 'new listing')} in the feed.`, btn: `<button class="btn sm" type="button" data-watch-show="${esc(r.w.name)}">Show listings</button>` });
+    else if (r.n !== null && r.n <= 7 && r.n >= -21) out.push({ tone: 'info', title: `${r.w.name} ${r.n >= 0 ? `usually opens ${r.n === 0 ? 'today' : 'in ' + plural(r.n, 'day')}` : `was expected to open ${fmt(r.w.opens)}`}`, text: 'Nothing in the feed yet.', btn: safeUrl(r.w.url) ? `<a class="btn sm" href="${esc(safeUrl(r.w.url))}" target="_blank" rel="noopener">Careers page ↗</a>` : `<button class="btn sm" type="button" data-watch-edit="${esc(r.w.name)}">Add careers page</button>` });
   }
   return out;
 }
@@ -239,7 +239,7 @@ R.dashboard = () => {
   const notices = `${(() => { const n = toApply, lim = +S.settings.savedLimit || 15; return n > lim ? `<div class="notice warn"><span><b>${n} saved applications</b>, more than your limit of ${lim}. Apply to or drop a few before saving more.</span><button class="btn sm" type="button" data-action="show-saved">Review saved</button></div>` : ''; })()}${UI.tidied ? `<div class="notice"><span class="grow">Closed today because the posting is over ${maxPostAge()} days old: <b>${UI.tidied.slice(0, 4).map(esc).join(', ')}${UI.tidied.length > 4 ? ` and ${UI.tidied.length - 4} more` : ''}</b>. Reopen one from Applications › Closed, or change this in Settings › Goals.</span><button class="btn sm ghost" type="button" data-action="tidied-ok">OK</button></div>` : ''}${UI.closedNotice ? `<div class="notice"><span class="grow">Closed since the last refresh: <b>${UI.closedNotice.map(esc).join(', ')}</b> moved from Saved to Closed.</span><button class="btn sm ghost" type="button" data-action="notice-ok">OK</button></div>` : ''}`;
   /* Housekeeping that keeps the numbers and documents honest: shown with the dated items, one action each. */
   const tidy = [...watchTidy(), ...(HOOKS.todo ? HOOKS.todo() : [])];
-  { const st = staleSaved(); if (st.length) tidy.unshift({ tone: 'info', text: `${plural(st.length, 'saved job')} posted over ${maxPostAge()} days ago and not sent yet. Late applications rarely get a reply: apply this week or close them.`, action: 'stale-saved', label: 'Review' }); }
+  { const st = staleSaved(); if (st.length) tidy.unshift({ tone: 'info', title: `${plural(st.length, 'saved job')} posted over ${maxPostAge()} days ago`, text: 'Late applications rarely get a reply. Apply this week or close them.', action: 'stale-saved', label: 'Review' }); }
   const staleKeys = Object.keys(KIT).filter((k) => KIT[k].stale);
   if (staleKeys.length) {
     /* One link per job, named by company and the start of the role ("Qualcomm · Deep Learning…") so repeats are told apart. */
@@ -247,16 +247,17 @@ R.dashboard = () => {
       if (!id) return ''; const same = staleKeys.filter((k2) => { const y = S.apps.find((z) => listingKey(z) === k2) || scored().find((z) => listingKey(z) === k2); return y && y.company === x.company; }).length;
       const role = String(x.role || '').replace(/^(FY\d+\s*)?Intern(ship)?\s*[-–]\s*/i, '');
       return `<a href="${jobHref(id, 'analyze')}">${esc(x.company)}${same > 1 ? ' · ' + esc(role.length > 22 ? role.slice(0, 21) + '…' : role) : ''}</a>`; }).filter(Boolean);
-    tidy.push({ tone: 'warn', html: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date: the posting text changed (${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}).`,
+    tidy.push({ tone: 'warn', title: `${plural(staleKeys.length, 'analysis', 'analyses')} out of date`, html: `The posting changed: ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` +${who.length - 4}` : ''}`,
       btn: HOOKS.analyzeListings && HOOKS.aiReady && HOOKS.aiReady() ? `<button class="btn sm" type="button" data-reanalyze="${esc(staleKeys.join('\n'))}" ${UI.analyzing ? 'disabled' : ''}>${UI.analyzing ? 'Analyzing…' : `Re-analyze ${staleKeys.length > 1 ? 'all' : ''} · about $${(staleKeys.length * 0.002).toFixed(3)}`}</button>` : '' });
   }
   for (const [c, t] of waPlan().alerts) tidy.push({ tone: c === 'bad' ? 'bad' : 'warn', text: t, href: '#profile/auth', label: 'Timeline' });
   { const bd = backupDue(); if (bd) tidy.push(bd); }
   const quietN = cleanupLists().quiet.length;
-  if (quietN) tidy.push({ tone: 'info', text: `${plural(quietN, 'application')} without a reply for ${quietLimit()}+ days. Close the ones you have given up on.`, action: 'cleanup', label: 'Clean up' });
-  /* Housekeeping never competes with today's work: one line, opened when you want it. Something wrong opens it by itself. */
-  const tidyOpen = UI.tidyOpen !== undefined ? UI.tidyOpen : tidy.some((t) => t.tone === 'bad');
-  const tidyList = tidy.length ? `<details class="tidy"${tidyOpen ? ' open' : ''}><summary>To tidy up <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';
+  if (quietN) tidy.push({ tone: 'info', title: `${plural(quietN, 'application')} without a reply for ${quietLimit()}+ days`, text: 'Close the ones you have given up on.', action: 'cleanup', label: 'Clean up' });
+  /* After today's work. One or two things are simply shown, since a fold would hide no more than it costs; more wait behind one
+     line. Something wrong opens it by itself, and your own choice is kept while the page redraws. */
+  const tidyOpen = UI.open.tidy !== undefined ? UI.open.tidy : tidy.length < 3 || tidy.some((t) => t.tone === 'bad');
+  const tidyList = tidy.length ? `<details class="tidy" data-keep="tidy"${tidyOpen ? ' open' : ''}><summary>Also to do <span class="cnt">${tidy.length}</span></summary><ul class="todo-l">${tidy.map((t) => `<li class="${t.tone}"><span>${t.title ? `<b>${esc(t.title)}</b><small>${t.html || esc(t.text)}</small>` : t.html || esc(t.text)}</span>${t.btn || (t.href ? `<a class="btn sm" href="${t.href}">${esc(t.label)}</a>` : t.action ? `<button class="btn sm" type="button" data-action="${t.action}">${esc(t.label)}</button>` : '')}</li>`).join('')}</ul></details>` : '';
   /* An application that went out without a job to its name comes first: nothing else can find it later. */
   const uns = sentUnsure();
   const unsList = uns.length ? `<ul class="todo">${uns.map((x) => { const co = x.company || (x.options[0] || {}).company || ''; return `<li class="u-soon nokind"><span class="sr">Sent: </span><button class="what" type="button" tabindex="-1" data-unsure="${esc(x.id)}"><b>${esc(co || 'An application')}</b><span>Which job was it? Sent ${fmt(x.at.slice(0, 10))}${x.role ? ' · ' + esc(x.role) : ''}</span></button><span class="mini"><button class="btn sm" type="button" id="uq-${esc(x.id)}" data-unsure="${esc(x.id)}" aria-haspopup="menu" aria-label="Choose the job for the application sent ${fmt(x.at.slice(0, 10))}${co ? ' to ' + esc(co) : ''}">Choose job ${CHEV_DOWN}</button></span></li>`; }).join('')}</ul>` : '';

@@ -123,7 +123,7 @@ function readiness(doc, J) {
   }
   const r = rsScore(ST.model, J), flagged = r ? r.parts.find((x) => x.k === 'truth') : null, bad = flagged && flagged.v !== null && flagged.v < 1;
   const ok = st.reviewed && r && r.total !== null && r.total >= 80 && !bad;
-  const why = !st.reviewed ? 'Read every line, then mark it reviewed' : bad ? 'Some bullets are not backed by your Profile' : r && r.total < 80 ? `Resume check ${r.total}: work through the biggest gains` : '';
+  const why = !st.reviewed ? 'Read every line, then mark it reviewed' : bad ? 'Some lines need a check against your Profile' : r && r.total < 80 ? `Resume check ${r.total}: work through the biggest gains` : '';
   return `<div class="ready"><span class="chip ${ok ? 'v-yes' : 'tag'}">${ok ? 'Ready to send' : 'Draft'}</span><span class="sub">${ok ? 'Reviewed, backed by your Profile, score ' + r.total + '. Marking the job applied freezes this version.' : esc(why)}</span>${st.reviewed ? '' : '<button class="btn xs" type="button" data-jb="review">Mark reviewed</button>'}</div>`;
 }
 /* What a page says, without ids, header or layout: two pages with the same signature read the same. */
@@ -470,7 +470,7 @@ function atsItems(f, m, J) {
 const atsSummary = (items) => { const bad = items.filter((x) => !x.ok).length; return items.length ? (bad ? `ATS check: ${plural(bad, 'item')} to look at (Review)` : 'ATS check passed') : ''; };
 function scorePanel() {
   const r = rsScore(ST.model, JOB); if (!r) return '';
-  const top = r.fixes.slice(0, 6);
+  const more = r.fixes.filter((f) => f.k !== 'Truth'), top = more.slice(0, 6); // lines to check have their own list above
   return `<div class="rscore"><div class="kw-head">${r.total === null ? '<span class="ring sm none" role="img" aria-label="No resume score yet"><span aria-hidden="true">—</span></span>' : I.ringH(r.total, 'sm', 'Resume score')}
       <div><b>Resume check ${r.total === null ? '' : r.total} <small>${esc(RS_BAND(r.total))}</small></b><div class="sub">${r.required && r.required.total ? `<b class="rq-n">${r.required.shown} of ${r.required.total}</b> required skills are on the page. ` : ''}This checks wording, sources and format. It cannot tell whether a line is persuasive: read it aloud once.</div></div></div>
     ${reqPanel()}
@@ -479,7 +479,7 @@ function scorePanel() {
     <ul class="rs-parts">${r.parts.filter((x) => x.v !== null).map((x) => `<li><span class="rs-pl">${esc(x.label)} <small>${x.weight}</small></span><span class="bar"><span style="width:${Math.round(x.v * 100)}%"></span></span><span class="rs-pv">${Math.round(x.v * 100)}</span><span class="sub rs-pn">${esc(x.note)}</span></li>`).join('')}</ul></details>
     ${(() => { const k = kwPanel(true); return k ? `<details class="rs-kwd"><summary><b>Posting keywords</b> <span class="sub">what the Match part counts, and what you could add to your Profile</span></summary>${k}</details>` : ''; })()}
     ${ST.lastFix ? `<div class="rv-undo" role="status"><span>Updated 1 bullet</span><button type="button" class="btn sm ghost" data-rsa="rvundo">Undo</button></div>` : ''}
-    ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${r.fixes.length} fix${r.fixes.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f, fi) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${f.ref && f.ref.bullet && findBullet(f.ref.bullet) ? `<button type="button" class="btn sm" data-rsa="rvfix:${esc(f.ref.bullet)}:${fi}" ${ready('rewrite') && !(ST.rw && ST.rw.busy) ? '' : 'disabled'}>Suggest a fix</button> ` : ''}${fixRef(f)}${f.ref && f.ref.bullet && ST.rw && ST.rw.inReview && ST.rw.id === f.ref.bullet ? reviewOptions(f.ref.bullet) : ''}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
+    ${top.length ? `<details class="rs-fixes" open><summary><b>Biggest gains</b> <span class="sub">${more.length} fix${more.length > 1 ? 'es' : ''} in all</span></summary><ol>${top.map((f) => `<li><span class="chip tag">${esc(f.k)}</span> ${esc(f.text)}${f.ref && f.ref.text ? `<span class="sub fix-q">“${esc(f.ref.text.length > 90 ? f.ref.text.slice(0, 88) + '…' : f.ref.text)}”</span>` : ''} ${f.ref && f.ref.bullet && findBullet(f.ref.bullet) ? `<button type="button" class="btn sm" data-rsa="rvfix:${esc(f.ref.bullet)}:${r.fixes.indexOf(f)}" ${ready('rewrite') && !(ST.rw && ST.rw.busy) ? '' : 'disabled'}>Suggest a fix</button> ` : ''}${fixRef(f)}${f.ref && f.ref.bullet && ST.rw && ST.rw.inReview && ST.rw.id === f.ref.bullet ? reviewOptions(f.ref.bullet) : ''}</li>`).join('')}</ol></details>` : '<p class="sub pos">Nothing left to fix.</p>'}</div>`;
 }
 
 /* Technical Skills items that nothing in your Profile backs (Claude may add a fair-sounding skill: it is still a claim). */
@@ -489,23 +489,18 @@ function skillIssues(model) {
   for (const sc of model.sections || []) if (sc.kind === 'skills' && !sc.hidden) for (const l of sc.lines || []) if (!l.hidden) for (const x of C.unsupportedSkills(l.value, P.data, I.S.settings)) out.push({ l, x });
   return out;
 }
-/* Claims on a page that the Profile does not back as it is now (a fact edited or removed after the page was written). */
-const staleIds = (m) => (m && m.sections ? m.sections.flatMap((s) => (s.entries || []).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).map((b) => b.id))) : []);
-const staleCount = (m) => (m && m.sections ? m.sections.reduce((c, s) => c + (s.entries || []).reduce((n, e) => n + (e.bullets || []).filter((b) => !b.hidden && b.text && factIssues(b).length).length, 0), 0) + skillIssues(m).length : 0);
-const staleTag = (m) => { const n = P.data ? staleCount(m) : 0; return n ? `<span class="warn-t" title="This page states ${n === 1 ? 'something' : n + ' things'} your Profile does not back now (a fact was edited or removed). Open it to see what to fix.">${plural(n, 'claim')} not in your Profile now</span>` : ''; };
-/* Everything to check before sending: bullets whose facts do not back them, and unbacked skills. */
-const checkCount = (model) => (model ? model.sections.reduce((c, s) => c + (s.entries || []).reduce((m, e) => m + (e.bullets || []).filter((b) => needsCheck(b) && !b.hidden).length, 0), 0) + skillIssues(model).length : 0);
-/* Bullets to check, each with what is wrong and buttons to the bullet and to the Profile fact behind it. */
+/* Lines a page states that the Profile does not show as it is now (a fact edited or removed after the page was written). */
+const staleCount = (m) => shownBullets(m).filter((x) => factIssues(x.b).length).length + skillIssues(m).length;
+const linesText = (n) => `${plural(n, 'line')} to check`;
+/* In Documents: how many, and one press to the same sheet the Dashboard opens. */
+const staleTag = (m, ref) => { const n = P.data ? staleCount(m) : 0; return n ? `<button type="button" class="linkbtn warn-t" data-fix="${esc(ref)}" title="${n === 1 ? 'It says' : 'They say'} something your Profile does not show now">${linesText(n)} ›</button>` : ''; };
+/* Everything to check before sending: those, and the lines Claude itself was not sure of. */
+const checkCount = (model) => shownBullets(model).filter((x) => needsCheck(x.b)).length + skillIssues(model).length;
+/* The Review tab names each line and why; fixing happens in one place, the sheet (fix-lines.js). */
 function checkList() {
-  const items = [], sk = skillIssues(ST.model);
-  for (const s of ST.model.sections) for (const e of s.entries || []) for (const b of e.bullets || []) if (!b.hidden && needsCheck(b)) items.push({ b, e, s });
-  if (!items.length && !sk.length) return '';
-  const n = items.length + sk.length;
-  return `<div class="notice warn fix"><div class="fix-b"><b>${plural(n, 'item needs', 'items need')} checking before you send this</b><span class="sub">Each states something (a number, a tool, a “led”) that its Profile facts don’t show. If the bullet is wrong, edit it. If it is true, add the missing fact to your Profile so it is backed up.</span>
-    <ul class="fixlist">${items.map(({ b, e }) => { const iss = factIssues(b), src = String(b.src || '').split(',').map((x) => x.trim()).find((x) => findPoint(x)), pe = profileEntryOf(e);
-      return `<li><span class="fix-w"><b>${esc((e.title || '').split(',')[0])}</b><span class="fix-t">${esc(b.text)}</span><span class="sub warn-t">${esc(iss.length ? iss.join(' · ') : !b.src ? 'No Profile fact is cited' : src ? 'Claude could not fully match this to its source when writing it. Compare it with your Profile; if it is true, press “It’s true”' : 'Its cited fact is unconfirmed or no longer in your Profile')}</span></span>
-        <span class="fix-a">${!iss.length && src && b.unverified ? `<button class="btn sm" type="button" data-rsa="okb:${esc(b.id)}">It’s true</button>` : ''}<button class="btn sm${!iss.length && src ? ' ghost' : ''}" type="button" data-goto="bul:${esc(b.id)}">Edit bullet</button>${src ? `<button class="btn sm ghost" type="button" data-goto="pt:${esc(src)}">Source fact</button>` : ''}${pe ? `<button class="btn sm ghost" type="button" data-goto="fact:${esc(pe.id)}">+ Fact in ${esc(entryName(secOfEntry(pe), pe))}</button>` : ''}</span></li>`; }).join('')}${sk.map(({ l, x }) => `<li><span class="fix-w"><b>Technical Skills</b><span class="fix-t">${esc(l.label)}: … ${esc(x)} …</span><span class="sub warn-t">Nothing in your Profile backs “${esc(x)}”. If you have it, add it to Profile › Skills or to the entry where you used it; if not, take it off this line.</span></span>
-        <span class="fix-a"><button class="btn sm" type="button" data-goto="rskills">Edit skills</button><button class="btn sm ghost" type="button" data-goto="sec:skills">Profile › Skills</button></span></li>`).join('')}</ul></div></div>`;
+  const L = fixItems(ST.model, true); if (!L.length || !JOB) return '';
+  return `<div class="notice warn fix"><div class="fix-b"><div class="fix-h"><span><b>${linesText(L.length)} before you send this</b><span class="sub">Your Profile does not show what ${L.length === 1 ? 'it says' : 'they say'}.</span></span><button class="btn sm" type="button" data-fix="job:${esc(JOB.key)}:all">${L.length === 1 ? 'Fix this line' : 'Fix these lines'}</button></div>
+    <ul class="fixlist">${L.map((it) => `<li><span class="fix-w"><b>${esc(fixWhere(it))}</b><span class="fix-t">${it.x ? esc(it.l.label) + ': ' : ''}${fixMark(it)}</span><span class="sub">${esc(fixWhy(it))}</span></span>${it.b ? `<span class="fix-a"><button class="btn sm ghost" type="button" data-goto="bul:${esc(it.b.id)}">Edit in the page</button></span>` : '<span class="fix-a"><button class="btn sm ghost" type="button" data-goto="rskills">Edit in the page</button></span>'}</li>`).join('')}</ul></div></div>`;
 }
 function studioPanel(J, st) {
   const doc = st.resume, a = st.job && st.job.analysis;
@@ -571,12 +566,12 @@ function studioPanel(J, st) {
       <div class="rs-left">
         <div class="rs-tabbar"><div class="rs-seg rs-tabs" role="tablist" aria-label="Resume tools">${tab('edit', 'Edit')}${tab('review', 'Review', reviewBadge[0], reviewBadge[1])}${a ? tab('ask', 'Ask Claude') : ''}${tab('page', 'Page')}</div></div>
         <div class="rs-pane" id="rsp-edit" role="tabpanel" aria-labelledby="rst-edit" ${pane === 'edit' ? '' : 'hidden'}>
-          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? plural(unv, 'item') + ' not backed by your Profile' : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review ›</button>` : ''}
+          ${unv || nq ? `<button type="button" class="rs-flag" data-rspane="review"><span class="rs-badge warn issue">${unv + nq}</span> ${[unv ? linesText(unv) : '', nq ? plural(nq, 'question') + ' from Claude' : ''].filter(Boolean).join(' · ')}<span class="grow"></span>Review ›</button>` : ''}
           <div class="rs-editw" id="rsEditW">${rsEditor(ST.model)}</div>
         </div>
         <div class="rs-pane" id="rsp-review" role="tabpanel" aria-labelledby="rst-review" ${pane === 'review' ? '' : 'hidden'}>
-          <div id="rsScore">${scorePanel()}</div>
           <div id="rsTodo">${unv ? checkList() : ''}${nq ? questionList(n.questions) : ''}</div>
+          <div id="rsScore">${scorePanel()}</div>
           ${n && (n.changes || []).length ? `<details class="why rs-notes"><summary>What Claude changed (${n.changes.length})</summary><ul class="jb-ul">${n.changes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
             ${(n.keywordsSkipped || []).length ? `<p class="sub">Left out (not supported by your Profile): ${n.keywordsSkipped.map(esc).join(', ')}. Have one of them? Add it in <button type="button" class="linkbtn" data-goto="sec:skills">Profile › Skills</button>, then update.</p>` : ''}</details>` : ''}
         </div>
