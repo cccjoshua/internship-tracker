@@ -128,17 +128,20 @@ I.HOOKS.todo = () => {
   /* Short company names ("TSMC - Taiwan Semiconductor…" → "TSMC"), so a tidy line stays two lines at most. */
   const shortCo = (c) => { const x = String(c || '').split(/\s+[-–(]\s*|,\s*|\s+Inc\.?$/)[0].trim() || String(c || ''); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
   const names = (rs) => rs.slice(0, 3).map((r) => shortCo(r.company)).join(', ') + (rs.length > 3 ? ` +${rs.length - 3}` : '');
-  if (bases.length) out.push({ tone: 'warn', text: `${bases.length === 1 ? 'The ' + (I.TRACK_NAME[bases[0]] || bases[0]) + ' starting resume states' : bases.length + ' starting resumes (' + bases.map((t) => I.TRACK_NAME[t] || t).join(', ') + ') state'} something your Profile no longer backs. New resumes for that role start from it.`, href: '#docs', label: 'Fix in Documents' });
-  if (drafts.length) out.push({ tone: 'warn', text: `${plural(drafts.length, 'draft resume')} (${names(drafts)}) not backed by your Profile now. Fix before you send.`, href: '#docs', label: 'Review' });
+  /* A row each, named for the job, with what is wrong in plain words; Fix opens the sheet here instead of a list to search. */
+  const check = (ref, name, m, then) => { const L = fixItems(m), n = L.length; out.push({ tone: 'warn', title: `${name}: ${linesText(n)}`, text: then || (n === 1 ? fixWhy(L[0]) : 'Your Profile does not show what they say.'), btn: `<button class="btn sm" type="button" data-fix="${I.esc(ref)}" aria-label="Fix the ${I.esc(name)}">Fix</button>` }); };
+  for (const t of bases) check('base:' + t, `${I.TRACK_NAME[t] || t} starting resume`, tbDoc(t).current, 'New resumes for this role start from it.');
+  for (const r of drafts.slice(0, 3)) check('job:' + r.key, `${shortCo(r.company)} resume`, r.resume.current);
+  if (drafts.length > 3) out.push({ tone: 'warn', title: `${drafts.length - 3} more with lines to check`, text: names(drafts.slice(3)), href: '#docs', label: 'See them' });
   /* Informational, so it can be put away: OK hides it until another sent resume falls behind your Profile. */
   const sig = String(sent.length) + ':' + sent.map((r) => r.key || r.company + '|' + r.role).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
-  if (sent.length && I.S.settings.sentAck !== sig) out.push({ tone: 'info', html: `${plural(sent.length, 'sent resume')} (${I.esc(names(sent))}) say things your Profile has since changed. Check them before an interview.`,
+  if (sent.length && I.S.settings.sentAck !== sig) out.push({ tone: 'info', title: `${plural(sent.length, 'sent resume')} ${sent.length === 1 ? 'differs' : 'differ'} from your Profile now`, text: `${names(sent)}. Read ${sent.length === 1 ? 'it' : 'them'} again before an interview.`,
     btn: `<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="sent-ack" data-sig="${sig}">OK</button><a class="btn sm" href="#docs">See which</a></span>` });
   /* Monthly Profile review (DESIGN.md §19): scores, eligibility and every resume come from the Profile, so a Profile
      untouched for 30 days asks for this term's courses, projects and skills. “Still accurate” waits another 30 days. */
   const touched = [P.data && P.data.updatedAt ? String(P.data.updatedAt).slice(0, 10) : '', I.S.settings.profileReviewed || ''].sort().pop();
   const ago = touched ? -I.daysFrom(touched) : null;
-  if (ago !== null && ago >= 30) out.push({ tone: 'info', html: `Profile last updated ${ago} days ago. Add this term’s courses, projects and skills so scores and resumes stay current.`,
+  if (ago !== null && ago >= 30) out.push({ tone: 'info', title: `Profile last updated ${ago} days ago`, text: 'Add this term’s courses, projects and skills.',
     btn: '<span class="mini nowrap"><button class="btn sm ghost" type="button" data-action="profile-ok">Still accurate</button><a class="btn sm" href="#profile">Review</a></span>' });
   return out;
 };

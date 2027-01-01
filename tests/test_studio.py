@@ -759,6 +759,12 @@ class DigitsMatchWords(unittest.TestCase):
         self.assertEqual(ai.claim_issues("Developed 3 BPM workflow forms in a 7-person team", "Developed three BPM workflow forms in a 7-person team"), [])
         self.assertTrue(any("4" in x for x in ai.claim_issues("Developed 4 forms", "Developed three forms")))
 
+    def test_one_backs_1_but_is_not_a_claim(self):
+        import ai
+        self.assertEqual(ai.claim_issues("Merged 2 formulas into 1", "Replaced two formulas with one"), [])
+        self.assertEqual(ai.claim_issues("Merged 2 formulas into 1", "Replaced two formulas"), ["Number 1 not in the cited facts"])
+        self.assertEqual(ai.claim_issues("Built one of the forms", "Built a form"), [])
+
 
 class CountsAsDigits(unittest.TestCase):
     def test_bullets_and_subtitles(self):

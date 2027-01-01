@@ -433,7 +433,7 @@ const api = async (p, path) => p.evaluate(async (u) => (await fetch(u, { cache: 
   await p.goto(base + '/#dashboard', { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1800);
   assert.equal(await p.evaluate(() => window.IAT.S.apps.find((a) => a.id === 'oldsaved1').status), 'saved', 'off by default: nothing is closed without asking');
   assert.doesNotMatch(await p.locator('.a-top').innerText(), /Fictional Stale Co/, 'the queue never recommends what the tidy-up offers to close');
-  assert.match(await p.locator('#attn').textContent(), /1 saved job posted over 30 days ago/, 'it waits under To tidy up');
+  assert.match(await p.locator('#attn').textContent(), /1 saved job posted over 30 days ago/, 'it waits under Also to do');
   await p.evaluate(() => { window.IAT.S.settings.autoCloseOld = true; window.IAT.S.settings.tidyRan = ''; window.IAT.save(); }); await p.waitForTimeout(800);
   await p.reload({ waitUntil: 'networkidle' });
   await p.waitForFunction(() => (window.IAT.S.apps.find((a) => a.id === 'oldsaved1') || {}).status === 'missed', null, { timeout: 8000 });

@@ -80,13 +80,14 @@ const liSearch = (...words) => `https://www.linkedin.com/search/results/people/?
    Lives on the job page's Apply step. It never blocks: "Apply without one" is one click, and is remembered. */
 function contactStep(J, appliedOn) {
   const co = J.company, P0 = peopleAt(co), a = J.app, school = mySchool(), me = Object.assign({}, HOOKS.me ? HOOKS.me() : null, HOOKS.profileIntro ? HOOKS.profileIntro() : null);
-  if (appliedOn && !P0.length) return '';
   const msg = (c) => C.introMessage({ company: co, role: J.role }, me, c);
   const note = (c, id) => `<details class="why ct-msg"><summary>${c ? `Message to ${esc((c.name || '').split(/\s+/)[0] || 'them')}` : 'A first message to copy'}</summary><p id="${id}">${esc(msg(c))}</p><div class="row"><button class="btn sm" type="button" data-jcopy="${esc(msg(c))}" aria-label="Copy the message">Copy</button><span class="sub">${msg(c).length} characters: fits the note on a free LinkedIn account, which sends about five a month. Save those for alumni; use email or a school event for the rest.</span></div></details>`;
   const add = `<button class="btn sm" type="button" data-person-new="${esc(co)}">Add contact</button>`;
-  if (P0.length) return `<section class="panel ct-step"><h2>Your contact at ${esc(co)}</h2><ul class="ct-l">${P0.slice(0, 4).map(({ c, a: on }, i) => `<li><span class="ct-w"><b>${esc(c.name || c.email || 'Unnamed')}</b><span class="sub">${[c.title, c.referred ? 'referred you' : c.contacted ? `last contacted ${fmt(c.contacted)}` : 'not contacted yet'].filter(Boolean).map(esc).join(' · ')}</span></span>
+  function contactStepList() { return `<section class="panel ct-step"><h2>Your contact at ${esc(co)}</h2><ul class="ct-l">${P0.slice(0, 4).map(({ c, a: on }, i) => `<li><span class="ct-w"><b>${esc(c.name || c.email || 'Unnamed')}</b><span class="sub">${[c.title, c.referred ? 'referred you' : c.contacted ? `last contacted ${fmt(c.contacted)}` : 'not contacted yet'].filter(Boolean).map(esc).join(' · ')}</span></span>
       ${c.contacted || c.referred ? '' : `<button class="btn sm" type="button" data-ct-log="${esc(on ? on.id : 'p')}|${esc(c.id)}" title="Set Last contacted to today">I wrote to them</button>`}${safeUrl(c.link) ? `<a class="btn sm plain" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener">Profile ↗</a>` : ''}
-      ${c.contacted || c.referred || appliedOn ? '' : note(c, 'ctm' + i)}</li>`).join('')}</ul><div class="row">${add}</div></section>`;
+      ${c.contacted || c.referred || appliedOn ? '' : note(c, 'ctm' + i)}</li>`).join('')}</ul><div class="row">${add}</div></section>`; }
+  if (appliedOn) return msgStep(a) + (P0.length ? contactStepList() : '');
+  if (P0.length) return contactStepList();
   if (a && a.contactSkip) return `<section class="panel ct-step skipped"><div class="row"><span class="sub">Applying to ${esc(co)} without a contact.</span><span class="grow"></span><button class="btn sm ghost" type="button" data-ct-skip="${esc(a.id)}">Look for one</button></div></section>`;
   return `<section class="panel ct-step"><h2>First, one person at ${esc(co)} <small>5 minutes, before you submit</small></h2>
     <p class="sub">Write to someone who studied where you did, or to the recruiter for this team.</p>
@@ -97,7 +98,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-ct-skip]'); if (!b) return;
   const a = S.apps.find((x) => x.id === b.dataset.ctSkip); if (!a) return;
   checkpoint(); a.contactSkip = a.contactSkip ? '' : iso(TODAY); save(); render();
-  toast(a.contactSkip ? `${a.company}: applying without a contact` : `${a.company}: find a contact first`, true);
+  toast(a.contactSkip ? (a.status === 'saved' ? `${a.company}: applying without a contact` : `${a.company}: no message`) : `${a.company}: find a contact first`, true);
 });
 function leadsPanel(empty) {
   const L = referralLeads(5); if (!L.length) return '';
@@ -108,7 +109,7 @@ function leadsPanel(empty) {
 }
 R.contacts = () => {
   const all = contactList();
-  if (!all.length) return `<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 6.5a3 3 0 0 1 0 6M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>
+  if (!all.length) return `${msgGuide()}<div class="panel empty-panel center"><svg class="ep-ic" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 6.5a3 3 0 0 1 0 6M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>
     <h2>No contacts yet</h2><p class="sub">Recruiters, referrals, alumni and interviewers you meet, with follow-up dates and who referred you. Follow-ups show on the Dashboard when they are due.</p>${contactAdder(true)}</div>${leadsPanel(true)}`;
   const f = CF[S.ui.cf] ? S.ui.cf : 'all', rows = all.filter(CF[f][1]);
   const bar = `<div class="toolbar" style="margin-bottom:12px"><div class="stagef" role="group" aria-label="Show contacts">${Object.entries(CF).map(([k, [l, fn, tip]]) => `<button type="button" data-cf="${k}" aria-pressed="${k === f}" title="${tip}">${l}<span class="c">${all.filter(fn).length}</span></button>`).join('')}</div><span class="grow"></span>${contactAdder(false)}</div>`;
@@ -119,8 +120,8 @@ R.contacts = () => {
     <td class="dt">${c.contacted ? `${fmt(c.contacted)}<span class="na-s">${ago(c.contacted)}</span>` : '<span class="na-s">—</span>'}</td>
     <td class="dt">${c.followUp ? `<span class="${due ? 'due ' + (dueCls(n) || 'soon') : ''}">${fmt(c.followUp)}</span><span class="na-s">${dueText(n).toLowerCase()}</span>` : '<span class="na-s">—</span>'}</td>
     <td>${c.referred ? '<span class="pos-t" aria-label="Referred you">✓ Yes</span>' : '<span class="na-s">—</span>'}</td>
-    <td class="acts-c"><div class="lacts ct-acts">${c.email ? `<a class="btn sm plain" href="mailto:${esc(c.email)}">Email</a>` : ''}${safeUrl(c.link) ? `<a class="btn sm plain" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener">Profile ↗</a>` : ''}<button class="btn sm" type="button" data-ct-log="${esc(a ? a.id : 'p')}|${esc(c.id)}" title="Set Last contacted to today${due ? ' and clear the follow-up date' : ''}">Contacted today</button></div></td></tr>`;
+    <td class="acts-c"><div class="lacts ct-acts">${c.email ? `<a class="btn sm plain" href="mailto:${esc(c.email)}">Email</a>` : ''}${safeUrl(c.link) ? `<a class="btn sm plain" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener">Profile ↗</a>` : ''}<button class="btn sm ghost" type="button" data-msg="chat:${esc(a ? a.id : 'p')}:${esc(c.id)}" title="Write a thank-you after a conversation">We talked</button><button class="btn sm" type="button" data-ct-log="${esc(a ? a.id : 'p')}|${esc(c.id)}" title="Set Last contacted to today${due ? ' and clear the follow-up date' : ''}">Contacted today</button></div></td></tr>`;
   const table = rows.length ? `<section class="tsec"><div class="tablewrap"><table class="t-contacts"><thead><tr>${cols.map(([k, l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => cellLabels(tr(x), cols)).join('')}</tbody></table></div></section>`
     : `<div class="panel"><p class="empty">${f === 'due' ? 'No follow-ups due. Set a “Follow up on” date on a contact to see it here.' : 'Nobody is marked as a referral yet. Tick “Referred me” on a contact.'}</p></div>`;
-  return bar + table + leadsPanel(false);
+  return msgGuide() + bar + table + leadsPanel(false);
 };

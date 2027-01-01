@@ -205,14 +205,20 @@ function sourceText(src, standing) {
   if (standing) { const pr = P.data.preferences || {}, cl = P.data.coverLetter || {}; out.push(pr.availability, cl.availability, pr.graduation); }
   return out.filter(Boolean).join('\n');
 }
+/* You said a line is true: kept for these words and these facts only. Change either one and the check runs again. */
+const okStamp = (b) => [...(b.text + '\n' + sourceText(b.src))].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36);
 /* Issues the token-free check finds in a bullet whose sources exist: numbers, tools or "Led" verbs that the cited facts do not support. */
 function factIssues(b) {
-  if (!P.data || !b || !b.text) return [];
+  if (!P.data || !b || !b.text || (b.ok && b.ok === okStamp(b))) return [];
   return C.factCheck(b.text, sourceText(b.src), C.skillSet(P.data, I.S.settings));
 }
 /* Claude's own "unverified" mark applies to the wording it wrote; once you edit the bullet only the token-free fact
    check decides (it re-runs on every change, so a fixed bullet clears itself). */
-const needsCheck = (b) => (!!b.unverified && (b.gen === undefined || b.gen === b.text)) || factIssues(b).length > 0;
+const needsCheck = (b) => (!!b.unverified && (b.gen === undefined || b.gen === b.text) && !cleared(b)) || factIssues(b).length > 0;
+/* The server marked it only for something this page checks too, and that check finds nothing now (a fact was added, or the check learned to read it). */
+const cleared = (b) => !!P.data && (b.issues || []).length > 0 && b.issues.every((x) => /not in the cited facts$/.test(x)) && String(b.src || '').split(',').every((x) => pointText(x.trim()) !== null);
+/* The bullets that print: nothing in a hidden section or entry, and no hidden bullet. */
+const shownBullets = (m) => ((m && m.sections) || []).filter((s) => !s.hidden).flatMap((s) => (s.entries || []).filter((e) => !e.hidden).flatMap((e) => (e.bullets || []).filter((b) => !b.hidden && b.text).map((b) => ({ b, e, s }))));
 /* Letter paragraphs are checked sentence by sentence. A sentence with no number or tool (thanks, availability) needs no
    source; one that states a checkable fact must be backed by the paragraph's cited Profile facts. */
 const SENT = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((x) => x.trim()).filter(Boolean);

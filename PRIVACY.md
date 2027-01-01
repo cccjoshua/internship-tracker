@@ -24,6 +24,7 @@ The files are not encrypted by the tracker. FileVault on your Mac protects them 
 | You analyze a job, or its posting is checked once a day | a request for that posting | the employer's job site |
 | You press an analyze, write or rewrite button | the posting, and the parts of your Profile the task needs | Anthropic, with your own key or Claude plan, under [Anthropic's terms](https://www.anthropic.com/legal/privacy) |
 | The first listings refresh | a request for a public file of H-1B records | USCIS |
+| You press *Open in Gmail* or *Open the thread* on a message | that draft and its address, or the words to search for | Google, in your own Gmail tab |
 | You press *Check for updates* | a request for the newest version | GitHub |
 
 Nothing else is sent. If you never connect Claude, no text of yours leaves the computer.

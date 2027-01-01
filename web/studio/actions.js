@@ -166,8 +166,7 @@ function rsAction(a, el) {
   if (k === 'rwgo') return rewrite(r[0]);
   if (k === 'rvfix') { const f = (rsScore(ST.model, JOB) || { fixes: [] }).fixes[n[1]]; ST.rw = { id: r[0], mode: 'review', custom: f ? f.text : '', options: null, inReview: true }; return rewrite(r[0]); }
   if (k === 'rvundo') { const lf = ST.lastFix, b = lf && findBullet(lf.id); if (b) b.text = lf.text; ST.lastFix = null; scheduleSave(); scheduleFit(); return rerenderKeepFocus(); }
-  if (k === 'okb') { const b = findBullet(r[0]); if (b) b.unverified = false; I.toast('Marked as checked'); }
-  else if (k === 'rwuse') { const b = findBullet(r[0]); ST.lastFix = ST.rw.inReview ? { id: b.id, text: b.text } : null; b.text = ST.rw.options[n[1]].text; ST.rw = null; }
+  if (k === 'rwuse') { const b = findBullet(r[0]); ST.lastFix = ST.rw.inReview ? { id: b.id, text: b.text } : null; b.text = ST.rw.options[n[1]].text; ST.rw = null; }
   else if (k === 'mvb') mv(m.sections[n[0]].entries[n[1]].bullets, n[2], n[3]);
   else if (k === 'hideb') { const b = m.sections[n[0]].entries[n[1]].bullets[n[2]]; b.hidden = !b.hidden; }
   else if (k === 'delb') m.sections[n[0]].entries[n[1]].bullets.splice(n[2], 1);

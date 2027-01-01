@@ -334,7 +334,7 @@ function submitForm(e) {
   const trackBefore = a.track;
   for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'pay', 'expectedPay', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
   if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
-  a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
+  a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign({}, (a.contacts || []).find((x) => x.id === c.id), c, { id: c.id || uid() })); // what the form does not show (a conversation to thank for) stays
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
   a.url = url; a.priority = +g('priority') || 2; a.history = hist; a.status = st;
@@ -404,11 +404,11 @@ async function fullBackup() {
     toast(`Backup saved to Downloads (${Math.max(0.1, blob.size / 1048576).toFixed(1)} MB). Move it to iCloud Drive or an external disk.`);
   } catch (e) { toast('The backup was not made: ' + e.message); }
 }
-/* Offered under To tidy up: never made, or older than 30 days, once there is something to lose. */
+/* Offered under Also to do: never made, or older than 30 days, once there is something to lose. */
 function backupDue() {
   if (Store.mode !== 'file' || S.apps.filter((a) => !a.sample).length < 10) return null;
   const d = S.settings.fullBackupAt, n = d ? -daysFrom(d) : null;
-  return n !== null && n <= 30 ? null : { tone: 'info', text: n === null ? 'Your data is on this computer only. Download a full backup and keep it somewhere else.' : `Your last full backup is ${n} days old.`, action: 'full-backup', label: 'Back up' };
+  return n !== null && n <= 30 ? null : { tone: 'info', title: n === null ? 'No full backup yet' : `Your last full backup is ${n} days old`, text: n === null ? 'Your data is on this computer only.' : 'Download a new one and keep it somewhere else.', action: 'full-backup', label: 'Back up' };
 }
 function restoreFull(file) {
   openDialog(`<div class="mbody"><h2 id="dlgTitle">Restore this backup?</h2><p>Everything here is replaced by <b>${esc(file.name)}</b>: applications, Profile, resumes and letters.</p>

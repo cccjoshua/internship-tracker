@@ -2433,12 +2433,12 @@ input[type=text],input:not([type]),input[type=email],input[type=url],input[type=
 /* Contacts page; on a phone it is reached from Search (the tab bar keeps five tabs) */
 /* Guided tour */
 /* Contacts table headers match the Applications list (whose headers are sort buttons: 9×12 padding, 12 pt semibold) */
-/* "To tidy up" lines carry no side stripe; the tone is in the words and the action */
+/* "Also to do" lines carry no side stripe; the tone is in the words and the action */
 /* Resume pane tabs stay on one line on a phone (scroll sideways if they must) */
 /* Watchlist on a phone: name, status and actions stack, so names and notes get the full width */
 /* On a selected row, tinted buttons sit on the card colour so they stay distinct from the selection fill */
 .lrow.peeking .btn:not(.primary):not(.plain):not(.ghost):not(.danger),.lrow.picked .btn:not(.primary):not(.plain):not(.ghost):not(.danger),.tmatch li.peeking .btn:not(.primary):not(.plain):not(.ghost),.todo li.peeking .btn:not(.primary):not(.plain):not(.ghost){background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
-/* two buttons on a Tidy up line stay side by side */
+/* two buttons on an Also to do line stay side by side */
 .todo-l .mini.nowrap{flex-wrap:nowrap;flex-shrink:0}
 /* Insights rebuilt for decided applications */
 .omix{display:flex;height:10px;border-radius:4px;overflow:hidden;gap:2px;margin:16px 0 8px}
@@ -2816,9 +2816,6 @@ div.rv-opts{padding:8px 0}
 .todo .mini .more{color:var(--muted)}
 .todo .mini .more:hover{color:var(--ink)}
 /* Follow-up message dialog. */
-.fu-dlg .field{margin-top:12px}
-.fu-dlg textarea{width:100%;resize:vertical;font:var(--t-body)/1.5 var(--f-ui)}
-.fu-after{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px;padding:10px 12px;border-radius:var(--r-ctl);background:var(--accent-soft)}
 .todo .mini a.btn{text-decoration:none}
 /* Expected salary: one figure, its basis, a meter on one hourly scale, the answers to copy. */
 .pay-fig{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
@@ -4207,3 +4204,59 @@ h3.sub-h small{font-size:var(--t-callout);font-weight:400;color:var(--muted)}
 /* Not read: no ring and no number, a page with a line through it */
 .est-no{flex:none;align-self:center;width:38px;height:38px;display:inline-grid;place-items:center;color:var(--muted)}
 .vd-body+.est,.verdict>.est{align-self:flex-start}
+
+/* ---------- 1.15 Also to do, and the sheet that fixes a line ---------- */
+/* Rows under one line each, as in every other list: no gray boxes, and room for the focus ring above the first row. */
+.tidy .todo-l{margin-top:2px;gap:0}
+.tidy .todo-l li{flex-direction:row;align-items:center;padding:10px 0;border-radius:0;background:none;border-top:1px solid var(--line)}
+.tidy .todo-l li:first-child{border-top:0}
+.todo-l li>span>b{display:block;font-weight:600;color:var(--ink)}
+.todo-l li>span>small{display:block;font-size:var(--t-callout);color:var(--muted);line-height:1.4}
+.fix-h{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fix-h .sub{display:block;color:var(--muted)}
+button.linkbtn.warn-t{color:var(--warn)}
+dialog.modal.fx{width:min(600px,calc(100vw - 32px))}
+.fx .mbody{gap:16px}
+.fx .mbody>div>.sub{margin:2px 0 0;color:var(--muted)}
+.fx-b{display:flex;flex-direction:column;gap:4px}
+#dlg .fx-b h3{margin:0;line-height:1.4;font-size:var(--t-callout);font-weight:600;color:var(--muted)}
+#dlg .fx-b h3 small{font-weight:400;font-size:var(--t-caption);margin-left:4px}
+.fx-b p{margin:0;font-size:var(--t-body);line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.fx-b p.sub,.fx-fit{color:var(--muted)}
+.fx-b .fx-why{color:var(--warn);font-size:var(--t-callout)}
+.fx-q{background:none;color:inherit;text-decoration:underline;text-decoration-color:var(--warn);text-decoration-thickness:2px;text-underline-offset:3px}
+.fx-s{padding:12px 14px;border-radius:var(--r-ctl);background:var(--sel)}
+#dlg .fx-s h3,#dlg .fx-s h3 small,.fx .fx-s p.sub,.fx-n{color:var(--ink)}
+.fx-s ins{text-decoration:none;font-weight:600}
+.fx-n{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:var(--t-callout)}
+.fx-busy{display:flex;align-items:center;gap:8px}
+.fx-fit{margin:0;font-size:var(--t-body)}.fx-fit.over{color:var(--warn)}
+
+/* ---------- 1.16 Messages: when to write, and the sheet ---------- */
+.msg-guide{margin-bottom:16px}
+.msg-guide ol{list-style:none;margin:6px 0 0;padding:0}
+.msg-guide li{display:grid;grid-template-columns:24px minmax(0,1fr) auto minmax(132px,auto);gap:4px 12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}
+.msg-guide li:first-child{border-top:0}
+.msg-guide li .btn{justify-self:end}
+.mg-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--sel);color:var(--accent);font-size:var(--t-caption);font-weight:600;font-variant-numeric:tabular-nums}
+.mg-t b{display:block;font-weight:600;font-size:var(--t-body)}
+.mg-t span,.mg-now{font-size:var(--t-callout);color:var(--muted);line-height:1.4}
+dialog.modal.msg{width:min(620px,calc(100vw - 32px))}
+.msg .mbody{gap:12px}
+.msg .mbody>div>.sub{margin:2px 0 0;color:var(--muted)}
+.mg-to{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mg-to .full{grid-column:1/-1}
+.mg-find{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:var(--t-callout);margin-top:-4px}
+.mg-m{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
+.mg-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#dlg .mg-h h3{margin:0;font-size:var(--t-body);font-weight:600}
+#dlg.msg .field input,#mgBody{width:100%;max-width:none}
+.mg-now b{font-weight:500;color:var(--ink)}
+#mgBody{resize:vertical;font:var(--t-body)/1.5 var(--f-ui)}
+.mg-q{font-weight:600}
+@media (max-width:760px){
+  .msg-guide li{grid-template-columns:24px minmax(0,1fr) auto}.msg-guide .mg-now{grid-column:2;grid-row:2}.msg-guide .mg-now:empty{display:none}.msg-guide li .btn{grid-column:3;grid-row:1/3}
+}
+@media (max-width:480px){.mg-to{grid-template-columns:minmax(0,1fr)}}
+/* Three actions on a contact: on a narrow phone they take a second line instead of pushing the page sideways. */
+@media (max-width:760px){.t-contacts td.acts-c .ct-acts{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;white-space:normal}.t-contacts td.acts-c{white-space:normal}}

@@ -299,14 +299,15 @@
     const apps = mergeById(base.apps, mine.apps, latest.apps, 'id');
     const manual = mergeById(base.manualListings, mine.manualListings, latest.manualListings, 'id');
     const log = mergeById(base.dismissLog, mine.dismissLog, latest.dismissLog, 'id');
+    const people = mergeById(base.people, mine.people, latest.people, 'id');
     const setPaths = [];
     const merged = Object.assign({}, latest, {
-      apps: apps.list, manualListings: manual.list, dismissLog: log.list,
+      apps: apps.list, manualListings: manual.list, dismissLog: log.list, people: people.list,
       dismissed: mergeSet(base.dismissed, mine.dismissed, latest.dismissed),
       settings: mergeValue(base.settings || {}, mine.settings || {}, latest.settings || {}, 'settings', setPaths) || {},
       ui: mine.ui || latest.ui
     });
-    const paths = [...apps.paths, ...manual.paths, ...log.paths, ...setPaths];
+    const paths = [...apps.paths, ...manual.paths, ...log.paths, ...people.paths, ...setPaths];
     return { merged, conflicts: paths.length, paths };
   }
 
@@ -754,6 +755,8 @@
   const NUM_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const numsOf = (t) => new Set([...(String(t || '').match(NUM_RE) || []).map((n) => n.replace(/,/g, '').replace(/\.0+$/, '')),
     ...(String(t || '').match(new RegExp('\\b(' + NUM_WORDS.join('|') + ')\\b', 'gi')) || []).map((w) => String(NUM_WORDS.indexOf(w.toLowerCase()) + 2))]);
+  /* "merged two formulas into one" backs "2 formulas into 1". Only in the facts: in a bullet "one" is mostly not a count ("one of"). Mirrors ai._backed_nums. */
+  const backedNums = (src) => { const s = numsOf(src); if (/\bone\b/i.test(src)) s.add('1'); return s; };
   /* (number, first 4 letters of the next word): "a 12-week internship" -> "12|week". Mirrors num_pairs in ai.py. */
   const numPairs = (t) => new Set([...String(t || '').matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*|-)([A-Za-z]+)/g)].map((m) => [...numsOf(m[1])][0] + '|' + m[2].slice(0, 4).toLowerCase()));
   const LEAD_VERB = /^\s*(led|lead|managed|spearheaded|owned|directed|headed|architected|supervised|oversaw|pioneered|championed|orchestrated|drove|founded|launched|invented)\b/i;
@@ -855,7 +858,7 @@
   function factCheck(text, sourceText, S, postingText) {
     const out = [], t = String(text || ''), src = String(sourceText || '');
     if (!src.trim()) return t.trim() ? ['No Profile fact is cited'] : [];
-    const have = numsOf(src);
+    const have = backedNums(src);
     if (postingText) { const pp = numPairs(postingText); for (const k of numPairs(t)) if (pp.has(k)) have.add(k.split('|')[0]); }
     const extra = [...numsOf(t)].filter((n) => !have.has(n));
     const years = extra.filter((n) => /^(19|20)\d\d$/.test(n)), nums = extra.filter((n) => !/^(19|20)\d\d$/.test(n));
@@ -1249,6 +1252,31 @@
     const q = 'Could you point me to the right recruiter?', note = [[n1, short, q, by], [n1, q, by], [n2, q, by]].map((x) => x.filter(Boolean).join(' ')).find((x) => x.length <= NOTE_MAX) || `${n2} ${q}`.slice(0, NOTE_MAX);
     return { subject, body, note, words: body.split(/\s+/).filter(Boolean).length, jobId: id };
   }
+  /* The messages around an application (web/app/messages.js). Each is short, says one true thing, and asks for little.
+       applied  I applied; the posting asks for X; here is where I did it; I can send a sample.
+       chat     thank you; the one thing you said that stayed with me. The detail is asked for, never made up.
+       nudge    the second and last message, as a reply to the first. */
+  function outreach(kind, x, me, contact) {
+    x = x || {}; const first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '', nm = (me && me.name) || '[your name]', hi = `Hi ${first || 'there'},`;
+    const when = x.appliedOn ? ` on ${new Date(x.appliedOn + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : '', role = x.role ? `the ${x.role} role` : 'an internship';
+    const sign = [nm, [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].filter(Boolean).join('\n'), by = `Thank you, ${nm.split(/\s+/)[0]}`;
+    const fit = (L) => L.map((p) => p.filter(Boolean).join(' ')).find((t) => t.length <= NOTE_MAX) || L[L.length - 1].filter(Boolean).join(' ').slice(0, NOTE_MAX);
+    if (kind === 'chat') {
+      const at = x.where && x.where.trim() ? ` ${/^(at|on|during|over|in|after)\b/i.test(x.where.trim()) ? '' : 'at '}${x.where.trim().replace(/\.$/, '')}` : '', detail = (x.detail || '').trim().replace(/\.$/, '') || '[one thing they told you]', team = (x.team || '').trim().replace(/\.$/, '');
+      const said = `What you said about ${detail} stayed with me${team ? `, and it made me more interested in ${team}` : ''}.`, app = x.appliedOn && x.role ? `I have applied for ${role}${when}.` : '';
+      return { subject: 'Thank you for the conversation', body: [hi, '', `Thank you for talking with me${at}. ${said}`, '', ...(app ? [app, ''] : []), 'I would be glad to stay in touch.', '', 'Thank you,', sign].join('\n'),
+        note: fit([[hi, `thank you for talking with me${at}.`, said, nm.split(/\s+/)[0]], [hi, 'thank you for your time.', `What you said about ${detail} stayed with me.`, nm.split(/\s+/)[0]], [hi, `thank you for talking with me${at}. I would be glad to stay in touch.`, nm.split(/\s+/)[0]], [hi, 'thank you for talking with me. I would be glad to stay in touch.', nm.split(/\s+/)[0]]]) };
+    }
+    if (kind === 'nudge') {
+      const s = String((x.prior && x.prior.s) || `${x.role || 'Internship'} application · ${nm}`).replace(/^Re:\s*/i, '');
+      return { subject: `Re: ${s}`, body: [hi, '', `I am writing once more about ${role} at ${x.company}. I am still very interested. Is there any news on the next steps?`, '', 'Thank you,', sign].join('\n'),
+        note: fit([[hi, `I am still very interested in ${role} at ${x.company}. Is there any news on the next steps?`, by], [hi, `I am still very interested in the internship at ${x.company}. Is there any news?`, by]]) };
+    }
+    const id = jobId(x.url), proof = x.proof || '', ask = x.focus ? `The posting asks for ${x.focus}.` : '';
+    return { subject: `${x.role || 'Internship'} application${id ? ` (${id})` : ''} · ${nm}`,
+      body: [hi, '', `I applied for ${role} at ${x.company}${when}.${ask ? ' ' + ask : ''}${proof ? ' ' + proof : ''}`, '', `I can send a short sample of ${proof ? 'that' : 'my'} work if it would help.`, '', 'Thank you for your time,', sign].join('\n'),
+      note: followUpMessage([x], me, contact, proof).note };
+  }
   /* The first message to someone at a company, before you apply: who you are, the role, one question. It asks for a
      conversation, never for a job or a referral, and fits the free LinkedIn note. */
   function introMessage(job, me, contact) {
@@ -1476,7 +1504,7 @@
     const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
     return !x || !y || sys(x) !== sys(y) ? null : x === y;
   }
-  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, outreach, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, fitWeights, RISK_CAP, BLOCKED_CAP, GAP_CAP, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };
