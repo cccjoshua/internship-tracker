@@ -31,7 +31,13 @@ async function show(tabId, card, frameId = 0) {
   if (card.mini) LAST.set(tabId, { card, at: Date.now() });
   return chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: drawCard, args }).catch(() => {});
 }
+/* Tabs whose page just recorded an application. The same page is also read as a possible posting; finding none there must
+   not wipe the check mark. Another page in the tab starts clean. */
+const DONE = new Set();
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'loading') DONE.delete(tabId); });
+chrome.tabs.onRemoved.addListener((tabId) => DONE.delete(tabId));
 const badge = (tabId, text, title) => {
+  if (!text && DONE.has(tabId)) return;
   chrome.action.setBadgeBackgroundColor({ tabId, color: '#2B6CA3' }).catch(() => {}); chrome.action.setBadgeTextColor({ tabId, color: '#FFFFFF' }).catch(() => {});
   chrome.action.setBadgeText({ tabId, text }).catch(() => {}); chrome.action.setTitle({ tabId, title: title || 'Internship Tracker' }).catch(() => {});
 };
@@ -167,7 +173,7 @@ async function cameFrom(tab) {
 async function answerSent(act, tab, frame) {
   const s = await session.get('sent:' + tab.id); if (!s) return;
   if (act === 'not') { await openPopup(Object.assign({ status: 'applied' }, s.job, { company: s.job.company || '', role: s.job.role || '' }), tab); return; }
-  try { await post('/api/clip/submitted', { appId: s.id }); badge(tab.id, '✓', 'In your tracker'); await show(tab.id, { kind: 'ok', mini: true, title: SENT.marked, sub: `${s.company} · ${s.role}`, open: await jobUrl(s.id) }, frame); }
+  try { await post('/api/clip/submitted', { appId: s.id }); DONE.add(tab.id); badge(tab.id, '✓', 'In your tracker'); await show(tab.id, { kind: 'ok', mini: true, title: SENT.marked, sub: `${s.company} · ${s.role}`, open: await jobUrl(s.id) }, frame); }
   catch (e) { await show(tab.id, fail(e, 'Not recorded'), frame); }
 }
 
@@ -175,7 +181,7 @@ async function answerSent(act, tab, frame) {
 const SENT = { marked: 'Marked as Applied in your tracker', added: 'Added to your tracker as Applied', already: 'Already Applied in your tracker' };
 async function applicationSent(j, tab, frame) {
   const note = (kind, title, sub, open) => show(tab.id, { kind, title, sub, open }, frame), b = await base();
-  const done = (title, m, open) => { badge(tab.id, '✓', title); return show(tab.id, { kind: 'ok', mini: true, title, sub: [m.company || j.company, m.role || j.role].filter(Boolean).join(' · '), open }, frame); };
+  const done = (title, m, open) => { DONE.add(tab.id); badge(tab.id, '✓', title); return show(tab.id, { kind: 'ok', mini: true, title, sub: [m.company || j.company, m.role || j.role].filter(Boolean).join(' · '), open }, frame); };
   try {
     const r = await post('/api/clip/submitted', { company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true), hint: await cameFrom(tab) });
     const m = r.match || {}, open = m.id ? await jobUrl(m.id) : r.open || b;

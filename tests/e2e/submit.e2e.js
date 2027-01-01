@@ -160,6 +160,9 @@ const PAGES = {
     const nb = await g.evaluate(() => { const h = document.querySelectorAll('#iat-toast'), r = h[0] && h[0].shadowRoot.querySelector('.c').getBoundingClientRect(); return { n: h.length, w: r && r.width, h: r && r.height, right: r && innerWidth - r.right, top: r && r.top }; });
     assert.equal(nb.n, 1, 'put back when the page throws it out'); assert.ok(nb.w <= 400 && nb.h <= 60 && nb.top <= 20, 'small, in the corner: ' + JSON.stringify(nb));
     assert.equal(await sw.evaluate(async (u) => { const x = (await chrome.tabs.query({})).find((y) => (y.url || '').includes(u)); return chrome.action.getBadgeText({ tabId: x.id }); }, '/confirmation'), '✓', 'and the icon keeps the mark');
+    /* the page is read as a possible posting too, sometimes after the note: that finds none and must leave the mark alone */
+    const late = await sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((y) => (y.url || '').includes(u)); await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => chrome.runtime.sendMessage({ type: 'iat-page' }) }); await new Promise((r) => setTimeout(r, 500)); return chrome.action.getBadgeText({ tabId: t.id }); }, '/confirmation');
+    assert.equal(late, '✓', 'a late look at the same page does not wipe it');
     await shot(g, 'card-applied');
     await ingest();
     assert.equal(await statusOf('Acme Robotics, Inc.'), 'applied');
