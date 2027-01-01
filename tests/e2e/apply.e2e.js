@@ -29,7 +29,7 @@ const quiet = async (p) => { await p.waitForLoadState('networkidle'); await p.wa
   assert.equal(await p.locator('#view .btn.primary:visible').count(), 1, 'one filled button on Apply');
   assert.ok(await p.evaluate(() => document.querySelector('.apply-main').firstElementChild.classList.contains('ct-step')), 'the person comes first on the page too');
   await p.locator('.ct-msg summary').click(); const msg = await p.locator('.ct-msg p').innerText();
-  assert.ok(msg.length <= 200 && /Could I ask/.test(msg) && !/refer/i.test(msg), 'a short message that asks for a talk');
+  assert.ok(msg.length <= 200 && /May I ask/.test(msg) && !/refer/i.test(msg), 'a short message that asks for a talk');
   await p.locator('[data-ct-skip]').click(); await p.locator('.ct-step.skipped').waitFor();
   await p.evaluate(() => Store.settled()); // leaving sooner makes the browser ask first; a script would skip that question
   await p.reload({ waitUntil: 'networkidle' }); await p.locator('.ct-step.skipped').waitFor({ timeout: 8000 });

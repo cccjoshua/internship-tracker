@@ -282,6 +282,7 @@ Three moments, one sheet (`messages.js`): just applied, just talked, no answer.
 - Finding a person is part of the sheet, since a draft without a reader is never sent.
 - A message says one true thing from the Profile. What only the person knows (what they were told) is asked for, in a field.
 - Who is writing, one example, one question. The example must show the skill the sentence before it names; a message that claims a fit it does not show is worse than one that claims none.
+- An email to a stranger is a letter: Dear and a name, who is writing, a request and not a demand, thanks, a sign-off. Short is good; curt is not.
 - The reader decides the question. A recruiter can say who handles the role, an alum can say yes to two questions, someone on the team can say what an intern should know. Nobody is asked for a referral in a first message.
 - The check under the message advises and never blocks: it is the writer's message.
 - Nothing is recorded because a draft was opened. *Did you send it?* is the only thing that counts.

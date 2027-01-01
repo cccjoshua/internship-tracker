@@ -2,6 +2,17 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.18.0 · Polite and professional (Jan 2, 2027)
+
+The messages were compared, line by line, with what the career and writing centers of Harvard, MIT, Stanford, Yale, UChicago and Rice teach. They were short and true, but blunt for a first contact.
+
+- **An email opens and closes like a letter.** *Dear Dana Lee,* the first time: the full name is polite without guessing Mr. or Ms. Type *Dr. Dana Lee* and it becomes *Dear Dr. Lee,*. After a conversation it is *Dear Dana,*. It ends with *Thank you for your time.*, your sign-off (*Sincerely,* unless your Profile says another), and a signature: full name; program, school and year; email and phone; links. A LinkedIn note still says *Hi*.
+- **To an alum it is about them.** What you share, their path to the company, and a talk of 15 to 20 minutes in the next two weeks, or your questions by email. No example of your work, and no request for help with the application.
+- **Your name comes first**, then your program and what you applied for.
+- **Questions are requests**: "Would you be the right person to contact about this role" in place of "Are you the recruiter". Nobody is told how long their answer should be.
+- **The thank-you** names their time, the one thing they shared, and offers help in return. The second message starts from your first one.
+- **The check also looks at manners**: no greeting, no closing, no thanks, a word that reads as an order ("ASAP", "reply by"), a word too casual for a first message, more than one "!", words in capitals. "I am writing to" is no longer flagged: writing centers teach it.
+
 ## 1.17.0 · Messages a stranger can answer (Jan 2, 2027)
 
 The three messages were read as a strict recruiter would read them, on 14 real postings. In 13 of them, the example did not show every skill that the sentence before it had just named. None of them said who was writing.

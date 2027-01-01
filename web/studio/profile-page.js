@@ -96,8 +96,8 @@ function rProfile() {
     <div class="field"><span>Past letters <span class="hint">up to 3 · Claude copies their tone and shape only, never their facts or sentences</span></span>
       <div class="pf-samples">${(p.coverLetter.samples || []).map((x, i) => `<div class="pf-sample"><textarea class="auto" rows="4" data-pf="coverLetter.samples.${i}" aria-label="Past letter ${i + 1}">${esc(x)}</textarea><button class="btn sm ghost danger" type="button" data-pfa="dels2:${i}">Remove</button></div>`).join('') || '<p class="empty">No past letters yet.</p>'}</div>
       ${(p.coverLetter.samples || []).length < 3 ? '<div class="row"><button class="btn sm" type="button" data-pfa="adds2">+ Paste a past letter</button></div>' : ''}</div>
-    <div class="dgrid">${fld('coverLetter.availability', 'Availability', { ph: 'e.g. May – August 2027; open to relocation' })}${fld('coverLetter.signoff', 'Sign-off', { ph: 'Sincerely,' })}
-      ${fld('coverLetter.signature', 'Name under the letter', { ph: p.basics.name })}${fld('coverLetterFileName', 'Letter file name', { hint: '[Company] fills itself in' })}</div>
+    <div class="dgrid">${fld('coverLetter.availability', 'Availability', { ph: 'e.g. May – August 2027; open to relocation' })}${fld('coverLetter.signoff', 'Sign-off', { ph: 'Sincerely,', hint: 'letters and emails' })}
+      ${fld('coverLetter.signature', 'Name under the letter', { ph: p.basics.name, hint: 'letters and emails' })}${fld('coverLetterFileName', 'Letter file name', { hint: '[Company] fills itself in' })}</div>
     ${fld('coverLetter.rules', 'Standing letter rules', { area: true, type: 'lines', rows: 3, hint: 'one per line, e.g. keep it under 350 words', cls: 'full' })}`)}
 
   ${sec('tools', 'Import / export', '', `<div class="row"><button class="btn" type="button" data-pfa="md">Copy as Markdown</button><button class="btn" type="button" data-pfa="json">Download JSON</button><button class="btn" type="button" data-pfa="pick">Import JSON…</button><input type="file" id="pfFile" accept=".json,application/json" hidden></div>

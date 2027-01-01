@@ -22,7 +22,7 @@ I.HOOKS.profileIntro = () => {
   return { name: (b.name || '').replace(/\s*\(.*?\)\s*/, ' ').trim(), full: (b.name || '').trim(), school: e.org || '', degree: e.level ? e.level.replace(/^[MBA](?=[a-z])/, (c) => c.toLowerCase()) + '’s' : e.degree || '', program: e.degree || '',
     until: String(e.end || '').replace(/^\s*(?:expected|exp\.?)\s*/i, '').trim(), grad: !!(y && !/expected/i.test(e.end) && +y < new Date().getFullYear()) };
 };
-I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return Object.assign(I.HOOKS.profileIntro(), { email: b.email || '', linkedin: b.linkedin || '', github: b.github || '' }); };
+I.HOOKS.me = () => { if (!P.data) return null; const b = P.data.basics || {}; return Object.assign(I.HOOKS.profileIntro(), { email: b.email || '', phone: b.phone || '', linkedin: b.linkedin || '', github: b.github || '', signoff: (P.data.coverLetter || {}).signoff || '', full: (P.data.coverLetter || {}).signature || b.name || '' }); };
 I.HOOKS.proofFor = (required, track) => (P.data ? C.proofOf(P.data, required, track).sentence : '');
 /* Skills from the catalog you can claim (null until the Profile has loaded). */
 I.HOOKS.profileSkills = () => (P.data ? C.profileCatalogSkills(P.data, I.S.settings) : null);
