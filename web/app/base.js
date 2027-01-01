@@ -490,11 +490,14 @@ function noteOpened(url) {
    page named only the employer, any job there) is marked Applied on that day: you already answered it in the tracker. */
 let UNSURE = [];
 const sentUnsure = () => UNSURE.filter((x) => { const d = x.at.slice(0, 10), ids = x.options.map((o) => o.id); return !S.apps.some((a) => a.applied === d && (ids.includes(a.id) || (!ids.length && x.company && companyKey(a.company) === companyKey(x.company)))); });
-function setUnsure(list) { const was = JSON.stringify(UNSURE); UNSURE = list; if (JSON.stringify(list) !== was) render(); }
+/* An answered question goes at once, and a look at the server that started before the answer cannot bring it back. */
+const ANSWERED = new Set();
+function setUnsure(list) { list = list.filter((x) => !ANSWERED.has(x.id)); const was = JSON.stringify(UNSURE); UNSURE = list; if (JSON.stringify(list) !== was) render(); }
 async function answerUnsure(id, appId) {
+  const before = UNSURE; ANSWERED.add(id); setUnsure(UNSURE);
   const r = await fetch('api/clips/sent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, appId: appId || '' }) }).catch(() => null);
-  if (!r || !r.ok) { const e = r ? await r.json().catch(() => ({})) : {}; toast(e.error || 'Could not save that answer. Is the tracker running?'); if (!r) return; }
-  setUnsure(UNSURE.filter((x) => x.id !== id)); if (r.ok && appId) await ingestClips();
+  if (!r || !r.ok) { const e = r ? await r.json().catch(() => ({})) : {}; toast(e.error || 'Could not save that answer. Is the tracker running?'); if (!r) { ANSWERED.delete(id); setUnsure(before); return; } }
+  if (r.ok && appId) await ingestClips();
 }
 /* Jobs it can be: the ones the extension found, then your other saved jobs at that employer or opened lately. */
 function unsureMenu(el, x) {

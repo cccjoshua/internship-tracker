@@ -13,6 +13,7 @@ The three messages were read as a strict recruiter would read them, on 14 real p
 - **A check before you send**, under the message: no name, no question or several, over 125 words, the company not named, a phrase that could be in any email, a slip such as "))". It is advice and never stops you. No Claude call.
 - **From the right address.** Gmail opens in the account your Profile names, and the sheet shows it. Before, it opened the browser's first account, so a message could go out from a private address. Addresses at Outlook, Yahoo and the like leave the choice to Gmail.
 - Titles are said the way a person says them: no season, no second language, no company at the end.
+- *Which job was it?* on the Dashboard goes away as soon as you answer, and no longer comes back for a moment.
 - *Copy intro message* on an application no longer asks a stranger for a referral.
 
 ## 1.16.0 · When to write, and a note that it is done (Jan 1, 2027)
