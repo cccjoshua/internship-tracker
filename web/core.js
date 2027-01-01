@@ -1234,89 +1234,142 @@
      and one proof point picked from your Profile. Short on purpose: a recruiter reads it in ten seconds. */
   /* LinkedIn's own limits: 200 characters for the note on a connection request from a free account (300 with Premium), and
      about five requests with a note a month. Written for the free account. (LinkedIn Help, read Dec 23, 2026) */
-  const NOTE_MAX = 200;
+  const NOTE_MAX = 200, MAIL_MAX = 125;
   const jobId = (url) => { const m = String(url || '').match(/[_/-](JR?\d{4,}|R-?\d{5,}|REQ-?\d{4,})\b/i); return m ? m[1].toUpperCase() : ''; };
-  function followUpMessage(apps, me, contact, proof, todayIso) {
-    const A = (apps || []).filter(Boolean), a = A[0] || {}, first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '';
-    const roles = A.map((x) => x.role).filter(Boolean), rl = roles.length > 1 ? roles.slice(0, -1).join(', ') + ' and ' + roles[roles.length - 1] : roles[0] || 'internship';
-    const d = A.map((x) => x.appliedOn).filter(Boolean).sort()[0] || '';
-    const when = d ? ` on ${new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : '';
-    const id = A.map((x) => jobId(x.url)).filter(Boolean)[0] || '', nm = (me && me.name) || '[your name]';
-    const subject = `${roles.length > 1 ? 'Internship applications' : rl + ' application'}${id ? ` (${id})` : ''} · ${nm}`;
-    const ask = 'Is there anything else I can send to help with your review?';
-    const body = [`Hi ${first || 'there'},`, '', `I applied for the ${rl} role${roles.length > 1 ? 's' : ''} at ${a.company}${when}.${proof ? ' ' + proof : ''}`, '', ask, '', 'Thank you,', nm,
-      [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].join('\n').replace(/\n+$/, '');
-    const short = proof.length <= 120 ? proof : proof.slice(0, proof.slice(0, 117).lastIndexOf(' ')).replace(/[,;:]$/, '') + '…';
-    /* The longest version that fits a free account's note; a sentence is dropped whole, never cut. */
-    const n1 = `Hi ${first || 'there'}, I applied for the ${roles.length > 1 ? 'internship roles' : rl + ' role'} at ${a.company}${when}.`, n2 = `Hi ${first || 'there'}, I applied for an internship at ${a.company}${when}.`, by = `Thank you, ${nm.split(/\s+/)[0]}`;
-    const q = 'Could you point me to the right recruiter?', note = [[n1, short, q, by], [n1, q, by], [n2, q, by]].map((x) => x.filter(Boolean).join(' ')).find((x) => x.length <= NOTE_MAX) || `${n2} ${q}`.slice(0, NOTE_MAX);
-    return { subject, body, note, words: body.split(/\s+/).filter(Boolean).length, jobId: id };
+  /* A posting's title as a person would say it: one language, no season, no employer at the end. */
+  function sayRole(role, company) {
+    let r = String(role || '').trim(); const cjk = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+    if (cjk.test(r)) { const L = r.split(/\s*[/|｜／]\s*/).filter((x) => x && !cjk.test(x)); r = L.length ? L.sort((a, b) => /intern/i.test(b) - /intern/i.test(a))[0] : r; }
+    const co = coKey(company), cut = (x) => x.replace(/\s*[-–—,|:(]*\s*\(?\b(?:(?:spring|summer|fall|autumn|winter)\s*)?20[2-4]\d\b\)?\s*$/i, '').replace(/[\s,|:–—-]+$/, '').trim();
+    const seg = r.match(/^(.*\S)\s+[-–—|]\s+([^-–—|]+)$/); if (seg && co && coKey(seg[2]) === co) r = seg[1];
+    const y = cut(r); return y.length > 3 ? y : r;
   }
-  /* The messages around an application (web/app/messages.js). Each is short, says one true thing, and asks for little.
-       applied  I applied; the posting asks for X; here is where I did it; I can send a sample.
+  const sayCo = (c) => String(c || '').replace(/,?\s+(?:inc|llc|l\.l\.c|ltd|corp|corporation|gmbh|plc)\.?$/i, '').trim();
+  const roleWords = (r) => (!r ? 'an internship' : /\b(?:internship|program|co-?op)$/i.test(r) ? `the ${r}` : `the ${r} role`);
+  const dayWords = (d) => (d ? ` on ${new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : '');
+  /* Who you are, in one clause: "a Master of Computer Science student at Rice University (expected May 2028)". */
+  function whoAmI(me, short) {
+    if (!me || !me.school) return ''; const deg = !short && me.program ? me.program : me.degree || '', s = `${deg ? deg + ' ' : ''}${me.grad ? 'graduate of' : 'student at'} ${me.school}`;
+    return `${/^(?:[aeio]|M\.?[SAE]|MBA)/i.test(s) && !/^(?:Ma|Me|one|eu)/i.test(s) ? 'an' : 'a'} ${s}${!short && me.until && !me.grad ? ` (expected ${me.until})` : ''}`;
+  }
+  const mailSign = (me) => [(me && (me.full || me.name)) || '[your name]', [me && me.email, me && me.linkedin, me && me.github].filter(Boolean).join(' | ')].filter(Boolean).join('\n');
+  const hiOf = (contact) => `Hi ${contact && contact.name && contact.name.trim() ? contact.name.trim().split(/\s+/)[0] : 'there'},`;
+  const fitNote = (L) => { const M = L.map((p) => p.filter(Boolean).join(' ').replace(/’/g, "'")); return M.find((t) => t.length <= NOTE_MAX) || M[M.length - 1].slice(0, NOTE_MAX); };
+  /* Gmail's address for a new message, in the account your Profile names. Without it the browser's first account opens, and
+     a message meant to come from your school goes out from a private address. A school or company address can be a Gmail
+     account; the big providers below never are. '' = leave the choice to Gmail. */
+  const gmailAs = (email) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '') && !/@(?:outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|qq|163|126)\.[a-z.]+$/i.test(email) ? email : '');
+  function gmailUrl(email, m) {
+    const u = gmailAs(email), q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'), base = 'https://mail.google.com/mail/?';
+    return m.search ? `${base}${q({ authuser: u })}#search/${encodeURIComponent(m.search)}` : base + q({ authuser: u, view: 'cm', fs: '1', to: m.to, su: m.subject, body: m.body });
+  }
+  /* Who reads it decides what is asked: something that person can answer in a line. */
+  const readerOf = (title) => (/recruit|talent|campus|people|\bhr\b|human resources|sourc|acquisition/i.test(title || '') ? 'recruiter' : /alum/i.test(title || '') ? 'alum' : (title || '').trim() ? 'team' : 'recruiter');
+  const ONE_ASK = {
+    recruiter: ['Are you the recruiter for this role, or could you tell me who is?', 'Are you the recruiter for it, or could you tell me who is?', 'Who is the recruiter for it?'],
+    alum: ['Could I ask you two questions about your work there, by email or in a short call?', 'Could I ask you two questions about your work there?'],
+    team: ['What would you want an intern on your team to know before the first week?', 'What would you want an intern to know before the first week?', 'What should an intern know first?'],
+  };
+  /* No earlier message: the first one, two weeks or more after applying. One application, or several at the same company. */
+  function followUpMessage(apps, me, contact, proof) {
+    const A = (apps || []).filter(Boolean), a = A[0] || {}, co = sayCo(a.company), who = whoAmI(me), brief = whoAmI(me, true);
+    const roles = [...new Set(A.map((x) => sayRole(x.role, a.company)).filter(Boolean))], rl = roles.length > 1 ? `the ${roles.slice(0, -1).join(', ')} and ${roles[roles.length - 1]} roles` : roleWords(roles[0]);
+    const when = dayWords(A.map((x) => x.appliedOn).filter(Boolean).sort()[0]), id = A.map((x) => jobId(x.url)).filter(Boolean)[0] || '', nm = (me && me.name) || '[your name]';
+    const subject = `${roles.length > 1 ? 'Internship applications' : (roles[0] || 'Internship') + ' application'}${id ? ` (${id})` : ''} · ${(me && me.full) || nm}`;
+    const ask = `Is the team still reviewing applications for ${roles.length > 1 ? 'these roles' : 'this role'}?`;
+    const body = [hiOf(contact), '', `${who ? `I am ${who}, and I applied` : 'I applied'} for ${rl} at ${co}${when}.${proof ? ' ' + proof : ''}`, '', `${ask} A short yes or no is plenty.`, '', 'Thank you,', mailSign(me)].join('\n');
+    const by = `Thank you, ${nm.split(/\s+/)[0]}`, i = brief ? `I'm ${brief} and applied for` : 'I applied for';
+    return { subject, body, jobId: id, words: body.split(/\s+/).filter(Boolean).length,
+      note: fitNote([[hiOf(contact), `${i} ${roles.length > 1 ? 'two or more roles'.replace('two or more', String(roles.length)) : rl} at ${co}${when}.`, ask, by], [hiOf(contact), `${i} ${roles.length > 1 ? 'internships' : rl} at ${co}.`, ask, by], [hiOf(contact), `${i} an internship at ${co}.`, 'Is the team still reviewing applications?', by], [hiOf(contact), `I applied for an internship at ${co}.`, 'Is the team still reviewing applications?', by]]) };
+  }
+  /* The messages around an application (web/app/messages.js). Each says who you are, one true thing, and asks one question
+     its reader can answer in a line.
+       applied  who I am and what I applied for; what the posting asks for and where I did it; the question for this reader.
        chat     thank you; the one thing you said that stayed with me. The detail is asked for, never made up.
-       nudge    the second and last message, as a reply to the first. */
+       nudge    the second and last message, as a reply to the first; anything new comes from you. */
   function outreach(kind, x, me, contact) {
-    x = x || {}; const first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '', nm = (me && me.name) || '[your name]', hi = `Hi ${first || 'there'},`;
-    const when = x.appliedOn ? ` on ${new Date(x.appliedOn + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : '', role = x.role ? `the ${x.role} role` : 'an internship';
-    const sign = [nm, [me && me.email, me && me.linkedin].filter(Boolean).join(' | ')].filter(Boolean).join('\n'), by = `Thank you, ${nm.split(/\s+/)[0]}`;
-    const fit = (L) => L.map((p) => p.filter(Boolean).join(' ')).find((t) => t.length <= NOTE_MAX) || L[L.length - 1].filter(Boolean).join(' ').slice(0, NOTE_MAX);
+    x = x || {}; const nm = (me && me.name) || '[your name]', hi = hiOf(contact), when = dayWords(x.appliedOn), title = sayRole(x.role, x.company), role = roleWords(title), co = sayCo(x.company);
+    const sign = mailSign(me), by = `Thank you, ${nm.split(/\s+/)[0]}`, tidy = (s) => String(s || '').trim().replace(/[.\s]+$/, '');
     if (kind === 'chat') {
-      const at = x.where && x.where.trim() ? ` ${/^(at|on|during|over|in|after)\b/i.test(x.where.trim()) ? '' : 'at '}${x.where.trim().replace(/\.$/, '')}` : '', detail = (x.detail || '').trim().replace(/\.$/, '') || '[one thing they told you]', team = (x.team || '').trim().replace(/\.$/, '');
+      const w = tidy(x.where), at = w ? ` ${/^(at|on|during|over|in|after)\b/i.test(w) ? '' : 'at '}${w}` : '', detail = tidy(x.detail) || '[one thing they told you]', team = tidy(x.team);
       const said = `What you said about ${detail} stayed with me${team ? `, and it made me more interested in ${team}` : ''}.`, app = x.appliedOn && x.role ? `I have applied for ${role}${when}.` : '';
-      return { subject: 'Thank you for the conversation', body: [hi, '', `Thank you for talking with me${at}. ${said}`, '', ...(app ? [app, ''] : []), 'I would be glad to stay in touch.', '', 'Thank you,', sign].join('\n'),
-        note: fit([[hi, `thank you for talking with me${at}.`, said, nm.split(/\s+/)[0]], [hi, 'thank you for your time.', `What you said about ${detail} stayed with me.`, nm.split(/\s+/)[0]], [hi, `thank you for talking with me${at}. I would be glad to stay in touch.`, nm.split(/\s+/)[0]], [hi, 'thank you for talking with me. I would be glad to stay in touch.', nm.split(/\s+/)[0]]]) };
+      return { subject: `Thank you for the conversation · ${(me && me.full) || nm}`, body: [hi, '', `Thank you for talking with me${at}. ${said}`, '', ...(app ? [app, ''] : []), 'I would be glad to stay in touch.', '', 'Best,', sign].join('\n'),
+        note: fitNote([[hi, `thank you for talking with me${at}.`, said, nm.split(/\s+/)[0]], [hi, 'thank you for your time.', `What you said about ${detail} stayed with me.`, nm.split(/\s+/)[0]], [hi, `thank you for talking with me${at}. I would be glad to stay in touch.`, nm.split(/\s+/)[0]], [hi, 'thank you for talking with me. I would be glad to stay in touch.', nm.split(/\s+/)[0]]]) };
     }
     if (kind === 'nudge') {
-      const s = String((x.prior && x.prior.s) || `${x.role || 'Internship'} application · ${nm}`).replace(/^Re:\s*/i, '');
-      return { subject: `Re: ${s}`, body: [hi, '', `I am writing once more about ${role} at ${x.company}. I am still very interested. Is there any news on the next steps?`, '', 'Thank you,', sign].join('\n'),
-        note: fit([[hi, `I am still very interested in ${role} at ${x.company}. Is there any news on the next steps?`, by], [hi, `I am still very interested in the internship at ${x.company}. Is there any news?`, by]]) };
+      const s = String((x.prior && x.prior.s) || `${title || 'Internship'} application · ${(me && me.full) || nm}`).replace(/^Re:\s*/i, ''), news = tidy(x.news).replace(/^I(?:'ve| have)?\s+/, '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+      const since = news ? ` Since then, I ${news}.` : '', ask = 'Is the team still reviewing applications?', wrote = `I wrote${dayWords(x.prior && x.prior.d)} about`;
+      return { subject: `Re: ${s}`, body: [hi, '', `${wrote} ${role} at ${co}, and I am still interested.${since}`, '', `${ask} A short yes or no is plenty.`, '', 'Thank you,', sign].join('\n'),
+        note: fitNote([[hi, `${wrote} ${role} at ${co}, and I am still interested.${since}`, ask, by], [hi, `I am still interested in ${role} at ${co}.`, ask, by], [hi, `I am still interested in the internship at ${co}.`, ask, by]]) };
     }
-    const id = jobId(x.url), proof = x.proof || '', ask = x.focus ? `The posting asks for ${x.focus}.` : '';
-    return { subject: `${x.role || 'Internship'} application${id ? ` (${id})` : ''} · ${nm}`,
-      body: [hi, '', `I applied for ${role} at ${x.company}${when}.${ask ? ' ' + ask : ''}${proof ? ' ' + proof : ''}`, '', `I can send a short sample of ${proof ? 'that' : 'my'} work if it would help.`, '', 'Thank you for your time,', sign].join('\n'),
-      note: followUpMessage([x], me, contact, proof).note };
+    const id = jobId(x.url), reader = ONE_ASK[x.reader] ? x.reader : 'recruiter', [ask, ...askN] = ONE_ASK[reader], who = whoAmI(me), brief = whoAmI(me, true), alum = reader === 'alum' && me && me.school ? `I saw that you went to ${me.school} too.` : '';
+    const i = brief ? `I'm ${brief} and applied for` : 'I applied for';
+    return { subject: `${title || 'Internship'} application${id ? ` (${id})` : ''} · ${(me && me.full) || nm}`,
+      body: [hi, '', `${who ? `I am ${who}, and I applied` : 'I applied'} for ${role} at ${co}${when}.${alum ? ' ' + alum : ''}`, '', ...(x.proof ? [x.proof, ''] : []), ask, '', 'Thank you,', sign].join('\n'),
+      note: fitNote([...askN.map((q) => [hi, `${i} ${role} at ${co}.`, q, by]), ...askN.map((q) => [hi, `${i} an internship at ${co}.`, q, by]), [hi, `I applied for an internship at ${co}.`, askN[askN.length - 1], by]]) };
+  }
+  /* What a strict reader would stop at, in the message as it stands now. Each line names the thing and what to do.
+     Length: replies were as common up to 125 words and fell after that (Boomerang, 40 million emails, 2016). */
+  const STOCK = /i hope (?:this|you)(?: \w+)?(?: \w+)? (?:finds?|are|is)[^.!?,\n]*|i(?:['’]m| am) (?:writing|reaching out) to[^.!?,\n]*|to whom it may concern|dear sir[^,\n]*|passionate[^.!?,\n]*|perfect fit|dream (?:company|job)|thrilled|excited to apply|leverage my|fast-paced|cutting-edge|proven track record|hit the ground running|i am confident that|great opportunity|pick your brain|at your earliest convenience/i;
+  function messageCheck(kind, m, x) {
+    x = x || {}; const body = String((m && m.body) || ''), subject = String((m && m.subject) || ''), out = [], say = body.split(/\n(?:Thank you|Thanks|Best|Best regards|Sincerely),?\n/i)[0], words = say.split(/\s+/).filter(Boolean).length, q = (say.match(/\?/g) || []).length;
+    if (/^(?:hi|hello|dear)\s+(?:there|all|team|hiring|recruit|sir)/i.test(body.trim())) out.push('No name yet. “Hi there” reads like a message sent to everyone.');
+    if (!x.note && words > MAIL_MAX) out.push(`${words} words. Keep it under ${MAIL_MAX}.`);
+    if (kind !== 'chat' && !q) out.push('It asks nothing. End with one question they can answer in a line.');
+    if (q > 1) out.push(`${q} questions. Keep the one that matters most.`);
+    if (kind !== 'chat' && x.company && !body.toLowerCase().includes(sayCo(x.company).toLowerCase())) out.push(`It does not name ${sayCo(x.company)}.`);
+    const st = STOCK.exec(say); if (st) out.push(`“${st[0].trim().slice(0, 48)}” could be in any email. Cut it.`);
+    if (/\b(?:refer me|referral|hire me)\b/i.test(say) && kind === 'applied') out.push('It asks a stranger for a referral. Ask about the work first.');
+    const typo = /([)\]!?,;])\1+|\b(\w{2,})\s+\2\b/i.exec(subject + '\n' + say); if (typo) out.push(`“${typo[0]}” looks like a slip.`);
+    return out;
   }
   /* The first message to someone at a company, before you apply: who you are, the role, one question. It asks for a
      conversation, never for a job or a referral, and fits the free LinkedIn note. */
   function introMessage(job, me, contact) {
     const first = contact && contact.name ? contact.name.trim().split(/\s+/)[0] : '', nm = ((me && me.name) || '[your name]').split(/\s+/)[0];
     const long = me && me.school ? `a ${me.degree ? me.degree + ' ' : ''}student at ${me.school}` : 'a student', short = me && me.school ? `a student at ${me.school}` : 'a student';
-    const role = job.role ? `the ${job.role}${/\bintern/i.test(job.role) ? '' : ' internship'}${/\b(?:intern|co-?op)$/i.test(job.role) ? ' role' : ''}` : 'an internship';
-    const make = (who, what) => `Hi ${first || 'there'}, I'm ${nm}, ${who}. I'm applying for ${what} at ${job.company}. Could I ask you a question about the team? Thank you!`.replace(/’/g, "'");
+    const title = sayRole(job.role, job.company), role = title ? `the ${title}${/\bintern/i.test(title) ? '' : ' internship'}${/\b(?:intern|co-?op)$/i.test(title) ? ' role' : ''}` : 'an internship';
+    const make = (who, what) => `Hi ${first || 'there'}, I'm ${nm}, ${who}. I'm applying for ${what} at ${sayCo(job.company)}. Could I ask you a question about the team? Thank you!`.replace(/’/g, "'");
     const L = [make(long, role), make(short, role), make(long, 'an internship'), make(short, 'an internship')];
     return L.find((x) => x.length <= NOTE_MAX) || L[3].slice(0, NOTE_MAX);
   }
-  /* One proof sentence from your Profile for a follow-up: the first required skill of the posting that a confirmed
-     bullet of yours shows, written as "At <org>, I <bullet>". Unconfirmed points are never used. */
-  function proofPoint(profile, required, track) {
-    if (!profile) return '';
-    /* Entries marked best for this job's track come first (so with no required skills known, an ML role gets an ML
-       project rather than whatever is listed first). */
-    const E = [...(profile.experience || []).map((e) => ['At ' + shortOrg(e.org || ''), e]), ...(profile.projects || []).filter((e) => !e.hidden).map((e) => ['In my ' + (e.name || 'project') + (/\bprojects?$/i.test(e.name || '') ? '' : ' project'), e])]
-      .map((x, i) => [x, i]).sort((a, b) => ((track && (b[0][1].bestFor || []).includes(track)) - (track && (a[0][1].bestFor || []).includes(track))) || a[1] - b[1]).map((x) => x[0]);
-    const pts = E.flatMap(([lead, e]) => (e.points || []).filter((p) => p && p.text && p.confirm !== true && (p.kind || 'bullet') === 'bullet').map((p) => [lead, p.text]));
-    const has = (t, k) => new RegExp('(^|[^A-Za-z0-9+#])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9+#]|$)', 'i').test(t);
-    for (const k of (required || []).filter(Boolean)) {
-      const hit = pts.find(([, t]) => has(t, k));
-      if (hit) return trimProof(hit[0], hit[1]);
-      /* The skill is in an entry's tools line but no bullet names it: that entry's first bullet still shows the work. */
-      const e = E.find(([, x]) => has(x.tech || '', k) && (x.points || []).some((p) => p && p.text && p.confirm !== true));
-      if (e) return trimProof(e[0], e[1].points.find((p) => p && p.text && p.confirm !== true).text);
-    }
-    return pts.length ? trimProof(pts[0][0], pts[0][1]) : '';
+  /* The one thing from your Profile to put in a message: the confirmed bullet that shows the most of what the posting asks
+     for, and which of those skills it shows. The sentence names only those, so what the posting asks for and the example
+     after it are always about the same thing. Every skill counts less the more of your bullets show it (Python is in
+     everything; Tableau is not), and a skill only in an entry's tools line counts for less than one the bullet names.
+     The bullet is read as it will be sent, so a skill in a part that is cut off is never claimed. */
+  const DID = /^(?:[a-z-]+ed|built|led|wrote|ran|won|cut|taught|made|drew|grew|kept|set|sent|chose|found|gave|held|took|rebuilt|rewrote|oversaw|brought|sped|split|put|began|spoke)\b/i; // starts with what you did, so "I …" reads right
+  const NOT_USE = /^(?:cut|removed|dropped|retired|reported a negative|decided against)\b/i; // names a thing you left out
+  function proofOf(profile, required, track) {
+    const none = { text: '', skills: [], sentence: '' }; if (!profile) return none;
+    const E = [...(profile.experience || []).filter((e) => !e.hidden).map((e) => [(/\bintern/i.test(e.title || '') ? 'In my internship at ' : 'At ') + shortOrg(e.org || ''), e, 1]), ...(profile.projects || []).filter((e) => !e.hidden).map((e) => ['In my ' + (e.name || 'project') + (/\bprojects?$/i.test(e.name || '') ? '' : ' project'), e, 0])];
+    const pts = E.flatMap(([lead, e, job], i) => (e.points || []).filter((p) => p && p.text && p.confirm !== true && (p.kind || 'bullet') === 'bullet' && DID.test(p.text.trim())).map((p, j) => { const text = trimProof(lead, p.text); return { e, job, text, t: text.toLowerCase(), i, j, weak: NOT_USE.test(p.text) ? 0.3 : 1 }; }));
+    if (!pts.length) return none;
+    const req = [], seen = new Set(), no = new Set((profile.notYet || []).flatMap(splitTerms).map(nk));
+    for (const r of (required || []).flatMap((x) => String(x || '').split('|')).flatMap((x) => { const m = /^([^(]*)\(([^)]*)\)/.exec(x.trim()); return m ? [m[1].trim(), ...m[2].split(/[,/]/).map((y) => y.trim())] : [x.trim()]; })) { const k = nk(r); if (k && !seen.has(k) && !no.has(k) && req.length < 16) { seen.add(k); req.push({ k, name: r.trim() }); } }
+    const forms = (k) => [k, ...Object.keys(ALIAS).filter((a) => ALIAS[a] === k), ...Object.keys(IMPLIES).filter((a) => IMPLIES[a].includes(k))].map((f) => wordRe(f));
+    for (const r of req) { const re = forms(r.k); r.in = pts.map((p) => (re.some((x) => x.test(p.t)) ? 1 : re.some((x) => x.test(String(p.e.tech || '').toLowerCase())) ? 0.3 : 0)); r.rare = 1 / Math.sqrt(1 + r.in.filter((v) => v === 1).length + 0.3 * r.in.filter((v) => v === 0.3).length); }
+    const val = (p, n) => p.weak * req.reduce((t, r, at) => t + r.in[n] * r.rare * (at < 5 ? 1 : 0.6), 0) + (track && (p.e.bestFor || []).includes(track) ? 0.12 : 0) + p.job * 0.1;
+    const best = pts.map((p, n) => ({ p, n, v: val(p, n) })).sort((a, b) => b.v - a.v || a.p.i - b.p.i || a.p.j - b.p.j)[0], text = best.p.text;
+    const shown = req.filter((r) => r.in[best.n] === 1), used = shown.length ? [] : req.filter((r) => r.in[best.n] > 0).sort((a, b) => b.rare - a.rare).slice(0, 1);
+    const L = shown.slice(0, 2).map((r) => saySkill(r.name)), u = used.map((r) => saySkill(r.name))[0];
+    return { text, skills: L.length ? L : u ? [u] : [], sentence: L.length ? `The posting asks for ${L.join(' and ')}. ${text}` : u ? `The posting asks for ${u}, which I used here: ${text[0].toLowerCase() + text.slice(1)}` : text };
   }
+  const proofPoint = (profile, required, track) => proofOf(profile, required, track).text;
+  /* "Machine learning" inside a sentence is "machine learning"; "Python", "SQL" and "Power BI" keep their capitals. */
+  const PLAIN = /^(?:databases?|statistics|algorithms|debugging|dashboards?|analytics|visualization|testing|microservices|automation|reporting|networking|forecasting|pandas|dashboarding)$/i;
+  const saySkill = (s) => (/^[A-Z][a-z]+(?:[ -][a-z]+)+$/.test(s) || PLAIN.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
   const shortOrg = (o) => { const m = String(o).match(/\(([^)]{2,24})\)/); return (m ? m[1] : String(o).replace(/,?\s+(Co\.|Ltd\.?|Inc\.?|LLC|Corp\.?)+/gi, '')).trim(); };
   function trimProof(lead, t) {
-    let x = String(t).trim().replace(/\.$/, ''); x = x[0].toLowerCase() + x.slice(1);
+    let x = String(t).trim().replace(/\s*\((?:e\.g\.|for example)[^)]*\)/gi, '').replace(/\.$/, ''); x = x[0].toLowerCase() + x.slice(1);
     const w = x.split(/\s+/);
     if (w.length > 26) {
-      /* Cut long bullets at a clause break (", " outside parentheses), never inside "8,192" or "(e.g., …)". */
+      /* Cut long bullets at a clause break (", " or "; " outside parentheses), never inside "8,192" or a bracket. */
       const head = w.slice(0, 26).join(' ');
-      let c = -1; for (let i = 0, d = 0; i < head.length; i++) { const ch = head[i]; if (ch === '(') d++; else if (ch === ')') d = Math.max(0, d - 1); else if (ch === ',' && head[i + 1] === ' ' && !d) c = i; }
+      let c = -1; for (let i = 0, d = 0; i < head.length; i++) { const ch = head[i]; if (ch === '(') d++; else if (ch === ')') d = Math.max(0, d - 1); else if ((ch === ',' || ch === ';') && head[i + 1] === ' ' && !d) c = i; }
       x = c > 40 ? head.slice(0, c) : head;
       const o = x.lastIndexOf('('); if (o > x.lastIndexOf(')')) x = x.slice(0, o);
-      x = x.replace(/[\s,;:–-]+$/, '');
+      x = x.replace(/[\s,;:–-]+$/, '').replace(/\s+(?:and|or|with|of|to|in|by|the|a|an|for|on|that|so)$/i, '');
     }
     return `${lead}, I ${x}.`;
   }
@@ -1504,7 +1557,7 @@
     const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
     return !x || !y || sys(x) !== sys(y) ? null : x === y;
   }
-  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, outreach, NOTE_MAX, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, outreach, messageCheck, gmailAs, gmailUrl, readerOf, sayRole, NOTE_MAX, MAIL_MAX, proofOf, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, fitWeights, RISK_CAP, BLOCKED_CAP, GAP_CAP, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

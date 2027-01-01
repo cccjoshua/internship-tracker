@@ -32,6 +32,15 @@ What the app asks of a resume and a cover letter, who says so, and where the cod
 | Address a person when you can | MIT, Harvard | Letter check |
 | Thank the reader | MIT, Harvard | Letter check |
 
+## Messages
+
+| Rule | Who says it | In the app |
+|---|---|---|
+| Under 125 words | Boomerang: in 40 million emails, replies were most common from 50 to 125 words (2016; what correlates, not what causes) | `messageCheck` |
+| Written for this reader and this employer, not copied | Recruiters quoted by Duke's career center | A name, the company, the question for this reader |
+| Say who you are and what you applied for, with the job number | UGA's career center; the job number is our own addition | First sentence; job ID in the subject |
+| Say what you would like them to do | The Muse | One question |
+
 ## Writing with AI
 
 Harvard and CMU both allow AI for editing and keywords, and both say the words must stay yours. In Greenhouse's 2026 survey of about 1,350 recruiters and hiring managers, 90% of U.S. employers said they may have turned away real people because an application looked fake or machine-written. So the app:
@@ -51,4 +60,5 @@ Harvard and CMU both allow AI for editing and keywords, and both say the words m
 - Google: [Resume writing tips](https://services.google.com/fh/files/misc/resume-writing-tips-for-veterans-2021.pdf) (search excerpt)
 - Microsoft Learn: [Write a great resume](https://learn.microsoft.com/training/modules/career-get-noticed/4-resume-writing)
 - Amazon: [Resume writing tips](https://aboutamazon.com/news/workplace/amazon-job-application-resume-writing-tips) (search excerpt)
+- Messages: [Boomerang](https://blog.boomerangapp.com/?p=3933), [Duke](https://careerhub.students.duke.edu/blog/2021/12/14/jsj-recruiter-advice-for-reaching-out/), [UGA](https://career.uga.edu/news/5_essential_e_mail_templates_for_your_job_search), [The Muse](https://www.themuse.com/advice/ask-for-an-internship-email-examples) (search excerpts)
 - Greenhouse 2026 survey, through [HR Dive](https://www.hrdive.com/news/job-candidates-ai-usage-is-obscuring-their-viability-report-finds/875232/)

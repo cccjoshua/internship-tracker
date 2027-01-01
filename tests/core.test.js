@@ -524,10 +524,11 @@ test('follow-up message: one proof from a confirmed bullet, job ID, short Linked
   const profile = { experience: [{ org: 'Data Systems Co., Ltd. (Digiwin)', points: [{ text: 'Claimed X in Spark.', confirm: true }, { text: 'Wrote SQL Server queries for three client forms.' }] }], projects: [] };
   const proof = C.proofPoint(profile, ['Spark', 'SQL']);
   assert.equal(proof, 'At Digiwin, I wrote SQL Server queries for three client forms.'); // the unconfirmed Spark point is never used
+  assert.equal(C.proofOf(profile, ['Spark', 'SQL']).sentence, 'The posting asks for SQL. ' + proof, 'names only what the example shows');
   const m = C.followUpMessage([{ company: 'GEICO', role: 'Data Intern', appliedOn: '2026-11-02', url: 'https://x.myworkdayjobs.com/job/a_R0067024' }, { company: 'GEICO', role: 'AI Intern', appliedOn: '2026-11-05' }], { name: 'Joshua Chang', email: 'j@rice.edu' }, { name: 'Priya Shah' }, proof);
   assert.match(m.subject, /R0067024/);
   assert.match(m.body, /^Hi Priya,/);
-  assert.match(m.body, /Data Intern and AI Intern roles at GEICO on November 2\. At Digiwin/);
+  assert.match(m.body, /Data Intern and AI Intern roles at GEICO on November 2\. At Digiwin/); assert.match(m.body, /Is the team still reviewing applications for these roles\?/);
   assert.ok(m.words < 90);
   assert.ok(m.note.length <= C.NOTE_MAX && /Joshua$/.test(m.note), 'fits a free LinkedIn note and ends with a whole sentence');
   assert.equal(C.followUpMessage([{ company: 'A', role: 'R' }], null, null, '').body.split('\n')[0], 'Hi there,');
@@ -658,18 +659,58 @@ test('an engineer title alone earns half the role points', () => {
 });
 
 test('messages around an application: short, true, and never with a made-up detail', () => {
-  const me = { name: 'Alex Rivera', email: 'alex@example.edu', linkedin: 'linkedin.com/in/alex' }, job = { company: 'Acme', role: 'Data Analyst Intern', appliedOn: '2027-01-01', focus: 'SQL and Tableau', proof: 'At Northbeam, I built stored procedures used by 3 departments.' };
+  const me = { name: 'Alex Rivera', full: 'Alex (Alejandro) Rivera', email: 'alex@example.edu', linkedin: 'linkedin.com/in/alex', github: 'github.com/alex', school: 'Gulf Coast University', program: 'Master of Computer Science', degree: 'master’s', until: 'May 2028' }, job = { company: 'Acme, Inc.', role: 'Data Analyst Intern - Summer 2027', appliedOn: '2027-01-01', proof: 'The posting asks for SQL. At Northbeam, I built stored procedures used by 3 departments.' };
   const a = C.outreach('applied', job, me, { name: 'Dana Lee' });
-  assert.equal(a.subject, 'Data Analyst Intern application · Alex Rivera');
-  assert.match(a.body, /^Hi Dana,\n\nI applied for the Data Analyst Intern role at Acme on January 1\. The posting asks for SQL and Tableau\. At Northbeam, I built/);
-  assert.ok(a.body.split(/\s+/).length < 90 && a.note.length <= C.NOTE_MAX);
-  assert.match(C.outreach('applied', { company: 'Acme', role: 'Data Analyst Intern' }, me, null).body, /^Hi there,[\s\S]*a short sample of my work/);
+  assert.equal(a.subject, 'Data Analyst Intern application · Alex (Alejandro) Rivera', 'the name on the resume, so a recruiter can find the application');
+  assert.match(a.body, /^Hi Dana,\n\nI am a Master of Computer Science student at Gulf Coast University \(expected May 2028\), and I applied for the Data Analyst Intern role at Acme on January 1\.\n\nThe posting asks for SQL\. At Northbeam, I built/);
+  assert.ok(a.body.split(/\s+/).length < 90 && a.note.length <= C.NOTE_MAX); assert.match(a.note, /I'm a master's student at Gulf Coast University[\s\S]*Are you the recruiter for it/); assert.match(a.body, /github\.com\/alex$/);
+  for (const reader of ['recruiter', 'alum', 'team']) for (const role of [job.role, 'Generative AI & Machine Learning Engineer Intern, Platform and Infrastructure Intelligence']) {
+    const m = C.outreach('applied', { ...job, role, reader }, me, { name: 'Dana' }); assert.equal((m.body.match(/\?/g) || []).length, 1, reader + ': one question'); assert.ok(m.note.length <= C.NOTE_MAX && /Thank you, Alex$/.test(m.note), m.note); assert.deepEqual(C.messageCheck('applied', m, { company: job.company }), []); }
+  assert.match(C.outreach('applied', { ...job, reader: 'alum' }, me, null).body, /I saw that you went to Gulf Coast University too\./); assert.doesNotMatch(a.body, /went to/);
+  assert.deepEqual(['Campus Recruiter', 'Talent Acquisition', 'Data scientist, alumna', 'Engineering Manager', ''].map(C.readerOf), ['recruiter', 'recruiter', 'alum', 'team', 'recruiter']);
+  assert.match(C.outreach('applied', { company: 'Acme', role: 'Data Analyst Intern' }, null, null).body, /^Hi there,\n\nI applied for the Data Analyst Intern role at Acme\.\n\nAre you/, 'nothing is claimed when the Profile is empty');
   const t = C.outreach('chat', { company: 'Acme', role: '', where: 'the fall career fair', detail: 'testing a new ranking' }, me, { name: 'Dana' });
   assert.match(t.body, /talking with me at the fall career fair\. What you said about testing a new ranking stayed with me\./); assert.doesNotMatch(t.body, /applied/, 'no application is claimed when there is none');
   assert.match(C.outreach('chat', { company: 'Acme' }, me, null).body, /\[one thing they told you\]/, 'a missing detail is asked for');
   assert.ok(C.outreach('chat', { where: 'x'.repeat(90), detail: 'y'.repeat(160) }, me, null).note.length <= C.NOTE_MAX);
-  const n = C.outreach('nudge', { ...job, prior: { s: a.subject } }, me, { name: 'Dana' });
-  assert.equal(n.subject, 'Re: ' + a.subject, 'the same subject keeps the thread'); assert.match(n.body, /once more about the Data Analyst Intern role/); assert.ok(n.note.length <= C.NOTE_MAX);
+  const n = C.outreach('nudge', { ...job, news: 'I finished a statistics course.', prior: { s: a.subject, d: '2027-01-02' } }, me, { name: 'Dana' });
+  assert.equal(n.subject, 'Re: ' + a.subject, 'the same subject keeps the thread'); assert.match(n.body, /I wrote on January 2 about the Data Analyst Intern role at Acme, and I am still interested\. Since then, I finished a statistics course\.\n\nIs the team still reviewing applications\?/); assert.ok(n.note.length <= C.NOTE_MAX);
+  assert.doesNotMatch(C.outreach('nudge', { ...job, prior: { s: 'x' } }, me, null).body, /Since then/, 'nothing new is claimed unless you say so');
+});
+
+test('the example in a message shows what the sentence before it says', () => {
+  const b = (text, o) => Object.assign({ text, kind: 'bullet' }, o), P = { experience: [{ org: 'Northbeam Data Co.', title: 'Software Engineering Intern', tech: 'C#, SQL Server', bestFor: ['SWE'], points: [b('Built 3 approval forms on SQL Server for 5 clients.'), b('Training covered HTML, CSS and JavaScript.'), b('Part-time alongside school.')] }],
+    projects: [{ name: 'Search App', tech: 'Python, Docker', bestFor: ['SWE', 'DS'], points: [b('Built a Python server and a JavaScript page.'), b('Cut three features, including small-sample statistics.')] },
+      { name: 'Court Cases', tech: 'Python, PyTorch', bestFor: ['DS'], points: [b('Trained a TextCNN on Doc2Vec embeddings, raising accuracy from 78% to 80%.')] }] };
+  const s = (req, t) => C.proofOf(P, req, t).sentence;
+  assert.match(s(['Python', 'Natural language processing', 'Deep learning'], 'DS'), /^The posting asks for natural language processing and deep learning\. In my Court Cases project, I trained/, 'the rarer skill decides, not the first one');
+  assert.match(s(['Python', 'SQL'], 'DE'), /^The posting asks for SQL\. In my internship at Northbeam Data, I built 3 approval forms/, 'only the skill the example shows is named');
+  assert.match(s(['Docker'], ''), /^The posting asks for Docker, which I used here: in my Search App project, I built/, 'a skill from the tools line is said as that');
+  assert.doesNotMatch(s(['HTML', 'CSS'], 'SWE'), /I training/, 'a point that does not start with what you did is not a sentence');
+  assert.doesNotMatch(s(['Statistics', 'Python'], 'DS'), /I cut three/, 'something you left out is not an example of it');
+  assert.doesNotMatch(s(['Kubernetes'], 'SWE'), /The posting asks/, 'no claim without an example'); assert.equal(C.proofOf(null, ['SQL']).sentence, '');
+  const long = { projects: [{ name: 'X', points: [b('Built a tool that reads each of the files in a folder one by one and then writes a short report for every one of the teams that asked for it, and later moved it to Kubernetes.')] }] };
+  assert.doesNotMatch(C.proofOf(long, ['Kubernetes']).sentence, /asks for/, 'a skill in the part that is cut off is not claimed');
+});
+
+test('Gmail opens in the account your Profile names', () => {
+  const u = new URL(C.gmailUrl('alex@school.edu', { to: 'dana@acme.example', subject: 'A & B', body: 'Hi\nDana' }));
+  assert.deepEqual(['authuser', 'view', 'to', 'su', 'body'].map((k) => u.searchParams.get(k)), ['alex@school.edu', 'cm', 'dana@acme.example', 'A & B', 'Hi\nDana']);
+  assert.match(C.gmailUrl('alex@school.edu', { search: 'in:sent subject:"x"' }), /\?authuser=alex%40school\.edu#search\/in%3Asent/);
+  for (const e of ['alex@outlook.com', 'alex@yahoo.co.jp', '', null]) assert.equal(new URL(C.gmailUrl(e, { to: 'd@a.example' })).searchParams.get('authuser'), null, String(e));
+});
+
+test('titles are said the way a person says them', () => {
+  for (const [r, c, want] of [['Class of 2028, 28卒対象 / Software Engineer Internship - Acme Group', 'Acme, inc.', 'Software Engineer Internship'], ['Data Science Intern - Summer 2027', 'Acme', 'Data Science Intern'], ['Software Intern (Summer 2027)', 'Acme', 'Software Intern'], ['Summer Intern - Data Analytics', 'Acme', 'Summer Intern - Data Analytics'], ['2027', '', '2027'], ['', '', '']]) assert.equal(C.sayRole(r, c), want);
+});
+
+test('the check before sending names what a strict reader would stop at', () => {
+  const c = (body, o = {}) => C.messageCheck(o.k || 'applied', { subject: o.s || 'Hello', body }, { company: 'Acme Inc.', ...o });
+  assert.deepEqual(c('Hi Dana,\n\nI applied for the Data role at Acme. Who should I ask about it?\n\nThank you,\nAlex'), []);
+  const bad = c('Hi there,\n\nI hope this email finds you well! I am a student. Could you refer me? Could we talk?\n\nThank you,\nAlex', { s: 'Question (resume))' }).join('\n');
+  for (const re of [/No name yet/, /2 questions/, /does not name Acme/, /“I hope this email finds you well”/, /referral/, /“\)\)”/]) assert.match(bad, re);
+  assert.match(c('Hi Dana, I applied at Acme.').join(), /asks nothing/); assert.match(c('Hi Dana, Acme? ' + 'word '.repeat(130)).join(), /133 words/);
+  assert.deepEqual(c('Hi Dana,\n\nThank you for talking with me.', { k: 'chat' }), [], 'a thank-you needs no question');
 });
 
 test('two tabs: a contact added in one is not lost when the other saved first', () => {

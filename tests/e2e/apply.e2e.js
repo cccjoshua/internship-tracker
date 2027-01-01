@@ -85,7 +85,8 @@ const quiet = async (p) => { await p.waitForLoadState('networkidle'); await p.wa
   await p.locator('#attn .mini [data-unsure]').click(); await p.locator('#menu [data-mi]', { hasText: 'Another job' }).click(); await p.locator('#drawer #f-company').fill('Fern Street Labs'); await p.locator('#drawer #f-role').fill('Data Intern');
   await p.locator('#drawer button[type=submit]').click(); await p.waitForFunction(() => S.apps.some((a) => a.company === 'Fern Street Labs' && a.status === 'applied' && a.applied === iso(TODAY)));
   await p.evaluate(() => Store.settled()); assert.equal(await p.locator('[data-unsure]').count(), 0);
-  assert.deepEqual((await (await p.request.get(base + '/api/clips')).json()).unsure, [], 'nothing is asked again after a reload');
+  await p.waitForFunction(async () => !(await (await fetch('/api/clips')).json()).unsure.length, null, { timeout: 8000 }); // saved on the server too: nothing is asked again after a reload
+  await p.evaluate(() => ingestClips()); assert.equal(await p.locator('[data-unsure]').count(), 0, 'and it stays away');
   step('an application Chrome could not place is asked about on the Dashboard: one of your jobs, or a new one');
 
   /* The choice of list or board on a phone is its own */

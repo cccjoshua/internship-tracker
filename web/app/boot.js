@@ -55,8 +55,8 @@ document.addEventListener('click', (e) => {
   if (intro) {
     const li = intro.closest('li'), who = (li.querySelector('[data-k="name"]').value || '').trim().split(/\s+/)[0] || 'there';
     const company = ($('#f-company') || {}).value || '', role = ($('#f-role') || {}).value || '';
-    const me = HOOKS.profileIntro ? HOOKS.profileIntro() : null, name = me && me.name ? me.name : '[your name]';
-    const msg = `Hi ${who},\n\nI'm ${name}${me && me.school ? `, a ${me.degree || 'graduate'} student at ${me.school}` : ''}. I'm applying for the ${role || '[role]'} role at ${company || '[company]'} and would be grateful for 10 minutes of your perspective on the team${li.querySelector('[data-k="referred"]').checked ? '' : ', or a referral if you think I would be a good fit'}.\n\nThank you for your time,\n${name}`;
+    const c = { name: who === 'there' ? '' : who }, me = HOOKS.me ? HOOKS.me() : null;
+    const msg = C.introMessage({ company: company || '[company]', role }, me, c); // the same first message as on the job page: a question, never a referral
     copyText(msg).then(() => toast('Intro message copied. Edit it before you send it.')).catch(() => toast('Could not copy. Select the text and copy it yourself.'));
     return;
   }
