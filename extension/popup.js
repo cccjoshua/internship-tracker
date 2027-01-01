@@ -50,8 +50,10 @@ function fill(job) {
 /* Everything above "Edit details" is drawn from the form, so what you see is what is sent. */
 function draw() {
   const g = S.job.signals || {}, need = !val('company') || !val('role');
-  text('sRole', val('role') || 'What is the role?');
-  text('sMeta', [val('company') || 'Company not found', val('location').split(';')[0], $('#workMode').value === 'Remote' && /remote/i.test(val('location')) ? '' : $('#workMode').value].filter(Boolean).join(' · '));
+  /* A job you track goes by its name there: on a confirmation page the biggest words are "Thank you for applying". */
+  const m = S.match && S.check && !S.check.guess && !S.edited.size ? S.match : null;
+  text('sRole', (m && m.role) || val('role') || 'What is the role?');
+  text('sMeta', [(m && m.company) || val('company') || 'Company not found', val('location').split(';')[0], $('#workMode').value === 'Remote' && /remote/i.test(val('location')) ? '' : $('#workMode').value].filter(Boolean).join(' · '));
   for (const k of ['company', 'role']) $('#' + k).closest('.row').classList.toggle('miss', !val(k));
   const n = val('description').length, soft = LOW.has(S.job.from.deadline) && !S.edited.has('deadline');
   const rows = [...(n || g.auth ? deciding(g, S.check, { deadline: val('deadline') && ['Deadline', soft ? 'warn' : '', day(val('deadline')) + (soft ? ' (listing expires)' : '')], pay: payText(val('pay')) }) : []), !n && !S.fromLink && ['Description', 'warn', 'Not found']].filter(Boolean);

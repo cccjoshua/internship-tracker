@@ -19,8 +19,16 @@ const jobUrl = async (id) => `${await base()}/#job/${encodeURIComponent(id)}`;
 async function look() {
   try { const r = await call(await base(), '/api/clip/ping'); return r.look || 'system'; } catch (_) { return 'system'; }
 }
+/* A confirmation page that moves on by itself takes the note with it: then the next page shows it again, once. */
+const LAST = new Map();
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  const l = LAST.get(tabId); if (!l || info.status !== 'complete') return;
+  LAST.delete(tabId); const gone = Date.now() - l.at; if (gone > 400 && gone < 4000) show(tabId, Object.assign({}, l.card, { again: true })).then(() => LAST.delete(tabId));
+});
+chrome.tabs.onRemoved.addListener((tabId) => LAST.delete(tabId));
 async function show(tabId, card, frameId = 0) {
   const args = [Object.assign({ look: await look() }, card)];
+  if (card.mini) LAST.set(tabId, { card, at: Date.now() });
   return chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: drawCard, args }).catch(() => {});
 }
 const badge = (tabId, text, title) => {
@@ -159,14 +167,15 @@ async function cameFrom(tab) {
 async function answerSent(act, tab, frame) {
   const s = await session.get('sent:' + tab.id); if (!s) return;
   if (act === 'not') { await openPopup(Object.assign({ status: 'applied' }, s.job, { company: s.job.company || '', role: s.job.role || '' }), tab); return; }
-  try { await post('/api/clip/submitted', { appId: s.id }); badge(tab.id, '✓', 'In your tracker'); await show(tab.id, { kind: 'ok', title: 'Recorded as applied', sub: `${s.company} · ${s.role}`, open: await jobUrl(s.id) }, frame); }
+  try { await post('/api/clip/submitted', { appId: s.id }); badge(tab.id, '✓', 'In your tracker'); await show(tab.id, { kind: 'ok', mini: true, title: SENT.marked, sub: `${s.company} · ${s.role}`, open: await jobUrl(s.id) }, frame); }
   catch (e) { await show(tab.id, fail(e, 'Not recorded'), frame); }
 }
 
-/* A submit button, then a confirmation, in the same tab (submitted.js). */
+/* A submit button, then a confirmation, in the same tab (submitted.js). Recorded is one quiet note; only what needs you is a card. */
+const SENT = { marked: 'Marked as Applied in your tracker', added: 'Added to your tracker as Applied', already: 'Already Applied in your tracker' };
 async function applicationSent(j, tab, frame) {
   const note = (kind, title, sub, open) => show(tab.id, { kind, title, sub, open }, frame), b = await base();
-  const what = [j.company, j.role].filter(Boolean).join(' · ');
+  const done = (title, m, open) => { badge(tab.id, '✓', title); return show(tab.id, { kind: 'ok', mini: true, title, sub: [m.company || j.company, m.role || j.role].filter(Boolean).join(' · '), open }, frame); };
   try {
     const r = await post('/api/clip/submitted', { company: j.company || '', role: j.role || '', url: j.url || '', source: j.source || '', analyze: await getSync('analyze', true), hint: await cameFrom(tab) });
     const m = r.match || {}, open = m.id ? await jobUrl(m.id) : r.open || b;
@@ -176,9 +185,9 @@ async function applicationSent(j, tab, frame) {
     }
     if (r.status === 422) { await session.set('prefill', Object.assign({ at: Date.now(), status: 'applied' }, j)); return note('ask', 'Application sent', 'The page did not say which job it was. Click the Internship Tracker icon to add it as Applied.'); }
     if (r.result === 'ambiguous') { const opts = (m.options || []).map((o) => o.role).slice(0, 3).join(' / '); return note('ask', 'Application sent: which one was it?', `You track more than one similar role at ${j.company || 'this company'}${opts ? ` (${opts})` : ''}. Open the tracker and move the right one to Applied.`, `${b}/#table`); }
-    if (r.result === 'already' || r.status === 409) return note('ok', 'Already recorded', `${m.company || j.company} · ${m.role || j.role} is already marked as applied.`, open);
-    if (r.result === 'marked') return note('ok', 'Recorded as applied', `${m.company || j.company} · ${m.role || j.role} moved to Applied in your tracker.`, open);
-    return note('ok', 'Added as applied', `${what || 'This job'} is now in your tracker as Applied today.`, open);
+    if (r.result === 'already' || r.status === 409) return done(SENT.already, m, open);
+    if (r.result === 'marked') return done(SENT.marked, m, open);
+    return done(SENT.added, m, open);
   } catch (e) {
     return isOffline(e) ? note('err', 'Application sent, but the tracker is not running', 'Start it, then add this job with the extension icon.') : note('err', 'Not recorded', e.message);
   }
@@ -254,10 +263,11 @@ function readCard(linkUrl) {
 
 /* Runs in the page: one small card in the top right corner, in its own shadow root so the page's styles cannot reach
    it. A note leaves after 7 seconds unless you point at it; a card with a question stays until you answer or close it.
+   mini: "done, nothing to do" as one line and a name, like a macOS banner, with one quiet action.
    Only a real press counts (isTrusted), so a page cannot press Add for you. Self-contained. */
 function drawCard(c) {
   const id = 'iat-toast', old = document.getElementById(id); if (old) old.remove();
-  const host = document.createElement('div'); host.id = id; host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:72px;right:16px';
+  const host = document.createElement('div'); host.id = id; host.style.cssText = `all:initial;position:fixed;z-index:2147483647;top:${c.mini ? 16 : 72}px;right:16px`;
   const root = host.attachShadow({ mode: 'open' }), el = (t, cls, text) => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const dark = c.look === 'dark' || (c.look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const css = new CSSStyleSheet(); css.replaceSync(`
@@ -281,17 +291,26 @@ function drawCard(c) {
     .a .p{background:var(--acc);color:var(--on);font-weight:600;flex:1}
     .a [disabled]{opacity:.6;cursor:default}
     button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-    @media (prefers-reduced-motion:no-preference){.c{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}`); root.adoptedStyleSheets = [css]; // works under any page's content rules
-  const box = el('div', `c ${c.kind || ''}${dark ? ' dark' : ''}`); box.setAttribute('role', c.acts && c.acts.length ? 'region' : 'status'); box.setAttribute('aria-label', 'Internship Tracker');
+    .mini{width:auto;min-width:280px;max-width:min(400px,calc(100vw - 32px));padding:10px 8px 10px 12px;border-radius:16px;box-shadow:0 1px 2px rgba(20,40,58,.10),0 8px 24px rgba(20,40,58,.16);display:flex;align-items:center;gap:10px;transition:opacity .16s ease-out}
+    .mini .i{flex:none;width:32px;height:32px}.mini .i circle{stroke:var(--bg)}
+    .mini>div:nth-child(2){flex:1;min-width:0}
+    .mini b{font-size:13px;color:var(--ink)}.mini .s{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mini .v{all:unset;flex:none;cursor:pointer;padding:5px 10px;border-radius:8px;font-weight:500;color:var(--softink)}.mini .v:hover{background:var(--soft)}
+    .mini .x{flex:none}.mini.bye{opacity:0}
+    @media (prefers-reduced-motion:no-preference){.c{animation:in .18s ease-out}.mini{animation:slide .26s cubic-bezier(.2,.8,.2,1)}.again{animation:none}@keyframes slide{from{opacity:0;transform:translateX(24px)}}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}`); root.adoptedStyleSheets = [css]; // works under any page's content rules
+  const box = el('div', `c ${c.kind || ''}${dark ? ' dark' : ''}${c.mini ? ' mini' : ''}${c.again ? ' again' : ''}`); box.setAttribute('role', c.acts && c.acts.length ? 'region' : 'status'); box.setAttribute('aria-label', 'Internship Tracker');
   const h = el('div', 'h'), img = el('div', 'i');
   img.innerHTML = '<svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#8BB7DB"/><path d="M6 9a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H8a2 2 0 01-2-2z" fill="#2F6594"/><path d="M9 8.5h8.5l2 2V17H9z" fill="#F7F9FB"/><path d="M6 13c5 3 11 3 16 0v6a2 2 0 01-2 2H8a2 2 0 01-2-2z" fill="#4E88B8"/></svg>';
+  /* The check is part of the drawing: a page's own rules may forbid images, never lines. */
+  if (c.mini) { const v = img.firstChild; v.setAttribute('viewBox', '0 0 32 32'); v.setAttribute('width', '32'); v.setAttribute('height', '32'); v.insertAdjacentHTML('beforeend', '<circle cx="24" cy="24" r="7" fill="#17694F" stroke-width="2"/><path d="M21 24.2l2.1 2.1 4-4.4" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'); }
   const tx = el('div'); tx.append(el('b', '', c.title), el('span', 's', c.sub || ''));
   const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
-  h.append(img, tx, x); box.append(h);
+  if (c.mini) { box.append(img, tx); if (c.open) { const v = el('a', 'v', 'View'); v.href = c.open; v.target = '_blank'; v.rel = 'noopener'; v.setAttribute('aria-label', 'View in Internship Tracker'); box.append(v); } box.append(x); tx.lastChild.title = c.sub || ''; }
+  else { h.append(img, tx, x); box.append(h); }
   const say = (act) => { try { chrome.runtime.sendMessage({ type: 'iat-act', act, kind: c.kind || '' }); } catch (_) { /* extension reloaded */ } };
   if ((c.facts || []).length) { const dl = el('dl'); for (const [k, tone, v] of c.facts) { const d = el('div'); d.append(el('dt', '', k), el('dd', tone, v)); dl.append(d); } box.append(dl); }
   if (c.quote) box.append(el('q', '', c.quote));
-  if ((c.acts || []).length || c.open) {
+  if ((c.acts || []).length || (c.open && !c.mini)) {
     const a = el('div', 'a');
     for (const [act, label, main] of c.acts || []) {
       const b = el('button', main ? 'p' : '', label); b.type = 'button';
@@ -301,8 +320,13 @@ function drawCard(c) {
     if (c.open) { const l = el('a', '', 'Open in tracker'); l.href = c.open; l.target = '_blank'; l.rel = 'noopener'; a.append(l); }
     box.append(a);
   }
-  x.addEventListener('click', (e) => { if (e.isTrusted) say('close'); host.remove(); });
+  x.addEventListener('click', (e) => { if (e.isTrusted) say('close'); if (c.mini) shut(); else host.remove(); });
   if (c.about) host.dataset.about = '1';
   root.append(box); document.documentElement.append(host);
-  if (c.stay !== true) { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(() => host.remove(), (c.stay || 7) * 1000); }; box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('focusin', () => clearTimeout(t)); box.addEventListener('pointerleave', go); go(); }
+  /* Sites that build themselves in the browser (Greenhouse's new job pages) may throw out what they did not draw while
+     they start. The note is put back, at most five times; removed by us, it stays away. */
+  let gone = false, back = 0; const shut = () => { gone = true; keep.disconnect(); host.remove(); };
+  const keep = new MutationObserver(() => { if (gone || host.isConnected) return; if (document.getElementById(id) || ++back > 5) return keep.disconnect(); box.classList.add('again'); document.documentElement.append(host); });
+  if (c.mini) keep.observe(document, { childList: true, subtree: true });
+  if (c.stay !== true) { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(() => { if (!c.mini) return host.remove(); box.classList.add('bye'); setTimeout(shut, 180); }, (c.stay || 7) * 1000); }; box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('focusin', () => clearTimeout(t)); box.addEventListener('pointerleave', go); go(); }
 }

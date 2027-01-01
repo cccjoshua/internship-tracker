@@ -25,7 +25,9 @@ const PAGES = {
     `<h1 class="app-title">Software Engineer Intern, Summer 2027</h1><div class="company-name">at Acme Robotics</div>${JD}
      <form method="get" action="/acmerobotics/jobs/4001/confirmation"><input type="email" name="e" value="a@b.c"><textarea name="t">hi</textarea>
      <button type="submit" id="go">Submit Application</button></form>`),
-  'https://boards.greenhouse.io/acmerobotics/jobs/4001/confirmation': page('Thank you', '<main><h1>Thank you for applying.</h1><p>Your application has been received.</p></main>'),
+  // like the real one, it clears what it did not draw itself while it starts
+  'https://boards.greenhouse.io/acmerobotics/jobs/4001/confirmation': page('Thank you', `<main><h1>Thank you for applying.</h1><p>Your application has been received.</p></main>
+    <script>let n = 0; const t = setInterval(() => { const c = document.getElementById('iat-toast'); if (c && ++n <= 2) { c.remove(); window.threw = n; } if (n >= 2) clearInterval(t); }, 200);</script>`),
   // Lever: a description only, and an Apply button that leads nowhere yet (no confirmation): must record nothing
   'https://jobs.lever.co/globex/77': page('Globex - Data Analyst Intern', `<div class="posting-headline"><h2>Data Analyst Intern</h2></div>${JD}<button id="apply">Apply</button>`),
   'https://initrode.avature.net/externaljobs/JobDetail/Austin/531804': page('Software Developer Intern - Initrode', `<main><h1>Software Developer Intern</h1><p>Initrode</p>${JD}<h2>Requirements</h2>${JD}</main>`),
@@ -153,9 +155,15 @@ const PAGES = {
     await g.click('#go');
     await g.waitForURL(/confirmation/);
     const gt = await toastOf(g);
-    assert.match(gt, /Recorded as applied/); assert.match(gt, /Acme Robotics, Inc\./);
+    assert.match(gt, /Marked as Applied in your tracker/); assert.match(gt, /Acme Robotics, Inc\./);
+    await g.waitForFunction(() => window.threw === 2); await sleep(300);
+    const nb = await g.evaluate(() => { const h = document.querySelectorAll('#iat-toast'), r = h[0] && h[0].shadowRoot.querySelector('.c').getBoundingClientRect(); return { n: h.length, w: r && r.width, h: r && r.height, right: r && innerWidth - r.right, top: r && r.top }; });
+    assert.equal(nb.n, 1, 'put back when the page throws it out'); assert.ok(nb.w <= 400 && nb.h <= 60 && nb.top <= 20, 'small, in the corner: ' + JSON.stringify(nb));
+    assert.equal(await sw.evaluate(async (u) => { const x = (await chrome.tabs.query({})).find((y) => (y.url || '').includes(u)); return chrome.action.getBadgeText({ tabId: x.id }); }, '/confirmation'), '✓', 'and the icon keeps the mark');
+    await shot(g, 'card-applied');
     await ingest();
     assert.equal(await statusOf('Acme Robotics, Inc.'), 'applied');
+    await g.mouse.move(5, 400); await g.locator('#iat-toast').waitFor({ state: 'detached', timeout: 12000 }); await sleep(600); assert.equal(await g.locator('#iat-toast').count(), 0, 'leaves by itself and stays away');
     step('Greenhouse: submit + confirmation moves the saved job to Applied (company and title worded differently)');
 
     /* 1b. the same confirmation again (reload): nothing new */
@@ -181,7 +189,7 @@ const PAGES = {
     const li = await ctx.newPage();
     await li.goto('https://www.linkedin.com/jobs/view/4123456789/'); await sleep(500);
     await li.click('#easy');
-    await li.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 6000 });
+    await li.locator('#iat-toast', { hasText: 'Added to your tracker as Applied' }).waitFor({ timeout: 6000 });
     await ingest();
     const z = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => x.company === 'Zeta Labs'); return a && { status: a.status, role: a.role, url: a.url }; });
     assert.deepEqual(z, { status: 'applied', role: 'Machine Learning Intern', url: 'https://www.linkedin.com/jobs/view/4123456789/' });
@@ -192,7 +200,7 @@ const PAGES = {
     await w.goto('https://initech.wd5.myworkdayjobs.com/en-US/careers/job/Austin/BI-Engineer-Intern_R123'); await sleep(500);
     await w.click('#toForm'); await w.waitForURL(/myInformation/); await sleep(500);
     await w.click('#sub'); await w.waitForURL(/done/);
-    await w.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 6000 });
+    await w.locator('#iat-toast', { hasText: 'Added to your tracker as Applied' }).waitFor({ timeout: 6000 });
     await ingest();
     const i = await t.evaluate(() => { const a = window.IAT.S.apps.find((x) => /initech/i.test(x.company)); return a && { status: a.status, role: a.role }; });
     assert.deepEqual(i, { status: 'applied', role: 'Business Intelligence Engineer Intern' });
@@ -206,7 +214,7 @@ const PAGES = {
     });
     const before = await t.evaluate(() => [S.apps.length, appliedOn(iso(TODAY))]);
     const um1 = await ctx.newPage(); await um1.goto('https://umbrel.wd1.myworkdayjobs.com/en-US/External/job/Santa-Clara%2CCA/AI-Intern_R2635961/apply/applyManually'); await sleep(500); await um1.click('#sub');
-    await um1.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 6000 }); await ingest();
+    await um1.locator('#iat-toast', { hasText: 'Marked as Applied in your tracker' }).waitFor({ timeout: 6000 }); await ingest();
     assert.equal(await statusOf('Umbrel Materials'), 'applied'); assert.deepEqual(await t.evaluate(() => [S.apps.length, appliedOn(iso(TODAY))]), [before[0], before[1] + 1]);
     step('Workday: another address and "0001 …, Inc" are the same job, so the saved one moves and nothing is added twice');
 
@@ -226,7 +234,7 @@ const PAGES = {
     const sf = await ctx.newPage(); await sf.goto('https://career4.successfactors.com/career?company=x'); await sleep(500); await sf.click('#send');
     await sf.locator('#iat-toast', { hasText: 'Was it this job?' }).waitFor({ timeout: 8000 }); assert.match(await toastOf(sf), /Sefora · Applied AI Intern/); await shot(sf, 'card-confirm');
     await ingest(); assert.equal(await statusOf('Sefora'), 'saved', 'asked, not recorded');
-    await sf.locator('#iat-toast button', { hasText: 'Yes, mark as applied' }).click(); await sf.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 6000 }); await ingest();
+    await sf.locator('#iat-toast button', { hasText: 'Yes, mark as applied' }).click(); await sf.locator('#iat-toast', { hasText: 'Marked as Applied in your tracker' }).waitFor({ timeout: 6000 }); await ingest();
     assert.equal(await statusOf('Sefora'), 'applied');
     step('SuccessFactors: a form that names no job asks about the posting you opened, and records it only on yes');
 
@@ -234,13 +242,13 @@ const PAGES = {
     await t.evaluate(async () => { S.apps.push(blankApp({ company: 'Kiesi', role: 'Data Science & Analytics Intern', url: 'https://careers.kiesi.example/job/Boston/1379730757/', status: 'saved', history: [{ s: 'saved', d: iso(TODAY) }] })); save(); await Store.settled(); noteOpened('https://careers.kiesi.example/job/Boston/1379730757/'); });
     const n0 = await t.evaluate(() => S.apps.length); await sleep(400);
     const ki = await ctx.newPage(); await ki.goto('https://career4.successfactors.com/portalcareer?_s.crb=x'); await sleep(500); await ki.click('#ap');
-    await ki.locator('#iat-toast', { hasText: 'Recorded as applied' }).waitFor({ timeout: 8000 }); assert.match(await toastOf(ki), /Kiesi/); await ingest();
+    await ki.locator('#iat-toast', { hasText: 'Marked as Applied in your tracker' }).waitFor({ timeout: 8000 }); assert.match(await toastOf(ki), /Kiesi/); await ingest();
     assert.equal(await statusOf('Kiesi'), 'applied'); assert.equal(await t.evaluate(() => S.apps.length), n0);
     step('SuccessFactors: "Successfully Applied to …" in the title is matched to the saved job, without a second record');
 
     /* 4a4. Buttons and confirmations inside web components; words that were on the page before the press prove nothing */
     const sr = await ctx.newPage(); await sr.goto('https://jobs.smartrecruiters.com/Vandelay/744000012345678-data-intern'); await sleep(500); await sr.locator('x-form button').click();
-    await sr.locator('#iat-toast', { hasText: 'Added as applied' }).waitFor({ timeout: 8000 }); await ingest(); assert.equal(await statusOf('Vandelay'), 'applied');
+    await sr.locator('#iat-toast', { hasText: 'Added to your tracker as Applied' }).waitFor({ timeout: 8000 }); await ingest(); assert.equal(await statusOf('Vandelay'), 'applied');
     const ho = await ctx.newPage(); await ho.goto('https://jobs.lever.co/hooli/88'); await sleep(500); await ho.click('#no'); await sleep(3500);
     assert.equal((await queue()).length, 0); assert.equal(await statusOf('Hooli'), null, 'a refused form is not an application');
     step('SmartRecruiters: seen inside web components; a refused form that quotes a confirmation records nothing');
