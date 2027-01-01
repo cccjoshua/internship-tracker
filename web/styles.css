@@ -4258,3 +4258,5 @@ dialog.modal.msg{width:min(620px,calc(100vw - 32px))}
   .msg-guide li{grid-template-columns:24px minmax(0,1fr) auto}.msg-guide .mg-now{grid-column:2;grid-row:2}.msg-guide .mg-now:empty{display:none}.msg-guide li .btn{grid-column:3;grid-row:1/3}
 }
 @media (max-width:480px){.mg-to{grid-template-columns:minmax(0,1fr)}}
+/* Three actions on a contact: on a narrow phone they take a second line instead of pushing the page sideways. */
+@media (max-width:760px){.t-contacts td.acts-c .ct-acts{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;white-space:normal}.t-contacts td.acts-c{white-space:normal}}

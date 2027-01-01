@@ -8,7 +8,7 @@ const base = process.argv[2] || 'http://127.0.0.1:8783', shots = process.argv[3]
 const step = (m) => console.log('✓ ' + m);
 (async () => {
   const b = await engine.launch(), p = await b.newPage({ viewport: { width: 1440, height: 900 }, bypassCSP: true });
-  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  const errors = []; p.on('pageerror', (e) => /127\.0\.0\.1:\d+\/api\/\S+ due to access control checks/.test(e.message + ' ' + e.stack) || errors.push(e.message)); // Safari's word for a request a reload cancelled (see flow.e2e.js)
   const shot = async (n) => { if (shots) { await p.waitForTimeout(350); await p.screenshot({ path: `${shots}/${n}.png` }); } };
   const calls = []; p.on('request', (r) => { if (/api\/ai\//.test(r.url()) && r.method() === 'POST') calls.push(r.url().split('/api/')[1]); });
   const get = (u) => p.evaluate(async (x) => (await fetch(x, { cache: 'no-store' })).json(), u);

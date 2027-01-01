@@ -39,11 +39,13 @@ const check = () => {
   const btns = [...root.querySelectorAll('.btn,.an-run')].filter((b) => b.getClientRects().length && (top || !b.closest('dialog,.toast,.selbar,.peek,header.top,.rail')) && !(() => { for (let x = b; x && x !== root; x = x.parentElement) if (getComputedStyle(x).position === 'fixed') return true; })() && getComputedStyle(b).opacity > .1).map((b) => [b, b.getBoundingClientRect()]);
   for (const e of root.querySelectorAll('h2,h3,b,p,small,.cnt,.hint,.sub,.lrole,.co')) {
     if (!e.getClientRects().length || e.closest('.btn,.sr,.vh,[aria-hidden="true"],.toast,.selbar,.peek,.stub-banner') || !top && e.closest('dialog') || !e.textContent.trim()) continue;
-    const g = document.createRange(); g.selectNodeContents(e); const L = [...g.getClientRects()].filter((r) => r.width > 2);
+    /* only lines that show: a text cut after two lines with "…" still reports where its hidden lines would be */
+    const shown = () => { const o = [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { let box = null; for (let x = t.parentElement; x; x = x.parentElement) { if (getComputedStyle(x).overflowY === 'hidden') { box = x.getBoundingClientRect(); break; } if (x === e) break; } const g = document.createRange(); g.selectNodeContents(t); for (const r of g.getClientRects()) if (r.width > 2 && (!box || (r.top + r.bottom) / 2 < box.bottom)) o.push(r); } return o; };
+    const L = shown();
     const hit = btns.find(([b, r]) => !b.contains(e) && !e.contains(b) && L.some((t) => Math.min(t.right, r.right) - Math.max(t.left, r.left) > 3 && Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top) > 4));
     if (!hit) continue;
     /* what is really on top there: a menu or an open popover may lie over the button, not the button over the text */
-    e.scrollIntoView({ block: 'center' }); const t = [...g.getClientRects()], r = hit[0].getBoundingClientRect(), l = t.find((k) => Math.min(k.right, r.right) - Math.max(k.left, r.left) > 3 && Math.min(k.bottom, r.bottom) - Math.max(k.top, r.top) > 4); if (!l) continue;
+    e.scrollIntoView({ block: 'center' }); const t = shown(), r = hit[0].getBoundingClientRect(), l = t.find((k) => Math.min(k.right, r.right) - Math.max(k.left, r.left) > 3 && Math.min(k.bottom, r.bottom) - Math.max(k.top, r.top) > 4); if (!l) continue;
     const on = document.elementFromPoint((Math.max(l.left, r.left) + Math.min(l.right, r.right)) / 2, (Math.max(l.top, r.top) + Math.min(l.bottom, r.bottom)) / 2);
     if (on && hit[0].contains(on)) say(`covered by "${hit[0].innerText.trim().slice(0, 24)}"`, e);
   }

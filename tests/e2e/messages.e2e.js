@@ -8,7 +8,7 @@ const base = process.argv[2] || 'http://127.0.0.1:8783', shots = process.argv[3]
 const step = (m) => console.log('✓ ' + m);
 (async () => {
   const b = await engine.launch(), ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, bypassCSP: true, permissions: process.env.BROWSER ? [] : ['clipboard-read', 'clipboard-write'] }), p = await ctx.newPage();
-  const errors = [], opened = []; p.on('pageerror', (e) => errors.push(e.message));
+  const errors = [], opened = []; p.on('pageerror', (e) => /127\.0\.0\.1:\d+\/api\/\S+ due to access control checks/.test(e.message + ' ' + e.stack) || errors.push(e.message)); // Safari's word for a request a reload cancelled (see flow.e2e.js)
   await ctx.route(/^https:\/\/(mail\.google|www\.linkedin)\.com\//, (r) => { opened.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }); });
   const shot = async (n) => { if (shots) { await p.waitForTimeout(350); await p.screenshot({ path: `${shots}/${n}.png` }); } };
   const a11y = async (what) => { await p.waitForTimeout(350); await p.addScriptTag({ content: axe }); assert.deepEqual(await p.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map((x) => x.id + ': ' + x.nodes.map((n) => n.target).join(' '))), [], what); };
