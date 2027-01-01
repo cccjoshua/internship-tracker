@@ -74,12 +74,14 @@ function msgDraw() {
     ${prior ? `<div class="mg-to">${inp('mgNews', 'news', 'Anything new since then? <span class="hint">optional</span>', 'finished a data visualization course', ' full')}</div>` : ''}
     ${k === 'chat' ? `<div class="mg-to">${inp('mgWhere', 'where', 'Where you talked <span class="hint">optional</span>', 'the fall career fair')}${inp('mgTeam', 'team', 'Team or work that interests you <span class="hint">optional</span>', 'the data platform team')}${inp('mgDetail', 'detail', 'One thing they told you', 'how your team tests a new ranking', ' full')}</div>` : ''}
     <section class="mg-m"><div class="mg-h"><h3>Message</h3><div class="stagef" role="group" aria-label="Kind of message"><button type="button" data-mgch="email" aria-pressed="${!note}">Email</button><button type="button" data-mgch="note" aria-pressed="${note}">LinkedIn note</button></div></div>
-      ${note ? '' : `<label class="field"><span class="sr">Subject</span><input id="mgSub" type="text" value="${esc(MSG.sub === null ? m.subject : MSG.sub)}"></label>`}
+      ${note ? '' : `<p class="sub mg-from" id="mgFrom"></p><label class="field"><span class="sr">Subject</span><input id="mgSub" type="text" value="${esc(MSG.sub === null ? m.subject : MSG.sub)}"></label>`}
       <label class="field"><span class="sr">Message</span><textarea id="mgBody" rows="${note ? 4 : 10}">${esc(note ? m.note : m.body)}</textarea><span class="hint" id="mgHint" role="status"></span></label><ul class="mg-check" id="mgCheck" aria-label="Before you send"></ul></section>
     <div class="mfoot" id="mgFoot"></div></div>`;
   msgFoot();
 }
 const I_dlg = () => $('#dlg');
+/* The address on your Profile is the one you write from. */
+const myMail = () => { const me = HOOKS.me ? HOOKS.me() : null; return (me && me.email) || ''; };
 /* Who reads it decides the question at the end. */
 const READERS = { recruiter: 'Recruiter', alum: 'Alum', team: 'On the team' };
 /* What a strict reader would stop at, as the message stands now. Advice: it never blocks sending. */
@@ -91,6 +93,7 @@ function msgFoot() {
   const note = MSG.ch === 'note', body = ($('#mgBody') || {}).value || '', mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(MSG.addr.trim()), li = safeUrl(MSG.addr.trim()), prior = MSG.k === 'nudge' && MSG.a ? lastMsg(MSG.a) : null, left = msgLeft();
   const n = msgCheck(body);
   $('#mgHint').textContent = left || (n ? '' : '✓ ') + (note ? `${body.length} of ${C.NOTE_MAX} characters, the limit on a free account` : `${body.trim().split(/\s+/).filter(Boolean).length} words`);
+  const from = $('#mgFrom'), as = C.gmailAs(myMail()); if (from) from.innerHTML = S.settings.mailApp !== 'mail' && as ? `From <b>${esc(as)}</b>` : '';
   const app = S.settings.mailApp === 'mail' ? 'Mail' : 'Gmail', off = left ? 'disabled' : '';
   const go = note ? `<button class="btn primary" type="button" data-mgo="note" ${off}>${li ? 'Copy and open profile ↗' : 'Copy note'}</button>`
     : prior && app === 'Gmail' && prior.s ? `<button class="btn primary" type="button" data-mgo="thread" ${off}>Copy and open the thread ↗</button>`
@@ -134,10 +137,10 @@ function msgGo(w) {
   }
   MSG.subject = sub || (msgText().subject || '');
   if (w === 'note') { const u = safeUrl(to); return copied(body, u ? () => tab(u) : null); }
-  if (w === 'thread') { const s = lastMsg(MSG.a).s.replace(/^Re:\s*/i, '').split(' · ')[0]; return copied(body, () => tab(`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`in:sent subject:"${s.replace(/"/g, '')}"`)}`)); }
+  if (w === 'thread') { const s = lastMsg(MSG.a).s.replace(/^Re:\s*/i, '').split(' · ')[0]; return copied(body, () => tab(C.gmailUrl(myMail(), { search: `in:sent subject:"${s.replace(/"/g, '')}"` }))); }
   if (w === 'copy') return copied(`Subject: ${sub}\n\n${body}`);
   if (S.settings.mailApp === 'mail') location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
-  else tab(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`);
+  else tab(C.gmailUrl(myMail(), { to, subject: sub, body }));
   return asked();
 }
 document.addEventListener('click', (e) => {

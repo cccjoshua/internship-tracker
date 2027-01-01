@@ -663,7 +663,7 @@ test('messages around an application: short, true, and never with a made-up deta
   const a = C.outreach('applied', job, me, { name: 'Dana Lee' });
   assert.equal(a.subject, 'Data Analyst Intern application · Alex (Alejandro) Rivera', 'the name on the resume, so a recruiter can find the application');
   assert.match(a.body, /^Hi Dana,\n\nI am a Master of Computer Science student at Gulf Coast University \(expected May 2028\), and I applied for the Data Analyst Intern role at Acme on January 1\.\n\nThe posting asks for SQL\. At Northbeam, I built/);
-  assert.ok(a.body.split(/\s+/).length < 90 && a.note.length <= C.NOTE_MAX); assert.match(a.note, /I'm a master's student at Gulf Coast University[\s\S]*Who is the right person/); assert.match(a.body, /github\.com\/alex$/);
+  assert.ok(a.body.split(/\s+/).length < 90 && a.note.length <= C.NOTE_MAX); assert.match(a.note, /I'm a master's student at Gulf Coast University[\s\S]*Are you the recruiter for it/); assert.match(a.body, /github\.com\/alex$/);
   for (const reader of ['recruiter', 'alum', 'team']) for (const role of [job.role, 'Generative AI & Machine Learning Engineer Intern, Platform and Infrastructure Intelligence']) {
     const m = C.outreach('applied', { ...job, role, reader }, me, { name: 'Dana' }); assert.equal((m.body.match(/\?/g) || []).length, 1, reader + ': one question'); assert.ok(m.note.length <= C.NOTE_MAX && /Thank you, Alex$/.test(m.note), m.note); assert.deepEqual(C.messageCheck('applied', m, { company: job.company }), []); }
   assert.match(C.outreach('applied', { ...job, reader: 'alum' }, me, null).body, /I saw that you went to Gulf Coast University too\./); assert.doesNotMatch(a.body, /went to/);
@@ -691,6 +691,13 @@ test('the example in a message shows what the sentence before it says', () => {
   assert.doesNotMatch(s(['Kubernetes'], 'SWE'), /The posting asks/, 'no claim without an example'); assert.equal(C.proofOf(null, ['SQL']).sentence, '');
   const long = { projects: [{ name: 'X', points: [b('Built a tool that reads each of the files in a folder one by one and then writes a short report for every one of the teams that asked for it, and later moved it to Kubernetes.')] }] };
   assert.doesNotMatch(C.proofOf(long, ['Kubernetes']).sentence, /asks for/, 'a skill in the part that is cut off is not claimed');
+});
+
+test('Gmail opens in the account your Profile names', () => {
+  const u = new URL(C.gmailUrl('alex@school.edu', { to: 'dana@acme.example', subject: 'A & B', body: 'Hi\nDana' }));
+  assert.deepEqual(['authuser', 'view', 'to', 'su', 'body'].map((k) => u.searchParams.get(k)), ['alex@school.edu', 'cm', 'dana@acme.example', 'A & B', 'Hi\nDana']);
+  assert.match(C.gmailUrl('alex@school.edu', { search: 'in:sent subject:"x"' }), /\?authuser=alex%40school\.edu#search\/in%3Asent/);
+  for (const e of ['alex@outlook.com', 'alex@yahoo.co.jp', '', null]) assert.equal(new URL(C.gmailUrl(e, { to: 'd@a.example' })).searchParams.get('authuser'), null, String(e));
 });
 
 test('titles are said the way a person says them', () => {

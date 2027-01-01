@@ -1255,10 +1255,18 @@
   const mailSign = (me) => [(me && (me.full || me.name)) || '[your name]', [me && me.email, me && me.linkedin, me && me.github].filter(Boolean).join(' | ')].filter(Boolean).join('\n');
   const hiOf = (contact) => `Hi ${contact && contact.name && contact.name.trim() ? contact.name.trim().split(/\s+/)[0] : 'there'},`;
   const fitNote = (L) => { const M = L.map((p) => p.filter(Boolean).join(' ').replace(/’/g, "'")); return M.find((t) => t.length <= NOTE_MAX) || M[M.length - 1].slice(0, NOTE_MAX); };
+  /* Gmail's address for a new message, in the account your Profile names. Without it the browser's first account opens, and
+     a message meant to come from your school goes out from a private address. A school or company address can be a Gmail
+     account; the big providers below never are. '' = leave the choice to Gmail. */
+  const gmailAs = (email) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '') && !/@(?:outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|qq|163|126)\.[a-z.]+$/i.test(email) ? email : '');
+  function gmailUrl(email, m) {
+    const u = gmailAs(email), q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'), base = 'https://mail.google.com/mail/?';
+    return m.search ? `${base}${q({ authuser: u })}#search/${encodeURIComponent(m.search)}` : base + q({ authuser: u, view: 'cm', fs: '1', to: m.to, su: m.subject, body: m.body });
+  }
   /* Who reads it decides what is asked: something that person can answer in a line. */
   const readerOf = (title) => (/recruit|talent|campus|people|\bhr\b|human resources|sourc|acquisition/i.test(title || '') ? 'recruiter' : /alum/i.test(title || '') ? 'alum' : (title || '').trim() ? 'team' : 'recruiter');
   const ONE_ASK = {
-    recruiter: ['Are you the right person to ask about this role, or could you tell me who is?', 'Who is the right person to ask about it?', 'Who should I ask about it?'],
+    recruiter: ['Are you the recruiter for this role, or could you tell me who is?', 'Are you the recruiter for it, or could you tell me who is?', 'Who is the recruiter for it?'],
     alum: ['Could I ask you two questions about your work there, by email or in a short call?', 'Could I ask you two questions about your work there?'],
     team: ['What would you want an intern on your team to know before the first week?', 'What would you want an intern to know before the first week?', 'What should an intern know first?'],
   };
@@ -1549,7 +1557,7 @@
     const x = jobRef(a), y = jobRef(b), sys = (s) => s.slice(0, s.lastIndexOf(':'));
     return !x || !y || sys(x) !== sys(y) ? null : x === y;
   }
-  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, outreach, messageCheck, readerOf, sayRole, NOTE_MAX, MAIL_MAX, proofOf, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
+  return { ROLE_NAME, placeHit, jobRef, sameJob, yearsMin, deadlineOf, SKILL_NAMES, DEFAULTS, calibration, followUpMessage, introMessage, outreach, messageCheck, gmailAs, gmailUrl, readerOf, sayRole, NOTE_MAX, MAIL_MAX, proofOf, proofPoint, jobId, countryOf, foreignOnly, unsupportedSkills, degreeExcluded, profileCatalogSkills, companyLoad, coKey, workAuthPlan, pathOf, wageLevelSummary, employerKey, capExemptGuess, employerFacts, authStatus, AUTH_TEXT, redFlagsFor, isInternship, listingIsInternship, inferTrack, degreesOf, sponsorOf, trackOf, daysBetween, signals, factsOf, score, action, cutoffs, merge3, mergeById, mergeSet, mergeObject, mergeDeep, stable,
     FIT_KEYS, FIT_LABEL, FIT_WEIGHTS, fitWeights, RISK_CAP, BLOCKED_CAP, GAP_CAP, MIN_COVERAGE, fit, keywordScore, skillSet, hasSkill, claimable, skillDepth, DEPTH_LABEL, nk, ALIAS,
     resumeScore, requirementMap, RS_WEIGHTS, WEAK_START, PRESENT_OPENER, WITH_PEOPLE, VAGUE, OUTCOME, metricSpan, splitTerms, factCheck, numberMeaning, OPT_EXCLUDED, saveFailure, retryDelay,
     parsePay, payRangeOf, payAdvice, payLabel, minHourlyOf, HOURS_YEAR };

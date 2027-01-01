@@ -11,6 +11,7 @@ The three messages were read as a strict recruiter would read them, on 14 real p
 - **One question, for this reader.** *Recruiter*, *Alum* or *On the team*: each ends with something that person can answer in a line.
 - **No answer:** the second message says when you wrote, asks a yes-or-no question, and has a place for anything new since then.
 - **A check before you send**, under the message: no name, no question or several, over 125 words, the company not named, a phrase that could be in any email, a slip such as "))". It is advice and never stops you. No Claude call.
+- **From the right address.** Gmail opens in the account your Profile names, and the sheet shows it. Before, it opened the browser's first account, so a message could go out from a private address. Addresses at Outlook, Yahoo and the like leave the choice to Gmail.
 - Titles are said the way a person says them: no season, no second language, no company at the end.
 - *Copy intro message* on an application no longer asks a stranger for a referral.
 
