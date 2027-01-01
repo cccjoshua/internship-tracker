@@ -11,7 +11,7 @@ function attentionItems() {
     if (CLOSED.includes(a.status)) continue;
     if (a.status === 'saved' && a.deadline) { const n = daysFrom(a.deadline); if (n !== null && n <= 7) items.push({ a, kind: n < 0 ? 'Missed?' : 'Deadline', n, text: (n < 0 ? 'Deadline passed ' : 'Apply by ') + fmt(a.deadline), missed: n < 0 }); }
     if (a.nextText && a.nextDate) { const n = daysFrom(a.nextDate); if (n !== null && n <= 7) items.push({ a, kind: 'Next step', n, text: a.nextText }); }
-    for (const c of a.contacts || []) { const n = c.followUp ? daysFrom(c.followUp) : null; if (n !== null && n <= 3) items.push({ a, kind: 'Contact', n, text: `Follow up with ${c.name || 'your contact'}${c.title ? ' (' + c.title + ')' : ''}` }); }
+    for (const c of a.contacts || []) { const n = c.followUp ? daysFrom(c.followUp) : null; if (n !== null && n <= 3) items.push({ a, kind: 'Contact', n, thank: c.talk && !c.talk.sent ? c : null, text: c.talk && !c.talk.sent ? `Say thank you: you talked ${ago(c.talk.d)}` : `Follow up with ${c.name || 'your contact'}${c.title ? ' (' + c.title + ')' : ''}` }); }
     for (const r of upcomingRounds(a)) { const n = daysFrom(r.date); if (n <= 7) items.push({ a, kind: 'Interview', n: n > 0 ? n : n - 0.1, d: n, text: `Interview: ${r.kind}${r.time ? ' at ' + r.time : ''}${r.with ? ' with ' + r.with : ''}` }); }
     for (const r of a.rounds || []) { const n = daysFrom(r.date); if (n !== null && n < 0 && n >= -3 && !String(r.notes || '').trim()) items.push({ a, kind: 'Debrief', n: 0.4, text: `How did the ${r.kind || 'interview'} go? Note the questions while you remember them`, debrief: true }); }
   }
@@ -20,7 +20,7 @@ function attentionItems() {
     if (snoozed(a) || siteDown(a)) continue; /* nothing to decide while its site is down */ const d = savedDays(a);
     if (d >= ssd && !items.some((i) => i.a === a)) items.push({ a, kind: 'Saved', n: 0.6, text: `Saved ${d} days ago, not applied yet`, saved: true });
   }
-  for (const p of S.people || []) { const n = p.followUp ? daysFrom(p.followUp) : null; if (n !== null && n <= 3) items.push({ p, a: null, kind: 'Contact', n, text: `Follow up with ${p.name || 'your contact'}${p.title ? ' (' + p.title + ')' : ''}` }); }
+  for (const p of S.people || []) { const n = p.followUp ? daysFrom(p.followUp) : null; if (n !== null && n <= 3) items.push({ p, a: null, kind: 'Contact', n, thank: p.talk && !p.talk.sent ? p : null, text: p.talk && !p.talk.sent ? `Say thank you: you talked ${ago(p.talk.d)}` : `Follow up with ${p.name || 'your contact'}${p.title ? ' (' + p.title + ')' : ''}` }); }
   fuGroups().forEach((G, i) => items.push({ a: G.g[0], G, kind: G.close ? 'Close' : 'Follow up', n: 0.45 - G.q / 1e5, fu: true, fuRank: i,
     text: `No reply for ${G.q} days${G.followed ? ' after your follow-up' : ''}${G.g.length > 1 ? ` · ${G.g.length} roles` : ''}${G.c && G.c.name ? ' · ' + G.c.name : ''}` }));
   for (const a of staleApps()) items.push({ a, kind: 'No reply', n: 0.5, text: `Silent for ${quietDays(a)} days`, stale: true });

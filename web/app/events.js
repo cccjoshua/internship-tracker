@@ -334,11 +334,10 @@ document.addEventListener('click', (e) => {
     const a = S.apps.find((x) => x.id === fu.dataset.id); if (!a) return;
     const G = fuGroups().find((x) => x.g.some((y) => y.id === a.id));
     if (fu.dataset.fu === 'email') return copyFollowUp(a);
-    if (fu.dataset.fu === 'preview' && G) return fuPreview(G);
     if (fu.dataset.fu === 'close' && G) return fuClose(G.g);
-    if (fu.dataset.fu === 'more' && G) return menuAt(fu, a.company, [{ value: 'preview', label: 'Preview and copy the message', hint: 'email and LinkedIn note' }, { value: 'done', label: 'Followed up today', hint: 'logs it and clears the reminder' },
+    if (fu.dataset.fu === 'more' && G) return menuAt(fu, a.company, [{ value: 'preview', label: 'Write the message…', hint: 'email or LinkedIn note' }, { value: 'done', label: 'Followed up today', hint: 'logs it and clears the reminder' },
       { value: 'snooze', label: 'Snooze 7 days' }, ...(G.close ? [] : [{ value: 'close', label: 'Close as no response' }]), { value: 'contact', label: 'Add a contact here' }, { value: 'open', label: 'Open application' }], (v) => {
-      if (v === 'preview') return fuPreview(G);
+      if (v === 'preview') return msgOpen('nudge:' + a.id);
       if (v === 'open') return openDrawer(a.id);
       if (v === 'contact') return personDialog('', { company: a.company });
       if (v === 'close') return fuClose(G.g);

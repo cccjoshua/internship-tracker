@@ -174,30 +174,11 @@ function fuMessage(g, c) {
 }
 function fuLog(g, how) { checkpoint(); for (const a of g) { logFollowUp(a, iso(TODAY)); a.snoozeUntil = ''; } save(); render(); toast(`${g[0].company}: follow-up logged${how ? ' · ' + how : ''}`, true); }
 function fuClose(g) { checkpoint(); for (const a of g) moveToStage(a, 'ghosted'); save(); render(); toast(`${g[0].company}: closed as No response`, true); }
-function fuPreview(G) {
-  const { g, c } = G, m = fuMessage(g, c), co = g[0].company;
-  openDialog(`<div class="mbody fu-dlg"><h2 id="dlgTitle">Follow up with ${esc(co)}</h2>
-    <p class="sub">${c ? `To ${esc(c.name || c.email)}${c.title ? ' · ' + esc(c.title) : ''}${c.email ? ' · ' + esc(c.email) : ''}` : 'No contact yet: find a recruiter or an alum on LinkedIn and send the short note there.'}</p>
-    <label class="field"><span>Subject</span><input id="fuS" type="text" value="${esc(m.subject)}"></label>
-    <label class="field"><span>Email <span class="hint" id="fuW">${m.words} words</span></span><textarea id="fuB" rows="9">${esc(m.body)}</textarea></label>
-    <label class="field"><span>LinkedIn note <span class="hint" id="fuN">${m.note.length} characters · a free account sends ${C.NOTE_MAX}</span></span><textarea id="fuL" rows="4" maxlength="300">${esc(m.note)}</textarea></label>
-    <p class="hint">The middle sentence comes from your confirmed Profile bullets${m.jobId ? `; ${esc(m.jobId)} is the posting's job ID` : ''}. Edit anything before you send it.</p>
-    <div class="mfoot"><button class="btn ghost" type="button" data-close-dlg>Close</button><span class="spacer"></span>
-      <button class="btn" type="button" id="fuCopyL">Copy LinkedIn note</button><button class="btn" type="button" id="fuCopyE">Copy email</button>${c && c.email ? '<button class="btn primary" type="button" id="fuMail">Open in Mail</button>' : ''}</div>
-    <div class="fu-after" id="fuAfter" hidden><span>Sent it?</span><button class="btn sm primary" type="button" id="fuDone">Mark followed up</button></div></div>`);
-  const after = () => { $('#fuAfter').hidden = false; };
-  $('#fuB').addEventListener('input', (e) => { $('#fuW').textContent = `${e.target.value.trim().split(/\s+/).filter(Boolean).length} words`; });
-  $('#fuL').addEventListener('input', (e) => { $('#fuN').textContent = `${e.target.value.length} characters · a free account sends ${C.NOTE_MAX}${e.target.value.length > C.NOTE_MAX ? ', Premium 300' : ''}`; });
-  $('#fuCopyE').addEventListener('click', () => copyText(`Subject: ${$('#fuS').value}\n\n${$('#fuB').value}`).then(() => { toast('Email copied'); after(); }));
-  $('#fuCopyL').addEventListener('click', () => copyText($('#fuL').value).then(() => { toast('LinkedIn note copied'); after(); }));
-  const mb = $('#fuMail'); if (mb) mb.addEventListener('click', () => { location.href = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent($('#fuS').value)}&body=${encodeURIComponent($('#fuB').value)}`; after(); });
-  $('#fuDone').addEventListener('click', () => { dlg.close(); fuLog(g); });
-}
 function copyFollowUp(a) { const G = fuGroups().find((x) => x.g.some((y) => y.id === a.id)) || { g: [a], c: fuContact([a]) }, m = fuMessage(G.g, G.c); copyText(`Subject: ${m.subject}\n\n${m.body}`).then(() => toast('Follow-up email copied')).catch(() => toast('Could not copy. Open the application and write it there.')); }
 function hist(...p) { return p.map(([s, n]) => ({ s, d: rel(n) })); }
 function blankApp(o) {
   return Object.assign({ id: uid(), company: '', role: '', track: '', status: 'saved', priority: 2, sponsor: 'unknown', location: '', pay: '', expectedPay: '', url: '', posted: '', deadline: '', applied: '', resume: '', notes: '',
-    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', contactSkip: '', followLog: [], rounds: [], contacts: [], history: [] }, o);
+    nextText: '', nextDate: '', followedUp: '', snoozeUntil: '', contactSkip: '', followLog: [], msgs: [], rounds: [], contacts: [], history: [] }, o);
 }
 /* Follow-ups are logged separately from stage history so they never change the application's stage. */
 function logFollowUp(a, d) { a.followLog = [...new Set([...(a.followLog || []), d])].filter((x) => parse(x)).sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
@@ -276,6 +257,7 @@ function migrate(d) {
     b.history = (Array.isArray(b.history) ? b.history : []).filter((h) => h && LABEL[h.s] && parse(h.d)); if (!b.history.length) b.history = [{ s: b.status, d: b.applied || iso(TODAY) }];
     if (!b.applied) { const ha = b.history.find((h) => h.s === 'applied'); if (ha) b.applied = ha.d; }
     b.followLog = (Array.isArray(b.followLog) ? b.followLog : []).filter((x) => parse(x)); if (b.followedUp && parse(b.followedUp) && !b.followLog.includes(b.followedUp)) b.followLog.push(b.followedUp); b.followLog.sort();
+    b.msgs = (Array.isArray(b.msgs) ? b.msgs : []).filter((m) => m && typeof m === 'object' && parse(m.d));
     b.rounds = (Array.isArray(b.rounds) ? b.rounds : []).filter((r) => r && typeof r === 'object').map((r) => Object.assign({ id: uid(), date: '', time: '', kind: 'Other', with: '', notes: '' }, r));
     b.contacts = (Array.isArray(b.contacts) ? b.contacts : []).filter((c) => c && typeof c === 'object').map((c) => Object.assign({ id: uid(), name: '', title: '', email: '', link: '', note: '' }, c));
     if (typeof b.contact === 'string' && b.contact.trim() && !b.contacts.length) b.contacts.push({ id: uid(), name: b.contact.trim(), title: '', email: '', link: '', note: 'Moved from the old Contact field' });
@@ -770,7 +752,8 @@ function filtered() {
   return S.apps.filter((a) => (!t || [a.company, a.role, a.location, a.notes, ...(a.contacts || []).map((c) => c.name + ' ' + c.title), ...(a.rounds || []).map((r) => r.kind + ' ' + r.with + ' ' + r.notes)].join(' ').toLowerCase().includes(t)) && (!track || a.track === track) && (!sponsor || a.sponsor === sponsor));
 }
 function lastDate(a) { const l = a.history[a.history.length - 1]; return l ? l.d : a.applied; }
-const quietDays = (a) => -daysFrom(maxDate(lastDate(a), a.followedUp));
+/* Waiting counts from the last thing you did: the application, a message or a follow-up. */
+const quietDays = (a) => -daysFrom(maxDate(maxDate(lastDate(a), a.followedUp), ((a.msgs || []).slice(-1)[0] || {}).d || ''));
 const snoozed = (a) => a.snoozeUntil && daysFrom(a.snoozeUntil) > 0;
 function staleApps() { const sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= sd); }
 function followUps() { const fu = +S.settings.followUpDays || 14, sd = +S.settings.staleDays || 45; return S.apps.filter((a) => a.status === 'applied' && !snoozed(a) && quietDays(a) >= fu && quietDays(a) < sd); }
@@ -798,7 +781,7 @@ function doubles() {
 function mergeDouble(keep, drop) {
   const sent = drop.history.find((h) => h.s === 'applied');
   if (sent && !keep.history.some((h) => h.s === 'applied')) { if (keep.status === 'saved') setStatus(keep, 'applied', sent.d); else { keep.history.push({ s: 'applied', d: sent.d }); keep.history.sort((x, y) => x.d.localeCompare(y.d)); syncApplied(keep); } }
-  for (const k of ['contacts', 'rounds', 'answers']) if ((drop[k] || []).length && !(keep[k] || []).length) keep[k] = drop[k];
+  for (const k of ['contacts', 'msgs', 'rounds', 'answers']) if ((drop[k] || []).length && !(keep[k] || []).length) keep[k] = drop[k];
   for (const k of ['deadline', 'location', 'pay', 'posted', 'nextText', 'nextDate']) if (!keep[k] && drop[k]) keep[k] = drop[k];
   if (drop.submitSeen && !keep.submitSeen) keep.submitSeen = drop.submitSeen;
   S.apps = S.apps.filter((a) => a !== drop);
@@ -928,7 +911,7 @@ function peopleAt(company) {
 /* A saved job with nobody on your list there, unless you chose to go without. */
 const needsPerson = (a) => !!a && !a.contactSkip && !peopleAt(a.company).length;
 /* You wrote to someone about it, or someone referred you: what Insights compares. */
-const reachedOut = (a) => !!a.referral || (a.contacts || []).some((c) => c.referred || c.contacted);
+const reachedOut = (a) => !!a.referral || (a.msgs || []).length > 0 || (a.contacts || []).some((c) => c.referred || c.contacted);
 /* The next step for an application you saved, and where it lives on the job page. */
 function nextStep(x) {
   const k = kitOf(x);

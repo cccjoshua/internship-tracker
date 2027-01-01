@@ -656,3 +656,23 @@ test('an engineer title alone earns half the role points', () => {
   assert.equal(role('Software Engineer Intern'), 1);
   assert.equal(role('R&D Engineering Intern', 'Software'), 1);
 });
+
+test('messages around an application: short, true, and never with a made-up detail', () => {
+  const me = { name: 'Alex Rivera', email: 'alex@example.edu', linkedin: 'linkedin.com/in/alex' }, job = { company: 'Acme', role: 'Data Analyst Intern', appliedOn: '2027-01-01', focus: 'SQL and Tableau', proof: 'At Northbeam, I built stored procedures used by 3 departments.' };
+  const a = C.outreach('applied', job, me, { name: 'Dana Lee' });
+  assert.equal(a.subject, 'Data Analyst Intern application · Alex Rivera');
+  assert.match(a.body, /^Hi Dana,\n\nI applied for the Data Analyst Intern role at Acme on January 1\. The posting asks for SQL and Tableau\. At Northbeam, I built/);
+  assert.ok(a.body.split(/\s+/).length < 90 && a.note.length <= C.NOTE_MAX);
+  assert.match(C.outreach('applied', { company: 'Acme', role: 'Data Analyst Intern' }, me, null).body, /^Hi there,[\s\S]*a short sample of my work/);
+  const t = C.outreach('chat', { company: 'Acme', role: '', where: 'the fall career fair', detail: 'testing a new ranking' }, me, { name: 'Dana' });
+  assert.match(t.body, /talking with me at the fall career fair\. What you said about testing a new ranking stayed with me\./); assert.doesNotMatch(t.body, /applied/, 'no application is claimed when there is none');
+  assert.match(C.outreach('chat', { company: 'Acme' }, me, null).body, /\[one thing they told you\]/, 'a missing detail is asked for');
+  assert.ok(C.outreach('chat', { where: 'x'.repeat(90), detail: 'y'.repeat(160) }, me, null).note.length <= C.NOTE_MAX);
+  const n = C.outreach('nudge', { ...job, prior: { s: a.subject } }, me, { name: 'Dana' });
+  assert.equal(n.subject, 'Re: ' + a.subject, 'the same subject keeps the thread'); assert.match(n.body, /once more about the Data Analyst Intern role/); assert.ok(n.note.length <= C.NOTE_MAX);
+});
+
+test('two tabs: a contact added in one is not lost when the other saved first', () => {
+  const base = { apps: [], people: [] }, m = C.merge3(base, { apps: [], people: [{ id: 'p1', name: 'Dana' }] }, { apps: [], people: [{ id: 'p2', name: 'Lee' }] });
+  assert.deepEqual((m.merged || m.data || m).people.map((x) => x.id).sort(), ['p1', 'p2']);
+});

@@ -2,6 +2,26 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.16.0 · When to write, and a note that it is done (Jan 1, 2027)
+
+**Three messages, one sheet**
+- *Contacts* opens with *When to write*: you just applied, you talked to someone, no answer. Each row names who is next and has one button.
+- The sheet drafts the message from the application and your confirmed Profile bullets, as an email or a LinkedIn note. No Claude call and no cost. It follows the fields until you edit it; after that your words stay.
+- It opens the draft in Gmail or Mail, or copies it. The tracker never sends anything. It asks *Did you send it?* and records the message, the person and the date only when you say yes.
+- After you apply, the Dashboard suggests one message under *Also to do*, for the best match of the week, and the Apply step shows it as what comes next. *Skip* moves on to the next one.
+- After a conversation, the one thing they told you is asked for and never made up. *Remind me tomorrow* keeps what you typed.
+- No answer: the wait counts from your last message. A second message is a reply in the same thread; the button finds that thread in Gmail. After that the tracker suggests closing, as before.
+- *Find a recruiter* in Needs attention is now *Ask for news*, and finding someone is a step in the same sheet.
+
+**The extension says that it is done (2.5.0)**
+- When it records an application, a small note slides into the corner: *Marked as Applied in your tracker*, the job, and *View*. It leaves after seven seconds and waits while you point at it. Only a question is still a full card.
+- The note is put back when a page clears it while starting, and shown again when the confirmation page moves on. The icon keeps a check mark.
+- On a job you track, the popup shows its name from the tracker, not the page's largest words ("Thank you for applying").
+- Reload the extension once in `chrome://extensions`.
+
+**Also**
+- Two open tabs: a contact added in one is no longer lost when the other one saved first.
+
 ## 1.15.0 · Fix a line where you see it (Jan 1, 2027)
 
 *To tidy up* said "1 draft resume not backed by your Profile now" and its *Review* led to the list of all documents. From there it took four more steps to find the line, and nothing suggested what to write.

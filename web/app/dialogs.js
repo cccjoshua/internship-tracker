@@ -334,7 +334,7 @@ function submitForm(e) {
   const trackBefore = a.track;
   for (const k of ['company', 'role', 'track', 'sponsor', 'location', 'pay', 'expectedPay', 'deadline', 'applied', 'nextText', 'nextDate', 'followedUp', 'snoozeUntil', 'resume', 'notes']) a[k] = g(k);
   if (a.track !== trackBefore) a.trackAuto = false; // you chose it: it no longer follows the automatic rules
-  a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign(c, { id: c.id || uid() }));
+  a.rounds = rounds.map((r) => Object.assign(r, { id: r.id || uid() })); a.contacts = contacts.map((c) => Object.assign({}, (a.contacts || []).find((x) => x.id === c.id), c, { id: c.id || uid() })); // what the form does not show (a conversation to thank for) stays
   if (editing) a.followLog = $$('#hist li[data-flog]').filter((li) => !li.hidden).map((li) => li.querySelector('input').value).filter((x) => parse(x));
   const fuField = g('followedUp'); if (fuField && fuField !== (a.followLog || []).slice(-1)[0]) logFollowUp(a, fuField); else { a.followLog = [...new Set(a.followLog || [])].sort(); a.followedUp = a.followLog[a.followLog.length - 1] || ''; }
   a.url = url; a.priority = +g('priority') || 2; a.history = hist; a.status = st;

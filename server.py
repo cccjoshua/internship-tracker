@@ -55,7 +55,7 @@ import resume_export
 import safeio
 import search
 
-VERSION = "1.15.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.16.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -621,7 +621,7 @@ def calendar(state, now=None):
 # ---------------------------------------------------------------- profile
 STATUSES = {"saved", "applied", "oa", "interview", "offer", "rejected", "withdrawn", "missed", "ghosted", "expired"}
 _STR_FIELDS = ("company", "role", "track", "location", "url", "posted", "deadline", "applied", "resume", "notes", "pay", "expectedPay", "nextText", "nextDate", "followedUp", "snoozeUntil", "contactSkip")
-_LIST_FIELDS = ("history", "rounds", "contacts", "followLog")
+_LIST_FIELDS = ("history", "rounds", "contacts", "followLog", "msgs")
 
 
 def validate_state(data):

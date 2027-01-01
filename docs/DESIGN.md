@@ -274,6 +274,16 @@ Dashboard, Documents, Review, Apply. Never a link to a list where it has to be f
 - Claude is asked after the press, not before. A suggestion the free check does not pass is not shown.
 - Nothing is saved until a button is pressed; the page as it was is kept as a version.
 
+## When to write
+
+Three moments, one sheet (`messages.js`): just applied, just talked, no answer.
+
+- One suggestion at a time. At 25 applications a week, a reminder for each would be ignored; the best match is worth one.
+- Finding a person is part of the sheet, since a draft without a reader is never sent.
+- A message says one true thing from the Profile. What only the person knows (what they were told) is asked for, in a field.
+- Nothing is recorded because a draft was opened. *Did you send it?* is the only thing that counts.
+- At most two messages to a company for one application: the first, and one reply in the same thread.
+
 ## Under the pointer
 
 One kind of thing answers in one way, on every page. `npm run test:hover` points at every kind of control, fails on a
@@ -404,6 +414,8 @@ its dashed ring after the analysis and says so, and its bars are the estimate's,
   authorization, which is worth a line even when it is "Not stated".
 - The card in a page sits top right, away from chat boxes and compose windows. A note leaves by itself; a question stays.
 - It acts alone only when nothing is left to judge, and then with Undo. Otherwise it asks.
+- *Done* is a note, not a card: one line, the job, one quiet action, 16 px from the corner, at most 400 px wide, gone after
+  seven seconds, paused while pointed at. It never covers the page's own message and never asks for anything.
 
 ## Segmented controls and outcome colors
 
