@@ -75,6 +75,7 @@ I.HOOKS.afterRender.push((v) => {
 });
 /* ---------- analyze listings from New listings (one or a few, one call each) ---------- */
 I.HOOKS.aiReady = () => aiReady();
+I.HOOKS.api = api;
 /* Up to three postings at a time: each call waits mostly on the posting site and the model, so a batch of five takes about
    as long as two in a row. A billing or offline error stops new calls; the ones already running finish. */
 I.HOOKS.analyzeListings = async (ls, progress) => {

@@ -4250,6 +4250,15 @@ dialog.modal.msg{width:min(620px,calc(100vw - 32px))}
 .mg-m{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .mg-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #dlg .mg-h h3{margin:0;font-size:var(--t-body);font-weight:600}
+.mg-found{display:flex;flex-direction:column;gap:6px}
+.mg-f{display:flex;align-items:center;gap:10px}
+.mg-f>button{flex:1;min-width:0;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:1px;cursor:pointer}
+.mg-f>button:hover{background:var(--row-hover)}
+.mg-f>button:active{background:var(--fill-2)}
+.mg-f>button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mg-f b,.mg-f span{overflow-wrap:anywhere}
+.mg-f span{font-size:var(--t-callout);color:var(--muted)}
+.mg-miss{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .mg-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:var(--t-callout)}
 #dlg .mg-from{margin:0;color:var(--muted);font-size:var(--t-callout);overflow-wrap:anywhere}.mg-from:empty{display:none}.mg-from b{font-weight:500;color:var(--ink)}
 .mg-check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--t-callout);line-height:1.4}

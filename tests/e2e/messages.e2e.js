@@ -18,25 +18,28 @@ const step = (m) => console.log('✓ ' + m);
     window.__apps = JSON.stringify(S.apps); window.__people = JSON.stringify(S.people || []);
     S.apps = S.apps.filter((a) => a.status !== 'applied');
     const mk = (id, company, role, d) => S.apps.push(blankApp({ id, company, role, track: 'DA', status: 'applied', applied: rel(d), history: [{ s: 'saved', d: rel(d - 1) }, { s: 'applied', d: rel(d) }] }));
-    mk('mg1', 'Fictional Phoenix', 'Business Intelligence Intern', 0); mk('mg2', 'Fictional Quiet Co', 'Data Analyst Intern', -15); save(); render(); await Store.settled();
+    mk('mg1', 'Fictional Phoenix', 'Business Intelligence Intern', -14); mk('mg2', 'Fictional Quiet Co', 'Data Analyst Intern', -20); save(); render(); await Store.settled();
   });
 
   /* Contacts: the guide says when, and who is next */
   await p.goto(base + '/#contacts'); await p.locator('.msg-guide').waitFor();
-  const g = await p.locator('.msg-guide').innerText(); assert.match(g, /You just applied[\s\S]*Fictional Phoenix[\s\S]*You talked to someone[\s\S]*No answer[\s\S]*after 14 days[\s\S]*Fictional Quiet Co/);
+  const g = await p.locator('.msg-guide').innerText(); assert.match(g, /14 days after you apply[\s\S]*Fictional Quiet Co|Fictional Phoenix[\s\S]*You talked to someone[\s\S]*No answer to your message[\s\S]*14 days later/);
   await a11y('Contacts'); await shot('1-guide'); step('the guide names the three moments and what is waiting now');
 
-  /* 1. just applied, from the Dashboard */
-  await p.goto(base + '/#dashboard'); const row = p.locator('.todo-l li', { hasText: 'Write to someone at Fictional Phoenix' }); await row.waitFor({ state: 'attached' });
-  if (!await row.isVisible()) await p.locator('.tidy > summary').click();
-  assert.match(await row.innerText(), /You applied today\./); await shot('2-dashboard');
+  /* 1. two weeks after applying, from the Dashboard */
+  await p.goto(base + '/#dashboard'); const row = p.locator('#attn .todo li', { hasText: 'Fictional Phoenix' }); await row.waitFor();
+  assert.match(await row.innerText(), /No reply for 14 days/); await shot('2-dashboard');
   await row.getByRole('button', { name: 'Write' }).click(); await dlg.waitFor();
-  assert.match(await p.locator('#mgBody').inputValue(), /^Dear Hiring Team,\n\nMy name is .*, and I am an? .* student at .*\. I applied for the Business Intelligence Intern role at Fictional Phoenix on /);
+  assert.match(await p.locator('#mgBody').inputValue(), /^Dear Hiring Team,\n\nMy name is .*, and I am an? .* student at .*\. I applied for the Business Intelligence Intern role at Fictional Phoenix on .*, and I remain very interested\./);
   assert.match(await p.locator('#mgCheck').innerText(), /No name yet/);
-  assert.equal(await dlg.locator('.mg-find a').count() >= 1, true, 'a way to find someone when there is nobody yet');
-  await p.fill('#mgName', 'Dana Lee'); assert.match(await p.locator('#mgBody').inputValue(), /^Dear Dana Lee,/, 'the message follows the fields');
+  assert.equal(await dlg.locator('.mg-find a').count() >= 1, true, 'a way to find someone when there is nobody yet'); await a11y('nobody yet');
+  await dlg.getByRole('button', { name: /Find a recruiter for me · up to \$0\.03/ }).click(); const f = dlg.locator('.mg-f'); await f.waitFor(); assert.match(await f.innerText(), /Robin Sample[\s\S]*on LinkedIn/);
+  assert.match(await p.locator('#mgBody').inputValue(), /^Hi Robin, /); assert.equal(await dlg.locator('[data-mgf][aria-pressed="true"]').count(), 1); await a11y('someone found'); await shot('2b-found');
+  await p.keyboard.press('Escape'); await row.getByRole('button', { name: 'Write' }).click(); await f.waitFor(); assert.equal(await p.locator('#mgName').inputValue(), 'Robin Sample', 'found once, there the next time');
+  await dlg.getByRole('button', { name: 'Email', exact: true }).click();
+  await p.fill('#mgName', 'Dana Lee'); await p.fill('#mgAddr', 'dana@phoenix.example'); assert.equal(await dlg.locator('[data-mgf][aria-pressed="true"]').count(), 0); assert.match(await p.locator('#mgBody').inputValue(), /^Dear Dana Lee,/, 'the message follows the fields');
   assert.ok(await p.locator('#mgCheck').isHidden(), 'nothing left to fix'); assert.match(await p.locator('#mgHint').innerText(), /^✓ \d+ words/);
-  assert.equal(await p.locator('#mgFrom').innerText(), 'From alex.rivera@example.edu'); await dlg.getByRole('button', { name: 'Alum', exact: true }).click(); assert.match(await p.locator('#mgBody').inputValue(), /15 to 20 minutes/); await dlg.getByRole('button', { name: 'Recruiter', exact: true }).click(); assert.match(await p.locator('#mgBody').inputValue(), /Would you be the right person/, 'who reads it decides the question');
+  assert.equal(await p.locator('#mgFrom').innerText(), 'From alex.rivera@example.edu'); await dlg.getByRole('button', { name: 'Alum', exact: true }).click(); assert.match(await p.locator('#mgBody').inputValue(), /15 to 20 minutes/); await dlg.getByRole('button', { name: 'Recruiter', exact: true }).click(); assert.match(await p.locator('#mgBody').inputValue(), /whether the team is still reviewing applications/, 'who reads it decides the question');
   await p.fill('#mgAddr', 'dana@phoenix.example'); await p.locator('#mgSub').focus();
   await a11y('the sheet'); await shot('3-applied');
   await p.fill('#mgBody', (await p.locator('#mgBody').inputValue()).replace('Sincerely,', 'Many thanks,').replace('My name ', 'I hope this email finds you well! My name ')); await p.fill('#mgName', 'Dana K. Lee');
@@ -48,7 +51,7 @@ const step = (m) => console.log('✓ ' + m);
   await dlg.getByRole('button', { name: 'Yes, I sent it' }).click(); await dlg.waitFor({ state: 'detached' }).catch(() => {});
   let a = await app('mg1'); assert.equal(a.contacts[0].email, 'dana@phoenix.example'); assert.equal(a.contacts[0].name, 'Dana K. Lee'); assert.equal(a.contacts[0].title, 'Recruiter'); assert.equal(a.msgs[0].k, 'applied'); assert.equal(a.followLog.length, 0, 'a first message is not a follow-up');
   assert.match(await p.locator('#toast').innerText(), /you wrote to Dana[\s\S]*Dashboard/); assert.equal(await row.count(), 0);
-  step('after applying: one sheet finds a person, drafts, opens Gmail, and records it only when you say you sent it');
+  step('two weeks after applying: one sheet finds a person, drafts, opens Gmail, and records it only when you say you sent it');
 
   /* 2. after a conversation: the one thing they said is required; tomorrow is a choice */
   await p.goto(base + '/#contacts'); await p.locator('[data-msg="chat:"]').click(); await dlg.waitFor();
@@ -74,13 +77,13 @@ const step = (m) => console.log('✓ ' + m);
   const pop3 = ctx.waitForEvent('page'); await dlg.getByRole('button', { name: /open the thread/ }).click(); const thread = await pop3; await thread.waitForURL(/#search/); assert.match(decodeURIComponent(thread.url()), /authuser=alex\.rivera@example\.edu#search\/in:sent subject:"Business Intelligence Intern application"/); await thread.close();
   await dlg.getByRole('button', { name: 'Yes, I sent it' }).click(); await p.waitForTimeout(200);
   a = await app('mg1'); assert.equal(a.msgs.at(-1).k, 'nudge'); assert.equal(a.followLog.length, 1); assert.equal(await q.count(), 0);
-  await p.locator('#attn .todo li', { hasText: 'Fictional Quiet Co' }).getByRole('button', { name: 'Ask for news' }).click(); await dlg.waitFor();
+  await p.locator('#attn .todo li', { hasText: 'Fictional Quiet Co' }).getByRole('button', { name: 'Write' }).click(); await dlg.waitFor();
   assert.match(await p.locator('#mgBody').inputValue(), /I am an? .* student at .*\. I applied for the Data Analyst Intern role/, 'a first message says who you are'); await p.keyboard.press('Escape');
   step('no answer: a reply in the same thread, once; and a first question where you never wrote');
 
   /* the job page says what comes next, and a phone shows it all */
   await p.evaluate(() => { const a = S.apps.find((x) => x.id === 'mg1'); a.msgs = []; a.followLog = []; a.followedUp = ''; a.contacts = []; for (const h of a.history) h.d = rel(0); a.applied = rel(0); save(); render(); });
-  await p.goto(base + '/#job/mg1/apply'); await p.locator('.ct-step', { hasText: 'Next: one person at Fictional Phoenix' }).waitFor({ timeout: 8000 }); await shot('8-job');
+  await p.goto(base + '/#job/mg1/apply'); await p.locator('.ct-step', { hasText: 'Next: write on ' }).waitFor({ timeout: 8000 }); assert.match(await p.locator('.ct-step').first().innerText(), /To Robin Sample[\s\S]*found on LinkedIn/); await shot('8-job');
   await p.evaluate(() => { const x = S.apps.find((y) => y.id === 'mg1'); x.contacts = [{ id: 'k1', name: 'Dana Lee', title: '', email: 'dana@phoenix.example', link: '', note: '' }]; x.msgs = [{ k: 'applied', d: rel(0), c: 'k1', to: 'Dana', s: 'x' }]; save(); render(); });
   await p.locator('.ct-step', { hasText: 'You wrote to Dana' }).waitFor(); await p.locator('.ct-step', { hasText: 'Your contact at Fictional Phoenix' }).waitFor();
   await p.evaluate(() => { const x = S.apps.find((y) => y.id === 'mg1'); x.contacts = []; x.msgs = []; save(); render(); });

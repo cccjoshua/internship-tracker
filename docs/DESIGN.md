@@ -276,10 +276,11 @@ Dashboard, Documents, Review, Apply. Never a link to a list where it has to be f
 
 ## When to write
 
-Three moments, one sheet (`messages.js`): just applied, just talked, no answer.
+Three moments, one sheet (`messages.js`): two weeks after applying with no answer, just talked, no answer to a message.
 
-- One suggestion at a time. At 25 applications a week, a reminder for each would be ignored; the best match is worth one.
-- Finding a person is part of the sheet, since a draft without a reader is never sent.
+- Nothing is asked for in the first two weeks. Two weeks without an answer is the moment, and one message covers every role at the company.
+- The person is looked up when the job is analyzed, while the company is in front of you, and is there when the message is due. Found is not known: the sheet says where the person was found and asks you to check.
+- Never guess an address. A wrong one reaches nobody, or the wrong person.
 - A message says one true thing from the Profile. What only the person knows (what they were told) is asked for, in a field.
 - Who is writing, one example, one question. The example must show the skill the sentence before it names; a message that claims a fit it does not show is worse than one that claims none.
 - An email to a stranger is a letter: Dear and a name, who is writing, a request and not a demand, thanks, a sign-off. Short is good; curt is not.

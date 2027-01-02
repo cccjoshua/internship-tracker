@@ -55,6 +55,7 @@ document.addEventListener('change', (e) => {
   }
   if (t.dataset.aiModel) return aiConfig({ models: { [t.dataset.aiModel]: t.value } }, 'Model saved');
   if (t.hasAttribute('data-ai-budget')) return aiConfig({ monthlyBudget: +t.value || 0 }, 'Budget saved');
+  if (t.hasAttribute('data-ai-reach')) return aiConfig({ findContact: t.checked }, 'Saved');
   if (t.hasAttribute('data-ai-post')) return aiConfig({ includePosting: t.checked }, 'Saved');
   if (t.dataset.aiProv) return aiConfig({ providers: { [t.dataset.aiProv]: t.value } }, t.value === 'pro' ? 'This task now runs on your Claude Pro plan' : 'This task now runs on the API');
   if (t.hasAttribute('data-auto-an')) { I.S.settings.autoAnalyze = t.checked; AUTO.triedThisVisit = false; I.save(); I.render(); return I.toast(t.checked ? `Auto-analysis on: up to ${autoLimit()} listings a day` : 'Auto-analysis off'); }

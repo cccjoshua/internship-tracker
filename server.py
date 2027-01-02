@@ -51,11 +51,12 @@ import clips
 import mailread
 import fetcher
 import fullbackup
+import reach
 import resume_export
 import safeio
 import search
 
-VERSION = "1.18.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
+VERSION = "1.19.0"  # the newest heading in CHANGELOG.md; tests/test_release.py keeps them the same
 REPO = "cccjoshua/internship-tracker"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")  # the page: HTML, JavaScript, CSS and icons
@@ -1123,6 +1124,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(200, ai.studio_index())
             if path == "/api/studio/docs":
                 return self._json(200, ai.studio_docs())
+            if path == "/api/reach":
+                return self._json(200, {"found": reach.listing()})
             if path == "/api/search":
                 q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
                 scope = (q.get("scope") or ["hidden"])[0]
@@ -1202,7 +1205,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _studio(self, method, path):
         """Profile, Claude API and resume endpoints. Returns True when handled."""
         routes = {("PUT", "/api/profile"), ("PUT", "/api/resume"), ("PUT", "/api/base"), ("POST", "/api/ai/base"), ("POST", "/api/ai/key"), ("POST", "/api/ai/config"), ("POST", "/api/ai/verify"),
-                  ("POST", "/api/job/text"), ("POST", "/api/ai/analyze"), ("POST", "/api/ai/tailor"), ("POST", "/api/ai/rewrite"), ("POST", "/api/ai/cover"), ("POST", "/api/ai/why"), ("PUT", "/api/letter"), ("POST", "/api/ai/claude-check"), ("POST", "/api/h1b"), ("POST", "/api/lca"),
+                  ("POST", "/api/job/text"), ("POST", "/api/ai/analyze"), ("POST", "/api/ai/reach"), ("POST", "/api/ai/tailor"), ("POST", "/api/ai/rewrite"), ("POST", "/api/ai/cover"), ("POST", "/api/ai/why"), ("PUT", "/api/letter"), ("POST", "/api/ai/claude-check"), ("POST", "/api/h1b"), ("POST", "/api/lca"),
                   ("POST", "/api/resume/fit"), ("POST", "/api/export"), ("POST", "/api/submitted")}
         if (method, path) not in routes:
             return False
@@ -1255,6 +1258,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/ai/analyze":
                 rec, row = ai.analyze(job_meta(b), b.get("text"), bool(b.get("refetch")))
                 return self._json(200, {"job": rec, "usage": row, "status": ai.status()}) or True
+            if path == "/api/ai/reach":
+                who, row = reach.find(str(b.get("company") or ""), bool(b.get("again")))
+                return self._json(200, {"reach": who, "found": reach.listing(), "usage": row, "status": ai.status()}) or True
             if path == "/api/ai/tailor":
                 profile = load_profile()
                 if not profile:
