@@ -57,7 +57,7 @@ function msgOpen(ref) {
   openDialog('', 'msg'); msgDraw(); const f = $('#mgName'); if (f && !MSG.name) f.focus();
 }
 function msgText() {
-  const { k, a, g } = MSG, me = HOOKS.me ? HOOKS.me() : null, c = { name: MSG.name };
+  const { k, a, g } = MSG, me = HOOKS.me ? HOOKS.me() : null, c = { name: MSG.name, linkedin: /linkedin\.com/i.test(MSG.addr) ? MSG.addr : (((a || {}).contacts || []).find((x) => x.id === MSG.c) || {}).linkedin || '' };
   const prior = k === 'nudge' && a ? lastMsg(a) : null, app = a && a.status !== 'saved' ? a : k === 'chat' ? S.apps.find((x) => x.status === 'applied' && companyKey(x.company) === companyKey(MSG.co)) : null;
   if (k === 'nudge' && !prior) return fuMessage(g, c);
   return C.outreach(k, { company: MSG.co, role: (app || a || {}).role || '', url: (a || {}).url, appliedOn: app ? appliedDay(app) : '', reader: MSG.reader, news: MSG.news, proof: HOOKS.proofFor && a && k === 'applied' ? HOOKS.proofFor(asksFor([a]), a.track) : '', where: MSG.where, detail: MSG.detail, team: MSG.team, prior }, me, c);
@@ -69,7 +69,7 @@ function msgDraw() {
   const inp = (id, key, label, ph, extra = '') => `<label class="field${extra}"><span>${label}</span><input id="${id}" type="text" data-mg="${key}" autocomplete="off" value="${esc(MSG[key])}" placeholder="${esc(ph)}"></label>`;
   const find = co && !MSG.addr ? `<div class="mg-find"><span class="sub">Nobody yet?</span><a class="linkbtn" href="${esc(liSearch(co, 'university recruiter'))}" target="_blank" rel="noopener noreferrer">Find a recruiter ↗</a>${school ? `<a class="linkbtn" href="${esc(liSearch(co, school))}" target="_blank" rel="noopener noreferrer">Find alumni ↗</a>` : ''}</div>` : '';
   I_dlg().innerHTML = `<div class="mbody"><div><h2 id="dlgTitle">${esc(H[0])}</h2><p class="sub">${esc(H[1])}</p></div>
-    <div class="mg-to">${inp('mgName', 'name', 'Name', 'Dana Lee')}${k === 'chat' ? inp('mgCo', 'co', 'Company', 'Acme') : ''}${inp('mgAddr', 'addr', 'Email or LinkedIn link', 'dana@acme.com', k === 'chat' ? ' full' : '')}</div>${find}
+    <div class="mg-to">${inp('mgName', 'name', 'Name', 'Dana Lee, or Dr. Dana Lee')}${k === 'chat' ? inp('mgCo', 'co', 'Company', 'Acme') : ''}${inp('mgAddr', 'addr', 'Email or LinkedIn link', 'dana@acme.com', k === 'chat' ? ' full' : '')}</div>${find}
     ${k === 'applied' ? `<div class="mg-who"><span id="mgWhoL">They are</span><div class="stagef" role="group" aria-labelledby="mgWhoL">${Object.entries(READERS).map(([r, l]) => `<button type="button" data-mgr="${r}" aria-pressed="${r === MSG.reader}">${l}</button>`).join('')}</div></div>` : ''}
     ${prior ? `<div class="mg-to">${inp('mgNews', 'news', 'Anything new since then? <span class="hint">optional</span>', 'finished a data visualization course', ' full')}</div>` : ''}
     ${k === 'chat' ? `<div class="mg-to">${inp('mgWhere', 'where', 'Where you talked <span class="hint">optional</span>', 'the fall career fair')}${inp('mgTeam', 'team', 'Team or work that interests you <span class="hint">optional</span>', 'the data platform team')}${inp('mgDetail', 'detail', 'One thing they told you', 'how your team tests a new ranking', ' full')}</div>` : ''}
@@ -137,7 +137,7 @@ function msgGo(w) {
   }
   MSG.subject = sub || (msgText().subject || '');
   if (w === 'note') { const u = safeUrl(to); return copied(body, u ? () => tab(u) : null); }
-  if (w === 'thread') { const s = lastMsg(MSG.a).s.replace(/^Re:\s*/i, '').split(' · ')[0]; return copied(body, () => tab(C.gmailUrl(myMail(), { search: `in:sent subject:"${s.replace(/"/g, '')}"` }))); }
+  if (w === 'thread') { const s = lastMsg(MSG.a).s.replace(/^Re:\s*/i, '').replace(/( application) (?:·|-) .*$/, '$1'); return copied(body, () => tab(C.gmailUrl(myMail(), { search: `in:sent subject:"${s.replace(/"/g, '')}"` }))); }
   if (w === 'copy') return copied(`Subject: ${sub}\n\n${body}`);
   if (S.settings.mailApp === 'mail') location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
   else tab(C.gmailUrl(myMail(), { to, subject: sub, body }));
