@@ -899,11 +899,14 @@ const VIEWS = {
 };
 const R = {};
 /* Extension points for studio.js (Profile, Job details, Resume studio). */
-const HOOKS = { afterRender: [], settings: null, profile: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, dataCheckCount: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, aiReady: null, analyzeListings: null, prepare: null };
+const HOOKS = { afterRender: [], settings: null, profile: null, jobNav: null, verdictOf: null, onApplied: null, dataCheck: null, dataCheckCount: null, profileSkills: null, saveSkills: null, degreePursuing: null, workCountries: null, todo: null, api: null, aiReady: null, analyzeListings: null, prepare: null };
 
 /* Per-job progress from the server (analysis, resume, cover letter), so rows show how far each application is. */
 let KIT = {}, KIT_REV = 0;
-async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } } catch (_) { /* offline: rows just show no progress */ } }
+/* Who the web search found, by company (reach.py). */
+let REACH = new Map();
+const setReach = (L) => { REACH = new Map((L || []).map((r) => [companyKey(r.company), r])); };
+async function loadKit() { if (Store.mode !== 'file') return; try { const r = await fetch('api/studio/index', { cache: 'no-store' }); if (r.ok) { const k = await r.json(); if (JSON.stringify(k) !== JSON.stringify(KIT)) { KIT = k; KIT_REV++; } } const f = await fetch('api/reach', { cache: 'no-store' }); if (f.ok) setReach((await f.json()).found); } catch (_) { /* offline: rows just show no progress */ } }
 const kitOf = (x) => KIT[listingKey({ url: x.url, company: x.company, role: x.role })] || null;
 /* People you know at an employer: on this application, on another one there, or on the Contacts page. */
 function peopleAt(company) {

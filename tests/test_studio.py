@@ -58,6 +58,7 @@ class StudioTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         server.configure(self.tmp)
+        ai.set_config({"findContact": False})  # tests/test_reach.py covers the lookup
         ai.set_config({"fallback": True})  # opted in: Pro tasks may use the (stubbed) API
         self.calls = []
         # Never reach a real Claude Code install on the machine running the tests: Claude Pro looks absent here,
@@ -545,6 +546,7 @@ class ClaudeProTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         server.configure(os.path.join(self.tmp, "data"))
+        ai.set_config({"findContact": False})
         self.bin = os.path.join(self.tmp, "bin")
         os.makedirs(self.bin)
         self.log = os.path.join(self.tmp, "calls.jsonl")

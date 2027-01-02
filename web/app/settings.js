@@ -49,7 +49,7 @@ async function checkUpdate() {
 }
 /* What is new, in plain words, grouped by what you do with it. Kept short: the full record is CHANGELOG.md. The version
    here is the newest one described; tests/test_release.py keeps it with server.py's. */
-const NEWS = { v: '1.18', since: 'since December 30', groups: [
+const NEWS = { v: '1.19', since: 'since December 30', groups: [
   ['Your match', '<circle cx="8" cy="8" r="5.8"/><path d="M8 8V2.2A5.8 5.8 0 0 1 13.2 10.5z"/>', [
     ['One score for every job', 'Estimated or analyzed, a match has the same six parts and the same weights.', '#settings/scoring', 'Weights'],
     ['Where you stand', 'How your jobs spread from weak to strong, what costs points, and which skills would add the most.', '#insights', 'Insights'],
@@ -64,6 +64,7 @@ const NEWS = { v: '1.18', since: 'since December 30', groups: [
   ['Applying', '<path d="M4 1.8h5.2L12.5 5v9.2H4z"/><path d="m6 9.2 1.5 1.5 2.8-3.2"/>', [
     ['Fix a line where you see it', 'A resume line your Profile does not show opens in one sheet, with a correction from Claude to use, edit or refuse.', '', ''],
     ['When to write, and what', 'Three short messages, drafted from your application and your Profile. Each opens and closes like a letter, says who you are, shows one fitting example and asks one polite question; a check tells you what to fix before you send it.', '#contacts', 'Contacts'],
+    ['Who to write to, found for you', 'When you analyze a job, Claude also looks for a recruiter at the company. Two weeks later the message opens with that person in it.', '#contacts', 'Contacts'],
     ['A note when an application is recorded', 'The Chrome extension says so in the corner of the page, then leaves by itself.', '#settings/extension', 'Extension'],
     ['What you send comes first', 'Resume, cover letter, the posting and “I applied” are one card at the top of Apply.', '', ''],
     ['Pay in one line', 'Where this job’s pay sits among your other jobs.', '', ''],

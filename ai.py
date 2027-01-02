@@ -54,6 +54,7 @@ DEFAULT_CONFIG = {
     # Who runs each task: "api" (Claude API, billed per token) or "pro" (your Claude Pro plan through Claude Code; no API cost)
     "providers": {"analyze": "api", "tailor": "pro", "cover": "pro", "rewrite": "api"},
     "fallback": False,  # when Claude Pro is unavailable or at its limit, use the (billed) API instead: off until you turn it on
+    "findContact": True,  # when a job is analyzed, look up a recruiter at the company too (reach.py), once per company
     "coverRepair": True,  # when a cover letter breaks a letter rule (copied posting text, long sentences...), one more call fixes it
 }
 MAX_TOKENS = {"analyze": 4000, "tailor": 7000, "rewrite": 1200, "cover": 3500}  # analyze was 2500: long postings (many locations and requirements) were cut off
@@ -67,7 +68,8 @@ OLDER = {"claude-sonnet-5-6": "claude-sonnet-5-5"}
 NO_MODEL = re.compile(r"\bmodel\b.{0,80}\b(?:not (?:found|available|exist|supported|allowed)|does(?: not|n't) exist|unknown|invalid|may not exist|no access|not have access)|\b(?:unknown|invalid|unsupported) model\b|issue with the selected model|not allowed to use that model", re.I | re.S)
 POSTING_CHARS = 14000   # analysis input cap (~3.5K tokens)
 EXCERPT_CHARS = 6000    # tailoring excerpt cap
-TASK_LABEL = {"market": "Market pay check", "extract": "Clipper page reading", "analyze": "Job analysis", "tailor": "Resume tailoring", "rewrite": "Rewrite", "cover": "Cover letter"}
+SEARCH_PRICE = 0.01  # USD per web search ($10 per 1,000), on top of the tokens
+TASK_LABEL = {"reach": "Finding a contact", "market": "Market pay check", "extract": "Clipper page reading", "analyze": "Job analysis", "tailor": "Resume tailoring", "rewrite": "Rewrite", "cover": "Cover letter"}
 
 DATA = ""
 LOCK = threading.Lock()
@@ -203,6 +205,8 @@ def config():
         out["monthlyBudget"] = float(c["monthlyBudget"])
     if isinstance(c.get("includePosting"), bool):
         out["includePosting"] = c["includePosting"]
+    if isinstance(c.get("findContact"), bool):
+        out["findContact"] = c["findContact"]
     out["providers"].update({k: v for k, v in (c.get("providers") or {}).items() if k in out["providers"] and v in ("api", "pro")})
     if isinstance(c.get("fallback"), bool):
         out["fallback"] = c["fallback"]
@@ -222,6 +226,8 @@ def set_config(patch):
             raise AIError("The budget must be a number.")
     if isinstance(patch.get("includePosting"), bool):
         c["includePosting"] = patch["includePosting"]
+    if isinstance(patch.get("findContact"), bool):
+        c["findContact"] = patch["findContact"]
     if isinstance(patch.get("providers"), dict):
         c["providers"].update({k: v for k, v in patch["providers"].items() if k in c["providers"] and v in ("api", "pro")})
     if isinstance(patch.get("fallback"), bool):
@@ -236,7 +242,8 @@ def cost_of(model, u):
     mistyped model name can never record $0 and slip past the monthly budget."""
     p = PRICES.get(model) or max(PRICES.values(), key=lambda x: x[1])
     return round((u.get("input_tokens", 0) * p[0] + u.get("output_tokens", 0) * p[1]
-                  + u.get("cache_creation_input_tokens", 0) * p[2] + u.get("cache_read_input_tokens", 0) * p[3]) / 1e6, 6)
+                  + u.get("cache_creation_input_tokens", 0) * p[2] + u.get("cache_read_input_tokens", 0) * p[3]) / 1e6
+                 + ((u.get("server_tool_use") or {}).get("web_search_requests") or 0) * SEARCH_PRICE, 6)
 
 
 _RESERVED = {"usd": 0.0}
@@ -878,6 +885,8 @@ def analyze(meta, pasted=None, refetch=False):
     rec["analysisTextHash"], rec["analysisState"] = text_hash(rec.get("text")), "current"
     rec.pop("analysisStale", None); rec.pop("analysisStaleAt", None)
     save_job(meta["key"], rec)
+    import reach  # here, not at the top: reach uses this module
+    reach.after_analysis(meta, rec)
     return rec, row
 
 
@@ -1833,6 +1842,7 @@ def free_reading(rec):
 def studio_index():
     """Per job key: is it analyzed, and is there a resume or letter draft (and was it tailored by Claude or exported).
     Small, so the listing rows can show each application's progress without opening every job."""
+    import reach
     out = {}
 
     def put(key, **kw):
@@ -1842,6 +1852,9 @@ def studio_index():
         if isinstance(rec, dict) and rec.get("key"):
             a = rec.get("analysis") or {}
             put(rec["key"], analyzed=bool(a), stale=analysis_state(rec) == "stale", changed=bool(rec.get("changedAt")), closed=bool(rec.get("closedAt")))
+            box = reach.posting_inbox(rec.get("text"))
+            if box:
+                out[rec["key"]]["inbox"] = box  # a recruiting address the posting gives for questions
             free = free_reading(rec)
             if free:
                 out[rec["key"]]["read"] = free

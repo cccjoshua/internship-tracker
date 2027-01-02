@@ -22,6 +22,7 @@ The score exists twice, in `fetcher.py` for the server and in `web/core.js` for 
 server.py          local HTTP server: the page, revisioned saves, backups, corrupt-file protection, calendar feed, refresh scheduler, API
 fetcher.py         feed download, Profile-driven filters, sponsorship wording and H-1B/LCA evidence, dedup, the same score as the page
 ai.py              Claude calls (API, Claude Code or stub), prompts, output validation, budget, documents and export records
+reach.py           who to write to: the address a posting gives, or a recruiter found by web search and checked against the page
 resume_export.py   .docx and .pdf from one layout; one-page fit; ATS check on the PDF's text layer
 clips.py, jobs.py  the Chrome extension's queue; a terminal list / show / open / fetch
 mailread.py        what an email you open says about an application (rules only, nothing stored)

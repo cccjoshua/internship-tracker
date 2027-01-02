@@ -12,6 +12,7 @@ Internship Tracker and its Chrome extension. Last changed December 31, 2026.
 | Your Profile: education, experience, contact details, work authorization | `data/profile.json` |
 | Job postings you opened, resumes, cover letters, exported files | `data/ai/`, `data/resumes/`, `data/letters/`, `data/exports/` |
 | Backups of the above | `data/backups/` |
+| Recruiters found on the web: name, job title, public page, and an address only if that page states it | `data/ai/reach.json` |
 | An Anthropic API key, if you add one | the macOS Keychain, or `data/secrets.json` readable by you only |
 
 The files are not encrypted by the tracker. FileVault on your Mac protects them when the computer is off.
@@ -23,6 +24,7 @@ The files are not encrypted by the tracker. FileVault on your Mac protects them 
 | Listings refresh | a request for public files, nothing about you | GitHub (the SimplifyJobs lists) |
 | You analyze a job, or its posting is checked once a day | a request for that posting | the employer's job site |
 | You press an analyze, write or rewrite button | the posting, and the parts of your Profile the task needs | Anthropic, with your own key or Claude plan, under [Anthropic's terms](https://www.anthropic.com/legal/privacy) |
+| You analyze a job, or press *Find a recruiter* | the company's name, for at most two web searches; nothing about you. Settings › Claude turns it off | Anthropic, with your own key. A page it names may be opened once to check an address |
 | The first listings refresh | a request for a public file of H-1B records | USCIS |
 | You press *Open in Gmail* or *Open the thread* on a message | that draft, its address and yours (so the right account opens), or the words to search for | Google, in your own Gmail tab |
 | You press *Check for updates* | a request for the newest version | GitHub |

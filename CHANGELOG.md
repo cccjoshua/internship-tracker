@@ -2,6 +2,14 @@
 
 Milestones, newest first. Every commit is in the git log, and the day-by-day notes are archived in [docs/release-notes-2026.md](docs/release-notes-2026.md).
 
+## 1.19.0 · Who to write to, found in advance (Jan 2, 2027)
+
+- **The first message is due 14 days after you apply**, if nobody has answered (Settings › Goals, *Suggest a follow-up after*). The suggestion to write in the first week is gone; *Write now* is still on the application. If the message gets no answer, one more is due after the same time.
+- **Analyze also looks for a person.** One lookup per company, in the background: a recruiting address the posting gives for questions (free), or else at most two web searches by Claude for a campus recruiter (about 1 to 2 cents). When the message is due, it opens with that person in it. Settings › Claude › Models turns it off.
+- **Only what the search supports is kept.** The page must have come back from the search, and its title must carry the person's name and the company. An email address is kept only if it is written on that page. None is ever guessed, and sites that sell contact details are not searched. Most recruiters publish no address, so many results are a LinkedIn profile, and the message becomes a LinkedIn note.
+- For applications from before: *Find recruiters* on the Contacts page looks up every company still waiting, with the highest cost on the button.
+- Addresses a posting gives for disability accommodation, legal notices or fraud reports are never offered.
+
 ## 1.18.0 · Polite and professional (Jan 2, 2027)
 
 The messages were compared, line by line, with what the career and writing centers of Harvard, MIT, Stanford, Yale, UChicago and Rice teach. They were short and true, but blunt for a first contact.
